@@ -12,13 +12,16 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * This file has been modified by newcoze Authors ("newcoze Modifications").
+ * All newcoze Modifications are Copyright 2026 newcoze Authors.
  */
 
 import path from 'path';
 import type { Rule } from 'eslint';
 
-// cp-disable-next-line
-const isBytedancer = name => name.endsWith('@bytedance.com');
+const isValidContributor = (name: unknown): boolean =>
+  typeof name === 'string' && name.trim().length > 0;
 
 export const requireAuthorRule: Rule.RuleModule = {
   meta: {
@@ -27,13 +30,11 @@ export const requireAuthorRule: Rule.RuleModule = {
     },
     messages: {
       requireAuthor:
-        'package.json 文件必须提供 author 字段，这有助于正确生成 CODEOWNER 文件，帮助正确指定代码 reviewer',
-      authorShouldBeBytedancer:
-        // cp-disable-next-line
-        'package.json 文件的 author 字段值应该为 `@bytedance.com` 结尾的邮箱名',
-      maintainerShouldBeBytedancers:
-        // cp-disable-next-line
-        'package.json 文件的 maintainers 字段值应该为 `@bytedance.com` 结尾的邮箱名数组',
+        'package.json must provide a non-empty author field',
+      invalidAuthor:
+        'package.json author field must be a non-empty string',
+      invalidMaintainers:
+        'package.json maintainers field must be an array of non-empty strings',
     },
   },
 
@@ -56,10 +57,10 @@ export const requireAuthorRule: Rule.RuleModule = {
           });
         } else {
           const authorValue = authorProp.value;
-          if (!isBytedancer(authorValue.value)) {
+          if (!isValidContributor(authorValue.value)) {
             context.report({
               node: authorValue,
-              messageId: 'authorShouldBeBytedancer',
+              messageId: 'invalidAuthor',
               data: { author: authorValue.value },
             });
           }
@@ -70,10 +71,10 @@ export const requireAuthorRule: Rule.RuleModule = {
         );
         if (maintainerProp) {
           const maintainers = maintainerProp.value;
-          if (maintainers.elements?.some(p => !isBytedancer(p.value))) {
+          if (maintainers.elements?.some(p => !isValidContributor(p.value))) {
             context.report({
               node: maintainers,
-              messageId: 'maintainerShouldBeBytedancers',
+              messageId: 'invalidMaintainers',
             });
           }
         }

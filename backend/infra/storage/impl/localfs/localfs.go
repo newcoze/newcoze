@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -107,6 +107,9 @@ func New(ctx context.Context, root, secret, urlBase string) (storage.Storage, er
 		secret = hex.EncodeToString(buf)
 		logs.Warnf("[localfs] %s is not configured, using a random per-process secret; "+
 			"signed URLs will not work across multiple instances until a shared secret is set", envSecret)
+	} else if secret == "change-me-to-a-long-random-string" {
+		logs.Warnf("[localfs] %s is using the example placeholder value; "+
+			"replace it with a strong random secret before deploying to shared or production environments", envSecret)
 	}
 	if urlBase == "" {
 		urlBase = os.Getenv(envURLBase)

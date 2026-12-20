@@ -1,13 +1,16 @@
 # Below is a list of people and organizations that have contributed
-# to the Coze Studio project. Names should be added to the list like so:
+# to Newcoze (纽扣) and its upstream project Coze Studio.
 #
 #   Name/Organization <email address>
 #
-# Anyone who has contributed to the Coze Studio project in any way (not
-# limited to submitting PRs) is welcome to submit a PR to add their
-# name to this file.
-#
-# Thanks to everyone for your contributions!
+# Anyone who has contributed to the project in any way (not limited to
+# submitting PRs) is welcome to submit a PR to add their name to this file.
+
+## Newcoze Maintainers & Contributors (2026-present)
+
+Newcoze Authors
+
+## Original Coze Studio Authors (Upstream, retained per Apache License 2.0 §4(c))
 
 ByteDance Ltd. and/or its Affiliates
 

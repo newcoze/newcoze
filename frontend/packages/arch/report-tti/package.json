@@ -1,6 +1,7 @@
 {
   "name": "@newcoze-arch/report-tti",
   "version": "0.0.1",
+  "license": "Apache-2.0",
   "author": "tanjizhen@bytedance.com",
   "maintainers": [
     "duwenhan@bytedance.com"

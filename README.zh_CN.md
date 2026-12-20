@@ -1,137 +1,154 @@
-![Image](https://p9-arcosite.byteimg.com/tos-cn-i-goo7wpa0wc/943f576df3424fa98580c2ad18946719~tplv-goo7wpa0wc-image.image)
 <div align="center">
+
+<img src="frontend/packages/components/bot-icons/src/assets/icons/icon_newcoze_logo.svg" alt="Newcoze Logo" width="76" height="76" />
+
+# Newcoze（纽扣）
+
+**面向企业内部自建 AI 应用的产研协同低代码平台**
+
 <p>
-  <a href="#什么是-newcoze">Newcoze</a> •
+  <a href="#定位与核心价值">定位与价值</a> •
+  <a href="#架构简化">极简架构</a> •
   <a href="#功能清单">功能清单</a> •
   <a href="#快速开始">快速开始</a> •
-  <a href="#开发指南">开发指南</a>
+  <a href="#开发指南">开发指南</a> •
+  <a href="#开源协议与版权声明">开源声明</a>
 </p>
 <p>
-  <img alt="License" src="https://img.shields.io/badge/license-apache2.0-blue.svg">
-  <img alt="Go Version" src="https://img.shields.io/badge/go-%3E%3D%201.23.4-blue">
+  <img alt="License" src="https://img.shields.io/badge/license-Apache%202.0-2B5CFF.svg">
+  <img alt="Go Version" src="https://img.shields.io/badge/Go-%3E%3D%201.27-2B5CFF.svg">
+  <img alt="Node Version" src="https://img.shields.io/badge/Node.js-%3E%3D%2024-2B5CFF.svg">
+  <img alt="Infra" src="https://img.shields.io/badge/Infra-PostgreSQL%20%2B%20Redis-2B5CFF.svg">
 </p>
 
 [English](README.md) | 中文
 
 </div>
 
-## 什么是 Newcoze
+## 定位与核心价值
 
-[Newcoze](https://www.newcoze.com/home) 是一站式 AI Agent 开发工具。提供各类最新大模型和工具、多种开发模式和框架，从开发到部署，为你提供最便捷的 AI Agent 开发环境。
+**Newcoze（纽扣）** 是基于 Apache-2.0 开源项目 [Coze Studio](https://github.com/coze-dev/coze-studio) 深度重构与持续演进的企业级 AI 应用开发平台。
 
-* **提供 AI Agent 开发所需的全部核心技术**：Prompt、RAG、Plugin、Workflow，使得开发者可以聚焦创造 AI 核心价值。
-* **开箱即用，用最低的成本开发最专业的 AI Agent**：Newcoze 为开发者提供了健全的应用模板和编排框架，你可以基于它们快速构建各种 AI Agent ，将创意变为现实。
+在企业内部自建 AI 应用的真实场景中，往往存在典型的产研协同痛点：
+- 产品团队需要频繁调整提示词（Prompt）、模型参数、知识库切分策略与多步工作流，并在不同模型间对比评测效果，但不应每次微调都排队等待研发发版；
+- 研发团队擅长业务系统架构、权限安全、稳定性保障与工程集成，但不应把大量精力消耗在反复修改提示词、调参和手工测模型效果等低工程价值工作上。
 
-Newcoze，源自服务了上万家企业、数百万开发者的「纽扣开发平台」，我们将它的核心引擎完全开放。它是一个一站式的 AI Agent 可视化开发工具，让 AI Agent 的创建、调试和部署变得前所未有的简单。通过 Newcoze 提供的可视化设计与编排工具，开发者可以通过零代码或低代码的方式，快速打造和调试智能体、应用和工作流，实现强大的 AI 应用开发和更多定制化业务逻辑，是构建低代码 AI 产品的理想选择。Newcoze 致力于降低 AI Agent 开发与应用门槛，鼓励社区共建和分享交流，助你在 AI 领域进行更深层次的探索与实践。
+**Newcoze 的核心理念是让产品团队与研发团队各司其职**：
+- **产品团队在低代码 Studio 专注 AI 效果优化**：可视化编排智能体、提示词、RAG 知识库、插件与多分支工作流，随时调试、评测与发布新版本；
+- **研发团队通过 OpenAPI 与 Chat SDK 专注产品集成**：以稳定契约（PAT / OAuth 鉴权、SSE 流式对话 API、工作流调用 API、嵌入式 Chat SDK）将 AI 能力无缝接入企业内部系统与外部产品。
 
-Newcoze 的后端采用 Golang 开发，前端使用 React + TypeScript，整体基于微服务架构并遵循领域驱动设计（DDD）原则构建。为开发者提供一个高性能、高扩展性、易于二次开发的底层框架，助力开发者应对复杂的业务需求。
+## 架构简化
+
+相比原版依赖 MySQL、Elasticsearch、Milvus、MinIO、NSQ、Etcd 等近十种外部中间件的重型部署，Newcoze 将运行期外部基础设施彻底收敛为 **仅依赖 PostgreSQL 与 Redis**：
+
+| 能力维度 | 原版依赖 | Newcoze 架构 |
+| --- | --- | --- |
+| 业务数据库 | MySQL 8.4 | **PostgreSQL 18** |
+| 向量检索（RAG） | Milvus | **PostgreSQL (`pgvector` HNSW)** |
+| 全文与工作区检索 | Elasticsearch + SmartCN | **PostgreSQL (`pg_trgm` GIN + 对账任务)** |
+| 异步事件队列 | NSQ / RocketMQ / Kafka / Pulsar / NATS | **PostgreSQL (`sys_event_queue` `SKIP LOCKED` + `LISTEN/NOTIFY`)** |
+| 分布式 ID | Redis | **PostgreSQL Leaf 号段表 (`sys_id_segment`)** |
+| 缓存与工作流断点 | Redis | **Redis 7.4**（唯一另一必需外部依赖） |
+| 文件与图标存储 | MinIO / S3 / TOS | 内置 HMAC 签名 **localfs**（开箱即用，启动自动注入默认图标）；生产集群可选 S3 / OSS / TOS |
+| Office 文档预览 | 商业服务 | 前端纯浏览器渲染 `.docx`（`docx-preview`）+ `pdfjs` 静态资源本地化（零额外容器与外网 CDN） |
 
 ## 功能清单
+
 | **功能模块** | **功能点** |
 | --- | --- |
-| 模型服务 | 管理模型列表，可接入OpenAI、火山方舟 等在线或离线模型服务 |
-| 搭建智能体 | * 编排、发布、管理智能体 <br> * 支持配置工作流、知识库等资源 |
-| 搭建应用 | * 创建、发布应用 <br> * 通过工作流搭建业务逻辑 |
-| 搭建工作流 | 创建、修改、发布、删除工作流 |
-| 开发资源 | 支持创建并管理以下资源： <br> * 插件 <br> * 知识库 <br> * 数据库 <br> * 提示词 |
-| API 与 SDK | * 创建会话、发起对话等 OpenAPI <br> * 通过 Chat SDK 将智能体或应用集成到自己的应用 |
+| 模型服务 | 统一管理模型列表，支持接入 OpenAI、Claude、Gemini、DeepSeek、Qwen、火山方舟、Ollama 等在线或私有化模型 |
+| 智能体编排 | 可视化配置人设提示词、模型参数、记忆变量、知识库、插件与工作流，支持调试与版本发布 |
+| 工作流引擎 | 拖拽式 DAG 编排（LLM、条件分支、循环、批处理、代码节点、HTTP、数据库、意图识别等） |
+| 知识库与数据 | 支持文档/表格/图片知识库，基于 `pgvector` + `pg_trgm` 实现语义、关键词与 RRF 混合检索 |
+| 插件与资源 | 统一管理自定义 OpenAPI 插件、提示词模板与结构化数据表 |
+| API 与 Chat SDK | 提供对话（`/v3/chat`）、工作流（`/v1/workflow/run`、`/v1/workflow/stream_run`）与知识库 OpenAPI，以及前端 Chat SDK |
+
 ## 快速开始
-了解如何获取并部署 Newcoze 开源版，快速构建项目、体验 Newcoze 开源版。
 
-环境要求：
+### 环境要求
+- 最低配置：2 Core CPU、4 GB RAM
+- 已安装 Docker 与 Docker Compose
 
-* 在安装 Newcoze 之前，请确保您的机器满足以下最低系统要求： 2 Core、4 GB
-* 提前安装 Docker、Docker Compose，并启动 Docker 服务。
+### 一键部署（仅启动 PostgreSQL + Redis + 后端 + 前端）
 
-部署步骤：
-
-1. 获取源码。
-
-   ```Bash
-   # 克隆代码
+1. 获取源码：
+   ```bash
    git clone https://github.com/newcoze/newcoze.git
+   cd newcoze
    ```
 
-2. 部署并启动单实例快速开始服务。
-   后端镜像（`newcoze-server:local`）和前端镜像（`newcoze-web:local`）均从本仓库源码本地构建，同时启动 PostgreSQL、Redis 和 Gotenberg。首次构建需要编译前后端源码，可能耗时较久，请耐心等待。
-
-   ```Bash
-   cd newcoze
-   # for macOS or Linux
+2. 准备环境变量并启动服务（前后端镜像均由本仓库源码本地构建）：
+   ```bash
+   # Linux / macOS
    make web
-   # for windows（或手动执行）
+
+   # Windows 或手动执行
    cp ./docker/.env.postgres.example ./docker/.env
+   # 建议先修改 docker/.env 中的 LOCALFS_URL_SECRET 和数据库密码，并按需配置 Embedding 模型
    docker compose -f ./docker/docker-compose-postgres.yml up -d --build
    ```
-   
-   **启动失败常见问题可参考[常见问题](https://github.com/newcoze/newcoze/wiki/9.-%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98)**。
-3. 注册账号，访问 `http://localhost:8888/sign` 输入用户名、密码点击注册按钮。
-4. 配置模型：访问 `http://localhost:8888/admin/#model-management` 新增模型。（镜像版本需要大于等于 0.5.0）。
-5. 访问 Newcoze `http://localhost:8888/`。
+
+3. 注册与配置模型：
+   - 访问 `http://localhost:8888/sign` 注册账号；
+   - 访问 `http://localhost:8888/admin/#model-management` 添加大模型配置；
+   - 访问 `http://localhost:8888/` 开始使用 Newcoze。
 
 > [!WARNING]
-> 如果要将 Newcoze 部署到公网环境，建议在部署前评估整体评估安全风险，例如账号注册功能、工作流代码节点 Python执行环境、Newcoze Server 监听地址配置、SSRF 和部分 API 水平越权的风险，并采取相应防护措施。详细信息可参考[快速开始](https://github.com/newcoze/newcoze/wiki/2.-%E5%BF%AB%E9%80%9F%E5%BC%80%E5%A7%8B#%E5%85%AC%E7%BD%91%E5%AE%89%E5%85%A8%E9%A3%8E%E9%99%A9)。
+> **企业生产部署安全建议**：部署到公网或企业内网前，请务必修改 `docker/.env` 中的 `LOCALFS_URL_SECRET` 与数据库默认密码，通过 `CORS_ALLOW_ORIGINS` 限制跨域白名单，配置 `ADMIN_EMAILS` 管理员邮箱列表，评估工作流代码节点执行隔离与外部 HTTP 插件的 SSRF 防护策略，并优先使用托管的高可用 PostgreSQL + Redis 与 HTTPS 反向代理。
+
 ## 开发指南
 
-* **项目配置**：
-   * [模型配置](https://github.com/newcoze/newcoze/wiki/3.-模型配置)：部署 Newcoze 开源版之前，必须配置模型服务，否则无法在搭建智能体、工作流和应用时选择模型。
-   * [插件配置](https://github.com/newcoze/newcoze/wiki/4.-插件配置)：如需使用插件商店中的官方插件，必须先配置插件，添加第三方服务的鉴权秘钥。
-   * [基础组件配置](https://github.com/newcoze/newcoze/wiki/5.-基础组件配置)：了解如何配置图片上传等组件，以便在 Newcoze 中使用上传图片等功能。
-* [API 参考](https://github.com/newcoze/newcoze/wiki/6.-API-参考)：Newcoze 社区版 API 和 Chat SDK 通过个人访问令牌鉴权，提供对话和工作流相关 API。
-* [开发规范](https://github.com/newcoze/newcoze/wiki/7.-开发规范)：
-   * [项目架构](https://github.com/newcoze/newcoze/wiki/7.-%E5%BC%80%E5%8F%91%E8%A7%84%E8%8C%83#%E9%A1%B9%E7%9B%AE%E6%9E%B6%E6%9E%84)：了解 Newcoze 开源版的技术架构与核心组件。
-   * [代码开发与测试](https://github.com/newcoze/newcoze/wiki/7.-%E5%BC%80%E5%8F%91%E8%A7%84%E8%8C%83#%E4%BB%A3%E7%A0%81%E5%BC%80%E5%8F%91%E4%B8%8E%E6%B5%8B%E8%AF%95)：了解如何基于 Newcoze 开源版进行二次开发与测试。
-   * [故障排查](https://github.com/newcoze/newcoze/wiki/7.-%E5%BC%80%E5%8F%91%E8%A7%84%E8%8C%83#%E6%95%85%E9%9A%9C%E6%8E%92%E6%9F%A5)：了解如何查看容器状态、系统日志。
+### 技术栈
+- **后端**：Go 1.27、CloudWeGo Hertz、CloudWeGo Eino、GORM + pgx/v5、go-redis/v9，遵循领域驱动设计（DDD）
+- **前端**：Node.js 24、Rush 5.182 + pnpm 12、React 18.3、TypeScript 5.9、Rsbuild 1.7、Semi Design 2.105、Tailwind CSS 3.4、FlowGram
 
-## 使用 Newcoze 开源版
-> 关于如何使用 Newcoze，可参考[纽扣开发平台官方文档中心](https://www.newcoze.com/open/docs)获取更多资料。需要注意的是，音色等部分功能限商业版本使用，开源版与商业版的功能差异可参考**功能清单**。
+### 常用开发命令
+```bash
+# 安装前端依赖
+rush update
 
+# 构建前端并复制到本地后端静态目录
+make fe
 
-* [快速入门](https://www.newcoze.com/open/docs/guides/quickstart)：通过 Newcoze 快速搭建一个 AI 助手智能体。
-* [开发智能体](https://www.newcoze.com/open/docs/guides/agent_overview)：如何创建、编排、发布与管理智能体。你可以使用知识、插件等功能解决模型幻觉、专业领域知识不足等问题。除此之外，Newcoze 还提供了丰富的记忆功能，使智能体在与个人用户交互时，可根据个人用户的历史对话等生成更准确性的回复。
-* [开发工作流](https://www.newcoze.com/open/docs/guides/workflow)：工作流是一系列可执行指令的集合，用于实现业务逻辑或完成特定任务。它为应用/智能体的数据流动和任务处理提供了一个结构化框架。 Newcoze 提供了一个可视化画布，你可以通过拖拽节点迅速搭建工作流。
-* [插件等资源](https://www.newcoze.com/open/docs/guides/plugin)：在 Newcoze，工作流、插件、数据库、知识库和变量统称为资源。
-* **API & SDK**： Newcoze 支持[对话和工作流相关 API](https://github.com/newcoze/newcoze/wiki/6.-API-%E5%8F%82%E8%80%83)，你也可以通过 [Chat SDK](https://www.newcoze.com/open/docs/developer_guides/web_sdk_overview) 将智能体或应用集成到本地业务系统。
-* [实践教程](https://www.newcoze.com/open/docs/tutorial/chat_sdk_web_online_customer_service)：了解如何通过 Newcoze 实现各种 AI 场景，例如通过 Chat SDK 搭建网页在线客服。 
+# 本地编译并运行后端服务（需本地或容器启动 PostgreSQL 与 Redis）
+make server
 
-## License
-本项目采用 Apache 2.0 许可证。详情请参阅 [LICENSE](https://github.com/newcoze/newcoze/blob/main/LICENSE-APACHE) 文件。
-## 开源声明
-Newcoze（纽扣）是 [Coze Studio](https://github.com/coze-dev/coze-studio) 的修改分支，遵循 Apache License 2.0。所有源码文件保留原始版权声明（`Copyright 2025 coze-dev Authors`）。完整修改清单见 [NOTICE](https://github.com/newcoze/newcoze/blob/main/NOTICE)——包括品牌更名为 Newcoze / 纽扣、重绘纽扣 Logo 与品牌色，以及 PostgreSQL 单栈数据面。
+# 仅编译后端二进制
+make build_server
 
-"Coze" 及相关名称、标识为其各自权利人的商标；本分支与原项目及其维护者无隶属或背书关系。
-## 社区贡献
-我们欢迎社区贡献，贡献指南参见 [CONTRIBUTING](https://github.com/newcoze/newcoze/blob/main/CONTRIBUTING.md) 和 [Code of conduct](https://github.com/newcoze/newcoze/blob/main/CODE_OF_CONDUCT.md)，期待您的贡献！
-## 安全与隐私
-如果你在该项目中发现潜在的安全问题，或你认为可能发现了安全问题，请通过我们的[安全中心](https://security.bytedance.com/src) 或[漏洞报告邮箱](mailto:sec@bytedance.com)通知字节跳动安全团队。
-请**不要**创建公开的 GitHub Issue。
-## 加入社区
+# 运行后端单元测试
+cd backend && go test ./...
 
-我们致力于构建一个开放、友好的开发者社区，欢迎所有对 AI Agent 开发感兴趣的开发者加入我们！
+# 运行前端测试与代码检查
+rush test
+rush lint
+```
 
-### 🐛 问题反馈与功能建议
-为了更高效地跟踪和解决问题，保证信息透明和便于协同，我们推荐通过以下方式参与：
-- **GitHub Issues**：[提交 Bug 报告或功能请求](https://github.com/newcoze/newcoze/issues)
-- **Pull Requests**：[贡献代码或文档改进](https://github.com/newcoze/newcoze/pulls)
+更多迁移细节与 PostgreSQL 架构说明可参阅 [docs/postgres-migration.md](docs/postgres-migration.md) 与 [CLAUDE.md](CLAUDE.md)。
 
-### 💬 技术交流与讨论
-加入我们的技术交流群，与其他开发者分享经验、获取项目最新动态：
+## 开源协议与版权声明
 
-**飞书群聊**  
-使用飞书移动端扫描下方二维码加入：
+本项目遵循 **Apache License 2.0** 开源协议，完整协议文本见 [LICENSE](LICENSE)（及 [LICENSE-APACHE](LICENSE-APACHE)）。
 
-![Image](https://p9-arcosite.byteimg.com/tos-cn-i-goo7wpa0wc/0a49081e8f3743e8bf3dcdded4bb571a~tplv-goo7wpa0wc-image.image)
+- **上游来源**：Newcoze（纽扣）是 [Coze Studio](https://github.com/coze-dev/coze-studio)（`Copyright 2025 coze-dev Authors`）的修改衍生分支。
+- **版权与修改声明规范（遵循 Apache-2.0 第 4(b)、4(c)、4(d) 条）**：
+  - 所有继承自原项目的源文件均完整保留原始版权声明（`Copyright 2025 coze-dev Authors`）；
+  - 本分支修改过的上游源文件在文件头显著位置附带 Newcoze 修改声明（`This file has been modified by newcoze Authors ("newcoze Modifications"). All newcoze Modifications are Copyright 2026 newcoze Authors.`）；
+  - 本分支全新创建的源文件使用 `Copyright 2026 newcoze Authors`；
+  - 完整修改清单与说明详见 [NOTICE](NOTICE)，贡献者名单详见 [AUTHORS](AUTHORS)。
 
-**Discord 服务器**  
-点击加入：[Newcoze Community](https://discord.gg/sTVN9EVS4B)
+"Coze" 及相关名称、标识为其各自权利人的商标；本分支为独立维护的开源项目，与原项目及其维护者无任何隶属、合作或背书关系。
 
-**Telegram 群组**  
-点击加入：Telegram Group [Newcoze](https://t.me/+pP9CkPnomDA0Mjgx)
+## 参与贡献与安全反馈
+
+- **问题与贡献**：欢迎通过 [GitHub Issues](https://github.com/newcoze/newcoze/issues) 和 [Pull Requests](https://github.com/newcoze/newcoze/pulls) 参与共建，详情请参阅 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)。
+- **安全漏洞报告**：请勿在公开 Issue 中披露安全漏洞，请通过 GitHub Private Vulnerability Reporting 或邮件联系 [security@newcoze.com](mailto:security@newcoze.com)。
 
 ## 致谢
-感谢所有为 Newcoze 项目做出贡献的开发者和社区成员。特别感谢：
 
-* [Eino](https://github.com/cloudwego/eino) 框架团队 - 为 Newcoze 的智能体和工作流运行时、模型抽象封装、知识库索引构建和检索提供了强大的支持
-* [FlowGram](https://github.com/bytedance/flowgram.ai) 团队 - 为 Newcoze 的工作流画布编辑页提供了高质量的流程搭建引擎
-* [Hertz](https://github.com/cloudwego/hertz) 团队 - 高性能、强扩展性的 Go HTTP 框架，用于构建微服务
-* 所有参与测试和反馈的用户
+特别感谢以下优秀开源项目与社区：
+- [Coze Studio](https://github.com/coze-dev/coze-studio) — 本项目的上游开源起点
+- [CloudWeGo Eino](https://github.com/cloudwego/eino) — 智能体与工作流编排运行时框架
+- [CloudWeGo Hertz](https://github.com/cloudwego/hertz) — 高性能 Go HTTP 框架
+- [FlowGram](https://github.com/bytedance/flowgram.ai) — 工作流可视化画布引擎
+- [pgvector](https://github.com/pgvector/pgvector) — PostgreSQL 向量检索扩展

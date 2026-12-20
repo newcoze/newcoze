@@ -12,6 +12,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * This file has been modified by newcoze Authors ("newcoze Modifications").
+ * All newcoze Modifications are Copyright 2026 newcoze Authors.
  */
 
 package appinfra
@@ -20,6 +23,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"sync"
 	"time"
 
 	"gorm.io/gorm"
@@ -65,6 +69,40 @@ type AppDependencies struct {
 	WorkflowBuildInChatModel modelbuilder.BaseChatModel
 }
 
+var (
+	healthMu    sync.RWMutex
+	healthDB    *gorm.DB
+	healthCache cache.Cmdable
+)
+
+// CheckHealth verifies live connectivity to PostgreSQL and Redis for readiness probes.
+func CheckHealth(ctx context.Context) error {
+	healthMu.RLock()
+	db := healthDB
+	cacheCli := healthCache
+	healthMu.RUnlock()
+
+	if db == nil {
+		return fmt.Errorf("postgres is not initialized")
+	}
+	sqlDB, err := db.DB()
+	if err != nil {
+		return fmt.Errorf("postgres handle error: %w", err)
+	}
+	if err := sqlDB.PingContext(ctx); err != nil {
+		return fmt.Errorf("postgres ping failed: %w", err)
+	}
+	if cacheCli == nil {
+		return fmt.Errorf("redis is not initialized")
+	}
+	if pinger, ok := cacheCli.(interface{ Ping(context.Context) error }); ok {
+		if err := pinger.Ping(ctx); err != nil {
+			return fmt.Errorf("redis ping failed: %w", err)
+		}
+	}
+	return nil
+}
+
 func Init(ctx context.Context) (*AppDependencies, error) {
 	deps := &AppDependencies{}
 	var err error
@@ -86,14 +124,22 @@ func Init(ctx context.Context) (*AppDependencies, error) {
 		return nil, fmt.Errorf("init redis cache failed, err=%w", err)
 	}
 
+	healthMu.Lock()
+	healthDB = deps.DB
+	healthCache = deps.CacheCli
+	healthMu.Unlock()
+
 	deps.IDGenSVC, err = initIDGen(deps.DB, deps.CacheCli)
 	if err != nil {
 		return nil, fmt.Errorf("init id gen svc failed, err=%w", err)
 	}
 
-	// Serialize startup default config/model initialization across instances
+	// Serialize startup default assets and config/model initialization across instances
 	// (PostgreSQL advisory lock; no-op on other dialects).
 	err = postgres.WithAdvisoryLock(ctx, deps.DB, "newcoze_init", func() error {
+		if seedErr := storage.SeedDefaultAssets(ctx, deps.OSS); seedErr != nil {
+			logs.CtxWarnf(ctx, "seed default static assets failed, err=%v", seedErr)
+		}
 		return config.Init(ctx, deps.DB, deps.OSS) // Depends on DB, Idgen and OSS initialization
 	})
 	if err != nil {

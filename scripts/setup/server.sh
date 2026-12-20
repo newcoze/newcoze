@@ -14,6 +14,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
+# This file has been modified by newcoze Authors ("newcoze Modifications").
+# All newcoze Modifications are Copyright 2026 newcoze Authors.
+#
 
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -28,8 +31,6 @@ ENV_FILE="$DOCKER_DIR/.env"
 
 if [[ "$APP_ENV" == "debug" ]]; then
     ENV_FILE="$DOCKER_DIR/.env.debug"
-elif [[ "$APP_ENV" == "oceanbase" ]]; then
-    ENV_FILE="$DOCKER_DIR/.env"
 fi
 
 source "$ENV_FILE"
@@ -87,7 +88,9 @@ mkdir -p "$CONFIG_DIR"
 echo "📑 Copying plugin configuration files..."
 
 cp -r "$BACKEND_DIR/conf" "$RESOURCES_DIR"
-cp -r "$BACKEND_DIR/static" "$RESOURCES_DIR"
+if [ -d "$BACKEND_DIR/static" ]; then
+    cp -r "$BACKEND_DIR/static" "$RESOURCES_DIR"
+fi
 
 for arg in "$@"; do
     if [[ "$arg" == "-start" ]]; then

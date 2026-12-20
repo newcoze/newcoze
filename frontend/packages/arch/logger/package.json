@@ -1,6 +1,7 @@
 {
   "name": "@newcoze-arch/logger",
   "version": "0.0.1",
+  "license": "Apache-2.0",
   "author": "liukaizhan@bytedance.com",
   "main": "./src/index.ts",
   "scripts": {

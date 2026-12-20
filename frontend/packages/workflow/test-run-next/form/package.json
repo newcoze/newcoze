@@ -2,6 +2,7 @@
   "name": "@newcoze-workflow/test-run-form",
   "version": "0.0.1",
   "description": "Workflow TestRun Form",
+  "license": "Apache-2.0",
   "author": "jiangxujin@bytedance.com",
   "exports": {
     ".": "./src/index.ts"
@@ -15,12 +16,12 @@
   },
   "dependencies": {
     "@coze-arch/coze-design": "0.0.7",
+    "@flowgram-adapter/common": "workspace:*",
+    "@flowgram-adapter/free-layout-editor": "workspace:*",
     "@newcoze-arch/i18n": "workspace:*",
     "@newcoze-workflow/base": "workspace:*",
     "@newcoze-workflow/components": "workspace:*",
     "@newcoze-workflow/test-run-shared": "workspace:*",
-    "@flowgram-adapter/common": "workspace:*",
-    "@flowgram-adapter/free-layout-editor": "workspace:*",
     "ahooks": "^3.11.0",
     "ajv": "~8.20.0",
     "bignumber.js": "~9.3.1",

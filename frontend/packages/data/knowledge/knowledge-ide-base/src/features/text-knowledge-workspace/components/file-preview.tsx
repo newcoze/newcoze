@@ -12,14 +12,19 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * This file has been modified by newcoze Authors ("newcoze Modifications").
+ * All newcoze Modifications are Copyright 2026 newcoze Authors.
  */
 
 import classnames from 'classnames';
 import {
   usePreviewPdf,
+  PreviewDocx,
   PreviewMd,
   PreviewTxt,
 } from '@newcoze-data/knowledge-common-components';
+import { I18n } from '@newcoze-arch/i18n';
 import {
   IconCozArrowLeft,
   IconCozArrowRight,
@@ -39,6 +44,7 @@ export const FilePreview: React.FC<FilePreviewProps> = ({
   fileUrl,
   visible,
 }) => {
+  const normalizedFileType = fileType?.toLowerCase() ?? '';
   const {
     pdfNode,
     numPages,
@@ -49,7 +55,7 @@ export const FilePreview: React.FC<FilePreviewProps> = ({
     increaseScale,
     decreaseScale,
   } = usePreviewPdf({
-    fileUrl,
+    fileUrl: normalizedFileType === 'pdf' ? fileUrl : '',
   });
 
   return (
@@ -62,15 +68,27 @@ export const FilePreview: React.FC<FilePreviewProps> = ({
       )}
     >
       {(() => {
-        if (fileType === 'md') {
+        if (normalizedFileType === 'md') {
           return <PreviewMd fileUrl={fileUrl} />;
         }
 
-        if (fileType === 'txt') {
+        if (normalizedFileType === 'txt') {
           return <PreviewTxt fileUrl={fileUrl} />;
         }
 
-        if (['docx', 'pdf', 'doc'].includes(fileType ?? '')) {
+        if (normalizedFileType === 'docx') {
+          return <PreviewDocx fileUrl={fileUrl} />;
+        }
+
+        if (normalizedFileType === 'doc') {
+          return (
+            <div className="flex items-center justify-center w-full h-full text-[13px] coz-fg-secondary">
+              {I18n.t('knowledge_level_020')}
+            </div>
+          );
+        }
+
+        if (normalizedFileType === 'pdf') {
           return (
             <div className="grow w-full relative">
               {numPages >= 1 ? (

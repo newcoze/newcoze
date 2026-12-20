@@ -2,6 +2,7 @@
   "name": "@newcoze-arch/bot-api",
   "version": "0.0.1",
   "description": "RPC wrapper for bot studio application",
+  "license": "Apache-2.0",
   "author": "fanwenjie.fe@bytedance.com",
   "exports": {
     ".": "./src/index.ts",

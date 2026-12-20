@@ -12,6 +12,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * This file has been modified by newcoze Authors ("newcoze Modifications").
+ * All newcoze Modifications are Copyright 2026 newcoze Authors.
  */
 
 package entity
@@ -30,7 +33,6 @@ type Document struct {
 	RawContent       string               // User-defined original content
 	URI              string               // Document URI
 	URL              string               // Document URL
-	PreviewURL       string               // Browser-renderable preview URL (PDF for doc/docx)
 	Size             int64                // Document bytes
 	SliceCount       int64                // Number of slices
 	CharCount        int64                // Number of document characters

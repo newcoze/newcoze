@@ -12,6 +12,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * This file has been modified by newcoze Authors ("newcoze Modifications").
+ * All newcoze Modifications are Copyright 2026 newcoze Authors.
  */
 
 package knowledge
@@ -778,12 +781,9 @@ func convertFormatType2Entity(tp dataset.FormatType) model.DocumentType {
 }
 
 func previewTosURL(documentEntity *entity.Document) *string {
-	if documentEntity.PreviewURL != "" {
-		return &documentEntity.PreviewURL
-	}
-	// docx/doc previews are rendered by react-pdf and require a converted PDF.
-	// Do not fall back to the original Office file URL when the PDF is missing.
-	if ext := strings.ToLower(strings.TrimPrefix(string(documentEntity.FileExtension), ".")); ext == "docx" || ext == "doc" {
+	// Legacy binary .doc files cannot be rendered directly in the browser.
+	// Return an empty string so the frontend shows the unavailable placeholder.
+	if strings.EqualFold(strings.TrimPrefix(string(documentEntity.FileExtension), "."), "doc") {
 		return ptr.Of("")
 	}
 	return &documentEntity.URL

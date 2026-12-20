@@ -1,135 +1,154 @@
-![Image](https://p9-arcosite.byteimg.com/tos-cn-i-goo7wpa0wc/943f576df3424fa98580c2ad18946719~tplv-goo7wpa0wc-image.image)
+<div align="center">
 
-<div align="center"><p>
-<a href="#what-is-newcoze">Newcoze</a> •
-<a href="#feature-list">Feature list</a> •
-<a href="#quickstart">Quickstart</a> •
-<a href="#developer-guide">Developer Guide</a>
+<img src="frontend/packages/components/bot-icons/src/assets/icons/icon_newcoze_logo.svg" alt="Newcoze Logo" width="76" height="76" />
+
+# Newcoze (纽扣)
+
+**Low-Code AI Application Platform Built for Enterprise Product & Engineering Collaboration**
+
+<p>
+  <a href="#why-newcoze">Why Newcoze</a> •
+  <a href="#simplified-architecture">Simplified Architecture</a> •
+  <a href="#feature-list">Features</a> •
+  <a href="#quickstart">Quickstart</a> •
+  <a href="#developer-guide">Developer Guide</a> •
+  <a href="#license--open-source-notice">License & Notice</a>
 </p>
 <p>
-  <img alt="License" src="https://img.shields.io/badge/license-apache2.0-blue.svg">
-  <img alt="Go Version" src="https://img.shields.io/badge/go-%3E%3D%201.27-blue">
+  <img alt="License" src="https://img.shields.io/badge/license-Apache%202.0-2B5CFF.svg">
+  <img alt="Go Version" src="https://img.shields.io/badge/Go-%3E%3D%201.27-2B5CFF.svg">
+  <img alt="Node Version" src="https://img.shields.io/badge/Node.js-%3E%3D%2024-2B5CFF.svg">
+  <img alt="Infra" src="https://img.shields.io/badge/Infra-PostgreSQL%20%2B%20Redis-2B5CFF.svg">
 </p>
 
 English | [中文](README.zh_CN.md)
 
 </div>
 
-## What is Newcoze?
+## Why Newcoze?
 
-[Newcoze](https://www.newcoze.com/home) is an all-in-one AI agent development tool. Providing the latest large models and tools, various development modes and frameworks, Newcoze offers the most convenient AI agent development environment, from development to deployment. 
+**Newcoze (纽扣)** is an enterprise-focused, self-hosted AI application platform built as an actively maintained Apache-2.0 derivative fork of [Coze Studio](https://github.com/coze-dev/coze-studio).
 
-* **Provides all core technologies needed for AI agent development**: prompt, RAG, plugin, workflow, enabling developers to focus on creating the core value of AI.
-* **Ready to use for professional AI agent development at the lowest cost**: Newcoze provides developers with complete app templates and build frameworks, allowing you to quickly construct various AI agents and turn creative ideas into reality.
+When enterprises build internal AI applications with both product and engineering teams, a familiar friction emerges:
+- Product managers need to rapidly iterate on prompts, model parameters, RAG knowledge chunking, and multi-step workflows across different LLMs—without waiting on backend release cycles.
+- Engineers excel at system architecture, security, reliability, and product integration—and should not spend their days tweaking prompts and manually comparing LLM outputs.
 
-Newcoze, derived from the "Newcoze Development Platform" which has served tens of thousands of enterprises and millions of developers, we have made its core engine completely open. It is a one-stop visual development tool for AI Agents that makes creating, debugging, and deploying AI Agents unprecedentedly simple. Through Newcoze's visual design and build tools, developers can quickly create and debug agents, apps, and workflows using no-code or low-code approaches, enabling powerful AI app development and more customized business logic. It's an ideal choice for building low-code AI products tailored . Newcoze aims to lower the threshold for AI agent development and application, encouraging community co-construction and sharing for deeper exploration and practice in the AI field.
+**Newcoze separates AI iteration from product engineering so each team focuses on what it does best:**
+- **Product teams** design, evaluate, and version-publish agents, prompts, RAG knowledge bases, plugins, and visual workflows inside the low-code Studio.
+- **Engineering teams** integrate published AI capabilities into internal and customer-facing products through stable **OpenAPI** endpoints (PAT / OAuth auth, streaming chat & workflow execution) and **Chat SDK**.
 
-The backend of Newcoze is developed using Golang, the frontend uses React + TypeScript, and the overall architecture is based on microservices and built following domain-driven design (DDD) principles. Provide developers with a high-performance, highly scalable, and easy-to-customize underlying framework to help them address complex business needs.
-## Feature list
-| **Module** | **Feature** |
+## Simplified Architecture
+
+Instead of operating MySQL, Elasticsearch, Milvus, MinIO, NSQ, and Etcd, Newcoze consolidates all required external infrastructure down to **PostgreSQL and Redis only**:
+
+| Capability | Upstream Stack | Newcoze Stack |
+| --- | --- | --- |
+| Primary Database | MySQL 8.4 | **PostgreSQL 18** |
+| Vector Store (RAG) | Milvus | **PostgreSQL (`pgvector` HNSW)** |
+| Full-Text & Workspace Search | Elasticsearch + SmartCN | **PostgreSQL (`pg_trgm` GIN + reconcile job)** |
+| Async Event Queue | NSQ / RocketMQ / Kafka / Pulsar / NATS | **PostgreSQL (`sys_event_queue` `SKIP LOCKED` + `LISTEN/NOTIFY`)** |
+| Distributed ID Generator | Redis | **PostgreSQL Leaf segment table (`sys_id_segment`)** |
+| Cache & Workflow Checkpoints | Redis | **Redis 7.4** (the only other required runtime service) |
+| Object & Icon Storage | MinIO / S3 / TOS | Built-in HMAC-signed **localfs** with auto-seeded default icons; optional S3 / OSS / TOS for multi-node HA |
+| Office Doc Preview | Proprietary service | Pure browser-side `.docx` rendering (`docx-preview`) + self-hosted `pdfjs` assets (zero extra services / CDN) |
+
+## Feature List
+
+| **Module** | **Capabilities** |
 | --- | --- |
-| Model service | Manage the model list, integrate services such as OpenAI and Volcengine |
-| Build agent | * Build, publish, and manage agent <br> * Support configuring workflows, knowledge bases, and other resources |
-| Build apps | * Create and publish apps <br> * Build business logic through workflows |
-| Build a workflow | Create, modify, publish, and delete workflows |
-| Develop resources | Support creating and managing the following resources: <br> * Plugins <br> * Knowledge bases <br> * Databases <br> * Prompts |
-| API and SDK | * Create conversations, initiate chats, and other OpenAPI <br> * Integrate agents or apps into your own app through Chat SDK |
+| Model Management | Manage LLM & embedding providers including OpenAI, Claude, Gemini, DeepSeek, Qwen, Volcengine Ark, and self-hosted Ollama |
+| Agent Studio | Visual prompt/persona configuration, model parameter tuning, memory variables, knowledge bases, plugins, and publishing |
+| Visual Workflow | Drag-and-drop DAG builder (LLM, branching, loops, batch, code sandbox, HTTP, database, intent classification) |
+| Knowledge & RAG | Document, table, and image knowledge bases with semantic, keyword, and RRF hybrid search powered by `pgvector` + `pg_trgm` |
+| Resources & Plugins | OpenAPI custom plugins, reusable prompt templates, and structured tables |
+| OpenAPI & Chat SDK | Streaming chat (`/v3/chat`), workflow execution (`/v1/workflow/run`, `/v1/workflow/stream_run`), knowledge APIs, and embeddable Chat SDK |
 
 ## Quickstart
-Learn how to obtain and deploy the open-source version of Newcoze, quickly build projects, and experience Newcoze's open-source version.
 
-Environment requirements:
+### Prerequisites
+- Minimum resources: 2 CPU cores, 4 GB RAM
+- Docker and Docker Compose installed
 
-* Before installing Newcoze, please ensure that your machine meets the following minimum system requirements: 2 Core、4 GB
-* Pre-install Docker and Docker Compose, and start the Docker service.
+### Launch the Minimal Stack (PostgreSQL + Redis + Server + Web)
 
-Deployment steps:
-
-1. Retrieve the source code.
-   ```Bash
-   # Clone code
+1. Clone the repository:
+   ```bash
    git clone https://github.com/newcoze/newcoze.git
-   ```
-2. Deploy and start the single-instance quick-start service. The backend image (`newcoze-server:local`) and frontend image (`newcoze-web:local`) are built locally from this repository; PostgreSQL, Redis and Gotenberg are started alongside them. The first build compiles the frontend and backend from source, so it may take a while.
-
-   ```Bash
    cd newcoze
-   # for macOS or Linux
+   ```
+
+2. Build images locally and start the stack:
+   ```bash
+   # Linux / macOS
    make web
-   # for Windows (or to run the commands manually)
+
+   # Windows (or manual startup)
    cp ./docker/.env.postgres.example ./docker/.env
+   # Review docker/.env (update LOCALFS_URL_SECRET, DB password, and optional embedding settings)
    docker compose -f ./docker/docker-compose-postgres.yml up -d --build
    ```
 
-   For common startup failure issues, **please refer to the [FAQ](https://github.com/newcoze/newcoze/wiki/9.-FAQ)**.
-3.	Register an account by visiting `http://localhost:8888/sign`, entering your username and password, and clicking the Register button.
-4.	Configure the model at `http://localhost:8888/admin/#model-management` by adding a new model. (The image version must be greater than or equal to 0.5.0.)
-5.	Visit Newcoze at `http://localhost:8888/`.
+3. Initial setup:
+   - Register an account at `http://localhost:8888/sign`.
+   - Configure LLM providers at `http://localhost:8888/admin/#model-management`.
+   - Open Newcoze Studio at `http://localhost:8888/`.
 
 > [!WARNING]
-> If you want to deploy Newcoze in a public network environment, it is recommended to assess security risks before you begin, and take corresponding protection measures. Possible security risks include account registration functions, Python execution environments in workflow code nodes, Newcoze Server listening address configurations, SSRF (Server - Side Request Forgery), and some horizontal privilege escalations in APIs.  For more details, refer to [Quickstart](https://github.com/newcoze/newcoze/wiki/2.-Quickstart#security-risks-in-public-networks).
+> **Production Security Checklist**: Before exposing Newcoze on a corporate or public network, replace default credentials and `LOCALFS_URL_SECRET` in `docker/.env`, restrict `CORS_ALLOW_ORIGINS`, configure `ADMIN_EMAILS`, review Python code-node sandboxing and outbound HTTP SSRF policies, and place TLS termination in front of the service.
 
 ## Developer Guide
 
-* **Project Configuration**:
-   * [Model Configuration](https://github.com/newcoze/newcoze/wiki/3.-Model-configuration): Before deploying the open-source version of Newcoze, you must configure the model service. Otherwise, you cannot select models when building agents, workflows, and apps.
-   * [Plugin Configuration](https://github.com/newcoze/newcoze/wiki/4.-Plugin-Configuration): To use official plugins from the plugin store, you must first configure the plugins and add the authentication keys for third-party services.
-   * [Basic Component Configuration](https://github.com/newcoze/newcoze/wiki/5.-Basic-component-configuration): Learn how to configure components such as image uploaders to use functions like image uploading in Newcoze .
-* [API Reference](https://github.com/newcoze/newcoze/wiki/6.-API-Reference): The Newcoze Community Edition API and Chat SDK are authenticated using Personal Access Token, providing APIs for conversations and workflows.
-* [Development Guidelines](https://github.com/newcoze/newcoze/wiki/7.-Development-Standards):
-   * [Project Architecture](https://github.com/newcoze/newcoze/wiki/7.-Development-Standards#project-architecture): Learn about the technical architecture and core components of the open-source version of Newcoze.
-   * [Code Development and Testing](https://github.com/newcoze/newcoze/wiki/7.-Development-Standards#code-development-and-testing): Learn how to perform secondary development and testing based on the open-source version of Newcoze.
-   * [Troubleshooting](https://github.com/newcoze/newcoze/wiki/7.-Development-Standards#troubleshooting): Learn how to view container states and system logs.
+### Tech Stack
+- **Backend**: Go 1.27, CloudWeGo Hertz, CloudWeGo Eino, GORM + pgx/v5, go-redis/v9 (DDD architecture)
+- **Frontend**: Node.js 24, Rush 5.182 + pnpm 12, React 18.3, TypeScript 5.9, Rsbuild 1.7, Semi Design 2.105, Tailwind CSS 3.4, FlowGram
 
-## Using the open-source version of Newcoze
-> Regarding how to use Newcoze, refer to the [Newcoze Development Platform Official Documentation Center](https://www.newcoze.com/open/docs) for more information. Please note that certain features, such as tone customization, are limited to the commercial version. Differences between the open-source and commercial versions can be found in the **Feature List**.
+### Common Commands
+```bash
+# Install frontend monorepo dependencies
+rush update
 
+# Build frontend bundle locally
+make fe
 
-* [Quick Start](https://www.newcoze.com/open/docs/guides/quickstart): Quickly build an AI assistant agent with Newcoze.
-* [Developing Agents](https://www.newcoze.com/open/docs/guides/agent_overview): Learn how to create, build, publish, and manage agents. You can use functions such as knowledge, plugins, etc., to resolve model hallucination and lack of expertise in professional fields. In addition, Newcoze provides rich memory features that enable agents to generate more accurate responses based on a personal user's historical conversations during interactions.
-* [Develop workflows](https://www.newcoze.com/open/docs/guides/workflow): A workflow is a set of executable instructions used to implement business logic or complete specific tasks. It structures data flow and task processing for apps or agents. Newcoze provides a visual canvas where you can quickly build workflows by dragging and dropping nodes.
-* [Resources such as plugins](https://www.newcoze.com/open/docs/guides/plugin): In Newcoze, workflows, plugins, databases, knowledge bases, and variables are collectively referred to as resources.
-* **API & SDK**: Newcoze supports [API related to chat and workflows](https://github.com/newcoze/newcoze/wiki/6.-API-Reference), and you can also integrate agents or apps with local business systems through [Chat SDK](https://www.newcoze.com/open/docs/developer_guides/web_sdk_overview).
-* [Tutorials for practice](https://www.newcoze.com/open/docs/tutorial/chat_sdk_web_online_customer_service): Learn how to use Newcoze to implement various AI scenarios, such as building web-based online customer service using Chat SDK.
+# Build and start Go backend locally (requires PostgreSQL + Redis)
+make server
 
-## License
-This project uses the Apache 2.0 license. For details, please refer to the [LICENSE](https://github.com/newcoze/newcoze/blob/main/LICENSE-APACHE) file.
-## Open Source Notice
-Newcoze is a modified fork of [Coze Studio](https://github.com/coze-dev/coze-studio), which is licensed under the Apache License 2.0. All source files keep the original copyright notice (`Copyright 2025 coze-dev Authors`). See [NOTICE](https://github.com/newcoze/newcoze/blob/main/NOTICE) for the full list of modifications — rebranding to Newcoze / 纽扣 with a newly drawn button logo and brand colour, and the PostgreSQL-only data plane.
+# Build Go backend binary only
+make build_server
 
-"Coze" and related names or logos are trademarks of their respective owners. This fork is not affiliated with or endorsed by the original project or its maintainers.
-## Community contributions
-We welcome community contributions. For contribution guidelines, please refer to [CONTRIBUTING](https://github.com/newcoze/newcoze/blob/main/CONTRIBUTING.md) and [Code of conduct](https://github.com/newcoze/newcoze/blob/main/CODE_OF_CONDUCT.md). We look forward to your contributions!
-## Security and privacy
-If you discover potential security issues in the project, or believe you may have found a security issue, please notify the ByteDance security team through our [security center](https://security.bytedance.com/src) or [vulnerability reporting email](mailto:sec@bytedance.com).
-Please **do not** create public GitHub Issues.
-## Join Community
+# Run backend unit tests
+cd backend && go test ./...
 
-We are committed to building an open and friendly developer community. All developers interested in AI Agent development are welcome to join us!
+# Run frontend tests & linting
+rush test
+rush lint
+```
 
-### 🐛 Issue Reports & Feature Requests
-To efficiently track and resolve issues while ensuring transparency and collaboration, we recommend participating through:
-- **GitHub Issues**: [Submit bug reports or feature requests](https://github.com/newcoze/newcoze/issues)
-- **Pull Requests**: [Contribute code or documentation improvements](https://github.com/newcoze/newcoze/pulls)
+See [docs/postgres-migration.md](docs/postgres-migration.md) and [CLAUDE.md](CLAUDE.md) for architecture and migration details.
 
-### 💬 Technical Discussion & Communication
-Join our technical discussion groups to share experiences with other developers and stay updated with the latest project developments:
+## License & Open Source Notice
 
-**Feishu Group Chat**  
-Scan the QR code below with Feishu mobile app to join:
+This project is licensed under the **Apache License, Version 2.0** (see [LICENSE](LICENSE) and [LICENSE-APACHE](LICENSE-APACHE)).
 
-![Image](https://p9-arcosite.byteimg.com/tos-cn-i-goo7wpa0wc/0a49081e8f3743e8bf3dcdded4bb571a~tplv-goo7wpa0wc-image.image)
+- **Upstream Lineage**: Newcoze (纽扣) is a modified derivative fork of [Coze Studio](https://github.com/coze-dev/coze-studio) (`Copyright 2025 coze-dev Authors`).
+- **Copyright & Modification Policy (Apache-2.0 §4(b), §4(c), §4(d))**:
+  - Original upstream files retain `Copyright 2025 coze-dev Authors` verbatim.
+  - Modified upstream source files carry a prominent modification notice (`This file has been modified by newcoze Authors ("newcoze Modifications"). All newcoze Modifications are Copyright 2026 newcoze Authors.`).
+  - Newly created source files carry `Copyright 2026 newcoze Authors`.
+  - See [NOTICE](NOTICE) for the full list of modifications and [AUTHORS](AUTHORS) for contributor attributions.
 
-**Discord Server**  
-Click to join: [Newcoze Community](https://discord.gg/sTVN9EVS4B)
+"Coze" and related names or logos are trademarks of their respective owners. This fork is independently maintained and is not affiliated with or endorsed by the original project or its maintainers.
 
-**Telegram Group**  
-Click to join: Telegram Group [Newcoze](https://t.me/+pP9CkPnomDA0Mjgx)
+## Contributing & Security
+
+- **Contributions**: Issues and Pull Requests are welcome via [GitHub Issues](https://github.com/newcoze/newcoze/issues) and [Pull Requests](https://github.com/newcoze/newcoze/pulls). Please read [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+- **Security Disclosures**: Please do **not** open public issues for security vulnerabilities. Use GitHub Private Vulnerability Reporting or email [security@newcoze.com](mailto:security@newcoze.com).
 
 ## Acknowledgments
-Thank you to all the developers and community members who have contributed to the Newcoze project. Special thanks:
 
-* The [Eino](https://github.com/cloudwego/eino) framework team - providing powerful support for Newcoze's agent and workflow runtime engines, model abstractions and implementations, and knowledge base indexing and retrieval
-* The [FlowGram](https://github.com/bytedance/flowgram.ai) team - providing a high-quality workflow building engine for Newcoze's frontend workflow canvas editor
-* The [Hertz](https://github.com/cloudwego/hertz) team - Go HTTP framework with high-performance and strong-extensibility for building micro-services
-* All users who participated in testing and feedback
+Special thanks to the open-source projects that make Newcoze possible:
+- [Coze Studio](https://github.com/coze-dev/coze-studio) — upstream open-source foundation
+- [CloudWeGo Eino](https://github.com/cloudwego/eino) — agent and workflow orchestration runtime
+- [CloudWeGo Hertz](https://github.com/cloudwego/hertz) — high-performance Go HTTP framework
+- [FlowGram](https://github.com/bytedance/flowgram.ai) — visual workflow canvas editor
+- [pgvector](https://github.com/pgvector/pgvector) — vector similarity search for PostgreSQL

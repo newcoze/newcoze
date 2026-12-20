@@ -1,6 +1,7 @@
 {
   "name": "@newcoze-project-ide/core",
   "version": "0.0.1",
+  "license": "Apache-2.0",
   "author": "chenjiawei.inizio@bytedance.com",
   "main": "./src/index.ts",
   "scripts": {

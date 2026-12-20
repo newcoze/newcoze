@@ -1,10 +1,15 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to AI coding assistants when working with code in this repository.
 
 ## Project Overview
 
-Newcoze is an all-in-one AI agent development platform with both frontend (React + TypeScript) and backend (Go) components. The project uses a sophisticated monorepo architecture managed by Rush.js with 135+ frontend packages organized in a hierarchical dependency system.
+Newcoze (纽扣) is an open-source, enterprise-focused AI application building and orchestration platform (a modified Apache-2.0 fork of Coze Studio) with a React + TypeScript frontend monorepo (Rush.js, 135+ packages) and a Go backend.
+
+Core product positioning:
+- **Product teams** iterate on prompts, LLM providers/parameters, RAG knowledge bases, plugins, and visual workflows inside the low-code Studio.
+- **Engineering teams** integrate published agents and workflows into enterprise products via OpenAPI (`/v1/*`, `/v3/*`, `/open_api/*`) and Chat SDK.
+- **Minimal infrastructure**: Only **PostgreSQL 18** (`pgvector` + `pg_trgm`) and **Redis 7.4** are required external services.
 
 ## Development Commands
 
@@ -14,182 +19,103 @@ Newcoze is an all-in-one AI agent development platform with both frontend (React
 git clone https://github.com/newcoze/newcoze.git
 cd newcoze
 
-# Install frontend dependencies
+# Install frontend dependencies (Node.js 24+, Rush 5.182.2 / pnpm 12.29.0)
 rush update
 
-# For Docker-based development (single-instance quick-start stack)
+# For Docker-based development (PostgreSQL + Redis + server + web)
 cp docker/.env.postgres.example docker/.env
-# Configure model/embedding settings in docker/.env (vector dims must match PGVECTOR_DIM)
+# Configure model/embedding settings in docker/.env (ensure embedding dims match PGVECTOR_DIM)
 make web
 # Access at http://localhost:8888
 ```
 
 ### Development Workflow
 ```bash
-# Build local images and start PostgreSQL + Redis + Gotenberg + server + web
+# Build local images and start PostgreSQL + Redis + server + web
 make web
 
 # Stop the stack
 make down
 
-# Start Go backend in development mode
+# Start Go backend locally (after frontend bundle exists)
 make server
+
+# Build Go server binary only
+make build_server
 
 # Start frontend development server
 cd frontend/apps/newcoze
 npm run dev
-
-# Run the Go server binary locally (after frontend bundle exists)
-make server
 ```
 
-### Build Commands
+### Build & Test Commands
 ```bash
-# Build frontend only
+# Build frontend bundle locally
 make fe
-
-# Build Go server
-make build_server
-
-# Build everything with Docker
-make web
 
 # Rush monorepo commands
 rush build                    # Build all packages
 rush rebuild -o @newcoze/app  # Build specific package
-rush test                     # Run all tests
+rush test                     # Run all frontend tests (Vitest)
 rush lint                     # Lint all packages
-```
 
-### Testing
-```bash
-# Run tests (Vitest-based)
-rush test
-npm run test                  # In specific package
-npm run test:cov             # With coverage
-
-# Backend tests
+# Backend tests (Go 1.27+)
 cd backend && go test ./...
+
+# PostgreSQL integration tests (requires running PG with infra_schema.sql & schema.sql)
+cd backend && PG_TEST_DSN="postgres://newcoze:newcoze123@127.0.0.1:5432/newcoze?sslmode=disable" go test ./...
 ```
 
 ## Architecture Overview
 
 ### Frontend Architecture
-- **Monorepo**: Rush.js with 135+ packages across 4 dependency levels
-- **Build System**: Rsbuild (Rspack-based) for fast builds
-- **UI Framework**: React 18 + TypeScript + Semi Design + Tailwind CSS
-- **State Management**: Zustand for global state
+- **Monorepo**: Rush.js 5.182.2 + pnpm 12.29.0 with 135+ packages across 4 dependency levels
+- **Build System**: Rsbuild 1.7 (Rspack-based)
+- **UI Framework**: React 18.3 + TypeScript 5.9 + Semi Design 2.105 + Tailwind CSS 3.4
+- **Brand Palette**: Primary `#2B5CFF` (`--newcoze-brand-5`, aliased to `--coze-*` in `frontend/config/tailwind-config/src/newcoze.js` for third-party design system compatibility)
+- **State Management**: Zustand
 - **Package Organization**:
   - `arch/`: Core infrastructure (level-1)
   - `common/`: Shared components and utilities (level-2)
   - `agent-ide/`, `workflow/`, `studio/`: Feature domains (level-3)
   - `apps/newcoze`: Main application (level-4)
 
-### Backend Architecture (Go)
-- **Framework**: Hertz HTTP framework
-- **Architecture**: Domain-Driven Design (DDD) with microservices
+### Backend Architecture (Go 1.27)
+- **Framework**: CloudWeGo Hertz HTTP framework + CloudWeGo Eino AI runtime
+- **Architecture**: Domain-Driven Design (DDD)
 - **Structure**:
   - `domain/`: Business logic and entities
-  - `application/`: Application services and use cases
-  - `api/`: HTTP handlers and routing
+  - `application/`: Application services and use cases (`application/base/appinfra` wires all infrastructure)
+  - `api/`: HTTP handlers, middleware, and routing (`/healthz`, `/readyz`, `/api/*`, `/v1/*`, `/v3/*`, `/open_api/*`, `/admin`)
   - `infra/`: Infrastructure implementations
-  - `crossdomain/`: Cross-cutting concerns
+  - `crossdomain/`: Cross-domain contracts
 
-### Key Architectural Patterns
-- **Adapter Pattern**: Extensive use for loose coupling between layers
-- **Interface Segregation**: Clear contracts between domains
-- **Event-Driven**: NSQ message queue for async communication
-- **API-First**: Comprehensive OpenAPI specifications
+## Database & Infrastructure (PostgreSQL + Redis Only)
 
-## Database & Infrastructure
+### Required Services
+- **PostgreSQL 18 (`pgvector/pgvector:pg18`)**:
+  - Business OLTP tables (`docker/volumes/postgres/schema.sql`)
+  - Vector & hybrid RAG retrieval (`pgvector` + `pg_trgm` on `sys_knowledge_chunks`)
+  - Workspace/resource search (`pg_trgm` on `project_draft`, `newcoze_resource` + periodic reconcile)
+  - Async task / event queue (`sys_event_queue` with `FOR UPDATE SKIP LOCKED`, sharding-key ordering, and `LISTEN`/`NOTIFY`)
+  - Distributed Leaf-style ID generator (`sys_id_segment`)
+- **Redis 7.4 (`redis:7.4-alpine`)**:
+  - Runtime cache, workflow checkpoints, and cancel/interrupt signals (startup fails fast if `REDIS_ADDR` is unreachable)
+- **Object Storage**:
+  - Default `STORAGE_TYPE=localfs` (HMAC-signed `/api/static/*` served from shared volume `/data/newcoze-files`, with automatic startup seeding from `backend/conf/static_assets/`).
+  - Optional S3 / OSS / MinIO / TOS for multi-node production deployments.
+- **Document Preview**:
+  - `.docx` files are rendered purely in the browser via `docx-preview` (legacy binary `.doc` degrades gracefully to the unavailable placeholder); no Gotenberg/LibreOffice container is used.
+  - `pdfjs-dist` worker and `cmaps` assets are self-hosted locally under `/static/pdfjs-react/` and `/static/pdfjs-shadow/` via Rsbuild `output.copy` (zero external CDN requests).
 
-### Docker Services Stack
-- **Database**: MySQL 8.4.5
-- **Cache**: Redis 7.4
-- **Search**: Elasticsearch 8.18.0 with SmartCN analyzer
-- **Vector DB**: Milvus v2.5.10 for embeddings
-- **Storage**: MinIO for object storage
-- **Message Queue**: NSQ (nsqlookupd, nsqd, nsqadmin)
-- **Configuration**: etcd 3.5
+## Open-Source License & Copyright Policy (Apache-2.0)
 
-### Database Management
-```bash
-# Sync database schema
-make sync_db
-
-# Dump database schema
-make dump_db
-
-# Initialize SQL data
-make sql_init
-```
-
-## Key Development Patterns
-
-### Frontend Package Development
-- Each package follows consistent structure with `README.md`, `package.json`, `tsconfig.json`, `eslint.config.js`
-- Adapter pattern extensively used for decoupling (e.g., `-adapter` suffix packages)
-- Base/Core pattern for shared functionality (e.g., `-base` suffix packages)
-- Use workspace references (`workspace:*`) for internal dependencies
-
-### Backend Development
-- Follow DDD principles with clear domain boundaries
-- Use dependency injection via interfaces
-- Implement proper error handling with custom error types
-- Write comprehensive tests for domain logic
-
-### Model Configuration
-Before deployment, configure AI models in `backend/conf/model/`:
-1. Copy template from `backend/conf/model/template/`
-2. Set `id`, `meta.conn_config.api_key`, and `meta.conn_config.model`
-3. Supported providers: OpenAI, Volcengine Ark, Claude, Gemini, Qwen, DeepSeek, Ollama
-
-## Testing Strategy
-
-### Coverage Requirements by Package Level
-- **Level 1**: 80% coverage, 90% increment
-- **Level 2**: 30% coverage, 60% increment
-- **Level 3-4**: 0% coverage (flexible)
-
-### Testing Framework
-- **Frontend**: Vitest for unit/integration tests
-- **Backend**: Go's built-in testing framework
-- **E2E**: Separate e2e subspace configuration
-
-## Common Issues & Solutions
-
-### Frontend Development
-- Use `rush update` instead of `npm install` at root level
-- Build packages in dependency order using `rush build`
-- For hot reload issues, check Rsbuild configuration in specific package
-
-### Backend Development
-- Ensure middleware services are running (`make middleware`)
-- Check database connectivity and schema sync
-- Verify model configurations are properly set
-
-### Docker Issues
-- Ensure sufficient resources (minimum 2 Core, 4GB RAM)
-- Check port conflicts (8888 for frontend, various for services)
-- Use `make clean` to reset Docker volumes if needed
+- Inherited upstream files keep `Copyright 2025 coze-dev Authors` verbatim (§4(c)); routine edits do not auto-append per-file modification notices (overall changes are documented in `NOTICE` and Git history, with optional `ADD_MOD_NOTICE=1` for major rewrites).
+- Brand-new files created in this fork carry `Copyright 2026 newcoze Authors`.
+- Enforced by `scripts/hooks/add-license-header.sh` and `.github/workflows/license-check.yaml` (`.github/.licenserc.yaml`).
 
 ## IDL and Code Generation
 
-The project uses Interface Definition Language (IDL) for API contract management:
-- IDL files in `idl/` directory (Thrift format)
+- Thrift IDL files live in `idl/`
 - Frontend code generation via `@newcoze-arch/idl2ts-*` packages
-- Backend uses generated Go structs
-
-## Plugin Development
-
-For custom plugin development:
-- Reference templates in `backend/conf/plugin/pluginproduct/`
-- Follow OAuth schema in `backend/conf/plugin/common/oauth_schema.json`
-- Configure authentication keys for third-party services
-
-## Contributing
-
-- Use conventional commits via `rush commit`
-- Run linting with `rush lint-staged` (pre-commit hook)
-- Ensure tests pass before submitting PRs
-- Follow team-based package organization and tagging conventions
+- Backend generated Go structs live in `backend/api/model/` and `backend/api/router/`

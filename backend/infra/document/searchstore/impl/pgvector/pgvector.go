@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -428,18 +428,21 @@ func (s *pgStore) buildFilter(dslInfo map[string]any, implOpts *searchstore.Retr
 	return f, nil
 }
 
-func fieldExpr(field string) string {
+func fieldExpr(field string) (expr string, isText bool) {
 	switch field {
-	case "id", "document_id", "knowledge_id", "creator_id":
-		if field == "creator_id" {
-			return "(metadata->>'creator_id')::bigint"
-		}
-		return field
+	case "id", "document_id", "knowledge_id":
+		return field, false
+	case "creator_id":
+		return "(metadata->>'creator_id')::bigint", false
 	case "text_content":
-		return "content"
+		return "content", true
 	default:
-		return "(metadata->>'" + strings.ReplaceAll(field, "'", "''") + "')"
+		return "(metadata->>'" + strings.ReplaceAll(field, "'", "''") + "')", true
 	}
+}
+
+func escapeLikePattern(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }
 
 func (s *pgStore) dsl2SQL(d *searchstore.DSL, f *sqlFilter) (string, error) {
@@ -470,21 +473,36 @@ func (s *pgStore) dsl2SQL(d *searchstore.DSL, f *sqlFilter) (string, error) {
 		}
 		return strings.Join(parts, " OR "), nil
 	case searchstore.OpEq:
-		return fieldExpr(d.Field) + " = " + f.addArg(d.Value), nil
+		expr, isText := fieldExpr(d.Field)
+		val := d.Value
+		if isText {
+			val = fmt.Sprint(val)
+		}
+		return expr + " = " + f.addArg(val), nil
 	case searchstore.OpNe:
-		return fieldExpr(d.Field) + " <> " + f.addArg(d.Value), nil
+		expr, isText := fieldExpr(d.Field)
+		val := d.Value
+		if isText {
+			val = fmt.Sprint(val)
+		}
+		return expr + " <> " + f.addArg(val), nil
 	case searchstore.OpLike:
-		return fieldExpr(d.Field) + "::text ILIKE " + f.addArg("%"+fmt.Sprint(d.Value)+"%"), nil
+		expr, _ := fieldExpr(d.Field)
+		return expr + "::text ILIKE " + f.addArg("%"+escapeLikePattern(fmt.Sprint(d.Value))+"%") + ` ESCAPE '\'`, nil
 	case searchstore.OpIn:
 		vals := sliceValues(d.Value)
 		if len(vals) == 0 {
 			return "1 = 0", nil
 		}
+		expr, isText := fieldExpr(d.Field)
 		ph := make([]string, 0, len(vals))
 		for _, v := range vals {
+			if isText {
+				v = fmt.Sprint(v)
+			}
 			ph = append(ph, f.addArg(v))
 		}
-		return fieldExpr(d.Field) + " IN (" + strings.Join(ph, ", ") + ")", nil
+		return expr + " IN (" + strings.Join(ph, ", ") + ")", nil
 	default:
 		return "", fmt.Errorf("[pgvector] unknown dsl op: %s", d.Op)
 	}
@@ -501,14 +519,13 @@ func (s *pgStore) retrieveVector(ctx context.Context, query string, filter *sqlF
 	if err != nil {
 		return nil, fmt.Errorf("[pgvector] embed query failed: %w", err)
 	}
-	if len(vecs) != 1 || len(vecs[0]) != s.cfg.Dim {
+	if len(vecs) != 1 {
+		return nil, fmt.Errorf("[pgvector] query embedding returned %d vectors, expected 1", len(vecs))
+	}
+	if len(vecs[0]) != s.cfg.Dim {
 		return nil, fmt.Errorf("[pgvector] query embedding dimension mismatch: got %d, expected %d", len(vecs[0]), s.cfg.Dim)
 	}
 	qv := formatVector(vecs[0])
-
-	args := make([]interface{}, 0, len(filter.args)+1)
-	args = append(args, qv)
-	args = append(args, filter.args...)
 
 	sql := fmt.Sprintf(`
 		SELECT id, content, metadata::text AS metadata,
@@ -518,15 +535,11 @@ func (s *pgStore) retrieveVector(ctx context.Context, query string, filter *sqlF
 		ORDER BY embedding <=> ?::vector
 		LIMIT %d
 	`, filter.clause, topK)
-	// The first "?" (in the SELECT list) comes before the ORDER BY "?" and
-	// after the WHERE placeholders in textual order, so args must be ordered:
-	// WHERE args, then SELECT score arg, then ORDER BY arg.
 	// Placeholder textual order: SELECT score (qv), WHERE filter args, ORDER BY (qv).
-	orderedArgs := make([]interface{}, 0, len(filter.args)+2)
-	orderedArgs = append(orderedArgs, qv)
-	orderedArgs = append(orderedArgs, filter.args...)
-	orderedArgs = append(orderedArgs, qv)
-	args = orderedArgs
+	args := make([]interface{}, 0, len(filter.args)+2)
+	args = append(args, qv)
+	args = append(args, filter.args...)
+	args = append(args, qv)
 
 	var rows []scannedDoc
 	if err := s.cfg.DB.WithContext(ctx).Raw(sql, args...).Scan(&rows).Error; err != nil {
@@ -583,7 +596,8 @@ func (s *pgStore) retrieveKeyword(ctx context.Context, query string, filter *sql
 		case "content", "text_content":
 			fieldSQL = append(fieldSQL, "content")
 		default:
-			fieldSQL = append(fieldSQL, fieldExpr(f)+"::text")
+			expr, _ := fieldExpr(f)
+			fieldSQL = append(fieldSQL, expr+"::text")
 		}
 	}
 
@@ -592,24 +606,17 @@ func (s *pgStore) retrieveKeyword(ctx context.Context, query string, filter *sql
 	termConds := make([]string, 0, len(terms))
 	termArgs := make([]interface{}, 0, len(terms)*len(fieldSQL))
 	for _, term := range terms {
-		parts := make([]string, 0, len(fieldSQL))
-		for range fieldSQL {
-			parts = append(parts, "?")
-			termArgs = append(termArgs, term)
-		}
-		// e.g. "content ILIKE '%' || ? || '%' OR metadata::text ILIKE '%' || ? || '%'"
-		for i := range fieldSQL {
-			if i == 0 {
-				parts[i] = fieldSQL[i] + " ILIKE '%' || " + parts[i] + " || '%'"
-			} else {
-				parts[i] = fieldSQL[i] + " ILIKE '%' || " + parts[i] + " || '%'"
-			}
+		escaped := escapeLikePattern(term)
+		parts := make([]string, len(fieldSQL))
+		for i, col := range fieldSQL {
+			parts[i] = col + ` ILIKE '%' || ? || '%' ESCAPE '\'`
+			termArgs = append(termArgs, escaped)
 		}
 		termConds = append(termConds, "("+strings.Join(parts, " OR ")+")")
 	}
 
-	args := make([]interface{}, 0, 2+len(filter.args)+len(termArgs))
-	args = append(args, q, q) // SELECT similarity(content, ?), similarity(metadata::text, ?)
+	args := make([]interface{}, 0, 3+len(filter.args)+len(termArgs))
+	args = append(args, q, q, q) // SELECT word_similarity(?, content), similarity(content, ?), similarity(metadata::text, ?)
 	args = append(args, filter.args...)
 	args = append(args, termArgs...)
 
@@ -622,7 +629,7 @@ func (s *pgStore) retrieveKeyword(ctx context.Context, query string, filter *sql
 	}
 	sql := fmt.Sprintf(`
 		SELECT id, content, metadata::text AS metadata,
-		       GREATEST(similarity(content, ?), similarity(metadata::text, ?)) AS score
+		       GREATEST(word_similarity(?, content), similarity(content, ?), similarity(metadata::text, ?)) AS score
 		FROM sys_knowledge_chunks
 		WHERE %s AND (%s)
 		ORDER BY score DESC, id ASC

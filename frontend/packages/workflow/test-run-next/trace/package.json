@@ -2,6 +2,7 @@
   "name": "@newcoze-workflow/test-run-trace",
   "version": "0.0.1",
   "description": "Workflow TestRun Form",
+  "license": "Apache-2.0",
   "author": "jiangxujin@bytedance.com",
   "exports": {
     ".": "./src/index.ts"
@@ -14,8 +15,8 @@
     "test:cov": "exit 0"
   },
   "dependencies": {
-    "@newcoze-arch/bot-api": "workspace:*",
     "@coze-arch/coze-design": "0.0.7",
+    "@newcoze-arch/bot-api": "workspace:*",
     "@newcoze-arch/i18n": "workspace:*",
     "@newcoze-workflow/base": "workspace:*",
     "@newcoze-workflow/test-run-shared": "workspace:*",
@@ -30,12 +31,12 @@
     "zustand": "^4.5.7"
   },
   "devDependencies": {
-    "@newcoze-arch/bot-typings": "workspace:*",
-    "@newcoze-arch/eslint-config": "workspace:*",
-    "@newcoze-arch/ts-config": "workspace:*",
     "@emotion/react": "11.14.0",
     "@emotion/styled": "11.14.1",
     "@mui/material": "^5",
+    "@newcoze-arch/bot-typings": "workspace:*",
+    "@newcoze-arch/eslint-config": "workspace:*",
+    "@newcoze-arch/ts-config": "workspace:*",
     "@types/lodash-es": "^4.17.12",
     "@types/react": "18.3.33",
     "@types/react-dom": "18.3.7",

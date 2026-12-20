@@ -253,4 +253,4 @@ rush lint --to @newcoze-arch/web-context
 
 ## License
 
-Copyright © ByteDance Ltd. All rights reserved.
+Apache-2.0. See the root `LICENSE` and `NOTICE` files for copyright and attribution details.

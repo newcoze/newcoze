@@ -12,44 +12,29 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * This file has been modified by newcoze Authors ("newcoze Modifications").
+ * All newcoze Modifications are Copyright 2026 newcoze Authors.
  */
-
-import pkg from '../package.json';
 
 type AssetsType = 'cmaps' | 'pdf.worker';
 
-// Here you need to write the version that bnpm has released.
-//
-const DEFAULT_VERSION = '0.1.0-alpha.x6e892414ec';
-
 /**
- * This method is used to produce the worker & cmaps link of the unpkg environment. Note that it is not a native method of pdfjs
+ * Returns self-hosted same-origin URLs for pdfjs worker and cmaps assets
+ * copied into `/static/pdfjs-shadow/` during the frontend build.
  */
-export const generatePdfAssetsUrl = (assets: AssetsType) => {
-  const { name } = pkg;
-  let assetsUrl;
+export const generatePdfAssetsUrl = (assets: AssetsType): string => {
   switch (assets) {
     case 'cmaps': {
-      assetsUrl = 'lib/cmaps/';
-      break;
+      return '/static/pdfjs-shadow/cmaps/';
     }
     case 'pdf.worker': {
-      assetsUrl = 'lib/worker.js';
-      break;
+      return '/static/pdfjs-shadow/worker.js';
     }
     default: {
       throw new Error(
-        '目前只支持引用 cmaps 与 pdf.worker 文件，如需引用其他文件请联系 @fanwenjie.fe',
+        'Only "cmaps" and "pdf.worker" pdfjs assets are supported.',
       );
     }
   }
-  const onlinePkgName = name.replace(/^@/, '');
-
-  const domain =
-    REGION === 'cn'
-      ? 'lf-cdn.coze.cn/obj/unpkg'
-      : 'sf-cdn.coze.com/obj/unpkg-va';
-
-  // cp-disable-next-line
-  return `//${domain}/${onlinePkgName}/${DEFAULT_VERSION}/${assetsUrl}`;
 };

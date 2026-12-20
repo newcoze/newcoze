@@ -12,12 +12,43 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * This file has been modified by newcoze Authors ("newcoze Modifications").
+ * All newcoze Modifications are Copyright 2026 newcoze Authors.
  */
 
 import path from 'path';
+import fs from 'fs';
 
 import { defineConfig } from '@newcoze-arch/rsbuild-config';
 import { GLOBAL_ENVS } from '@newcoze-arch/bot-env';
+
+const knowledgeComponentsDir = path.resolve(
+  __dirname,
+  '../../packages/data/knowledge/common/components',
+);
+const reactPdfDir = path.dirname(
+  require.resolve('react-pdf/package.json', {
+    paths: [knowledgeComponentsDir],
+  }),
+);
+const reactPdfjsDir = path.dirname(
+  require.resolve('pdfjs-dist/package.json', {
+    paths: [reactPdfDir],
+  }),
+);
+
+const pdfjsShadowDir = path.resolve(
+  __dirname,
+  '../../packages/arch/pdfjs-shadow',
+);
+const pdfjsShadowLibWorker = path.join(pdfjsShadowDir, 'lib/worker.js');
+const pdfjsShadowLibCmaps = path.join(pdfjsShadowDir, 'lib/cmaps');
+const pdfjsShadowDistDir = path.dirname(
+  require.resolve('pdfjs-dist/package.json', {
+    paths: [pdfjsShadowDir],
+  }),
+);
 
 const API_PROXY_TARGET = `http://localhost:${
   process.env.WEB_SERVER_PORT || 8888
@@ -46,6 +77,30 @@ const mergedConfig = defineConfig({
     favicon: './assets/favicon.png',
     template: './index.html',
     crossorigin: 'anonymous',
+  },
+  output: {
+    copy: [
+      {
+        from: path.join(reactPdfjsDir, 'build/pdf.worker.min.mjs'),
+        to: 'static/pdfjs-react',
+      },
+      {
+        from: path.join(reactPdfjsDir, 'cmaps'),
+        to: 'static/pdfjs-react/cmaps',
+      },
+      {
+        from: fs.existsSync(pdfjsShadowLibWorker)
+          ? pdfjsShadowLibWorker
+          : path.join(pdfjsShadowDistDir, 'build/pdf.worker.min.mjs'),
+        to: 'static/pdfjs-shadow/worker.js',
+      },
+      {
+        from: fs.existsSync(pdfjsShadowLibCmaps)
+          ? pdfjsShadowLibCmaps
+          : path.join(pdfjsShadowDistDir, 'cmaps'),
+        to: 'static/pdfjs-shadow/cmaps',
+      },
+    ],
   },
   tools: {
     postcss: (opts, { addPlugins }) => {
@@ -111,9 +166,8 @@ const mergedConfig = defineConfig({
       /\/node_modules\/(marked|@dagrejs|@tanstack)\//,
     ],
     alias: {
-      '@newcoze-arch/foundation-sdk': require.resolve(
-        '@newcoze-foundation/foundation-sdk',
-      ),
+      '@newcoze-arch/foundation-sdk':
+        require.resolve('@newcoze-foundation/foundation-sdk'),
       'react-router-dom': require.resolve('react-router-dom'),
     },
     /**

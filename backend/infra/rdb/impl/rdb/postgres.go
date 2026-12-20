@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -205,6 +205,18 @@ func (p *postgresService) CreateTable(ctx context.Context, req *rdb.CreateTableR
 		return nil, fmt.Errorf("invalid request")
 	}
 
+	tableName := req.Table.Name
+	if tableName == "" {
+		genName, err := p.genTableName(ctx)
+		if err != nil {
+			return nil, err
+		}
+		tableName = genName
+	}
+	if !isValidIdentifier(tableName) {
+		return nil, fmt.Errorf("invalid table name format: %s", tableName)
+	}
+
 	defs := make([]string, 0, len(req.Table.Columns)+len(req.Table.Indexes))
 	type commentStmt struct {
 		column  string
@@ -235,65 +247,58 @@ func (p *postgresService) CreateTable(ctx context.Context, req *rdb.CreateTableR
 		case entity.PrimaryKey:
 			defs = append(defs, fmt.Sprintf("PRIMARY KEY (%s)", pgQuoteColumns(idx.Columns)))
 		case entity.UniqueKey:
-			constraintName := pgPhysicalIndexName(req.Table.Name, idx.Name, idx.Columns)
+			constraintName := pgPhysicalIndexName(tableName, idx.Name, idx.Columns)
 			defs = append(defs, fmt.Sprintf("CONSTRAINT %s UNIQUE (%s)", pgQuoteIdent(constraintName), pgQuoteColumns(idx.Columns)))
 		default:
 			postIndexes = append(postIndexes, idx)
 		}
 	}
 
-	tableName := req.Table.Name
-	if tableName == "" {
-		genName, err := p.genTableName(ctx)
-		if err != nil {
-			return nil, err
-		}
-		tableName = genName
-	}
-	if !isValidIdentifier(tableName) {
-		return nil, fmt.Errorf("invalid table name format: %s", tableName)
-	}
-
 	createSQL := fmt.Sprintf("CREATE TABLE IF NOT EXISTS %s (\n  %s\n)",
 		pgQuoteIdent(tableName), strings.Join(defs, ",\n  "))
 	logs.CtxInfof(ctx, "[CreateTable] execute sql is %s, req is %v", createSQL, req)
 
-	db := p.db.WithContext(ctx)
-	if err := db.Exec(createSQL).Error; err != nil {
-		return nil, fmt.Errorf("failed to create table: %v", err)
-	}
+	err := p.db.WithContext(ctx).Transaction(func(db *gorm.DB) error {
+		if err := db.Exec(createSQL).Error; err != nil {
+			return fmt.Errorf("failed to create table: %v", err)
+		}
 
-	if req.Table.Options != nil && req.Table.Options.Comment != nil && *req.Table.Options.Comment != "" {
-		stmt := fmt.Sprintf("COMMENT ON TABLE %s IS '%s'", pgQuoteIdent(tableName), escapeString(*req.Table.Options.Comment))
-		if err := db.Exec(stmt).Error; err != nil {
-			return nil, fmt.Errorf("failed to comment table: %v", err)
-		}
-	}
-	for _, cs := range columnComments {
-		stmt := fmt.Sprintf("COMMENT ON COLUMN %s.%s IS '%s'", pgQuoteIdent(tableName), pgQuoteIdent(cs.column), escapeString(cs.comment))
-		if err := db.Exec(stmt).Error; err != nil {
-			return nil, fmt.Errorf("failed to comment column: %v", err)
-		}
-	}
-	for _, idx := range postIndexes {
-		idxName := pgPhysicalIndexName(tableName, idx.Name, idx.Columns)
-		idxSQL := fmt.Sprintf("CREATE INDEX IF NOT EXISTS %s ON %s (%s)",
-			pgQuoteIdent(idxName), pgQuoteIdent(tableName), pgQuoteColumns(idx.Columns))
-		if err := db.Exec(idxSQL).Error; err != nil {
-			return nil, fmt.Errorf("failed to create index: %v", err)
-		}
-	}
-	if req.Table.Options != nil && req.Table.Options.AutoIncrement != nil && *req.Table.Options.AutoIncrement > 0 {
-		for _, col := range req.Table.Columns {
-			if col.AutoIncrement {
-				stmt := fmt.Sprintf("ALTER TABLE %s ALTER COLUMN %s RESTART WITH %d",
-					pgQuoteIdent(tableName), pgQuoteIdent(col.Name), *req.Table.Options.AutoIncrement)
-				if err := db.Exec(stmt).Error; err != nil {
-					return nil, fmt.Errorf("failed to set identity start: %v", err)
-				}
-				break
+		if req.Table.Options != nil && req.Table.Options.Comment != nil && *req.Table.Options.Comment != "" {
+			stmt := fmt.Sprintf("COMMENT ON TABLE %s IS '%s'", pgQuoteIdent(tableName), escapeString(*req.Table.Options.Comment))
+			if err := db.Exec(stmt).Error; err != nil {
+				return fmt.Errorf("failed to comment table: %v", err)
 			}
 		}
+		for _, cs := range columnComments {
+			stmt := fmt.Sprintf("COMMENT ON COLUMN %s.%s IS '%s'", pgQuoteIdent(tableName), pgQuoteIdent(cs.column), escapeString(cs.comment))
+			if err := db.Exec(stmt).Error; err != nil {
+				return fmt.Errorf("failed to comment column: %v", err)
+			}
+		}
+		for _, idx := range postIndexes {
+			idxName := pgPhysicalIndexName(tableName, idx.Name, idx.Columns)
+			idxSQL := fmt.Sprintf("CREATE INDEX IF NOT EXISTS %s ON %s (%s)",
+				pgQuoteIdent(idxName), pgQuoteIdent(tableName), pgQuoteColumns(idx.Columns))
+			if err := db.Exec(idxSQL).Error; err != nil {
+				return fmt.Errorf("failed to create index: %v", err)
+			}
+		}
+		if req.Table.Options != nil && req.Table.Options.AutoIncrement != nil && *req.Table.Options.AutoIncrement > 0 {
+			for _, col := range req.Table.Columns {
+				if col.AutoIncrement {
+					stmt := fmt.Sprintf("ALTER TABLE %s ALTER COLUMN %s RESTART WITH %d",
+						pgQuoteIdent(tableName), pgQuoteIdent(col.Name), *req.Table.Options.AutoIncrement)
+					if err := db.Exec(stmt).Error; err != nil {
+						return fmt.Errorf("failed to set identity start: %v", err)
+					}
+					break
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 
 	resTable := req.Table
@@ -628,7 +633,16 @@ func (p *postgresService) SelectData(ctx context.Context, req *rdb.SelectDataReq
 	if len(req.OrderBy) > 0 {
 		orders := make([]string, len(req.OrderBy))
 		for i, order := range req.OrderBy {
-			orders[i] = fmt.Sprintf("%s %s", pgQuoteField(order.Field), order.Direction)
+			dir := strings.ToUpper(strings.TrimSpace(string(order.Direction)))
+			switch dir {
+			case "", "ASC":
+				dir = "ASC"
+			case "DESC":
+				dir = "DESC"
+			default:
+				return nil, fmt.Errorf("invalid order direction: %s", order.Direction)
+			}
+			orders[i] = fmt.Sprintf("%s %s", pgQuoteField(order.Field), dir)
 		}
 		orderByClause = " ORDER BY " + strings.Join(orders, ", ")
 	}

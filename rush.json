@@ -10,7 +10,9 @@
     "changeLogUpdateCommitMessage": "chore: update changelogs [skip ci]",
     "tagSeparator": "@"
   },
-  "repository": {},
+  "repository": {
+    "url": "https://github.com/newcoze/newcoze"
+  },
   "eventHooks": {
     "preRushInstall": [],
     "postRushInstall": ["scripts/hooks/post-rush-install.sh"],

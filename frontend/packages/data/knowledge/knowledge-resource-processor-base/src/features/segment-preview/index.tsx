@@ -12,6 +12,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * This file has been modified by newcoze Authors ("newcoze Modifications").
+ * All newcoze Modifications are Copyright 2026 newcoze Authors.
  */
 
 /* eslint-disable react-hooks/exhaustive-deps */
@@ -30,6 +33,7 @@ import { LevelTextKnowledgeEditor } from '@newcoze-data/knowledge-common-compone
 import {
   SegmentMenu,
   usePreviewPdf,
+  PreviewDocx,
   PreviewTxt,
   PreviewMd,
 } from '@newcoze-data/knowledge-common-components';
@@ -84,10 +88,13 @@ export const SegmentPreview = (props: ISegmentPreviewProps) => {
     review => review.review_id === currentReviewID,
   );
   const fileType = currentReview?.document_type;
-  // The front end is not good to display docx, so you need to use the URL in pdf format converted by the back end.
-  const fileUrl = ['docx', 'doc'].includes(fileType ?? '')
-    ? currentReview?.preview_tos_url ?? ''
-    : currentReview?.tos_url ?? '';
+  const normalizedFileType = fileType?.toLowerCase() ?? '';
+  // Legacy binary .doc files cannot be rendered in the browser. For .docx, .pdf,
+  // .md, and .txt we use the signed document URL directly with pure frontend rendering.
+  const fileUrl =
+    normalizedFileType === 'doc'
+      ? ''
+      : currentReview?.preview_tos_url || currentReview?.tos_url || '';
   const segmentTosUrl = currentReview?.doc_tree_tos_url ?? '';
   // Save review when switching documents
   const { loading: saveLoading, runAsync: saveDocumentReview } = useRequest(
@@ -132,7 +139,7 @@ export const SegmentPreview = (props: ISegmentPreviewProps) => {
     increaseScale,
     decreaseScale,
   } = usePreviewPdf({
-    fileUrl,
+    fileUrl: normalizedFileType === 'pdf' ? fileUrl : '',
     emptyNode: previewPending ? <Spin /> : undefined,
   });
 
@@ -266,8 +273,7 @@ export const SegmentPreview = (props: ISegmentPreviewProps) => {
                       {I18n.t('knowledge_level_010')}
                     </div>
                   </div>
-                  {['pdf', 'docx', 'doc'].includes(fileType ?? '') &&
-                  numPages >= 1 ? (
+                  {normalizedFileType === 'pdf' && numPages >= 1 ? (
                     <div className="flex h-full items-center gap-[3px]">
                       <IconButton
                         icon={<IconCozArrowLeft />}
@@ -305,10 +311,27 @@ export const SegmentPreview = (props: ISegmentPreviewProps) => {
                 </div>
               </div>
               <div className="grow w-full h-[650px] flex flex-col items-center overflow-auto">
-                {fileType === 'md' ? <PreviewMd fileUrl={fileUrl} /> : null}
-                {fileType === 'txt' ? <PreviewTxt fileUrl={fileUrl} /> : null}
-                {['docx', 'pdf', 'doc'].includes(fileType ?? '') ? (
+                {normalizedFileType === 'md' ? (
+                  <PreviewMd fileUrl={fileUrl} />
+                ) : null}
+                {normalizedFileType === 'txt' ? (
+                  <PreviewTxt fileUrl={fileUrl} />
+                ) : null}
+                {normalizedFileType === 'docx' ? (
+                  <div className="grow w-full h-full">
+                    <PreviewDocx
+                      fileUrl={fileUrl}
+                      emptyNode={previewPending ? <Spin /> : undefined}
+                    />
+                  </div>
+                ) : null}
+                {normalizedFileType === 'pdf' ? (
                   <div className="grow w-full">{pdfNode}</div>
+                ) : null}
+                {normalizedFileType === 'doc' ? (
+                  <div className="flex items-center justify-center w-full h-full text-[13px] coz-fg-secondary">
+                    {I18n.t('knowledge_level_020')}
+                  </div>
                 ) : null}
               </div>
             </div>

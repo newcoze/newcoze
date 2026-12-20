@@ -12,6 +12,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * This file has been modified by newcoze Authors ("newcoze Modifications").
+ * All newcoze Modifications are Copyright 2026 newcoze Authors.
  */
 
 package application
@@ -19,7 +22,6 @@ package application
 import (
 	"context"
 	"fmt"
-	"os"
 
 	"github.com/newcoze/newcoze/backend/application/permission"
 
@@ -129,12 +131,7 @@ func Init(ctx context.Context) (err error) {
 	}
 
 	progressbar.New = progressBarImpl.NewProgressBar
-	switch os.Getenv("DB_TYPE") {
-	case "postgres":
-		sqlparser.New = sqlparserImpl.NewPostgresSQLParser
-	default:
-		sqlparser.New = sqlparserImpl.NewSQLParser
-	}
+	sqlparser.New = sqlparserImpl.NewPostgresSQLParser
 
 	eventbus := initEventBus(infra)
 

@@ -12,6 +12,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * This file has been modified by newcoze Authors ("newcoze Modifications").
+ * All newcoze Modifications are Copyright 2026 newcoze Authors.
  */
 /* eslint-disable */
 /* prettier-ignore */
@@ -31,10 +34,6 @@ declare const CDN_PATH_PREFIX: string;
 declare const CN_PRIVATE_POLICY: string;
 declare const CN_TERMS_OF_SERVICE: string;
 declare const CONSUMER_BUILD_VERSION: string;
-declare const NEWCOZE_API_TTS_BASE_URL: string;
-declare const NEWCOZE_DOMAIN: string | null;
-declare const NEWCOZE_FEISHU_APP: string;
-declare const NEWCOZE_LARK_APP: string;
 declare const CUSTOM_PLAT_APPLY_PUBLIC_PLAT_FORM_LINK: string;
 declare const CUSTOM_VERSION: 'inhouse' | 'release';
 declare const DISCORD_PUBLISH_ID: string;
@@ -83,6 +82,10 @@ declare const JUEJIN_PUBLISH_ID: string;
 declare const LARK_PUBLISH_ID: string;
 declare const MONACO_EDITOR_PUBLIC_PATH: string;
 declare const MYAI_PUBLISH_ID: string;
+declare const NEWCOZE_API_TTS_BASE_URL: string;
+declare const NEWCOZE_DOMAIN: string | null;
+declare const NEWCOZE_FEISHU_APP: string;
+declare const NEWCOZE_LARK_APP: string;
 declare const NODE_ENV: 'test' | 'production' | 'development';
 declare const OBRIC_PUBLISH_ID: string;
 declare const OPEN_DOCS_APP_ID: string;

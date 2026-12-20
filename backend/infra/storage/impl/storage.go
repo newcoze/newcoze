@@ -12,6 +12,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * This file has been modified by newcoze Authors ("newcoze Modifications").
+ * All newcoze Modifications are Copyright 2026 newcoze Authors.
  */
 
 package impl
@@ -35,6 +38,9 @@ type Storage = storage.Storage
 
 func New(ctx context.Context) (Storage, error) {
 	storageType := os.Getenv(consts.StorageType)
+	if storageType == "" {
+		storageType = "localfs"
+	}
 	switch storageType {
 	case "minio":
 		return minio.New(
@@ -82,6 +88,9 @@ func New(ctx context.Context) (Storage, error) {
 
 func NewImagex(ctx context.Context) (imagex.ImageX, error) {
 	storageType := os.Getenv(consts.StorageType)
+	if storageType == "" {
+		storageType = "localfs"
+	}
 	switch storageType {
 	case "minio":
 		return minio.NewStorageImagex(

@@ -1,6 +1,7 @@
 {
   "name": "@newcoze-project-ide/biz-workflow",
   "version": "0.0.1",
+  "license": "Apache-2.0",
   "author": "jiangxujin@bytedance.com",
   "exports": {
     ".": "./src/index.tsx"
@@ -11,21 +12,21 @@
     "lint": "eslint ./ --cache --quiet"
   },
   "dependencies": {
+    "@coze-arch/coze-design": "0.0.7",
     "@newcoze-arch/bot-api": "workspace:*",
     "@newcoze-arch/bot-error": "workspace:*",
     "@newcoze-arch/bot-flags": "workspace:*",
     "@newcoze-arch/bot-typings": "workspace:*",
-    "@coze-arch/coze-design": "0.0.7",
     "@newcoze-arch/i18n": "workspace:*",
     "@newcoze-arch/report-events": "workspace:*",
     "@newcoze-common/auth": "workspace:*",
     "@newcoze-project-ide/biz-components": "workspace:*",
     "@newcoze-project-ide/framework": "workspace:*",
-    "@newcoze/open-chat": "workspace:*",
-    "@newcoze/user-store": "workspace:*",
     "@newcoze-workflow/base": "workspace:*",
     "@newcoze-workflow/components": "workspace:*",
     "@newcoze-workflow/playground": "workspace:*",
+    "@newcoze/open-chat": "workspace:*",
+    "@newcoze/user-store": "workspace:*",
     "ahooks": "^3.11.0",
     "classnames": "^2.5.1",
     "lodash-es": "^4.18.1",

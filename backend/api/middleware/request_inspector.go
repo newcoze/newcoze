@@ -12,6 +12,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * This file has been modified by newcoze Authors ("newcoze Modifications").
+ * All newcoze Modifications are Copyright 2026 newcoze Authors.
  */
 
 package middleware
@@ -53,6 +56,8 @@ var staticFilePath = map[string]bool{
 	"/":            true,
 	"/sign":        true,
 	"/favicon.png": true,
+	"/healthz":     true,
+	"/readyz":      true,
 }
 
 func isStaticFile(ctx *app.RequestContext) bool {
@@ -62,6 +67,7 @@ func isStaticFile(ctx *app.RequestContext) bool {
 	}
 
 	if strings.HasPrefix(path, "/static/") ||
+		strings.HasPrefix(path, "/api/static/") ||
 		strings.HasPrefix(path, "/explore/") ||
 		strings.HasPrefix(path, "/admin/") ||
 		strings.HasPrefix(path, "/space/") {

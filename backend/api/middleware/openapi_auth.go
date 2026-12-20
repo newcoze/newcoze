@@ -12,6 +12,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * This file has been modified by newcoze Authors ("newcoze Modifications").
+ * All newcoze Modifications are Copyright 2026 newcoze Authors.
  */
 
 package middleware
@@ -29,7 +32,6 @@ import (
 	"github.com/newcoze/newcoze/backend/application/openauth"
 	"github.com/newcoze/newcoze/backend/pkg/ctxcache"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
-	"github.com/newcoze/newcoze/backend/pkg/lang/conv"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
 	"github.com/newcoze/newcoze/backend/types/consts"
 	"github.com/newcoze/newcoze/backend/types/errno"
@@ -61,53 +63,36 @@ var needAuthPath = map[string]bool{
 	"/v1/datasets":                        true,
 }
 
-var needAuthFunc = map[string]bool{
-	"^/v1/conversations/[0-9]+/clear$": true, // v1/conversations/:conversation_id/clear
-	"^/v1/bots/[0-9]+$":                true,
-	"^/v1/conversations/[0-9]+$":       true,
-
-	"^/v1/workflows/[0-9]+$": true,
-	"^/v1/apps/[0-9]+$":      true,
-
-	"^/v1/datasets/[0-9]+$":         true, // v1/datasets/:dataset_id
-	"^/v1/datasets/[0-9]+/images$":  true, // v1/datasets/:dataset_id/images
-	"^/v1/datasets/[0-9]+/process$": true, // v1/datasets/:dataset_id/process
+var needAuthRegexes = []*regexp.Regexp{
+	regexp.MustCompile(`^/v1/conversations/[0-9]+/clear$`), // v1/conversations/:conversation_id/clear
+	regexp.MustCompile(`^/v1/bots/[0-9]+$`),
+	regexp.MustCompile(`^/v1/conversations/[0-9]+$`),
+	regexp.MustCompile(`^/v1/workflows/[0-9]+$`),
+	regexp.MustCompile(`^/v1/apps/[0-9]+$`),
+	regexp.MustCompile(`^/v1/datasets/[0-9]+$`),         // v1/datasets/:dataset_id
+	regexp.MustCompile(`^/v1/datasets/[0-9]+/images$`),  // v1/datasets/:dataset_id/images
+	regexp.MustCompile(`^/v1/datasets/[0-9]+/process$`), // v1/datasets/:dataset_id/process
 }
 
 func parseBearerAuthToken(authHeader string) string {
-	if len(authHeader) == 0 {
+	trimmed := strings.TrimSpace(authHeader)
+	if len(trimmed) < len("Bearer ") || !strings.EqualFold(trimmed[:len("Bearer ")], "Bearer ") {
 		return ""
 	}
-	parts := strings.Split(authHeader, "Bearer")
-	if len(parts) != 2 {
-		return ""
-	}
-
-	token := strings.TrimSpace(parts[1])
-	if len(token) == 0 {
-		return ""
-	}
-
-	return token
+	return strings.TrimSpace(trimmed[len("Bearer "):])
 }
 
 func isNeedOpenapiAuth(c *app.RequestContext) bool {
-	isNeedAuth := false
-
-	uriPath := c.URI().Path()
-
-	for rule, res := range needAuthFunc {
-		if regexp.MustCompile(rule).MatchString(string(uriPath)) {
-			isNeedAuth = res
-			break
+	uriPath := string(c.GetRequest().URI().Path())
+	if needAuthPath[uriPath] {
+		return true
+	}
+	for _, re := range needAuthRegexes {
+		if re.MatchString(uriPath) {
+			return true
 		}
 	}
-
-	if needAuthPath[string(c.GetRequest().URI().Path())] {
-		isNeedAuth = true
-	}
-
-	return isNeedAuth
+	return false
 }
 
 func OpenapiAuthMW() app.HandlerFunc {
@@ -150,7 +135,7 @@ func OpenapiAuthMW() app.HandlerFunc {
 		}
 
 		apiKeyInfo.ConnectorID = consts.APIConnectorID
-		logs.CtxInfof(ctx, "OpenapiAuthMW: apiKeyInfo=%v", conv.DebugJsonToStr(apiKeyInfo))
+		logs.CtxInfof(ctx, "OpenapiAuthMW: id=%d user_id=%d connector_id=%d", apiKeyInfo.ID, apiKeyInfo.UserID, apiKeyInfo.ConnectorID)
 		ctxcache.Store(ctx, consts.OpenapiAuthKeyInCtx, apiKeyInfo)
 		err = openauth.OpenAuthApplication.UpdateLastUsedAt(ctx, apiKeyInfo.ID, apiKeyInfo.UserID)
 		if err != nil {

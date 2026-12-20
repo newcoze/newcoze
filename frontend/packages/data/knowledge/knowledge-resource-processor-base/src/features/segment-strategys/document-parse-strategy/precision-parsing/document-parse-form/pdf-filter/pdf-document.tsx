@@ -12,6 +12,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * This file has been modified by newcoze Authors ("newcoze Modifications").
+ * All newcoze Modifications are Copyright 2026 newcoze Authors.
  */
 
 import { Document, Page, pdfjs } from 'react-pdf';
@@ -50,12 +53,7 @@ export interface PDFDocumentProps {
   enableCropper: boolean;
 }
 
-pdfjs.GlobalWorkerOptions.workerSrc =
-  REGION === 'cn'
-    ? // cp-disable-next-line
-      `//lf-cdn.coze.cn/obj/unpkg/pdfjs-dist/${pdfjs.version}/build/pdf.worker.min.mjs`
-    : // cp-disable-next-line
-      `//sf-cdn.coze.com/obj/unpkg-va/pdfjs-dist/${pdfjs.version}/build/pdf.worker.min.mjs`;
+pdfjs.GlobalWorkerOptions.workerSrc = '/static/pdfjs-react/pdf.worker.min.mjs';
 
 const getDefaultState = () => ({
   totalPages: 0,

@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,15 +18,35 @@ package localfs
 
 import (
 	"context"
+	"fmt"
+	"mime"
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/cloudwego/hertz/pkg/app"
 )
+
+// isActiveWebContent reports whether a MIME media type can execute scripts
+// when rendered inline on the same origin (e.g. HTML/SVG/XML/JS).
+func isActiveWebContent(contentType string) bool {
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	if err != nil {
+		mediaType = strings.ToLower(strings.TrimSpace(strings.Split(contentType, ";")[0]))
+	}
+	switch mediaType {
+	case "text/html", "application/xhtml+xml", "image/svg+xml",
+		"text/javascript", "application/javascript", "application/x-javascript",
+		"text/xml", "application/xml":
+		return true
+	default:
+		return false
+	}
+}
 
 // ServeSignedFile serves an object from the localfs root after verifying the
 // HMAC signature and expiry carried by the request query
@@ -61,8 +81,8 @@ func ServeSignedFile(ctx context.Context, c *app.RequestContext) {
 		c.JSON(http.StatusBadRequest, map[string]any{"code": 400, "msg": "invalid object key"})
 		return
 	}
-	data, err := os.ReadFile(full)
-	if err != nil {
+	st, err := os.Stat(full)
+	if err != nil || st.IsDir() {
 		c.JSON(http.StatusNotFound, map[string]any{"code": 404, "msg": "object not found"})
 		return
 	}
@@ -71,12 +91,24 @@ func ServeSignedFile(ctx context.Context, c *app.RequestContext) {
 	if contentType == "" {
 		contentType = "application/octet-stream"
 	}
+	c.Header("Content-Type", contentType)
 	c.Header("Cache-Control", "private, max-age=300")
 	c.Header("X-Content-Type-Options", "nosniff")
+	c.Header("Content-Security-Policy", "sandbox")
+	if isActiveWebContent(contentType) {
+		c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=%q", path.Base(key)))
+	}
+	c.Header("Content-Length", strconv.FormatInt(st.Size(), 10))
 	if string(c.Method()) == http.MethodHead {
-		c.Header("Content-Length", strconv.Itoa(len(data)))
 		c.Status(http.StatusOK)
 		return
 	}
-	c.Data(http.StatusOK, contentType, data)
+
+	file, err := os.Open(full)
+	if err != nil {
+		c.JSON(http.StatusNotFound, map[string]any{"code": 404, "msg": "object not found"})
+		return
+	}
+	c.Status(http.StatusOK)
+	c.Response.SetBodyStream(file, int(st.Size()))
 }

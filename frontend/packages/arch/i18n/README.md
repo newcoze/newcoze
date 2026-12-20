@@ -277,7 +277,7 @@ src/
 
 ## License
 
-Internal package - ByteDance Ltd.
+Apache-2.0. See the root `LICENSE` and `NOTICE` files for copyright and attribution details.
 
 ---
 

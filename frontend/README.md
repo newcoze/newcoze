@@ -10,7 +10,7 @@ This is the frontend project of Newcoze, an AI Agent development platform built 
 - **Package Manager**: Rush + PNPM
 - **Routing**: React Router v6
 - **State Management**: Zustand
-- **UI Components**: @coze-arch/coze-design
+- **UI Components**: Semi Design 2.105 (`@newcoze-arch/bot-semi`) + `@coze-arch/coze-design` (re-themed to `#2B5CFF` via `@newcoze-arch/tailwind-config`)
 - **Internationalization**: @newcoze-arch/i18n
 
 ### Directory Structure
@@ -47,7 +47,7 @@ frontend/
 ## 🚀 Quick Start
 
 ### Prerequisites
-- Node.js >= 21
+- Node.js >= 24 (see `.nvmrc`)
 - PNPM 12.29.0
 - Rush 5.182.2
 

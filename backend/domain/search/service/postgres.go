@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -45,7 +45,10 @@ func escapeLike(s string) string {
 }
 
 // resTypeSearchAll is the sentinel value meaning "all resource types".
-const resTypeSearchAll = -1
+const (
+	resTypeSearchAll = -1
+	maxSearchLimit   = 1000
+)
 
 type projectRow struct {
 	ID             int64  `gorm:"column:id"`
@@ -143,6 +146,9 @@ func (s *searchImpl) searchProjectsPG(ctx context.Context, req *entity.SearchPro
 	reqLimit := 100
 	if req.Limit > 0 {
 		reqLimit = int(req.Limit)
+	}
+	if reqLimit > maxSearchLimit {
+		reqLimit = maxSearchLimit
 	}
 
 	orderField := req.OrderFiledName
@@ -316,6 +322,9 @@ func (s *searchImpl) searchResourcesPG(ctx context.Context, req *entity.SearchRe
 	reqLimit := 100
 	if req.Limit > 0 {
 		reqLimit = int(req.Limit)
+	}
+	if reqLimit > maxSearchLimit {
+		reqLimit = maxSearchLimit
 	}
 
 	orderField := req.OrderFiledName

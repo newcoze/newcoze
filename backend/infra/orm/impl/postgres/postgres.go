@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -42,9 +42,14 @@ func BuildDSN() string {
 	password := os.Getenv("POSTGRES_PASSWORD")
 	database := envkey.GetStringD("POSTGRES_DB", "newcoze")
 	sslmode := envkey.GetStringD("POSTGRES_SSLMODE", "disable")
-	return fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=%s",
-		url.QueryEscape(user), url.QueryEscape(password),
-		host, port, url.PathEscape(database), sslmode)
+	u := &url.URL{
+		Scheme:   "postgres",
+		User:     url.UserPassword(user, password),
+		Host:     fmt.Sprintf("%s:%s", host, port),
+		Path:     "/" + database,
+		RawQuery: url.Values{"sslmode": []string{sslmode}}.Encode(),
+	}
+	return u.String()
 }
 
 func New() (*gorm.DB, error) {
@@ -62,10 +67,10 @@ func New() (*gorm.DB, error) {
 		return nil, err
 	}
 
-	sqlDB.SetMaxIdleConns(envkey.GetIntD("POSTGRES_MAX_IDLE_CONNS", envkey.GetIntD("MYSQL_MAX_IDLE_CONNS", 10)))
-	sqlDB.SetMaxOpenConns(envkey.GetIntD("POSTGRES_MAX_OPEN_CONNS", envkey.GetIntD("MYSQL_MAX_OPEN_CONNS", 100)))
-	sqlDB.SetConnMaxLifetime(time.Duration(envkey.GetIntD("POSTGRES_CONN_MAX_LIFETIME", envkey.GetIntD("MYSQL_CONN_MAX_LIFETIME", 3600))) * time.Second)
-	sqlDB.SetConnMaxIdleTime(time.Duration(envkey.GetIntD("POSTGRES_CONN_MAX_IDLE_TIME", envkey.GetIntD("MYSQL_CONN_MAX_IDLE_TIME", 600))) * time.Second)
+	sqlDB.SetMaxIdleConns(envkey.GetIntD("POSTGRES_MAX_IDLE_CONNS", 10))
+	sqlDB.SetMaxOpenConns(envkey.GetIntD("POSTGRES_MAX_OPEN_CONNS", 100))
+	sqlDB.SetConnMaxLifetime(time.Duration(envkey.GetIntD("POSTGRES_CONN_MAX_LIFETIME", 3600)) * time.Second)
+	sqlDB.SetConnMaxIdleTime(time.Duration(envkey.GetIntD("POSTGRES_CONN_MAX_IDLE_TIME", 600)) * time.Second)
 
 	return db, nil
 }

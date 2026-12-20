@@ -1,6 +1,7 @@
 {
   "name": "@newcoze-project-ide/framework",
   "version": "0.0.1",
+  "license": "Apache-2.0",
   "author": "jiangxujin@bytedance.com",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
@@ -9,10 +10,10 @@
     "lint": "eslint ./ --cache --quiet"
   },
   "dependencies": {
+    "@coze-arch/coze-design": "0.0.7",
     "@newcoze-arch/bot-api": "workspace:*",
     "@newcoze-arch/bot-flags": "workspace:*",
     "@newcoze-arch/bot-utils": "workspace:*",
-    "@coze-arch/coze-design": "0.0.7",
     "@newcoze-arch/i18n": "workspace:*",
     "@newcoze-project-ide/base-adapter": "workspace:*",
     "@newcoze-project-ide/base-interface": "workspace:*",

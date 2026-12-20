@@ -1,6 +1,7 @@
 {
   "name": "@newcoze-arch/postcss-config",
   "version": "0.0.1",
+  "license": "Apache-2.0",
   "author": "huangjian@bytedance.com",
   "maintainers": [],
   "main": "src/index.js",

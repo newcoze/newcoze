@@ -1,3 +1,20 @@
+# Copyright 2025 coze-dev Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# This file has been modified by newcoze Authors ("newcoze Modifications").
+# All newcoze Modifications are Copyright 2026 newcoze Authors.
+
 # Stage 1: Builder for Go application
 FROM golang:1.27-alpine AS builder
 
@@ -8,10 +25,11 @@ RUN apk add --no-cache git gcc libc-dev
 
 # Copy go.mod and go.sum first to leverage Docker cache
 COPY backend/go.mod backend/go.sum ./
-# Use a Go module proxy reachable from mainland China; override with --build-arg if needed.
-ARG GOPROXY=https://goproxy.cn,direct
+# Override with --build-arg GOPROXY=https://goproxy.cn,direct if building in mainland China.
+ARG GOPROXY=https://proxy.golang.org,direct
+ARG GOSUMDB=sum.golang.org
 ENV GOPROXY=${GOPROXY} \
-    GOSUMDB=sum.golang.google.cn
+    GOSUMDB=${GOSUMDB}
 RUN go mod download
 
 # Copy the entire backend source code
@@ -34,49 +52,41 @@ RUN apk add --no-cache pax-utils python3 python3-dev bind-tools file deno curl
 RUN deno run -A jsr:@langchain/pyodide-sandbox -c "print('Hello, World')"
 
 # Install Python build dependencies, create venv, install packages, then remove build deps.
-# Use a PyPI mirror that is reachable from mainland China and allow slow downloads.
-ENV PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple \
-    PIP_TRUSTED_HOST=pypi.tuna.tsinghua.edu.cn \
+# Override PIP_INDEX_URL / PIP_TRUSTED_HOST with --build-arg if a mirror is needed.
+ARG PIP_INDEX_URL=""
+ARG PIP_TRUSTED_HOST=""
+ENV PIP_INDEX_URL=${PIP_INDEX_URL} \
+    PIP_TRUSTED_HOST=${PIP_TRUSTED_HOST} \
     PIP_TIMEOUT=120 \
     PIP_RETRIES=5
 RUN apk add --no-cache --virtual .python-build-deps build-base py3-pip git && \
     python3 -m venv --copies --upgrade-deps /app/.venv && \
-    # Activate venv and install packages
     . /app/.venv/bin/activate && \
-    # If you want to use other third-party libraries, you can install them here.
     pip install --no-cache-dir urllib3==2.8.1 && \
     pip install --no-cache-dir h11==0.16.0 httpx==0.29.0 pillow==13.0.0 pdfplumber==0.11.11 python-docx==1.2.0 numpy==2.5.5 && \
-    # Deactivate (optional, as RUN is a new shell)
-    # deactivate && \
-    # Remove build dependencies
     apk del .python-build-deps
-
 
 # Copy the built Go binary from the builder stage
 COPY --from=builder /app/newcoze /app/newcoze
+
+# Copy open-source license and attribution notices (Apache-2.0 §4(a) & §4(d))
+COPY LICENSE LICENSE-APACHE NOTICE /app/
 
 # Copy Python application scripts
 COPY backend/infra/document/parser/impl/builtin/parse_pdf.py /app/parse_pdf.py
 COPY backend/infra/document/parser/impl/builtin/parse_docx.py /app/parse_docx.py
 COPY backend/infra/coderunner/impl/script/sandbox.py /app/sandbox.py
 
-
-# Copy static resources
-# COPY backend/static /app/resources/static/
+# Copy configuration and static assets (default icons are seeded on startup)
 COPY backend/conf /app/resources/conf/
-COPY docker/.env.postgres.example /app/.env
-# COPY docker/.env.ve /app/.env
-# COPY docker/cert.pem /app/cert.pem
-# COPY docker/key.pem /app/key.pem
+COPY docker/.env.postgres.example /app/.env.example
 
 # Set PATH to prioritize venv's binaries
 ENV PATH="/app/.venv/bin:${PATH}"
-# ENV LD_LIBRARY_PATH="/usr/lib:${LD_LIBRARY_PATH}" # Keep commented for now
 
 # Ensure python scripts and venv executables are executable
-RUN chmod +x /app/parse_pdf.py /app/parse_docx.py  && \
+RUN chmod +x /app/parse_pdf.py /app/parse_docx.py && \
     find /app/.venv/bin -type f -exec chmod +x {} \;
-
 
 EXPOSE 8888
 

@@ -84,12 +84,12 @@
         }
 
         .nav-link:hover {
-            background: rgba(52, 152, 219, 0.1);
-            color: #3498db;
+            background: rgba(43, 92, 255, 0.1);
+            color: #2B5CFF;
         }
 
         .nav-link.active {
-            background: #3498db;
+            background: #2B5CFF;
             color: white;
         }
 
@@ -144,12 +144,12 @@
         }
 
         .submenu-link:hover {
-            background: rgba(52, 152, 219, 0.1);
-            color: #3498db;
+            background: rgba(43, 92, 255, 0.1);
+            color: #2B5CFF;
         }
 
         .submenu-link.active {
-            background: #3498db;
+            background: #2B5CFF;
             color: white;
         }
 
@@ -219,7 +219,7 @@
             width: 40px;
             height: 40px;
             border: 4px solid #f3f3f3;
-            border-top: 4px solid #667eea;
+            border-top: 4px solid #2B5CFF;
             border-radius: 50%;
             animation: spin 1s linear infinite;
             margin-right: 15px;
@@ -292,7 +292,7 @@
 
         .welcome-icon {
             font-size: 64px;
-            color: #667eea;
+            color: #2B5CFF;
             margin-bottom: 20px;
         }
 
@@ -414,10 +414,10 @@
                 <div class="logo">
                     <div class="logo-icon">
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                            <rect x="3" y="3" width="7" height="7" rx="1" fill="#4A90E2"/>
-                            <rect x="14" y="3" width="7" height="7" rx="1" fill="#4A90E2"/>
-                            <rect x="3" y="14" width="7" height="7" rx="1" fill="#4A90E2"/>
-                            <rect x="14" y="14" width="7" height="7" rx="1" fill="#4A90E2"/>
+                            <rect x="3" y="3" width="7" height="7" rx="1" fill="#2B5CFF"/>
+                            <rect x="14" y="3" width="7" height="7" rx="1" fill="#2B5CFF"/>
+                            <rect x="3" y="14" width="7" height="7" rx="1" fill="#2B5CFF"/>
+                            <rect x="14" y="14" width="7" height="7" rx="1" fill="#2B5CFF"/>
                         </svg>
                     </div>
                     <span class="logo-text">Newcoze</span>
@@ -1245,7 +1245,7 @@
                         <p style="color: #7f8c8d; margin-bottom: 30px;">${t('page.contentArea', { title })}</p>
                         
                         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px;">
-                            <div style="background: #f8f9fa; padding: 20px; border-radius: 6px; border-left: 4px solid #3498db;">
+                            <div style="background: #f8f9fa; padding: 20px; border-radius: 6px; border-left: 4px solid #2B5CFF;">
                                 <h4 style="color: #2c3e50; margin: 0 0 10px;">${t('feature.module1')}</h4>
                                 <p style="color: #7f8c8d; margin: 0; font-size: 14px;">${t('feature.desc')}</p>
                             </div>
@@ -1262,7 +1262,7 @@
                         <div style="margin-top: 30px; padding: 20px; background: #ecf0f1; border-radius: 6px;">
                             <h4 style="color: #2c3e50; margin: 0 0 15px;">${t('quick.title')}</h4>
                             <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                                <button style="background: #3498db; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-size: 14px;">${t('quick.new')}</button>
+                                <button style="background: #2B5CFF; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-size: 14px;">${t('quick.new')}</button>
                                 <button style="background: #2ecc71; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-size: 14px;">${t('quick.import')}</button>
                                 <button style="background: #f39c12; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-size: 14px;">${t('quick.export')}</button>
                                 <button style="background: #95a5a6; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-size: 14px;">${t('quick.settings')}</button>
@@ -1318,47 +1318,47 @@
         // 注入基础配置页 CSS（移除 overlay 相关样式）
         const CONFIG_PAGE_CSS = `
 .page-content { max-width: 1000px; margin: 0 auto; padding: 30px; }
-.page-header { background: white; border-radius: 12px; padding: 30px; margin-bottom: 30px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); border-left: 4px solid #3498db; }
+.page-header { background: white; border-radius: 12px; padding: 30px; margin-bottom: 30px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); border-left: 4px solid #2B5CFF; }
 .page-title { font-size: 28px; font-weight: 600; color: #2c3e50; margin-bottom: 8px; }
 .page-subtitle { font-size: 16px; color: #6c757d; font-weight: 400; }
 .config-section { background: white; border-radius: 12px; padding: 30px; margin-bottom: 24px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); border: 1px solid #e1e8ed; transition: all 0.3s ease; }
 .config-section:hover { box-shadow: 0 4px 20px rgba(0,0,0,0.12); }
 .section-title { font-size: 20px; font-weight: 600; color: #2c3e50; margin-bottom: 24px; display: flex; align-items: center; padding-bottom: 12px; border-bottom: 2px solid #f1f3f4; }
-.section-icon { margin-right: 12px; font-size: 20px; color: #3498db; }
+.section-icon { margin-right: 12px; font-size: 20px; color: #2B5CFF; }
 .form-group { margin-bottom: 24px; position: relative; }
 .form-label { display: block; font-weight: 500; color: #374151; margin-bottom: 8px; font-size: 14px; }
 .form-input { width: 100%; padding: 12px 16px; border: 2px solid #e1e8ed; border-radius: 8px; font-size: 14px; transition: all 0.3s ease; background: white; box-sizing: border-box; font-family: inherit; }
-.form-input:focus { outline: none; border-color: #3498db; box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1); }
+.form-input:focus { outline: none; border-color: #2B5CFF; box-shadow: 0 0 0 3px rgba(43, 92, 255, 0.1); }
 .form-input:hover:not(:focus) { border-color: #bdc3c7; }
 .form-textarea { min-height: 100px; resize: vertical; font-family: inherit; }
 .form-select { appearance: none; background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m6 8 4 4 4-4'/%3e%3c/svg%3e"); background-position: right 12px center; background-repeat: no-repeat; background-size: 16px; padding-right: 40px; cursor: pointer; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .checkbox-group { display: flex; align-items: center; margin-bottom: 16px; padding: 12px 16px; background: #f8f9fa; border-radius: 8px; border: 2px solid #e1e8ed; transition: all 0.3s ease; }
 .checkbox-group:hover { background: #f1f3f4; border-color: #bdc3c7; }
-.checkbox-input { margin-right: 12px; width: 18px; height: 18px; accent-color: #3498db; cursor: pointer; }
+.checkbox-input { margin-right: 12px; width: 18px; height: 18px; accent-color: #2B5CFF; cursor: pointer; }
 .checkbox-group label { font-weight: 500; color: #374151; cursor: pointer; font-size: 14px; }
 .radio-group { display: flex; gap: 16px; margin-top: 8px; }
 .radio-item { display: flex; align-items: center; padding: 10px 16px; background: white; border-radius: 8px; border: 2px solid #e1e8ed; transition: all 0.3s ease; cursor: pointer; }
-.radio-item:hover { background: #f8f9fa; border-color: #3498db; }
-.radio-item:has(input:checked) { background: #e8f4fd; border-color: #3498db; box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1); }
-.radio-input { margin-right: 8px; width: 18px; height: 18px; accent-color: #3498db; cursor: pointer; }
+.radio-item:hover { background: #f8f9fa; border-color: #2B5CFF; }
+.radio-item:has(input:checked) { background: #e8f4fd; border-color: #2B5CFF; box-shadow: 0 0 0 3px rgba(43, 92, 255, 0.1); }
+.radio-input { margin-right: 8px; width: 18px; height: 18px; accent-color: #2B5CFF; cursor: pointer; }
 .radio-item label { font-weight: 500; color: #374151; cursor: pointer; font-size: 14px; }
 .btn { padding: 12px 24px; border: none; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.3s ease; margin-right: 12px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; font-family: inherit; }
-.btn-primary { background: #3498db; color: white; box-shadow: 0 2px 8px rgba(52, 152, 219, 0.3); }
-.btn-primary:hover { background: #2980b9; box-shadow: 0 4px 12px rgba(52, 152, 219, 0.4); }
-.btn-primary:active { transform: translateY(1px); box-shadow: 0 1px 4px rgba(52, 152, 219, 0.3); }
+.btn-primary { background: #2B5CFF; color: white; box-shadow: 0 2px 8px rgba(43, 92, 255, 0.3); }
+.btn-primary:hover { background: #1E44EC; box-shadow: 0 4px 12px rgba(43, 92, 255, 0.4); }
+.btn-primary:active { transform: translateY(1px); box-shadow: 0 1px 4px rgba(43, 92, 255, 0.3); }
 .btn-secondary { background: #f8f9fa; color: #6c757d; border: 2px solid #e1e8ed; }
 .btn-secondary:hover { background: #e9ecef; border-color: #bdc3c7; color: #495057; }
 .registration-config-group { background: #f8f9fa; border-radius: 12px; padding: 20px; border: 2px solid #e1e8ed; margin-bottom: 20px; position: relative; }
-.registration-config-group::before { content: '👥'; position: absolute; top: -12px; left: 20px; background: white; padding: 0 8px; font-size: 16px; color: #3498db; }
-.registration-config-group .checkbox-group { margin-bottom: 16px; background: white; border: 2px solid #3498db; box-shadow: 0 2px 8px rgba(52, 152, 219, 0.1); }
-.plugin-config-group::before { content: '🧩'; position: absolute; top: -12px; left: 20px; background: white; padding: 0 8px; font-size: 16px; color: #3498db; }
-.whitelist-email-config { margin-left: 30px; padding-left: 20px; border-left: 3px solid #3498db; background: white; border-radius: 8px; padding: 16px 20px; margin-bottom: 0; transition: all 0.3s ease; }
+.registration-config-group::before { content: '👥'; position: absolute; top: -12px; left: 20px; background: white; padding: 0 8px; font-size: 16px; color: #2B5CFF; }
+.registration-config-group .checkbox-group { margin-bottom: 16px; background: white; border: 2px solid #2B5CFF; box-shadow: 0 2px 8px rgba(43, 92, 255, 0.1); }
+.plugin-config-group::before { content: '🧩'; position: absolute; top: -12px; left: 20px; background: white; padding: 0 8px; font-size: 16px; color: #2B5CFF; }
+.whitelist-email-config { margin-left: 30px; padding-left: 20px; border-left: 3px solid #2B5CFF; background: white; border-radius: 8px; padding: 16px 20px; margin-bottom: 0; transition: all 0.3s ease; }
 .whitelist-email-config.show { animation: slideDown 0.3s ease-out; }
 .email-tags-container { border: 2px solid #e1e8ed; border-radius: 8px; padding: 8px; background: white; min-height: 48px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; cursor: text; transition: border-color 0.3s ease; }
-.email-tags-container:focus-within { border-color: #3498db; box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1); }
+.email-tags-container:focus-within { border-color: #2B5CFF; box-shadow: 0 0 0 3px rgba(43, 92, 255, 0.1); }
 .email-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.email-tag { background: #3498db; color: white; padding: 4px 8px; border-radius: 16px; font-size: 12px; display: inline-flex; align-items: center; gap: 4px; max-width: 200px; overflow: hidden; }
+.email-tag { background: #2B5CFF; color: white; padding: 4px 8px; border-radius: 16px; font-size: 12px; display: inline-flex; align-items: center; gap: 4px; max-width: 200px; overflow: hidden; }
 .email-tag-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .email-tag-remove { background: none; border: none; color: white; cursor: pointer; padding: 0; width: 16px; height: 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; line-height: 1; transition: background-color 0.2s ease; }
 .email-tag-remove:hover { background: rgba(255, 255, 255, 0.2); }
@@ -1366,7 +1366,7 @@
 .email-input:focus { outline: none !important; border: none !important; box-shadow: none !important; }
 .help-text { font-size: 12px; color: #9ca3af; margin-top: 6px; font-style: italic; }
 .sandbox-config { display: none; margin-top: 20px; padding: 20px; background: #f8f9fa; border-radius: 8px; border: 2px solid #e1e8ed; position: relative; }
-.sandbox-config::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: #3498db; border-radius: 8px 8px 0 0; }
+.sandbox-config::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: #2B5CFF; border-radius: 8px 8px 0 0; }
 .sandbox-config.show { display: block; animation: slideDown 0.3s ease-out; }
 @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
 .sandbox-config h4 { margin-bottom: 16px; color: #2c3e50; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
@@ -1412,7 +1412,7 @@
           <label class="form-label">Newcoze API Token</label>
           <input type="password" id="newcozeApiToken" class="form-input" placeholder="${t('basic.placeholder.newcoze_api_token')}">
           <div style="margin-top:8px;font-size:12px;">
-            <a href="https://www.newcoze.com/open/oauth/pats" target="_blank" rel="noopener noreferrer" style="color:#2980b9;text-decoration:none;">${t('basic.help.newcoze_api_token_apply')}</a>
+            <a href="https://www.newcoze.com/open/oauth/pats" target="_blank" rel="noopener noreferrer" style="color:#1E44EC;text-decoration:none;">${t('basic.help.newcoze_api_token_apply')}</a>
           </div>
         </div>
 
@@ -1883,7 +1883,7 @@
             pageContent.innerHTML = `
                 <div style="padding: 30px;">
                     <div style="text-align: center; margin-bottom: 40px;">
-                        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 40px; border-radius: 15px; box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3);">
+                        <div style="background: linear-gradient(135deg, #2B5CFF 0%, #764ba2 100%); color: white; padding: 40px; border-radius: 15px; box-shadow: 0 8px 25px rgba(43, 92, 255, 0.3);">
                             <h1 style="margin: 0 0 15px; font-size: 2.5em; font-weight: 300;">${t('workspace.hero.title')}</h1>
                             <p style="margin: 0 0 20px; font-size: 1.2em; opacity: 0.9;">${greeting}</p>
                             <div style="background: rgba(255,255,255,0.2); padding: 15px; border-radius: 10px; display: inline-block;">
@@ -1893,13 +1893,13 @@
                     </div>
                     
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 25px;">
-                        <div style="background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); border-left: 5px solid #3498db;">
+                        <div style="background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); border-left: 5px solid #2B5CFF;">
                             <div style="display: flex; align-items: center; margin-bottom: 15px;">
-                                <div style="background: #3498db; color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-right: 15px; font-size: 18px;">🔧</div>
+                                <div style="background: #2B5CFF; color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-right: 15px; font-size: 18px;">🔧</div>
                                 <h3 style="margin: 0; color: #2c3e50;">${t('workspace.card.basic.title')}</h3>
                             </div>
                             <p style="color: #7f8c8d; margin-bottom: 15px; line-height: 1.6;">${t('workspace.card.basic.desc')}</p>
-                            <button onclick="loadPageContent('basic-config')" style="background: #3498db; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-size: 14px; transition: all 0.3s;">${t('workspace.card.basic.cta')}</button>
+                            <button onclick="loadPageContent('basic-config')" style="background: #2B5CFF; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-size: 14px; transition: all 0.3s;">${t('workspace.card.basic.cta')}</button>
                         </div>
                         
                         <div style="background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); border-left: 5px solid #2ecc71;">
@@ -2037,7 +2037,7 @@
                                 </div>
                                 <div style="padding:12px 20px;display:flex;justify-content:flex-end;gap:8px;border-top:1px solid #f1f3f4;">
                                     <button onclick="closeAddModelModal()" style="background:#ecf0f1;color:#2c3e50;border:none;padding:8px 12px;border-radius:6px;cursor:pointer;">${t('common.cancel')}</button>
-                                    <button id="addModelSubmitBtn" onclick="saveNewModel()" style="background:#667eea;color:#fff;border:none;padding:8px 12px;border-radius:6px;cursor:pointer;">${t('common.save')}</button>
+                                    <button id="addModelSubmitBtn" onclick="saveNewModel()" style="background:#2B5CFF;color:#fff;border:none;padding:8px 12px;border-radius:6px;cursor:pointer;">${t('common.save')}</button>
                                 </div>
                             </div>
                         </div>
@@ -2059,7 +2059,7 @@
                                                     <div style="color:#6c757d;font-size:12px;">${desc}</div>
                                                 </div>
                                             </div>
-                                            <button onclick="openAddModelModalWithProvider(this)" data-provider-name="${name}" data-provider-icon="${icon}" data-provider-class="${p.model_class}" style="background:#3498db;color:#fff;border:none;padding:8px 12px;border-radius:6px;font-size:12px;cursor:pointer;">${t('model.actions.add')}</button>
+                                            <button onclick="openAddModelModalWithProvider(this)" data-provider-name="${name}" data-provider-icon="${icon}" data-provider-class="${p.model_class}" style="background:#2B5CFF;color:#fff;border:none;padding:8px 12px;border-radius:6px;font-size:12px;cursor:pointer;">${t('model.actions.add')}</button>
                                         </div>
                                         <div style="padding:16px;">
                                             <div style="color:#7f8c8d;font-size:12px;margin-bottom:12px;">${t('model.provider.model_count', { count: models.length })}</div>
@@ -2094,7 +2094,7 @@
                                                             ${p?.model_class === 1 ? `<div>${t('model.field.azure')}：${(m?.connection?.openai?.by_azure === undefined) ? '' : (m?.connection?.openai?.by_azure ? 'true' : 'false')}</div><div>${t('model.field.api_version')}：${m?.connection?.openai?.api_version || ''}</div>` : ''}
                                                         </div>
                                                         <div style="margin-top:8px;font-size:12px;color:#374151;word-break:break-all;">
-                                                            ${t('model.field.endpoint')}：<span style="color:#3498db;">${baseUrl || '-'}</span>
+                                                            ${t('model.field.endpoint')}：<span style="color:#2B5CFF;">${baseUrl || '-'}</span>
                                                         </div>
                                                     </div>
                                                 `;
@@ -3449,20 +3449,20 @@
                     <h2 style="margin-bottom: 20px;">❓ ${t('help.title')}</h2>
                     <div style="display: grid; gap: 20px;">
                         <div style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
-                            <h3 style="color: #667eea; margin-top: 0;">${t('help.quickstart.title')}</h3>
+                            <h3 style="color: #2B5CFF; margin-top: 0;">${t('help.quickstart.title')}</h3>
                             <p>1. ${t('help.quickstart.step1')}</p>
                             <p>2. ${t('help.quickstart.step2')}</p>
                             <p>3. ${t('help.quickstart.step3')}</p>
                             <p>4. ${t('help.quickstart.step4')}</p>
                         </div>
                         <div style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
-                            <h3 style="color: #667eea; margin-top: 0;">${t('help.features.title')}</h3>
+                            <h3 style="color: #2B5CFF; margin-top: 0;">${t('help.features.title')}</h3>
                             <p><strong>${t('page.basic.title')}：</strong>${t('help.features.basic')}</p>
                             <p><strong>${t('page.model.title')}：</strong>${t('help.features.model')}</p>
                             <p><strong>${t('page.knowledge.title')}：</strong>${t('help.features.kb')}</p>
                         </div>
                         <div style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
-                            <h3 style="color: #667eea; margin-top: 0;">${t('help.support.title')}</h3>
+                            <h3 style="color: #2B5CFF; margin-top: 0;">${t('help.support.title')}</h3>
                             <p>${t('help.support.contact')}</p>
                             <p>${t('help.support.email', { email: 'support@newcoze.com' })}</p>
                             <p>${t('help.support.phone', { phone: '400-123-4567' })}</p>

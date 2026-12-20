@@ -1,12 +1,28 @@
+# Copyright 2025 coze-dev Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# This file has been modified by newcoze Authors ("newcoze Modifications").
+# All newcoze Modifications are Copyright 2026 newcoze Authors.
+
 header:
   license:
     spdx-id: Apache-2.0
     # Owner used by `license-eye header fix` when a file has no header at all.
-    # Files inherited from Coze Studio keep "Copyright 2025 coze-dev Authors"
-    # (Apache-2.0 §4(c)); only files newly created here get the newcoze notice.
-    # `header check` is unaffected by this value: license-eye normalises the
-    # header before matching and drops the whole "Copyright ... Authors" line,
-    # so both notices pass.
+    # Files inherited from Coze Studio retain "Copyright 2025 coze-dev Authors"
+    # (Apache-2.0 §4(c)); fork-wide changes are documented in NOTICE and Git
+    # history (optional ADD_MOD_NOTICE=1 adds a per-file §4(b) notice for major
+    # rewrites). Newly created files carry "Copyright 2026 newcoze Authors".
     copyright-owner: newcoze
 
   paths:
@@ -21,6 +37,7 @@ header:
     - '**/go.mod'
     - '**/go.sum'
     - 'LICENSE'
+    - 'LICENSE-APACHE'
     - 'NOTICE'
     - '**/assets/languages.yaml'
     - '**/assets/assets.gen.go'
@@ -32,5 +49,7 @@ header:
     - '**/*_mock.go'
     - 'backend/internal/mock/**'
     - '**/mock/**'
+
+dependency:
   files:
     - ../backend/go.mod

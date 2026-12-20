@@ -1,46 +1,72 @@
 Newcoze (纽扣) — a modified fork of Coze Studio
 
 This repository is a modified fork of Coze Studio
-(https://github.com/coze-dev/coze-studio), licensed under the Apache License,
-Version 2.0 (see LICENSE-APACHE).
+(https://github.com/coze-dev/coze-studio), originally licensed under the Apache
+License, Version 2.0 (see LICENSE / LICENSE-APACHE).
 
 Original copyright: Copyright 2025 coze-dev Authors.
+Fork modifications copyright: Copyright 2026 newcoze Authors.
 
-Modifications in this fork include:
+Summary of modifications in this fork:
 
-1. Rebranding. The product, packages, binaries, containers, configuration and
-   documentation are renamed to "Newcoze" / "纽扣"; the canonical domain is
-   newcoze.com and the Go module path is github.com/newcoze/newcoze/backend.
-   The brand colour was replaced with the Newcoze blue ramp (primary #2B5CFF)
-   and the original logo was replaced with a newly drawn button mark: a
-   dimensional button whose four holes and thread form a flow line rotated 45°
-   (the primary mark), plus a flat single-colour variant kept for favicons,
-   very small sizes and single-colour printing.
-   Source-file licence headers keep the original "Copyright 2025 coze-dev
-   Authors" notice.
+1. Product positioning & rebranding.
+   Refocused on enterprise in-house AI application development where product
+   teams iterate on prompts, models, RAG knowledge bases, and workflows in a
+   low-code studio while engineering teams integrate published AI capabilities
+   into enterprise products via OpenAPI and Chat SDK.
+   Product names, Go module path (github.com/newcoze/newcoze/backend), Rush
+   workspace packages, binaries, containers, configuration, and documentation
+   were renamed to "Newcoze" / "纽扣". The primary brand color was replaced with
+   the Newcoze blue ramp (primary #2B5CFF), and the original logo was replaced
+   with a newly drawn button mark (dimensional 4-hole button with rotated 45°
+   flow thread, plus a flat single-color favicon variant).
 
-2. Data plane. Replacing the original MySQL / Redis / Elasticsearch / Milvus /
-   NSQ data plane with a PostgreSQL-only data plane (pgvector vector store,
-   pg_trgm search, PostgreSQL-backed event queue, ID segments, search side
-   tables and cache fallback), making Redis a required dependency for cache and
-   workflow checkpoints, adding docx/doc to PDF preview conversion, and
-   corresponding build/deployment configuration changes.
+2. Minimal external-service data plane (PostgreSQL + Redis only by default).
+   Replaced the original MySQL / Elasticsearch / Milvus / MinIO / NSQ / Kafka /
+   Pulsar / RocketMQ / OceanBase / Etcd stack with a PostgreSQL 18 unified data
+   plane (pgvector vector store, pg_trgm full-text & trigram search with
+   reconcile job, PostgreSQL-backed SKIP LOCKED + LISTEN/NOTIFY event queue,
+   Leaf-style ID segment allocator, and search side tables) paired with Redis
+   7.4 as the only other required runtime dependency (cache, workflow
+   checkpoints, and cancellation/interrupt signals). Added HMAC-signed shared
+   local filesystem storage (`localfs`) with automatic startup seeding of
+   default static assets (while keeping S3/OSS/TOS support for multi-node
+   deployments). Knowledge-base `.docx` previews are rendered purely in the
+   browser via `docx-preview` (no Gotenberg/LibreOffice sidecar), and `pdfjs`
+   worker/cmaps assets are self-hosted locally with no external CDN requests.
 
-3. Fixes in the workflow canvas and node submission path (form state
-   isolation on submit, tolerance for empty input-parameter slots in legacy
-   drafts, and empty block-output references in node type conversion).
+3. Toolchain & dependency upgrades.
+   Upgraded Go backend toolchain and dependencies (Go 1.27, Hertz, Eino, pgx/v5,
+   GORM, go-redis, kin-openapi, etc.) and frontend monorepo toolchains (Node.js
+   24, Rush 5.182.2, pnpm 12.29.0, TypeScript 5.9, Semi Design 2.105, Rsbuild
+   1.7, Vitest 3.2, axios, ahooks, etc.), removed legacy Helm and cloud
+   provisioning manifests, and updated CI workflows to PostgreSQL + Redis.
 
-Copyright headers
------------------
+4. Security, reliability & workflow fixes.
+   Hardened `/admin` static file serving, added same-origin XSS sandboxing and
+   streaming downloads for `localfs`, fixed signed `/api/static/*` access for
+   external OpenAPI/SDK clients, added `/healthz` and `/readyz` probes,
+   pre-compiled OpenAPI auth regexes, fixed pgvector/pg-eventbus/pg-rdb edge
+   cases, and fixed workflow canvas form-state isolation, node panel
+   positioning, and legacy draft compatibility.
 
-Files that already existed in the upstream project keep their original
-"Copyright 2025 coze-dev Authors" notice, as required by section 4(c) of the
-Apache License 2.0; those headers are never rewritten. Source files newly
-created in this fork carry "Copyright 2026 newcoze Authors" under the same
-Apache-2.0 licence. The pre-commit hook
-(scripts/hooks/add-license-header.sh) applies this rule: files newly added to
-the repository get the Newcoze header, every other file keeps the coze-dev
-header.
+Copyright & modification header policy (Apache License 2.0 §4(b) & §4(c))
+------------------------------------------------------------------------
+
+- Files inherited from upstream Coze Studio retain their original
+  "Copyright 2025 coze-dev Authors" notice verbatim as required by Apache-2.0
+  §4(c).
+- Overall modifications in this fork are summarized in this NOTICE file and
+  tracked in Git history. Substantially rewritten upstream source files may
+  additionally carry a prominent modification notice ("This file has been
+  modified by newcoze Authors (\"newcoze Modifications\"). All newcoze
+  Modifications are Copyright 2026 newcoze Authors.") per Apache-2.0 §4(b).
+- Source files newly created in this fork carry "Copyright 2026 newcoze
+  Authors" under the same Apache-2.0 license.
+- The pre-commit hook (scripts/hooks/add-license-header.sh) adds headers to
+  newly created or headerless source files without mutating existing upstream
+  headers on routine edits (set ADD_MOD_NOTICE=1 to opt into appending a
+  per-file modification notice).
 
 "Coze" and related names or logos are trademarks of their respective owners.
 This fork is not affiliated with or endorsed by the original project or its

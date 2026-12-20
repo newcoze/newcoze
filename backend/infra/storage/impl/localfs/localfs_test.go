@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -200,5 +200,32 @@ func TestLocalFSSignedURLHTTP(t *testing.T) {
 	entries, err := os.ReadDir(filepath.Join(root, "images"))
 	if err != nil || len(entries) == 0 {
 		t.Fatalf("expected stored file under root: %v", err)
+	}
+
+	// HEAD request returns 200 with Content-Length and empty body
+	w = ut.PerformRequest(h.Engine, "HEAD", signed, nil)
+	if w.Code != 200 || w.Header().Get("Content-Length") != strconv.Itoa(len(content)) {
+		t.Fatalf("HEAD request failed: code=%d content-length=%q", w.Code, w.Header().Get("Content-Length"))
+	}
+
+	// Active web content (HTML/SVG) is sandboxed and served as attachment to prevent same-origin XSS
+	for _, activeKey := range []string{"uploads/payload.html", "uploads/icon.svg"} {
+		if err := s.PutObject(ctx, activeKey, []byte("<svg onload=alert(1)/>")); err != nil {
+			t.Fatalf("put %s: %v", activeKey, err)
+		}
+		activeURL, err := s.GetObjectUrl(ctx, activeKey, storage.WithExpire(120))
+		if err != nil {
+			t.Fatalf("signed url %s: %v", activeKey, err)
+		}
+		w = ut.PerformRequest(h.Engine, "GET", activeURL, nil)
+		if w.Code != 200 {
+			t.Fatalf("active content request failed for %s: code=%d", activeKey, w.Code)
+		}
+		if gotCSP := w.Header().Get("Content-Security-Policy"); gotCSP != "sandbox" {
+			t.Fatalf("expected CSP sandbox for %s, got %q", activeKey, gotCSP)
+		}
+		if gotDisp := w.Header().Get("Content-Disposition"); !strings.HasPrefix(gotDisp, "attachment;") {
+			t.Fatalf("expected attachment disposition for %s, got %q", activeKey, gotDisp)
+		}
 	}
 }

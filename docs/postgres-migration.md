@@ -297,6 +297,8 @@ docker compose -f docker-compose-postgres.yml up -d --build
 
 ### 7.9 docx/doc 文档预览修复（2026-12-16）
 
+> **更新（2026-12-19）**：Gotenberg 转换服务及 `backend/infra/document/preview` 已彻底移除（见仓库当前 `docker/docker-compose-postgres.yml`、`README.md`）。`.docx` 文档预览已改为纯浏览器端 `docx-preview` 渲染，旧版二进制 `.doc` 优雅降级为不可预览占位提示；`pdfjs-dist` worker 与 `cmaps` 改为随前端静态资源本地托管，不再依赖任何外部 CDN 或后端文档转换容器。以下为当时迁移实测的历史记录。
+
 - **问题现象**：上传 docx 文档进入“分段与预览”步骤时，左侧“原始文档预览”一直转圈；知识库工作区打开 docx 文档后也无法显示原文预览。
 - **根因**：
   1. 前端 `SegmentPreview` / `FilePreview` 对 `docx/doc` 使用 `preview_tos_url` 交给 `react-pdf` 渲染，即默认该字段是 PDF 地址；但后端此前直接把原 docx 的签名 URL 放进 `preview_tos_url`，react-pdf 解析 docx 失败（`.react-pdf__message--error`），加载态永不结束，表现为一直转圈。

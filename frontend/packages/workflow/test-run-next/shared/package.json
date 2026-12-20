@@ -2,6 +2,7 @@
   "name": "@newcoze-workflow/test-run-shared",
   "version": "0.0.1",
   "description": "Workflow TestRun 公共包",
+  "license": "Apache-2.0",
   "author": "jiangxujin@bytedance.com",
   "exports": {
     ".": "./src/index.ts"

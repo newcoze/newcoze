@@ -62,3 +62,4 @@ values-dev.yaml
 .trae/*
 .workbuddy/
 *.miora
+__pycache__/

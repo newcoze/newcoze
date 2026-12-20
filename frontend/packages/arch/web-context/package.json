@@ -2,6 +2,7 @@
   "name": "@newcoze-arch/web-context",
   "version": "0.0.1",
   "description": "Global Context for whole hot studio web app. You should keep using this package instead of call `window.xxx` directly",
+  "license": "Apache-2.0",
   "author": "fanwenjie.fe@bytedance.com",
   "main": "./src/index.ts",
   "scripts": {

@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,6 +29,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -327,11 +328,28 @@ func (c *pgConsumer) listenLoop(ctx context.Context) {
 				_ = conn.Close(ctx)
 				return
 			}
-			_, err := conn.WaitForNotification(ctx)
+			// Periodically break out of WaitForNotification to send a lightweight
+			// Ping so half-open TCP connections dropped by NAT/firewalls recover.
+			waitCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
+			_, err := conn.WaitForNotification(waitCtx)
+			cancel()
 			if err != nil {
-				if ctx.Err() == nil {
-					logs.Warnf("[eventbus-postgres] wait notification failed, channel=%s err=%v", channel, err)
+				if ctx.Err() != nil {
+					_ = conn.Close(ctx)
+					return
 				}
+				if errors.Is(err, context.DeadlineExceeded) {
+					pingCtx, pingCancel := context.WithTimeout(ctx, 5*time.Second)
+					pingErr := conn.Ping(pingCtx)
+					pingCancel()
+					if pingErr == nil {
+						continue
+					}
+					logs.Warnf("[eventbus-postgres] listen keepalive ping failed, channel=%s err=%v", channel, pingErr)
+					_ = conn.Close(ctx)
+					break
+				}
+				logs.Warnf("[eventbus-postgres] wait notification failed, channel=%s err=%v", channel, err)
 				_ = conn.Close(ctx)
 				break
 			}
@@ -389,10 +407,10 @@ func (c *pgConsumer) consumeOne(ctx context.Context) (bool, bool) {
 		leaseSec = defaultLeaseSecs
 	}
 	err := c.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// Serialize claims for this topic/group. The transaction is very short
-		// (one UPDATE), and the lock ensures two workers can never claim two
-		// consecutive messages of the same sharding key at the same time.
-		if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtext(?))",
+		// Serialize claims for this topic/group using a namespaced 2-key advisory
+		// lock so two workers can never claim two consecutive messages of the
+		// same sharding key concurrently.
+		if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtext('newcoze_event_queue'), hashtext(?))",
 			c.topic+":"+c.group).Error; err != nil {
 			return err
 		}
@@ -427,7 +445,7 @@ func (c *pgConsumer) consumeOne(ctx context.Context) (bool, bool) {
 			)
 			UPDATE sys_event_queue q
 			SET status = 1,
-			    locked_until = NOW() + ($3 * INTERVAL '1 second'),
+			    locked_until = NOW() + (? * INTERVAL '1 second'),
 			    updated_at = NOW()
 			FROM c
 			WHERE q.id = c.id
@@ -453,7 +471,7 @@ func (c *pgConsumer) consumeOne(ctx context.Context) (bool, bool) {
 				    status = 3,
 				    locked_until = NULL,
 				    updated_at = NOW()
-				WHERE id = ?
+				WHERE id = ? AND status = 1
 			`, ev.ID).Error; err != nil {
 				logs.Errorf("[eventbus-postgres] mark dead failed, id=%d err=%v", ev.ID, err)
 			}
@@ -471,7 +489,7 @@ func (c *pgConsumer) consumeOne(ctx context.Context) (bool, bool) {
 			    status = 0,
 			    locked_until = NOW() + (? * INTERVAL '1 second'),
 			    updated_at = NOW()
-			WHERE id = ?
+			WHERE id = ? AND status = 1
 		`, delaySec, ev.ID).Error; err != nil {
 			logs.Errorf("[eventbus-postgres] mark retry failed, id=%d err=%v", ev.ID, err)
 		}
@@ -482,7 +500,7 @@ func (c *pgConsumer) consumeOne(ctx context.Context) (bool, bool) {
 	if err := c.db.WithContext(ctx).Exec(`
 		UPDATE sys_event_queue
 		SET status = 2, locked_until = NULL, updated_at = NOW()
-		WHERE id = ?
+		WHERE id = ? AND status = 1
 	`, ev.ID).Error; err != nil {
 		logs.Errorf("[eventbus-postgres] mark done failed, id=%d err=%v", ev.ID, err)
 	}

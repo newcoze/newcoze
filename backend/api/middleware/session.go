@@ -12,6 +12,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * This file has been modified by newcoze Authors ("newcoze Modifications").
+ * All newcoze Modifications are Copyright 2026 newcoze Authors.
  */
 
 package middleware
@@ -102,7 +105,8 @@ func AdminAuthMW() app.HandlerFunc {
 
 		adminEmails := strings.Split(baseConf.AdminEmails, ",")
 		for _, adminEmail := range adminEmails {
-			if strings.EqualFold(adminEmail, session.UserEmail) {
+			trimmed := strings.TrimSpace(adminEmail)
+			if trimmed != "" && strings.EqualFold(trimmed, session.UserEmail) {
 				ctx.Next(c)
 				return
 			}

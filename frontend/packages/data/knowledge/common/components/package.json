@@ -32,11 +32,11 @@
     "test:cov": "npm run test -- --coverage"
   },
   "dependencies": {
+    "@coze-arch/coze-design": "0.0.7",
     "@newcoze-arch/bot-api": "workspace:*",
     "@newcoze-arch/bot-error": "workspace:*",
     "@newcoze-arch/bot-md-box-adapter": "workspace:*",
     "@newcoze-arch/bot-semi": "workspace:*",
-    "@coze-arch/coze-design": "0.0.7",
     "@newcoze-arch/i18n": "workspace:*",
     "@newcoze-arch/report-events": "workspace:*",
     "@newcoze-common/virtual-list": "workspace:*",
@@ -56,6 +56,7 @@
     "@tiptap/starter-kit": "^2.27.3",
     "ahooks": "^3.11.0",
     "classnames": "^2.5.1",
+    "docx-preview": "^0.4.1",
     "dompurify": "3.5.1",
     "lodash-es": "^4.18.1",
     "mitt": "^3.0.1",

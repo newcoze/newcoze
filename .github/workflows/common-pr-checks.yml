@@ -24,7 +24,7 @@ jobs:
       - name: Config Git User
         run: |
           git config --local user.name "flow_bot"
-          git config --local user.email "flow_bot@bytedance.com"
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
 
       - uses: actions/setup-node@v3
         with:

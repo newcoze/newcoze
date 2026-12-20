@@ -1,3 +1,20 @@
+# Copyright 2025 coze-dev Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# This file has been modified by newcoze Authors ("newcoze Modifications").
+# All newcoze Modifications are Copyright 2026 newcoze Authors.
+
 name: Backend Tests
 
 on:
@@ -13,9 +30,7 @@ on:
       - 'backend/**'
       - 'docker/volumes/postgres/**'
       - '.github/workflows/ci@backend.yml'
-  # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
-
 
 env:
   DEFAULT_GO_VERSION: "1.27"
@@ -25,12 +40,37 @@ jobs:
     name: backend-unit-test
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
       pull-requests: write
-      repository-projects: write
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_USER: newcoze
+          POSTGRES_PASSWORD: newcoze_ci_password
+          POSTGRES_DB: newcoze
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -h 127.0.0.1 -U newcoze -d newcoze"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=15
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
     env:
       COVERAGE_FILE: coverage.out
-      BREAKDOWN_FILE: main.breakdown
+      DB_TYPE: postgres
+      POSTGRES_DSN: postgres://newcoze:newcoze_ci_password@127.0.0.1:5432/newcoze?sslmode=disable
+      PG_TEST_DSN: postgres://newcoze:newcoze_ci_password@127.0.0.1:5432/newcoze?sslmode=disable
+      REDIS_ADDR: 127.0.0.1:6379
 
     steps:
       - uses: actions/checkout@v4
@@ -39,53 +79,15 @@ jobs:
         with:
           go-version: ${{ env.DEFAULT_GO_VERSION }}
 
-      # - name: Shutdown Ubuntu MySQL
-      #   run: service mysql stop
-
-      - name: Set Up MySQL
-        uses: mirromutth/mysql-action@v1.1
-        with:
-          host port: 3306
-          container port: 3306
-          character set server: 'utf8mb4'
-          collation server: 'utf8mb4_general_ci'
-          mysql version: '8.4.5'
-          mysql database: 'newcoze'
-          mysql root password: 'root'
-
-      - name: Verify MySQL Startup
+      - name: Initialize PostgreSQL Schema
         run: |
-          echo "Waiting for MySQL to be ready..."
-          for i in {1..60}; do
-            if cat /proc/net/tcp | grep 0CEA; then
-              echo "MySQL port 3306 is listening!"
-              break
-            fi
-            echo "Waiting for MySQL port... ($i/60)"
-            sleep 1
-          done
-          echo "Final verification: MySQL port 3306 is accessible"
-
-      - name: Install MySQL Client
-        run: sudo apt-get update && sudo apt-get install -y mysql-client
-
-      - name: Initialize Database
-        uses: nick-fields/retry@v3
-        with:
-          timeout_minutes: 10
-          max_attempts: 20
-          command: mysql -h 127.0.0.1 -P 3306 -u root -proot newcoze < docker/volumes/mysql/schema.sql
+          psql "$POSTGRES_DSN" -v ON_ERROR_STOP=1 -f docker/volumes/postgres/infra_schema.sql
+          psql "$POSTGRES_DSN" -v ON_ERROR_STOP=1 -f docker/volumes/postgres/schema.sql
 
       - name: Run Go Test
+        working-directory: backend
         run: |
-          modules=`find . -name "go.mod" -exec dirname {} \;`
-          echo $modules
-          list=""
-          coverpkg=""
-          if [[ ! -f "go.work" ]];then go work init;fi
-          for module in $modules; do go work use $module; list=$module"/... "$list; coverpkg=$module"/...,"$coverpkg; done
-          go work sync
-          go test -race -v -coverprofile=${{ env.COVERAGE_FILE }} -gcflags="all=-l -N" -coverpkg=$coverpkg $list
+          go test -race -v -coverprofile=../${{ env.COVERAGE_FILE }} -gcflags="all=-l -N" ./...
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v5
@@ -96,16 +98,10 @@ jobs:
           files: ${{ env.COVERAGE_FILE }}
           token: ${{ secrets.CODECOV_TOKEN }}
 
-      - name: Shutdown MySQL
-        if: always()
-        continue-on-error: true
-        run: docker rm -f $(docker ps -q --filter "ancestor=mysql:8.4.5")
   benchmark-test:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      pull-requests: write
-      repository-projects: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - name: Set up Go
@@ -114,12 +110,6 @@ jobs:
           go-version: ${{ env.DEFAULT_GO_VERSION }}
 
       - name: Run Go Benchmark
+        working-directory: backend
         run: |
-          modules=`find . -name "go.mod" -exec dirname {} \;`
-          echo $modules
-          list=""
-          coverpkg=""
-          if [[ ! -f "go.work" ]];then go work init;fi
-          for module in $modules; do go work use $module; list=$module"/... "$list; coverpkg=$module"/...,"$coverpkg; done
-          go work sync
-          go test -race -v -bench=. -benchmem -run=none -gcflags="all=-l -N" $list
+          go test -race -v -bench=. -benchmem -run=none -gcflags="all=-l -N" ./...
