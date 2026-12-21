@@ -73,9 +73,13 @@ func (p *pluginServiceImpl) CreateDraftPlugin(ctx context.Context, req *dto.Crea
 		}
 	}
 
+	serverURL := strings.TrimSpace(req.ServerURL)
+	if serverURL == "" {
+		serverURL = "http://localhost"
+	}
 	doc := model.NewDefaultOpenapiDoc()
 	doc.Servers = append(doc.Servers, &openapi3.Server{
-		URL: req.ServerURL,
+		URL: serverURL,
 	})
 	doc.Info.Title = req.Name
 	doc.Info.Description = req.Desc
@@ -92,7 +96,7 @@ func (p *pluginServiceImpl) CreateDraftPlugin(ctx context.Context, req *dto.Crea
 	pl := entity.NewPluginInfo(&model.PluginInfo{
 		IconURI:     ptr.Of(req.IconURI),
 		SpaceID:     req.SpaceID,
-		ServerURL:   ptr.Of(req.ServerURL),
+		ServerURL:   ptr.Of(serverURL),
 		DeveloperID: req.DeveloperID,
 		APPID:       req.ProjectID,
 		PluginType:  req.PluginType,

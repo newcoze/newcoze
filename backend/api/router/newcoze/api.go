@@ -88,6 +88,7 @@ func Register(r *server.Hertz) {
 
 		// Passport / User Profile
 		authAPI.POST("/passport/account/info/v2/", newcoze.PassportAccountInfoV2)
+		authAPI.POST("/permission_api/newcoze_web_app/impersonate_newcoze_user", newcoze.ImpersonateNewcozeUser)
 		authAPI.GET("/passport/web/logout/", newcoze.PassportWebLogoutGet)
 		authAPI.GET("/passport/web/email/password/reset/", newcoze.PassportWebEmailPasswordResetGet)
 		authAPI.POST("/user/update_profile", newcoze.UserUpdateProfile)
@@ -108,6 +109,7 @@ func Register(r *server.Hertz) {
 		authAPI.POST("/developer/get_icon", newcoze.GetIcon)
 		authAPI.POST("/playground/upload/auth_token", newcoze.GetUploadAuthToken)
 		authAPI.POST("/bot/get_type_list", newcoze.GetTypeList) // model list helper kept for workflow model dropdown
+		authAPI.POST("/bot/upload_file", newcoze.BotUploadFile)
 
 		// Conversation history for Chatflow debugging
 		conv := authAPI.Group("/conversation")

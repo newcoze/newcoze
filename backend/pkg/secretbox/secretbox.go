@@ -181,3 +181,21 @@ func RandomHex(n int) (string, error) {
 	}
 	return string(out), nil
 }
+
+// MaskSecret masks a configured secret for API responses while keeping a short
+// recognisable prefix/suffix. Empty values stay empty.
+func MaskSecret(s string) string {
+	if s == "" {
+		return ""
+	}
+	if len(s) <= 8 {
+		return "******"
+	}
+	return s[:3] + "***" + s[len(s)-4:]
+}
+
+// IsMaskedOrEmpty reports whether s is empty or a masked placeholder produced by
+// MaskSecret (used to decide whether a saved config should keep the stored secret).
+func IsMaskedOrEmpty(s string) bool {
+	return s == "" || strings.Contains(s, "***")
+}

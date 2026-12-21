@@ -368,6 +368,8 @@ func (c *conversationImpl) GetOrCreateConversation(ctx context.Context, env vo.E
 		var spaceID int64
 		if t != nil {
 			spaceID = t.SpaceID
+		} else {
+			spaceID = c.resolveWorkflowSpaceID(ctx, bizID)
 		}
 		return crossconversation.DefaultSVC().CreateConversation(ctx, &conventity.CreateMeta{
 			SpaceID:    spaceID,
@@ -443,6 +445,7 @@ func (c *conversationImpl) UpdateConversation(ctx context.Context, env vo.Env, a
 	}
 
 	conv, err := crossconversation.DefaultSVC().CreateConversation(ctx, &conventity.CreateMeta{
+		SpaceID:    c.resolveWorkflowSpaceID(ctx, appID),
 		WorkflowID: appID,
 		CreatorID:  userID,
 		Scene:      common.Scene_SceneWorkflow,
@@ -459,6 +462,19 @@ func (c *conversationImpl) UpdateConversation(ctx context.Context, env vo.Env, a
 	}
 	return conv.ID, nil
 
+}
+
+// resolveWorkflowSpaceID returns the space that owns the workflow, used to
+// populate SpaceID on conversations created from dynamic (non-template) names.
+func (c *conversationImpl) resolveWorkflowSpaceID(ctx context.Context, bizID int64) int64 {
+	if bizID <= 0 {
+		return 0
+	}
+	meta, err := c.repo.GetMeta(ctx, bizID)
+	if err != nil || meta == nil {
+		return 0
+	}
+	return meta.SpaceID
 }
 
 func (c *conversationImpl) GetTemplateByName(ctx context.Context, env vo.Env, appID int64, templateName string) (*entity.ConversationTemplate, bool, error) {

@@ -131,7 +131,7 @@ export interface SystemSettings {
   saas_plugin_api_token?: string;
 }
 
-export const formatTimestamp = (ts?: number, isMs = false) => {
+export const formatTimestamp = (ts?: number, isMs = true) => {
   if (!ts) {
     return '-';
   }

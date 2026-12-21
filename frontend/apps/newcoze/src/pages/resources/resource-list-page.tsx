@@ -319,13 +319,17 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
   const handleOpenItem = async (item: ResourceListItem) => {
     if (kind === 'prompts') {
       try {
-        const res = await fetch('/api/prompt_api/get_prompt_resource_info', {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ prompt_resource_id: item.res_id }),
-        });
+        const res = await fetch(
+          `/api/playground_api/get_prompt_resource_info?prompt_resource_id=${encodeURIComponent(item.res_id)}`,
+          {
+            method: 'GET',
+            credentials: 'include',
+          },
+        );
         const json = await res.json();
+        if (!res.ok || (typeof json.code === 'number' && json.code !== 0)) {
+          throw new Error(json.msg || '获取提示词失败');
+        }
         const data = json?.data;
         setPromptEdit({
           id: item.res_id,
@@ -364,7 +368,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
             url = '/api/plugin_api/del_plugin';
             body = { plugin_id: item.res_id };
           } else if (kind === 'prompts') {
-            url = '/api/prompt_api/delete_prompt_resource';
+            url = '/api/playground_api/delete_prompt_resource';
             body = { prompt_resource_id: item.res_id };
           } else if (kind === 'databases') {
             url = '/api/memory/database/delete';
@@ -405,6 +409,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           space_id,
           name,
           desc: createDesc.trim(),
+          icon_uri: 'default_icon/default_workflow_icon.png',
           flow_mode: kind === 'chatflows' ? 3 : 0,
         };
       } else if (kind === 'knowledge') {
@@ -413,6 +418,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           space_id,
           name,
           description: createDesc.trim(),
+          icon_uri: 'default_icon/default_dataset_icon.png',
           format_type: createSubType,
         };
       } else if (kind === 'plugins') {
@@ -420,15 +426,19 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
         body = {
           space_id,
           name,
-          desc: createDesc.trim(),
+          desc: createDesc.trim() || name,
+          icon: { uri: 'default_icon/plugin_default_icon.png' },
+          auth_type: 0,
           plugin_type: 1,
         };
       } else if (kind === 'databases') {
-        url = '/api/memory/database/add_table';
+        url = '/api/memory/database/add';
         body = {
           space_id,
           table_name: name,
           table_desc: createDesc.trim(),
+          icon_uri: 'default_icon/default_database_icon.png',
+          field_list: [],
           rw_mode: 1,
         };
       }
@@ -460,7 +470,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
       return;
     }
     try {
-      const res = await fetch('/api/prompt_api/upsert_prompt_resource', {
+      const res = await fetch('/api/playground_api/upsert_prompt_resource', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },

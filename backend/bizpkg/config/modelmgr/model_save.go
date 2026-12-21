@@ -165,7 +165,7 @@ func (c *ModelConfig) UpdateModel(ctx context.Context, modelID int64, modelShowN
 	}
 	if conn != nil && conn.BaseConnInfo != nil {
 		// Preserve stored API key when UI leaves the masked secret field empty.
-		if conn.BaseConnInfo.APIKey == "" && oldConn != nil && oldConn.BaseConnInfo != nil {
+		if secretbox.IsMaskedOrEmpty(conn.BaseConnInfo.APIKey) && oldConn != nil && oldConn.BaseConnInfo != nil {
 			conn.BaseConnInfo.APIKey = oldConn.BaseConnInfo.APIKey
 		}
 		encConn, err := encryptConn(ctx, conn)

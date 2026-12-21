@@ -62,8 +62,10 @@ func OpenapiAuthMW() app.HandlerFunc {
 		}
 
 		ctxcache.Store(ctx, consts.OpenapiAuthKeyInCtx, apiKeyInfo)
-		if err := openauth.OpenAuthApplication.TouchLastUsed(ctx, apiKeyInfo.ID); err != nil {
-			logs.CtxWarnf(ctx, "[OpenapiAuthMW] update last_used_at failed: %v", err)
+		if !strings.HasPrefix(token, "nczweb_") {
+			if err := openauth.OpenAuthApplication.TouchLastUsed(ctx, apiKeyInfo.ID); err != nil {
+				logs.CtxWarnf(ctx, "[OpenapiAuthMW] update last_used_at failed: %v", err)
+			}
 		}
 		c.Next(ctx)
 	}

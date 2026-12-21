@@ -139,6 +139,9 @@ func (u *userImpl) ResetPasswordByID(ctx context.Context, userID int64, password
 	if len(password) < 4 {
 		return errorx.New(errno.ErrUserInvalidParamCode, errorx.KV("msg", "password must be at least 4 characters"))
 	}
+	if _, err := u.UserRepo.GetUserByID(ctx, userID); err != nil {
+		return errorx.New(errno.ErrUserResourceNotFound, errorx.KV("type", "user"), errorx.KV("id", strconv.FormatInt(userID, 10)))
+	}
 	hashed, err := hashPassword(password)
 	if err != nil {
 		return err
@@ -446,6 +449,12 @@ func (u *userImpl) ListUsers(ctx context.Context, keyword string, page, pageSize
 }
 
 func (u *userImpl) AdminUpdateUser(ctx context.Context, userID int64, name, description, locale *string, isAdmin *bool, status *int16) error {
+	if status != nil && *status != model.UserStatusActive && *status != model.UserStatusDisabled {
+		return errorx.New(errno.ErrUserInvalidParamCode, errorx.KV("msg", "invalid status, must be 0 or 1"))
+	}
+	if _, err := u.UserRepo.GetUserByID(ctx, userID); err != nil {
+		return errorx.New(errno.ErrUserResourceNotFound, errorx.KV("type", "user"), errorx.KV("id", strconv.FormatInt(userID, 10)))
+	}
 	if isAdmin != nil || status != nil {
 		if err := u.UserRepo.UpdateAdminOrStatus(ctx, userID, isAdmin, status); err != nil {
 			if errors.Is(err, repository.ErrLastAdmin) {

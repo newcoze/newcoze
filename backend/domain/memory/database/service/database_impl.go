@@ -268,7 +268,7 @@ func (d databaseService) UpdateDatabase(ctx context.Context, req *UpdateDatabase
 		return nil, fmt.Errorf("update draft database info failed: %v", err)
 	}
 
-	onlineEntityUpdated, err := d.onlineDAO.UpdateWithTX(ctx, tx, &onlineEntity)
+	_, err = d.onlineDAO.UpdateWithTX(ctx, tx, &onlineEntity)
 	if err != nil {
 		return nil, fmt.Errorf("update online database info failed: %v", err)
 	}
@@ -278,8 +278,18 @@ func (d databaseService) UpdateDatabase(ctx context.Context, req *UpdateDatabase
 		return nil, fmt.Errorf("commit transaction failed: %v", err)
 	}
 
+	// Reload the persisted row so the response carries server-managed fields
+	// (creator, timestamps, icon_url, draft_id, actual_table_name, ...).
+	updatedOnline, err := d.onlineDAO.Get(ctx, onlineInfo.ID)
+	if err != nil {
+		return nil, fmt.Errorf("get updated online database info failed: %v", err)
+	}
+	if updatedOnline != nil && len(updatedOnline.FieldList) == 0 {
+		updatedOnline.FieldList = fieldItems
+	}
+
 	return &UpdateDatabaseResponse{
-		Database: onlineEntityUpdated,
+		Database: updatedOnline,
 	}, nil
 }
 
@@ -1806,6 +1816,32 @@ func (d databaseService) SubmitDatabaseInsertTask(ctx context.Context, req *Subm
 	)
 	if err != nil {
 		return err
+	}
+
+	// Validate parsed headers/data before accepting the async import task so
+	// bad columns fail synchronously instead of writing partial rows.
+	var importDB *model.Database
+	if req.TableType == table.TableType_DraftTable {
+		importDB, err = d.draftDAO.Get(ctx, req.DatabaseID)
+	} else {
+		importDB, err = d.onlineDAO.Get(ctx, req.DatabaseID)
+	}
+	if err != nil {
+		return err
+	}
+	if importDB != nil {
+		knownFields := make(map[string]struct{}, len(importDB.FieldList))
+		for _, f := range importDB.FieldList {
+			knownFields[f.Name] = struct{}{}
+		}
+		for _, column := range parseData.Columns {
+			if _, ok := knownFields[column.ColumnName]; !ok {
+				return errorx.New(errno.ErrMemoryDatabaseColumnNotMatch, errorx.KV("msg", fmt.Sprintf("column %q does not match any field", column.ColumnName)))
+			}
+		}
+	}
+	if len(parseData.SampleData) == 0 {
+		return errorx.New(errno.ErrMemoryDatabaseXlsSheetEmpty)
 	}
 
 	err = d.initializeCache(ctx, req, parseData, extra)

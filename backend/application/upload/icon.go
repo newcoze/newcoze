@@ -347,7 +347,7 @@ func (u *UploadService) GetIcon(ctx context.Context, req *developer_api.GetIconR
 		developer_api.IconType_Imageflow:  consts.DefaultPluginIcon,
 		developer_api.IconType_Society:    consts.DefaultPluginIcon,
 		developer_api.IconType_Connector:  consts.DefaultPluginIcon,
-		developer_api.IconType_ChatFlow:   consts.DefaultPluginIcon,
+		developer_api.IconType_ChatFlow:   consts.DefaultWorkflowIcon,
 		developer_api.IconType_Voice:      consts.DefaultPluginIcon,
 		developer_api.IconType_Enterprise: consts.DefaultTeamIcon,
 	}

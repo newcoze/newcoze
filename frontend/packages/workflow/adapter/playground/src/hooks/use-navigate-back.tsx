@@ -18,7 +18,7 @@ import { useNavigate } from 'react-router-dom';
 import { useMemo } from 'react';
 
 import { type WorkflowGlobalStateEntity } from '@newcoze-workflow/playground';
-import { type WorkflowMode, workflowApi } from '@newcoze-workflow/base/api';
+import { WorkflowMode, workflowApi } from '@newcoze-workflow/base/api';
 import { reporter } from '@newcoze-arch/logger';
 import {
   usePageJumpResponse,
@@ -143,10 +143,13 @@ export const useNavigateBack = () => {
         namespace: 'workflow',
         eventName: 'workflow_navigate_back_to_list',
       });
-      // If history is only one page, navigate (-1) does not take effect at this time, you need to manually specify the path
-      // At present, the dead path is written first. The disadvantage is that it needs to be changed with the change of the page structure, and then optimized for a better implementation later.
-      // /library newcoze 2.0 mixed resource list page
-      navigate(`/space/${spaceId}/library`);
+      // If history is only one page, navigate(-1) does not take effect, so navigate to the
+      // corresponding list page explicitly. The old `/library` route no longer exists after
+      // the Newcoze 2.0 rewrite (workflows/chatflows are separate list pages), which made the
+      // back button show an "unable to view" error page. Choose the list route by flow mode.
+      const listPath =
+        flowMode === WorkflowMode.ChatFlow ? 'chatflows' : 'workflows';
+      navigate(`/space/${spaceId}/${listPath}`);
     }
   };
 

@@ -96,7 +96,8 @@ export const AdminModelsPage = () => {
       rows.push({
         id: String(m.id),
         model_class: g.provider?.model_class ?? m.model_class ?? 2,
-        name: m.name || m.model_name || String(m.id),
+        name:
+          m.display_info?.name || m.name || m.model_name || String(m.id),
         display_name: g.provider?.name?.zh_cn || g.provider?.name?.en_us || '',
         max_tokens: m.max_tokens,
         enable_base64_url: m.enable_base64_url,

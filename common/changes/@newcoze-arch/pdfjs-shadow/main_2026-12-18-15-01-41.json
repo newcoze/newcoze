@@ -1,0 +1,11 @@
+{
+  "changes": [
+    {
+      "packageName": "@newcoze-arch/pdfjs-shadow",
+      "comment": "complete Newcoze rebrand and PostgreSQL-only stack",
+      "type": "patch"
+    }
+  ],
+  "packageName": "@newcoze-arch/pdfjs-shadow",
+  "email": "12345678@"
+}

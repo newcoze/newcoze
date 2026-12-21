@@ -20,16 +20,130 @@ package newcoze
 
 import (
 	"context"
+	"encoding/base64"
 	"strconv"
+	"strings"
 
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/protocol/consts"
 
+	"github.com/newcoze/newcoze/backend/api/model/app/developer_api"
 	upload "github.com/newcoze/newcoze/backend/api/model/file/upload"
+	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
 	uploadSVC "github.com/newcoze/newcoze/backend/application/upload"
+	userapp "github.com/newcoze/newcoze/backend/application/user"
+	usercross "github.com/newcoze/newcoze/backend/crossdomain/user"
+	userentity "github.com/newcoze/newcoze/backend/domain/user/entity"
 
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 )
+
+// BotUploadFile handles base64 file uploads from the workspace UI (POST /api/bot/upload_file).
+// The upload request does not carry a space id, so the target space is resolved from
+// query/header when provided, otherwise from the caller's editable space memberships.
+func BotUploadFile(ctx context.Context, c *app.RequestContext) {
+	var req developer_api.UploadFileRequest
+	if err := c.BindAndValidate(&req); err != nil {
+		invalidParamRequestResponse(c, err.Error())
+		return
+	}
+	if req.FileHead == nil {
+		invalidParamRequestResponse(c, "file_head is required")
+		return
+	}
+	spaceID, err := parseUploadSpaceID(c)
+	if err != nil {
+		invalidParamRequestResponse(c, "invalid space_id")
+		return
+	}
+	if spaceID <= 0 {
+		if raw := strings.TrimSpace(string(c.GetHeader("X-Space-Id"))); raw != "" {
+			if parsed, perr := strconv.ParseInt(raw, 10, 64); perr == nil && parsed > 0 {
+				spaceID = parsed
+			}
+		}
+	}
+	uid := ctxutil.GetUIDFromCtx(ctx)
+	if uid == nil {
+		c.JSON(consts.StatusUnauthorized, map[string]any{"code": 401, "msg": "session required"})
+		return
+	}
+	if spaceID <= 0 {
+		spaceID = resolveUploadSpaceID(ctx, *uid)
+	}
+	if spaceID <= 0 {
+		invalidParamRequestResponse(c, "no writable space available for upload")
+		return
+	}
+
+	rawData := strings.TrimSpace(req.Data)
+	if rawData == "" {
+		invalidParamRequestResponse(c, "file data is required")
+		return
+	}
+	if strings.HasPrefix(rawData, "data:") {
+		if idx := strings.Index(rawData, ","); idx >= 0 {
+			rawData = rawData[idx+1:]
+		}
+	}
+	data, err := base64.StdEncoding.DecodeString(rawData)
+	if err != nil {
+		if decoded, rawErr := base64.RawStdEncoding.DecodeString(rawData); rawErr == nil {
+			data = decoded
+		} else {
+			invalidParamRequestResponse(c, "invalid base64 file data")
+			return
+		}
+	}
+
+	ext := strings.TrimSpace(strings.ToLower(req.FileHead.FileType))
+	ext = strings.TrimPrefix(ext, ".")
+	if ext == "" {
+		ext = "bin"
+	}
+	if !strings.HasPrefix(ext, ".") {
+		ext = "." + ext
+	}
+	resp, err := uploadSVC.SVC.UploadFile(ctx, data, spaceID, ext)
+	if err != nil {
+		internalServerErrorResponse(ctx, c, err)
+		return
+	}
+	c.JSON(consts.StatusOK, resp)
+}
+
+func resolveUploadSpaceID(ctx context.Context, uid int64) int64 {
+	u := usercross.DefaultSVC()
+	if u == nil {
+		return 0
+	}
+	spaces, err := u.GetUserSpaceList(ctx, uid)
+	if err == nil {
+		var fallback int64
+		for _, sp := range spaces {
+			if sp == nil {
+				continue
+			}
+			if sp.RoleType == userentity.SpaceRoleEditor {
+				return sp.ID
+			}
+			if fallback == 0 {
+				fallback = sp.ID
+			}
+		}
+		if fallback > 0 {
+			return fallback
+		}
+	}
+	sess := ctxutil.GetUserSessionFromCtx(ctx)
+	if sess != nil && sess.IsAdmin {
+		summaries, _, lerr := userapp.UserApplicationSVC.DomainSVC.ListAllSpaces(ctx, "", 1, 1)
+		if lerr == nil && len(summaries) > 0 && summaries[0].Space != nil {
+			return summaries[0].Space.ID
+		}
+	}
+	return 0
+}
 
 func parseUploadSpaceID(c *app.RequestContext) (int64, error) {
 	raw := c.Query("space_id")

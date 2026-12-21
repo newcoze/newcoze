@@ -23,7 +23,6 @@ import (
 	"runtime/debug"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/cloudwego/eino/schema"
@@ -388,6 +387,7 @@ func (w *ApplicationService) ListApplicationConversationDef(ctx context.Context,
 	} else {
 		connectorID = consts.NewcozeConnectorID
 	}
+	resp = &workflow.ListProjectConversationResponse{Data: make([]*workflow.ProjectConversation, 0)}
 	var (
 		page                 = mustParseInt64(ternary.IFElse(req.GetCursor() == "", "0", req.GetCursor()))
 		size                 = req.GetLimit()
@@ -1220,7 +1220,7 @@ func (w *ApplicationService) OpenAPICreateConversation(ctx context.Context, req 
 	}()
 
 	var (
-		appID      = mustParseInt64(req.GetAppID())
+		appID      int64
 		apiKeyInfo = ctxutil.GetApiAuthFromCtx(ctx)
 		env        = ternary.IFElse(req.GetDraftMode(), vo.Draft, vo.Online)
 		cID        int64
@@ -1228,49 +1228,36 @@ func (w *ApplicationService) OpenAPICreateConversation(ctx context.Context, req 
 	if apiKeyInfo == nil || apiKeyInfo.SpaceID <= 0 {
 		return nil, vo.NewError(errno.ErrUserAuthenticationFailed)
 	}
-	if appID > 0 {
-		if err = requireWorkflowSpaceMatch(ctx, appID, apiKeyInfo.SpaceID); err != nil {
-			return nil, err
-		}
+	rawAppID := strings.TrimSpace(req.GetAppID())
+	if rawAppID == "" {
+		rawAppID = strings.TrimSpace(req.GetWorkflowID())
+	}
+	if rawAppID == "" {
+		return nil, fmt.Errorf("app_id is required")
+	}
+	parsedAppID, parseErr := strconv.ParseInt(rawAppID, 10, 64)
+	if parseErr != nil || parsedAppID <= 0 {
+		return nil, fmt.Errorf("invalid app_id %q", rawAppID)
+	}
+	appID = parsedAppID
+	if req.GetConversationMame() == "" {
+		return nil, fmt.Errorf("conversation_name is required")
+	}
+	connectorID := req.GetConnectorId()
+	if connectorID <= 0 {
+		connectorID = consts.NewcozeConnectorID
+	}
+	if err = requireWorkflowSpaceMatch(ctx, appID, apiKeyInfo.SpaceID); err != nil {
+		return nil, err
 	}
 	apiKeyID := apiKeyInfo.ID
 
 	if !req.GetGetOrCreate() {
-		cID, err = GetWorkflowDomainSVC().UpdateConversation(ctx, env, appID, req.GetConnectorId(), apiKeyID, req.GetConversationMame())
+		cID, err = GetWorkflowDomainSVC().UpdateConversation(ctx, env, appID, connectorID, apiKeyID, req.GetConversationMame())
 	} else {
-		var tplExisted, dcExisted bool
-		var tplErr, dcErr error
-		var wg sync.WaitGroup
-		wg.Add(2)
-
-		safego.Go(ctx, func() {
-			defer wg.Done()
-			_, tplExisted, tplErr = GetWorkflowDomainSVC().GetTemplateByName(ctx, env, appID, req.GetConversationMame())
-		})
-
-		safego.Go(ctx, func() {
-			defer wg.Done()
-			_, dcExisted, dcErr = GetWorkflowDomainSVC().GetDynamicConversationByName(ctx, env, appID, req.GetConnectorId(), apiKeyID, req.GetConversationMame())
-		})
-
-		wg.Wait()
-
-		if tplErr != nil {
-			return nil, tplErr
-		}
-		if dcErr != nil {
-			return nil, dcErr
-		}
-
-		if !tplExisted && !dcExisted {
-			return &workflow.CreateConversationResponse{
-				Code: errno.ErrConversationNotFoundForOperation,
-				Msg:  "Conversation not found. Please create a conversation before attempting to perform any related operations.",
-			}, nil
-		}
-
-		cID, _, err = GetWorkflowDomainSVC().GetOrCreateConversation(ctx, env, appID, req.GetConnectorId(), apiKeyID, req.GetConversationMame())
-
+		// get_or_create=true: reuse the named conversation (template or dynamic)
+		// if it exists, otherwise create a dynamic conversation under this workflow.
+		cID, _, err = GetWorkflowDomainSVC().GetOrCreateConversation(ctx, env, appID, connectorID, apiKeyID, req.GetConversationMame())
 	}
 	if err != nil {
 		return nil, err

@@ -84,7 +84,8 @@ const ChatFlowTestRunHistory = (props: {
         type: sessionInfo.type,
       }
     : {
-        id: projectInfo?.id || '',
+        // No bot/project selected: use the workflow itself as the app context.
+        id: projectInfo?.id || config.workflowId || '',
         name: projectInfo?.name || '',
         iconUrl: projectInfo?.icon_url || '',
         type: IntelligenceType.Project,
@@ -107,7 +108,7 @@ const ChatFlowTestRunHistory = (props: {
         conversation_name:
           projectOrBotInfo?.type === IntelligenceType.Bot
             ? projectOrBotInfo?.name
-            : conversationInfo?.label,
+            : conversationInfo?.label || 'default_conversation',
         conversation_id: conversationInfo?.conversationId,
       }}
       onGetChatFlowExecuteId={(executeId: string) => {

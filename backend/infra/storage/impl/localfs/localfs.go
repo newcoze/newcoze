@@ -95,6 +95,18 @@ func NewTyped(ctx context.Context, root, secret, urlBase, uploadHTTPScheme strin
 	if err != nil {
 		return nil, fmt.Errorf("[localfs] resolve root %q failed: %w", root, err)
 	}
+	baseRoot := os.Getenv(envRoot)
+	if baseRoot == "" {
+		baseRoot = DefaultRoot
+	}
+	absBase, err := filepath.Abs(baseRoot)
+	if err != nil {
+		return nil, fmt.Errorf("[localfs] resolve base root %q failed: %w", baseRoot, err)
+	}
+	if rel, relErr := filepath.Rel(absBase, absRoot); relErr != nil ||
+		rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return nil, fmt.Errorf("[localfs] root %q is outside allowed storage base %q", root, absBase)
+	}
 	if err := os.MkdirAll(absRoot, 0o755); err != nil {
 		return nil, fmt.Errorf("[localfs] create root %q failed: %w", absRoot, err)
 	}

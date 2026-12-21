@@ -52,7 +52,18 @@ type NewcozePlugin struct {
 	IsCallAvailable bool   `json:"is_call_available"`
 }
 
+func saasPluginStoreEnabled(ctx context.Context) bool {
+	cfg, err := config.System().GetSettings(ctx)
+	if err != nil || cfg == nil {
+		return false
+	}
+	return cfg.SaasPluginEnabled
+}
+
 func (p *pluginServiceImpl) ListSaasPluginProducts(ctx context.Context, req *domainDto.ListSaasPluginProductsRequest) (resp *domainDto.ListPluginProductsResponse, err error) {
+	if !saasPluginStoreEnabled(ctx) {
+		return &domainDto.ListPluginProductsResponse{Plugins: []*entity.PluginInfo{}, Total: 0, HasMore: false}, nil
+	}
 	searchReq := &domainDto.SearchSaasPluginRequest{
 		PageNum:         ptr.Of(int(*req.PageNum)),
 		PageSize:        ptr.Of(int(*req.PageSize)),
@@ -220,6 +231,9 @@ func newSaasAPIClient(ctx context.Context) (*saasapi.NewcozeAPIClient, error) {
 }
 
 func (p *pluginServiceImpl) GetSaasPluginInfo(ctx context.Context, pluginIDs []int64) (plugin []*entity.PluginInfo, err error) {
+	if !saasPluginStoreEnabled(ctx) {
+		return []*entity.PluginInfo{}, nil
+	}
 	client, err := newSaasAPIClient(ctx)
 	if err != nil {
 		return nil, errorx.WrapByCode(err, errno.ErrPluginCallNewcozeAPIFailed)
@@ -300,6 +314,16 @@ func (p *pluginServiceImpl) searchSaasPlugin(ctx context.Context, req *domainDto
 }
 
 func (p *pluginServiceImpl) ListSaasPluginCategories(ctx context.Context, req *domainDto.ListPluginCategoriesRequest) (resp *domainDto.ListPluginCategoriesResponse, err error) {
+	if !saasPluginStoreEnabled(ctx) {
+		return &domainDto.ListPluginCategoriesResponse{
+			Code: 0,
+			Msg:  "success",
+			Data: &domainDto.ListPluginCategoriesData{
+				Items:   []*domainDto.PluginCategoryItem{},
+				HasMore: false,
+			},
+		}, nil
+	}
 	client, err := newSaasAPIClient(ctx)
 	if err != nil {
 		return nil, errorx.WrapByCode(err, errno.ErrPluginCallNewcozeCategoriesAPIFailed)

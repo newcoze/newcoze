@@ -102,7 +102,7 @@ cd backend && PG_TEST_DSN="postgres://newcoze:newcoze123@127.0.0.1:5432/newcoze?
 - **Redis 7.4 (`redis:7.4-alpine`)**:
   - Multi-device user sessions (`ncz:session:<sha256>`), runtime cache, config reload pub/sub (`newcoze:config:reload`), workflow checkpoints, and cancel/interrupt signals (startup fails fast if `REDIS_ADDR` is unreachable)
 - **Object Storage**:
-  - Default `localfs` (HMAC-signed `/api/storage/files/*` served from shared volume `/data/newcoze-files`, with automatic startup seeding from `backend/conf/static_assets/`).
+  - Default `localfs` (HMAC-signed `/api/static/*` served from shared volume `/data/newcoze-files`, with automatic startup seeding from `backend/conf/static_assets/`).
   - Hot-switchable to S3-compatible storage visually in `/admin/storage` (no automatic historical file migration).
 - **Document Preview**:
   - `.docx` files are rendered purely in the browser via `docx-preview` (legacy binary `.doc` degrades gracefully to the unavailable placeholder); no Gotenberg/LibreOffice container is used.

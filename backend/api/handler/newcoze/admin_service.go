@@ -20,6 +20,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -42,8 +43,16 @@ func okJSON(c *app.RequestContext, data any) {
 }
 
 func errJSON(c *app.RequestContext, status int, msg string) {
+	if idx := strings.Index(msg, "\nstack="); idx >= 0 {
+		msg = msg[:idx]
+	}
+	if idx := strings.Index(msg, "\nstack:"); idx >= 0 {
+		msg = msg[:idx]
+	}
 	c.JSON(status, map[string]any{"code": status, "msg": msg})
 }
+
+var adminEmailRegexp = regexp.MustCompile(`^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$`)
 
 func parsePageParams(c *app.RequestContext) (int, int) {
 	page, _ := strconv.Atoi(c.Query("page"))
@@ -157,7 +166,11 @@ func AdminCreateUser(ctx context.Context, c *app.RequestContext) {
 		errJSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	if strings.TrimSpace(req.Email) == "" || len(req.Password) < 4 {
+	if strings.TrimSpace(req.Email) == "" || !adminEmailRegexp.MatchString(strings.TrimSpace(req.Email)) {
+		errJSON(c, http.StatusBadRequest, "valid email is required")
+		return
+	}
+	if len(req.Password) < 4 {
 		errJSON(c, http.StatusBadRequest, "valid email and password (min 4 chars) are required")
 		return
 	}

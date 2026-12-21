@@ -18,6 +18,7 @@ package openauth
 
 import (
 	"context"
+	"strings"
 
 	"github.com/newcoze/newcoze/backend/domain/openauth/openapiauth"
 	"github.com/newcoze/newcoze/backend/domain/openauth/openapiauth/entity"
@@ -46,9 +47,16 @@ func (s *OpenAuthApplicationService) RevokeAPIKey(ctx context.Context, id int64)
 }
 
 func (s *OpenAuthApplicationService) AuthenticateToken(ctx context.Context, plainToken string) (*entity.ApiKey, error) {
+	if strings.HasPrefix(plainToken, openapiauth.WebTokenPrefix) {
+		return openapiauth.AuthenticateWebToken(plainToken)
+	}
 	return s.OpenAPIDomainSVC.Authenticate(ctx, plainToken)
 }
 
 func (s *OpenAuthApplicationService) TouchLastUsed(ctx context.Context, id int64) error {
 	return s.OpenAPIDomainSVC.TouchLastUsed(ctx, id)
+}
+
+func (s *OpenAuthApplicationService) CreateWebImpersonationToken(userID, spaceID, durationSeconds int64) (string, int64, error) {
+	return openapiauth.CreateWebImpersonationToken(userID, spaceID, durationSeconds)
 }

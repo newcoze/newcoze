@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/bytedance/sonic"
 	"github.com/getkin/kin-openapi/openapi3"
@@ -174,22 +175,51 @@ func (p *PluginApplicationService) CreateAPI(ctx context.Context, req *pluginAPI
 		return nil, errorx.Wrapf(err, "validateCreateAPIRequest failed")
 	}
 
-	defaultSubURL := gonanoid.MustID(6)
+	subURL := "/" + gonanoid.MustID(6)
+	if req.Path != nil && strings.TrimSpace(*req.Path) != "" {
+		subURL = strings.TrimSpace(*req.Path)
+		if !strings.HasPrefix(subURL, "/") {
+			subURL = "/" + subURL
+		}
+	}
+
+	method := http.MethodGet
+	if req.Method != nil {
+		if m, ok := convert.ToHTTPMethod(*req.Method); ok {
+			method = m
+		}
+	}
+
+	op, err := api.APIParamsToOpenapiOperation(req.RequestParams, req.ResponseParams)
+	if err != nil {
+		return nil, errorx.Wrapf(err, "APIParamsToOpenapiOperation failed")
+	}
+	if op.Summary == "" {
+		op.Summary = req.Desc
+	}
+	if op.OperationID == "" {
+		op.OperationID = req.Name
+	}
+	if op.Parameters == nil {
+		op.Parameters = []*openapi3.ParameterRef{}
+	}
+	if op.RequestBody == nil || op.RequestBody.Value == nil {
+		op.RequestBody = model.DefaultOpenapi3RequestBody()
+	}
+	if op.Responses == nil || len(op.Responses.Map()) == 0 {
+		op.Responses = model.DefaultOpenapi3Responses()
+	}
+	if op.Extensions == nil {
+		op.Extensions = map[string]any{}
+	}
 
 	tool := &entity.ToolInfo{
 		PluginID:        req.PluginID,
 		ActivatedStatus: ptr.Of(consts.ActivateTool),
 		DebugStatus:     ptr.Of(common.APIDebugStatus_DebugWaiting),
-		SubURL:          ptr.Of("/" + defaultSubURL),
-		Method:          ptr.Of(http.MethodGet),
-		Operation: model.NewOpenapi3Operation(&openapi3.Operation{
-			Summary:     req.Desc,
-			OperationID: req.Name,
-			Parameters:  []*openapi3.ParameterRef{},
-			RequestBody: model.DefaultOpenapi3RequestBody(),
-			Responses:   model.DefaultOpenapi3Responses(),
-			Extensions:  map[string]any{},
-		}),
+		SubURL:          ptr.Of(subURL),
+		Method:          ptr.Of(method),
+		Operation:       model.NewOpenapi3Operation(op),
 	}
 
 	toolID, err := p.toolRepo.CreateDraftTool(ctx, tool)

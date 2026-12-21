@@ -19,24 +19,34 @@ import { useNavigate } from 'react-router-dom';
 
 import { Button, Empty } from '@coze-arch/coze-design';
 import { IconCozIllusAdd } from '@coze-arch/coze-design/illustrations';
-import { useUserInfo } from '@newcoze-arch/foundation-sdk';
+import { useIsSettled, useUserInfo } from '@newcoze-arch/foundation-sdk';
 import { useSpaceStore } from '@newcoze-foundation/space-store';
 
 export const NoSpacePage = () => {
   const navigate = useNavigate();
+  const isSettled = useIsSettled();
   const userInfo = useUserInfo() as { is_admin?: boolean } | null;
   const fetchSpaces = useSpaceStore(state => state.fetchSpaces);
 
   useEffect(() => {
+    // Wait until the user profile (including is_admin) is loaded, otherwise an
+    // admin could be mis-detected as a normal user before hydration finishes.
+    if (!isSettled) {
+      return;
+    }
     fetchSpaces(true)
       .then(res => {
         const firstId = res?.bot_space_list?.[0]?.id;
         if (firstId) {
           navigate(`/space/${firstId}/workflows`, { replace: true });
+        } else if (userInfo?.is_admin) {
+          // System admins are not auto-joined to any space. Skip the empty
+          // "no space" page and take them straight to the admin console.
+          navigate('/admin/spaces', { replace: true });
         }
       })
       .catch(() => undefined);
-  }, [fetchSpaces, navigate]);
+  }, [isSettled, userInfo, fetchSpaces, navigate]);
 
   return (
     <div className="h-full w-full flex items-center justify-center p-[24px]">

@@ -213,6 +213,110 @@ func getArkEmbeddingAPIKey() string {
 	return envkey.GetString("ARK_EMBEDDING_AK")
 }
 
+func cloneKnowledgeConfig(in *config.KnowledgeConfig) *config.KnowledgeConfig {
+	if in == nil {
+		return nil
+	}
+	cp := *in
+	if in.EmbeddingConfig != nil {
+		ec := *in.EmbeddingConfig
+		if ec.Connection != nil {
+			conn := *ec.Connection
+			if conn.BaseConnInfo != nil {
+				bc := *conn.BaseConnInfo
+				conn.BaseConnInfo = &bc
+			}
+			if conn.EmbeddingInfo != nil {
+				ei := *conn.EmbeddingInfo
+				conn.EmbeddingInfo = &ei
+			}
+			ec.Connection = &conn
+		}
+		cp.EmbeddingConfig = &ec
+	}
+	if in.RerankConfig != nil {
+		rc := *in.RerankConfig
+		if rc.VikingdbConfig != nil {
+			vc := *rc.VikingdbConfig
+			rc.VikingdbConfig = &vc
+		}
+		cp.RerankConfig = &rc
+	}
+	if in.OcrConfig != nil {
+		oc := *in.OcrConfig
+		cp.OcrConfig = &oc
+	}
+	if in.ParserConfig != nil {
+		pc := *in.ParserConfig
+		cp.ParserConfig = &pc
+	}
+	return &cp
+}
+
+// MaskKnowledgeSecrets returns a copy of conf with secret fields masked for API responses.
+func (c *KnowledgeConfig) MaskKnowledgeSecrets(conf *config.KnowledgeConfig) *config.KnowledgeConfig {
+	cp := cloneKnowledgeConfig(conf)
+	if cp == nil {
+		return nil
+	}
+	if cp.EmbeddingConfig != nil && cp.EmbeddingConfig.Connection != nil && cp.EmbeddingConfig.Connection.BaseConnInfo != nil {
+		bc := cp.EmbeddingConfig.Connection.BaseConnInfo
+		bc.APIKey = secretbox.MaskSecret(bc.APIKey)
+	}
+	if cp.RerankConfig != nil && cp.RerankConfig.VikingdbConfig != nil {
+		vc := cp.RerankConfig.VikingdbConfig
+		vc.Ak = secretbox.MaskSecret(vc.Ak)
+		vc.Sk = secretbox.MaskSecret(vc.Sk)
+	}
+	if cp.OcrConfig != nil {
+		cp.OcrConfig.VolcengineAk = secretbox.MaskSecret(cp.OcrConfig.VolcengineAk)
+		cp.OcrConfig.VolcengineSk = secretbox.MaskSecret(cp.OcrConfig.VolcengineSk)
+	}
+	return cp
+}
+
+// MergeKnowledgeSecrets fills empty or masked secret fields in incoming from the
+// currently stored config so clients can submit back masked values without
+// clobbering stored secrets.
+func (c *KnowledgeConfig) MergeKnowledgeSecrets(ctx context.Context, incoming *config.KnowledgeConfig) (*config.KnowledgeConfig, error) {
+	cp := cloneKnowledgeConfig(incoming)
+	if cp == nil {
+		return nil, nil
+	}
+	existing, err := c.GetKnowledgeConfig(ctx)
+	if err != nil || existing == nil {
+		return cp, nil
+	}
+	if cp.EmbeddingConfig != nil && cp.EmbeddingConfig.Connection != nil && cp.EmbeddingConfig.Connection.BaseConnInfo != nil &&
+		existing.EmbeddingConfig != nil && existing.EmbeddingConfig.Connection != nil && existing.EmbeddingConfig.Connection.BaseConnInfo != nil {
+		bc := cp.EmbeddingConfig.Connection.BaseConnInfo
+		old := existing.EmbeddingConfig.Connection.BaseConnInfo.APIKey
+		if secretbox.IsMaskedOrEmpty(bc.APIKey) && old != "" {
+			bc.APIKey = old
+		}
+	}
+	if cp.RerankConfig != nil && cp.RerankConfig.VikingdbConfig != nil &&
+		existing.RerankConfig != nil && existing.RerankConfig.VikingdbConfig != nil {
+		vc := cp.RerankConfig.VikingdbConfig
+		old := existing.RerankConfig.VikingdbConfig
+		if secretbox.IsMaskedOrEmpty(vc.Ak) && old.Ak != "" {
+			vc.Ak = old.Ak
+		}
+		if secretbox.IsMaskedOrEmpty(vc.Sk) && old.Sk != "" {
+			vc.Sk = old.Sk
+		}
+	}
+	if cp.OcrConfig != nil && existing.OcrConfig != nil {
+		if secretbox.IsMaskedOrEmpty(cp.OcrConfig.VolcengineAk) && existing.OcrConfig.VolcengineAk != "" {
+			cp.OcrConfig.VolcengineAk = existing.OcrConfig.VolcengineAk
+		}
+		if secretbox.IsMaskedOrEmpty(cp.OcrConfig.VolcengineSk) && existing.OcrConfig.VolcengineSk != "" {
+			cp.OcrConfig.VolcengineSk = existing.OcrConfig.VolcengineSk
+		}
+	}
+	return cp, nil
+}
+
 func (c *KnowledgeConfig) SaveKnowledgeConfig(ctx context.Context, v *config.KnowledgeConfig) error {
 	enc, err := encryptKnowledgeSecrets(v)
 	if err != nil {

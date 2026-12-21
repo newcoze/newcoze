@@ -60,7 +60,7 @@ func AccessLogMW() app.HandlerFunc {
 		case status >= http.StatusBadRequest:
 			logs.CtxWarnf(c, "%s", baseLog)
 		default:
-			if filepath.Ext(path) == "" && !strings.HasPrefix(path, "/api/storage/files/") {
+			if filepath.Ext(path) == "" && !strings.HasPrefix(path, "/api/static/") {
 				logs.CtxInfof(c, "%s", baseLog)
 				if !isSensitiveLogPath(path) {
 					urlQuery := ctx.Request.URI().QueryString()

@@ -18,6 +18,7 @@ package memory
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/newcoze/newcoze/backend/api/model/base"
@@ -83,31 +84,14 @@ func (d *DatabaseApplicationService) GetDatabaseByID(ctx context.Context, req *t
 		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "session required"))
 	}
 
-	basics := make([]*model.DatabaseBasic, 1)
-	b := &model.DatabaseBasic{
-		ID: req.ID,
-	}
+	preferred := table.TableType_OnlineTable
 	if req.IsDraft {
-		b.TableType = table.TableType_DraftTable
-	} else {
-		b.TableType = table.TableType_OnlineTable
+		preferred = table.TableType_DraftTable
 	}
-
-	b.NeedSysFields = req.NeedSysFields
-	basics[0] = b
-
-	res, err := d.DomainSVC.MGetDatabase(ctx, &database.MGetDatabaseRequest{
-		Basics: basics,
-	})
+	db, err := d.resolveDatabase(ctx, req.ID, preferred, req.NeedSysFields)
 	if err != nil {
 		return nil, err
 	}
-
-	if len(res.Databases) == 0 {
-		return nil, fmt.Errorf("database %d not found", req.GetID())
-	}
-
-	db := res.Databases[0]
 	if err := permission.RequireSpaceRole(ctx, db.SpaceID, *uid, permission.ActionRead); err != nil {
 		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", err.Error()))
 	}
@@ -115,6 +99,37 @@ func (d *DatabaseApplicationService) GetDatabaseByID(ctx context.Context, req *t
 	return ConvertDatabaseRes(db), nil
 }
 
+// resolveDatabase looks up a database row by either its draft ID or online ID,
+// preferring the requested table type. The resource list exposes draft IDs while
+// some APIs accept online IDs (and vice versa), so both are accepted.
+func (d *DatabaseApplicationService) resolveDatabase(ctx context.Context, id int64, preferred table.TableType, needSysFields bool) (*model.Database, error) {
+	if id <= 0 {
+		return nil, errorx.New(errno.ErrMemoryDatabaseNotFoundCode)
+	}
+	res, err := d.DomainSVC.MGetDatabase(ctx, &database.MGetDatabaseRequest{
+		Basics: []*model.DatabaseBasic{{ID: id, TableType: preferred, NeedSysFields: needSysFields}},
+	})
+	if err != nil {
+		return nil, err
+	}
+	if len(res.Databases) > 0 {
+		return res.Databases[0], nil
+	}
+	other := table.TableType_DraftTable
+	if preferred == table.TableType_DraftTable {
+		other = table.TableType_OnlineTable
+	}
+	res, err = d.DomainSVC.MGetDatabase(ctx, &database.MGetDatabaseRequest{
+		Basics: []*model.DatabaseBasic{{ID: id, TableType: other, NeedSysFields: needSysFields}},
+	})
+	if err != nil {
+		return nil, err
+	}
+	if len(res.Databases) > 0 {
+		return res.Databases[0], nil
+	}
+	return nil, errorx.New(errno.ErrMemoryDatabaseNotFoundCode)
+}
 func (d *DatabaseApplicationService) AddDatabase(ctx context.Context, req *table.AddDatabaseRequest) (*table.SingleDatabaseResponse, error) {
 	uid := ctxutil.GetUIDFromCtx(ctx)
 	if uid == nil {
@@ -140,37 +155,67 @@ func (d *DatabaseApplicationService) AddDatabase(ctx context.Context, req *table
 }
 
 func (d *DatabaseApplicationService) UpdateDatabase(ctx context.Context, req *table.UpdateDatabaseRequest) (*table.SingleDatabaseResponse, error) {
-	dbSpaceID, err := d.validateAccess(ctx, req.ID, table.TableType_OnlineTable, permission.ActionWrite)
+	uid := ctxutil.GetUIDFromCtx(ctx)
+	if uid == nil {
+		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "session required"))
+	}
+	row, err := d.resolveDatabase(ctx, req.ID, table.TableType_OnlineTable, false)
 	if err != nil {
 		return nil, err
 	}
+	if err := permission.RequireSpaceRole(ctx, row.SpaceID, *uid, permission.ActionWrite); err != nil {
+		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", err.Error()))
+	}
 
 	updateReq := ConvertUpdateDatabase(req)
-	updateReq.Database.SpaceID = dbSpaceID
+	updateReq.Database.SpaceID = row.SpaceID
+	if onlineID := row.GetOnlineID(); onlineID > 0 {
+		updateReq.Database.ID = onlineID
+	}
 
 	res, err := d.DomainSVC.UpdateDatabase(ctx, updateReq)
 	if err != nil {
 		return nil, err
 	}
 
+	// Re-resolve through MGetDatabase so icon_url (signed), timestamps and
+	// other server-managed fields match the get_by_id schema.
+	if fresh, err := d.resolveDatabase(ctx, req.ID, table.TableType_OnlineTable, false); err == nil && fresh != nil {
+		return ConvertDatabaseRes(fresh), nil
+	}
 	return convertUpdateDatabaseResult(res), nil
 }
 
 func (d *DatabaseApplicationService) DeleteDatabase(ctx context.Context, req *table.DeleteDatabaseRequest) (*table.DeleteDatabaseResponse, error) {
-	spaceID, err := d.validateAccess(ctx, req.ID, table.TableType_OnlineTable, permission.ActionWrite)
+	uid := ctxutil.GetUIDFromCtx(ctx)
+	if uid == nil {
+		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "session required"))
+	}
+	row, err := d.resolveDatabase(ctx, req.ID, table.TableType_OnlineTable, false)
 	if err != nil {
 		return nil, err
 	}
+	if err := permission.RequireSpaceRole(ctx, row.SpaceID, *uid, permission.ActionWrite); err != nil {
+		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", err.Error()))
+	}
 
+	onlineID := row.GetOnlineID()
+	if onlineID <= 0 {
+		onlineID = row.ID
+	}
 	err = d.DomainSVC.DeleteDatabase(ctx, &database.DeleteDatabaseRequest{
-		ID: req.ID,
+		ID: onlineID,
 	})
 	if err != nil {
 		return nil, err
 	}
 
 	if starRepo := star.Default(); starRepo != nil {
-		_ = starRepo.Delete(ctx, spaceID, star.ResTypeDatabase, req.ID)
+		starID := row.GetDraftID()
+		if starID <= 0 {
+			starID = req.ID
+		}
+		_ = starRepo.Delete(ctx, row.SpaceID, star.ResTypeDatabase, starID)
 	}
 
 	return &table.DeleteDatabaseResponse{
@@ -542,20 +587,28 @@ func (d *DatabaseApplicationService) SubmitDatabaseInsertTask(ctx context.Contex
 		return nil, err
 	}
 
+	tableSheet := req.GetTableSheet()
+	if tableSheet == nil {
+		tableSheet = table.NewTableSheet()
+	}
 	err = d.DomainSVC.SubmitDatabaseInsertTask(ctx, &database.SubmitDatabaseInsertTaskRequest{
 		DatabaseID: databaseID,
 		UserID:     *uid,
 		FileURI:    req.GetFileURI(),
 		TableSheet: databaseEntity.TableSheet{
-			SheetID:       req.GetTableSheet().GetSheetID(),
-			HeaderLineIdx: req.GetTableSheet().GetHeaderLineIdx(),
-			StartLineIdx:  req.GetTableSheet().GetStartLineIdx(),
+			SheetID:       tableSheet.GetSheetID(),
+			HeaderLineIdx: tableSheet.GetHeaderLineIdx(),
+			StartLineIdx:  tableSheet.GetStartLineIdx(),
 		},
 		ConnectorID: req.ConnectorID,
 		TableType:   req.TableType,
 	})
 	if err != nil {
-		return nil, err
+		var customErr errorx.StatusError
+		if errors.As(err, &customErr) {
+			return nil, err
+		}
+		return nil, errorx.New(errno.ErrMemoryInvalidParamCode, errorx.KV("msg", err.Error()))
 	}
 
 	return &table.SubmitDatabaseInsertResponse{
@@ -601,58 +654,38 @@ func (d *DatabaseApplicationService) DatabaseFileProgressData(ctx context.Contex
 	}, nil
 }
 
-func getDatabaseID(ctx context.Context, tableType table.TableType, onlineID int64) (int64, error) {
-	if tableType == table.TableType_OnlineTable {
-		return onlineID, nil
-	}
-
-	online, err := DatabaseApplicationSVC.DomainSVC.MGetDatabase(ctx, &database.MGetDatabaseRequest{
-		Basics: []*model.DatabaseBasic{
-			{
-				ID:        onlineID,
-				TableType: table.TableType_OnlineTable,
-			},
-		},
-	})
+func getDatabaseID(ctx context.Context, tableType table.TableType, inputID int64) (int64, error) {
+	row, err := DatabaseApplicationSVC.resolveDatabase(ctx, inputID, tableType, false)
 	if err != nil {
 		return -1, err
 	}
-	if len(online.Databases) == 0 {
-		return -1, fmt.Errorf("online table not found, id: %d", onlineID)
+	if tableType == table.TableType_OnlineTable {
+		if id := row.GetOnlineID(); id > 0 {
+			return id, nil
+		}
+		return row.ID, nil
 	}
-
-	return online.Databases[0].GetDraftID(), nil
+	if id := row.GetDraftID(); id > 0 {
+		return id, nil
+	}
+	return row.ID, nil
 }
-
 func (d *DatabaseApplicationService) validateAccess(ctx context.Context, databaseID int64, tableType table.TableType, action permission.Action) (int64, error) {
 	uid := ctxutil.GetUIDFromCtx(ctx)
 	if uid == nil {
 		return 0, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "session uid not found"))
 	}
 
-	do, err := d.DomainSVC.MGetDatabase(ctx, &database.MGetDatabaseRequest{
-		Basics: []*model.DatabaseBasic{
-			{
-				ID:        databaseID,
-				TableType: tableType,
-			},
-		},
-	})
+	row, err := d.resolveDatabase(ctx, databaseID, tableType, false)
 	if err != nil {
-		return 0, err
-	}
-	if len(do.Databases) == 0 {
 		return 0, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "database not found"))
 	}
-
-	spaceID := do.Databases[0].SpaceID
-	if err := permission.RequireSpaceRole(ctx, spaceID, *uid, action); err != nil {
+	if err := permission.RequireSpaceRole(ctx, row.SpaceID, *uid, action); err != nil {
 		return 0, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", err.Error()))
 	}
 
-	return spaceID, nil
+	return row.SpaceID, nil
 }
-
 func (d *DatabaseApplicationService) ValidateAccess(ctx context.Context, databaseID int64, tableType table.TableType) error {
 	_, err := d.validateAccess(ctx, databaseID, tableType, permission.ActionWrite)
 	return err

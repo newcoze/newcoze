@@ -18,7 +18,6 @@ package knowledge
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"sort"
 	"strconv"
@@ -240,7 +239,7 @@ func (k *KnowledgeApplicationService) buildListKnowledgeRequest(ctx context.Cont
 func (k *KnowledgeApplicationService) createKnowledgeInternal(ctx context.Context, name, description string, spaceID, creatorID int64, formatType dataset.FormatType, iconURI string) (*service.CreateKnowledgeResponse, error) {
 	documentType := convertDocumentTypeDataset2Entity(formatType)
 	if documentType == model.DocumentTypeUnknown {
-		return nil, errors.New("unknown document type")
+		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "unknown document type"))
 	}
 
 	createReq := service.CreateKnowledgeRequest{
@@ -267,7 +266,7 @@ func (k *KnowledgeApplicationService) createKnowledgeInternal(ctx context.Contex
 func (k *KnowledgeApplicationService) CreateKnowledge(ctx context.Context, req *dataset.CreateDatasetRequest) (*dataset.CreateDatasetResponse, error) {
 	documentType := convertDocumentTypeDataset2Entity(req.FormatType)
 	if documentType == model.DocumentTypeUnknown {
-		return dataset.NewCreateDatasetResponse(), errors.New("unknown document type")
+		return dataset.NewCreateDatasetResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "unknown document type"))
 	}
 	uid, err := k.requireWebSpaceRole(ctx, req.SpaceID, permission.ActionWrite)
 	if err != nil {
@@ -288,9 +287,19 @@ func (k *KnowledgeApplicationService) DatasetDetail(ctx context.Context, req *da
 	var err error
 	var datasetIDs []int64
 
-	uid, err := k.requireWebSpaceRole(ctx, req.SpaceID, permission.ActionRead)
-	if err != nil {
-		return dataset.NewDatasetDetailResponse(), err
+	hasSpace := req.GetSpaceID() > 0
+	var uid int64
+	if hasSpace {
+		uid, err = k.requireWebSpaceRole(ctx, req.SpaceID, permission.ActionRead)
+		if err != nil {
+			return dataset.NewDatasetDetailResponse(), err
+		}
+	} else {
+		ctxUID := ctxutil.GetUIDFromCtx(ctx)
+		if ctxUID == nil {
+			return dataset.NewDatasetDetailResponse(), errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
+		}
+		uid = *ctxUID
 	}
 
 	datasetIDs, err = slices.TransformWithErrorCheck(req.GetDatasetIDs(), func(s string) (int64, error) {
@@ -301,21 +310,39 @@ func (k *KnowledgeApplicationService) DatasetDetail(ctx context.Context, req *da
 		logs.CtxErrorf(ctx, "convert string ids failed, err: %v", err)
 		return dataset.NewDatasetDetailResponse(), err
 	}
+	if len(datasetIDs) == 0 {
+		return dataset.NewDatasetDetailResponse(), nil
+	}
 
+	var spaceFilter *int64
+	if hasSpace {
+		spaceFilter = &req.SpaceID
+	}
 	domainResp, err := k.DomainSVC.ListKnowledge(ctx, &service.ListKnowledgeRequest{
 		IDs:     datasetIDs,
-		SpaceID: &req.SpaceID,
+		SpaceID: spaceFilter,
 	})
 	if err != nil {
 		logs.CtxErrorf(ctx, "get knowledge failed, err: %v", err)
 		return dataset.NewDatasetDetailResponse(), err
 	}
+	if len(datasetIDs) == 1 && len(domainResp.KnowledgeList) == 0 {
+		return dataset.NewDatasetDetailResponse(), errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", "knowledge not found"))
+	}
+	resolvedSpaceID := req.SpaceID
 	for _, kn := range domainResp.KnowledgeList {
-		if err = permission.AssertResourceInSpace(kn.SpaceID, req.SpaceID); err != nil {
+		if hasSpace {
+			if err = permission.AssertResourceInSpace(kn.SpaceID, req.SpaceID); err != nil {
+				return dataset.NewDatasetDetailResponse(), errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", err.Error()))
+			}
+		} else if err = permission.RequireSpaceRole(ctx, kn.SpaceID, uid, permission.ActionRead); err != nil {
 			return dataset.NewDatasetDetailResponse(), errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", err.Error()))
 		}
+		if resolvedSpaceID == 0 {
+			resolvedSpaceID = kn.SpaceID
+		}
 	}
-	canEdit, err := k.isWebSpaceEditor(ctx, req.SpaceID, uid)
+	canEdit, err := k.isWebSpaceEditor(ctx, resolvedSpaceID, uid)
 	if err != nil {
 		return dataset.NewDatasetDetailResponse(), err
 	}
@@ -444,7 +471,7 @@ func (k *KnowledgeApplicationService) CreateDocument(ctx context.Context, req *d
 
 	documents := []*entity.Document{}
 	if len(req.GetDocumentBases()) == 0 {
-		return dataset.NewCreateDocumentResponse(), errors.New("document base is empty")
+		return dataset.NewCreateDocumentResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "document base is empty"))
 	}
 	if req.FormatType == dataset.FormatType_Table && req.DocumentBases[0].GetName() == "" {
 		req.DocumentBases[0].Name = knowledgeInfo.Name
@@ -538,7 +565,7 @@ func (k *KnowledgeApplicationService) ListDocument(ctx context.Context, req *dat
 
 func (k *KnowledgeApplicationService) DeleteDocument(ctx context.Context, req *dataset.DeleteDocumentRequest, fromOpenAPI bool) (*dataset.DeleteDocumentResponse, error) {
 	if len(req.GetDocumentIds()) == 0 {
-		return dataset.NewDeleteDocumentResponse(), errors.New("document ids is empty")
+		return dataset.NewDeleteDocumentResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "document ids is empty"))
 	}
 
 	transformedIDs, err := slices.TransformWithErrorCheck(req.GetDocumentIds(), func(s string) (int64, error) {
@@ -672,7 +699,7 @@ func (k *KnowledgeApplicationService) CreateSlice(ctx context.Context, req *data
 		return dataset.NewCreateSliceResponse(), err
 	}
 	if len(listResp.Documents) != 1 {
-		return dataset.NewCreateSliceResponse(), errors.New("document not found")
+		return dataset.NewCreateSliceResponse(), errorx.New(errno.ErrKnowledgeDocumentNotExistCode, errorx.KV("msg", "document not found"))
 	}
 	sliceEntity := &model.Slice{
 		Info: model.Info{
@@ -757,7 +784,7 @@ func (k *KnowledgeApplicationService) UpdateSlice(ctx context.Context, req *data
 		return dataset.NewUpdateSliceResponse(), err
 	}
 	if len(listResp.Documents) != 1 {
-		return dataset.NewUpdateSliceResponse(), errors.New("document not found")
+		return dataset.NewUpdateSliceResponse(), errorx.New(errno.ErrKnowledgeDocumentNotExistCode, errorx.KV("msg", "document not found"))
 	}
 	sliceEntity := &model.Slice{
 		Info: model.Info{
@@ -1462,7 +1489,7 @@ func (k *KnowledgeApplicationService) ListPhotoAPI(ctx context.Context, req *dat
 func (k *KnowledgeApplicationService) CreateKnowledgeAPI(ctx context.Context, req *dataset.CreateDatasetOpenApiRequest) (*dataset.CreateDatasetOpenApiResponse, error) {
 	documentType := convertDocumentTypeDataset2Entity(req.GetFormatType())
 	if documentType == model.DocumentTypeUnknown {
-		return dataset.NewCreateDatasetOpenApiResponse(), errors.New("unknown document type")
+		return dataset.NewCreateDatasetOpenApiResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "unknown document type"))
 	}
 
 	spaceID, err := k.requireOpenAPISpace(ctx, req.GetSpaceID())

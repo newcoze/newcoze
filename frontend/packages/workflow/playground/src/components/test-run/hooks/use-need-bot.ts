@@ -312,8 +312,9 @@ const useNeedBot = () => {
       if (globalState.isChatflow) {
         isNeedBotEnv = await isNeedBot();
 
-        // Chatflow in the resource library, the whole process runs, and a selected item is required.
-        isNeedBotEnv.needBot = true;
+        // Chatflow test run uses the workflow itself as the app context when no
+        // bot/project entity is selected (newcoze has no bot/project entities).
+        isNeedBotEnv.needBot = false;
         // Chatflow also doesn't have to select a session in the form
         isNeedBotEnv.needConversation = false;
       } else {

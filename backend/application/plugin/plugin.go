@@ -546,9 +546,21 @@ func (p *PluginApplicationService) GetSaasProductCategoryList(ctx context.Contex
 
 func (p *PluginApplicationService) GetProductCallInfo(ctx context.Context, req *productAPI.GetProductCallInfoRequest) (resp *productAPI.GetProductCallInfoResponse, err error) {
 	userInfo, err := p.userSVC.GetSaasUserInfo(ctx)
-	if err != nil {
-		logs.CtxErrorf(ctx, "GetSaasUserInfo failed: %v", err)
-		return nil, err
+	if err != nil || userInfo == nil {
+		// SaaS user center is not available in local deployments; fall back to
+		// the locally authenticated user record.
+		uid := ctxutil.MustGetUIDFromCtx(ctx)
+		localUser, localErr := p.userSVC.GetUserInfo(ctx, uid)
+		if localErr != nil {
+			logs.CtxErrorf(ctx, "GetSaasUserInfo failed: %v", err)
+			return nil, localErr
+		}
+		userInfo = &userEntity.SaasUserData{
+			UserID:    strconv.FormatInt(localUser.UserID, 10),
+			UserName:  localUser.UniqueName,
+			NickName:  localUser.Name,
+			AvatarURL: localUser.IconURL,
+		}
 	}
 
 	benefit, err := p.userSVC.GetUserBenefit(ctx)

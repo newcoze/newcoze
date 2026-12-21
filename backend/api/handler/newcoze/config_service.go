@@ -40,6 +40,7 @@ import (
 	"github.com/newcoze/newcoze/backend/pkg/lang/conv"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
+	"github.com/newcoze/newcoze/backend/pkg/secretbox"
 )
 
 // GetBasicConfiguration .
@@ -47,11 +48,18 @@ import (
 func GetBasicConfiguration(ctx context.Context, c *app.RequestContext) {
 	baseConfig, err := bizConf.Base().GetBaseConfig(ctx)
 	if err != nil {
-		c.String(consts.StatusInternalServerError, err.Error())
+		internalServerErrorResponse(ctx, c, err)
 		return
 	}
 
 	resp := new(config.GetBasicConfigurationResp)
+	if baseConfig != nil && baseConfig.PluginConfiguration != nil {
+		cp := *baseConfig
+		pc := *baseConfig.PluginConfiguration
+		pc.NewcozeAPIToken = secretbox.MaskSecret(pc.NewcozeAPIToken)
+		cp.PluginConfiguration = &pc
+		baseConfig = &cp
+	}
 	resp.Configuration = baseConfig
 
 	c.JSON(consts.StatusOK, resp)
@@ -71,6 +79,16 @@ func SaveBasicConfiguration(ctx context.Context, c *app.RequestContext) {
 	if req.Configuration == nil {
 		invalidParamRequestResponse(c, "Configuration is nil")
 		return
+	}
+
+	// Keep the stored SaaS token when the client submits an empty or masked value.
+	if req.Configuration.PluginConfiguration != nil &&
+		secretbox.IsMaskedOrEmpty(req.Configuration.PluginConfiguration.NewcozeAPIToken) {
+		if existing, gErr := bizConf.Base().GetBaseConfig(ctx); gErr == nil && existing != nil && existing.PluginConfiguration != nil {
+			req.Configuration.PluginConfiguration.NewcozeAPIToken = existing.PluginConfiguration.NewcozeAPIToken
+		} else {
+			req.Configuration.PluginConfiguration.NewcozeAPIToken = ""
+		}
 	}
 
 	// TODO: check newcoze api token
@@ -132,7 +150,8 @@ func GetKnowledgeConfig(ctx context.Context, c *app.RequestContext) {
 	}
 
 	resp := new(config.GetKnowledgeConfigResp)
-	resp.KnowledgeConfig = knowledgeConfig
+	// Never echo stored secrets back to the browser.
+	resp.KnowledgeConfig = bizConf.Knowledge().MaskKnowledgeSecrets(knowledgeConfig)
 
 	c.JSON(consts.StatusOK, resp)
 }
@@ -167,6 +186,13 @@ func UpdateKnowledgeConfig(ctx context.Context, c *app.RequestContext) {
 		invalidParamRequestResponse(c, "EmbeddingInfo is nil")
 		return
 	}
+
+	merged, mergeErr := bizConf.Knowledge().MergeKnowledgeSecrets(ctx, req.KnowledgeConfig)
+	if mergeErr != nil {
+		invalidParamRequestResponse(c, fmt.Sprintf("merge knowledge secrets failed: %v", mergeErr))
+		return
+	}
+	req.KnowledgeConfig = merged
 
 	embedding, err := impl.GetEmbedding(ctx, req.KnowledgeConfig.EmbeddingConfig)
 	if err != nil {

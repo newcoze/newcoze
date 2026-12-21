@@ -29,7 +29,7 @@ import { adminFetch } from './api';
 
 export const AdminKnowledgePage = () => {
   const [rawCfg, setRawCfg] = useState<any>({});
-  const [provider, setProvider] = useState('openai');
+  const [provider, setProvider] = useState<number>(1);
   const [baseUrl, setBaseUrl] = useState('');
   const [model, setModel] = useState('');
   const [apiKey, setApiKey] = useState('');
@@ -45,7 +45,11 @@ export const AdminKnowledgePage = () => {
         setRawCfg(kc);
         const conn = kc.embedding_config?.connection;
         if (conn) {
-          setProvider(kc.embedding_config?.type || 'openai');
+          setProvider(
+            kc.embedding_config?.type !== undefined
+              ? Number(kc.embedding_config.type)
+              : 1,
+          );
           setBaseUrl(conn.base_conn_info?.base_url || '');
           setModel(conn.base_conn_info?.model || '');
           setDims(conn.embedding_info?.dims || 1536);
@@ -82,6 +86,7 @@ export const AdminKnowledgePage = () => {
         method: 'POST',
         body: JSON.stringify({ knowledge_config: next }),
       });
+      setRawCfg(next);
       setApiKey('');
       Toast.success('知识库向量模型配置已保存并验证维度匹配');
     } catch (e) {
@@ -108,12 +113,12 @@ export const AdminKnowledgePage = () => {
           <div className="text-[13px] mb-[4px]">Embedding 类型</div>
           <Select
             value={provider}
-            onChange={v => setProvider(String(v))}
+            onChange={v => setProvider(Number(v))}
             optionList={[
-              { label: 'OpenAI 兼容', value: 'openai' },
-              { label: 'ARK', value: 'ark' },
-              { label: 'Ollama', value: 'ollama' },
-              { label: 'HTTP', value: 'http' },
+              { label: 'OpenAI 兼容 (OpenAI / vLLM / OneAPI)', value: 1 },
+              { label: 'ARK (火山方舟)', value: 0 },
+              { label: 'Ollama', value: 2 },
+              { label: 'HTTP', value: 4 },
             ]}
             className="w-[240px]"
           />

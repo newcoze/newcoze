@@ -20,6 +20,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/cloudwego/eino/compose"
 	"github.com/cloudwego/eino/schema"
@@ -237,6 +238,10 @@ func WrapWarn(code int, err error, opts ...errorx.Option) WorkflowError {
 func WrapIfNeeded(code int, err error, opts ...errorx.Option) WorkflowError {
 	var wfe WorkflowError
 	if errors.As(err, &wfe) {
+		if len(opts) > 0 && strings.Contains(wfe.Msg(), "{") {
+			opts = append(opts, errorx.Extra("level", string(wfe.Level())))
+			return WrapError(int(wfe.Code()), err, opts...)
+		}
 		return wfe
 	}
 	return WrapError(code, err, opts...)

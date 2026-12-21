@@ -366,14 +366,25 @@ func (w *ApplicationService) deleteWorkflowResource(ctx context.Context, spaceID
 
 func (w *ApplicationService) BatchDeleteWorkflow(ctx context.Context, req *workflow.BatchDeleteWorkflowRequest) (
 	_ *workflow.BatchDeleteWorkflowResponse, err error) {
+	defer func() {
+		if panicErr := recover(); panicErr != nil {
+			err = safego.NewPanicErr(panicErr, debug.Stack())
+		}
+		if err != nil {
+			err = vo.WrapIfNeeded(errno.ErrWorkflowOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
+		}
+	}()
 	uID := ctxutil.MustGetUIDFromCtx(ctx)
-	spaceID := mustParseInt64(req.GetSpaceID())
+	spaceID, err := parseRequiredID("space_id", req.GetSpaceID())
+	if err != nil {
+		return nil, err
+	}
 	if err := permission.RequireSpaceRole(ctx, spaceID, uID, permission.ActionWrite); err != nil {
 		return nil, err
 	}
 
 	ids, err := slices.TransformWithErrorCheck(req.GetWorkflowIDList(), func(a string) (int64, error) {
-		return strconv.ParseInt(a, 10, 64)
+		return parseRequiredID("workflow_id", a)
 	})
 	if err != nil {
 		return nil, err
@@ -560,8 +571,14 @@ func (w *ApplicationService) NodeDebug(ctx context.Context, req *workflow.Workfl
 	}()
 
 	uID := ctxutil.MustGetUIDFromCtx(ctx)
-	spaceID := mustParseInt64(req.GetSpaceID())
-	wfID := mustParseInt64(req.GetWorkflowID())
+	spaceID, err := parseRequiredID("space_id", req.GetSpaceID())
+	if err != nil {
+		return nil, err
+	}
+	wfID, err := parseRequiredID("workflow_id", req.GetWorkflowID())
+	if err != nil {
+		return nil, err
+	}
 
 	role, ok, err := crossuser.DefaultSVC().GetSpaceUserRole(ctx, spaceID, uID)
 	if err != nil {
@@ -1827,11 +1844,19 @@ func (w *ApplicationService) QueryWorkflowNodeTypes(ctx context.Context, req *wo
 		}
 	}()
 
-	if err := requireWorkflowAccess(ctx, ctxutil.MustGetUIDFromCtx(ctx), mustParseInt64(req.GetSpaceID()), mustParseInt64(req.GetWorkflowID()), permission.ActionRead); err != nil {
+	spaceID, err := parseRequiredID("space_id", req.GetSpaceID())
+	if err != nil {
+		return nil, err
+	}
+	wfID, err := parseRequiredID("workflow_id", req.GetWorkflowID())
+	if err != nil {
+		return nil, err
+	}
+	if err := requireWorkflowAccess(ctx, ctxutil.MustGetUIDFromCtx(ctx), spaceID, wfID, permission.ActionRead); err != nil {
 		return nil, err
 	}
 
-	nodeProperties, err := GetWorkflowDomainSVC().QueryNodeProperties(ctx, mustParseInt64(req.GetWorkflowID()))
+	nodeProperties, err := GetWorkflowDomainSVC().QueryNodeProperties(ctx, wfID)
 	if err != nil {
 		return nil, err
 	}
@@ -2129,7 +2154,10 @@ func (w *ApplicationService) GetWorkflowDetail(ctx context.Context, req *workflo
 		}
 	}()
 
-	spaceID := mustParseInt64(req.GetSpaceID())
+	spaceID, err := parseRequiredID("space_id", req.GetSpaceID())
+	if err != nil {
+		return nil, err
+	}
 	if err := checkUserSpace(ctx, ctxutil.MustGetUIDFromCtx(ctx), spaceID); err != nil {
 		return nil, err
 	}
@@ -2227,7 +2255,10 @@ func (w *ApplicationService) GetWorkflowDetailInfo(ctx context.Context, req *wor
 		}
 	}()
 
-	spaceID := mustParseInt64(req.GetSpaceID())
+	spaceID, err := parseRequiredID("space_id", req.GetSpaceID())
+	if err != nil {
+		return nil, err
+	}
 	if err := checkUserSpace(ctx, ctxutil.MustGetUIDFromCtx(ctx), spaceID); err != nil {
 		return nil, err
 	}
@@ -3300,9 +3331,25 @@ func (w *ApplicationService) publishWorkflowResource(ctx context.Context, policy
 func mustParseInt64(s string) int64 {
 	i, err := strconv.ParseInt(s, 10, 64)
 	if err != nil {
-		panic(err)
+		// Never panic on caller-supplied ids: downstream permission/not-found
+		// checks turn 0 into a normal business error.
+		return 0
 	}
 	return i
+}
+
+// parseRequiredID parses a required positive integer identifier, returning a
+// readable validation error instead of panicking when the field is missing.
+func parseRequiredID(name, raw string) (int64, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0, fmt.Errorf("%s is required", name)
+	}
+	v, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || v <= 0 {
+		return 0, fmt.Errorf("invalid %s: %q", name, raw)
+	}
+	return v, nil
 }
 
 func parseInt64(s *string) *int64 {
@@ -3773,8 +3820,16 @@ func (w *ApplicationService) CreateChatFlowRole(ctx context.Context, req *workfl
 	}()
 
 	uID := ctxutil.MustGetUIDFromCtx(ctx)
+	roleInfo := req.GetChatFlowRole()
+	if roleInfo == nil {
+		return nil, fmt.Errorf("chat_flow_role is required")
+	}
+	roleWorkflowID, err := parseRequiredID("chat_flow_role.workflow_id", roleInfo.GetWorkflowID())
+	if err != nil {
+		return nil, err
+	}
 	wf, err := GetWorkflowDomainSVC().Get(ctx, &vo.GetPolicy{
-		ID:       mustParseInt64(req.GetChatFlowRole().GetWorkflowID()),
+		ID:       roleWorkflowID,
 		MetaOnly: true,
 	})
 
@@ -3792,7 +3847,7 @@ func (w *ApplicationService) CreateChatFlowRole(ctx context.Context, req *workfl
 		return nil, vo.WrapError(errno.ErrChatFlowRoleOperationFail, fmt.Errorf("workflow %d is not a chat flow", wf.ID))
 	}
 
-	oldRole, err := GetWorkflowDomainSVC().GetChatFlowRole(ctx, mustParseInt64(role.WorkflowID), "")
+	oldRole, err := GetWorkflowDomainSVC().GetChatFlowRole(ctx, roleWorkflowID, "")
 	if err != nil {
 		return nil, err
 	}
@@ -3849,8 +3904,16 @@ func (w *ApplicationService) DeleteChatFlowRole(ctx context.Context, req *workfl
 	}()
 
 	uID := ctxutil.MustGetUIDFromCtx(ctx)
+	wfID, err := parseRequiredID("workflow_id", req.GetWorkflowID())
+	if err != nil {
+		return nil, err
+	}
+	roleID, err := parseRequiredID("id", req.ID)
+	if err != nil {
+		return nil, err
+	}
 	wf, err := GetWorkflowDomainSVC().Get(ctx, &vo.GetPolicy{
-		ID:       mustParseInt64(req.GetWorkflowID()),
+		ID:       wfID,
 		MetaOnly: true,
 	})
 	if err != nil {
@@ -3860,7 +3923,7 @@ func (w *ApplicationService) DeleteChatFlowRole(ctx context.Context, req *workfl
 		return nil, err
 	}
 
-	err = GetWorkflowDomainSVC().DeleteChatFlowRole(ctx, mustParseInt64(req.ID), mustParseInt64(req.WorkflowID))
+	err = GetWorkflowDomainSVC().DeleteChatFlowRole(ctx, roleID, wfID)
 	if err != nil {
 		return nil, err
 	}
@@ -3881,8 +3944,12 @@ func (w *ApplicationService) GetChatFlowRole(ctx context.Context, req *workflow.
 	}()
 
 	uID := ctxutil.MustGetUIDFromCtx(ctx)
+	wfID, err := parseRequiredID("workflow_id", req.GetWorkflowID())
+	if err != nil {
+		return nil, err
+	}
 	wf, err := GetWorkflowDomainSVC().Get(ctx, &vo.GetPolicy{
-		ID:       mustParseInt64(req.GetWorkflowID()),
+		ID:       wfID,
 		MetaOnly: true,
 	})
 	if err != nil {
@@ -3907,7 +3974,7 @@ func (w *ApplicationService) GetChatFlowRole(ctx context.Context, req *workflow.
 
 	}
 
-	role, err := GetWorkflowDomainSVC().GetChatFlowRole(ctx, mustParseInt64(req.WorkflowID), version)
+	role, err := GetWorkflowDomainSVC().GetChatFlowRole(ctx, wf.ID, version)
 	if err != nil {
 		return nil, err
 	}
@@ -4054,7 +4121,7 @@ func (w *ApplicationService) OpenAPIGetWorkflowInfo(ctx context.Context, req *wo
 		}
 	}
 
-	role, err := GetWorkflowDomainSVC().GetChatFlowRole(ctx, mustParseInt64(req.WorkflowID), version)
+	role, err := GetWorkflowDomainSVC().GetChatFlowRole(ctx, wf.ID, version)
 	if err != nil {
 		return nil, err
 	}

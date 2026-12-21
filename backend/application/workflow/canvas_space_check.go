@@ -24,7 +24,10 @@ import (
 
 	"github.com/newcoze/newcoze/backend/application/base/appinfra"
 	"github.com/newcoze/newcoze/backend/domain/permission"
+	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
+	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/pkg/sonic"
+	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
 // validateCanvasSpaceReferences ensures every sub-workflow, knowledge dataset, plugin,
@@ -146,7 +149,7 @@ func requireWorkflowAccess(ctx context.Context, userID, spaceID, workflowID int6
 		return err
 	}
 	if wfSpaceID == 0 {
-		return permission.ErrSpaceMismatch
+		return vo.WrapError(errno.ErrWorkflowNotFound, fmt.Errorf("workflow %d not found", workflowID), errorx.KV("id", strconv.FormatInt(workflowID, 10)))
 	}
 	return permission.AssertResourceInSpace(wfSpaceID, spaceID)
 }

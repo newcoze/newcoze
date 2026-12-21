@@ -297,7 +297,7 @@ func QueryWorkflowNodeTypes(ctx context.Context, c *app.RequestContext) {
 	}
 	resp, err := appworkflow.SVC.QueryWorkflowNodeTypes(ctx, &req)
 	if err != nil {
-		c.String(consts.StatusInternalServerError, err.Error())
+		internalServerErrorResponse(ctx, c, err)
 		return
 	}
 
@@ -1064,6 +1064,11 @@ func OpenAPIGetWorkflowRunHistory(ctx context.Context, c *app.RequestContext) {
 	err = c.BindAndValidate(&req)
 	if err != nil {
 		invalidParamRequestResponse(c, err.Error())
+		return
+	}
+
+	if req.GetExecuteID() == "" {
+		invalidParamRequestResponse(c, "execute_id is required")
 		return
 	}
 

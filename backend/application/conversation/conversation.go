@@ -200,7 +200,6 @@ func (c *ConversationApplicationService) ListConversation(ctx context.Context, r
 		SpaceID:    spaceID,
 		WorkflowID: req.GetBotID(),
 		Env:        "online",
-		Scene:      common.Scene_SceneOpenApi,
 		Page:       int(req.GetPageNum()),
 		Limit:      int(req.GetPageSize()),
 		OrderBy: func() *string {

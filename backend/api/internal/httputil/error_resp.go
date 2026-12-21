@@ -20,6 +20,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/cloudwego/hertz/pkg/app"
 
@@ -49,7 +50,14 @@ func InternalError(ctx context.Context, c *app.RequestContext, err error) {
 
 	if errors.As(err, &customErr) && customErr.Code() != 0 {
 		logs.CtxWarnf(ctx, "[ErrorX] error:  %v %v \n", customErr.Code(), err)
-		c.AbortWithStatusJSON(http.StatusOK, data{Code: customErr.Code(), Msg: customErr.Msg()})
+		msg := customErr.Msg()
+		if idx := strings.Index(msg, "\nstack="); idx >= 0 {
+			msg = msg[:idx]
+		}
+		if idx := strings.Index(msg, "\nstack:"); idx >= 0 {
+			msg = msg[:idx]
+		}
+		c.AbortWithStatusJSON(http.StatusOK, data{Code: customErr.Code(), Msg: msg})
 		return
 	}
 

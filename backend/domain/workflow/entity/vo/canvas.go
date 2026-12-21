@@ -736,8 +736,8 @@ const defaultZhCNInitCanvasJsonSchema = `{
          "type": "ref",
          "content": {
           "source": "block-output",
-          "blockID": "",
-          "name": ""
+          "blockID": "100001",
+          "name": "input"
          }
         }
        }
@@ -747,7 +747,12 @@ const defaultZhCNInitCanvasJsonSchema = `{
    }
   }
  ],
- "edges": [],
+ "edges": [
+  {
+   "sourceNodeID": "100001",
+   "targetNodeID": "900001"
+  }
+ ],
  "versions": {
   "loop": "v2"
  }
@@ -814,8 +819,8 @@ const defaultEnUSInitCanvasJsonSchema = `{
          "type": "ref",
          "content": {
           "source": "block-output",
-          "blockID": "",
-          "name": ""
+          "blockID": "100001",
+          "name": "input"
          }
         }
        }
@@ -825,7 +830,12 @@ const defaultEnUSInitCanvasJsonSchema = `{
    }
   }
  ],
- "edges": [],
+ "edges": [
+  {
+   "sourceNodeID": "100001",
+   "targetNodeID": "900001"
+  }
+ ],
  "versions": {
   "loop": "v2"
  }
@@ -884,12 +894,28 @@ const defaultZhCNInitCanvasJsonSchemaChat = `{
 					"input": {
 						"type": "string",
 						"value": {
-							"type": "ref"
+							"type": "ref",
+							"content": {
+								"source": "block-output",
+								"blockID": "100001",
+								"name": "USER_INPUT"
+							}
 						}
 					}
-				}]
+				}],
+				"content": {
+					"type": "string",
+					"value": {
+						"type": "literal",
+						"content": "{{output}}"
+					}
+				}
 			}
 		}
+	}],
+	"edges": [{
+		"sourceNodeID": "100001",
+		"targetNodeID": "900001"
 	}]
 }`
 const defaultEnUSInitCanvasJsonSchemaChat = `{
@@ -945,12 +971,28 @@ const defaultEnUSInitCanvasJsonSchemaChat = `{
 					"input": {
 						"type": "string",
 						"value": {
-							"type": "ref"
+							"type": "ref",
+							"content": {
+								"source": "block-output",
+								"blockID": "100001",
+								"name": "USER_INPUT"
+							}
 						}
 					}
-				}]
+				}],
+				"content": {
+					"type": "string",
+					"value": {
+						"type": "literal",
+						"content": "{{output}}"
+					}
+				}
 			}
 		}
+	}],
+	"edges": [{
+		"sourceNodeID": "100001",
+		"targetNodeID": "900001"
 	}]
 }`
 

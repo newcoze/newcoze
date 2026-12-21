@@ -33,8 +33,8 @@ import { adminFetch, type StorageConfig } from './api';
 const EMPTY_STORAGE: StorageConfig = {
   type: 'localfs',
   upload_http_scheme: 'http',
-  localfs_root: '/app/data/storage',
-  localfs_url_base: '/api/storage/files',
+  localfs_root: '/data/newcoze-files',
+  localfs_url_base: '/api/static',
   s3_endpoint: '',
   s3_region: 'us-east-1',
   s3_bucket: '',
@@ -175,7 +175,7 @@ export const AdminStoragePage = () => {
               <Input
                 value={form.localfs_url_base}
                 onChange={v => setForm(f => ({ ...f, localfs_url_base: v }))}
-                placeholder="/api/storage/files"
+                placeholder="/api/static"
               />
             </div>
             <div>
