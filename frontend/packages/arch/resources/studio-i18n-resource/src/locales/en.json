@@ -13970,7 +13970,7 @@
   "workflow_question_desc": "Supports asking users questions during the chat via preset or open-ended questions",
   "workflow_question_dynamic": "dynamicOption",
   "workflow_question_fixed_content": "Fixed content",
-  "workflow_question_icon": "https://lf3-static.bytednsdoc.com/obj/eden-cn/dvsmryvd_avi_dvsm/ljhwZthlaukjlkulzlp/icon/icon-Question.png",
+  "workflow_question_icon": "/api/default_icon/workflow_icon/icon-question.jpg",
   "workflow_question_name": "Q&A",
   "workflow_question_sp": "System prompt",
   "workflow_question_sp_placeholder": "Supports additional system prompts, such as persona and response logic settings, to enhance the flow of follow-up questions",

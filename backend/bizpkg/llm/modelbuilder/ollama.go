@@ -102,7 +102,8 @@ func (o *ollamaModelBuilder) Build(ctx context.Context, params *LLMParams) (Tool
 		}
 	}
 
-	o.applyParamsToOllamaConfig(conf, params)
+	conf.HTTPClient = newModelHTTPClient(o.cfg)
+	o.applyParamsToOllamaConfig(conf, applyModelDefaultMaxTokens(o.cfg, params))
 
 	cm, err := ollama.NewChatModel(ctx, conf)
 	if err != nil {

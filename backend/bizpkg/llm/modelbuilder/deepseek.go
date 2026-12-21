@@ -81,7 +81,8 @@ func (d *deepseekModelBuilder) Build(ctx context.Context, params *LLMParams) (To
 		conf.BaseURL = base.BaseURL
 	}
 
-	d.applyParamsToChatModelConfig(conf, params)
+	conf.HTTPClient = newModelHTTPClient(d.cfg)
+	d.applyParamsToChatModelConfig(conf, applyModelDefaultMaxTokens(d.cfg, params))
 
 	return deepseek.NewChatModel(ctx, conf)
 }

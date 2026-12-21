@@ -175,6 +175,10 @@ func (bs *BranchSchema) GetFullBranch(ctx context.Context, bb BranchBuilder) (*c
 			return bs.DefaultMapping, nil
 		}
 
+		if _, ok := bs.Mappings[index]; !ok {
+			return nil, fmt.Errorf("chosen index= %d, out of range", index)
+		}
+
 		return bs.Mappings[index], nil
 	}
 

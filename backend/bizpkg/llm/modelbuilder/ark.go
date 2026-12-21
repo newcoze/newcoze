@@ -117,7 +117,8 @@ func (b *arkModelBuilder) Build(ctx context.Context, params *LLMParams) (ToolCal
 		chatModelConf.Region = arkConn.Region
 	}
 
-	b.applyParamsToChatModelConfig(chatModelConf, params)
+	chatModelConf.HTTPClient = newModelHTTPClient(b.cfg)
+	b.applyParamsToChatModelConfig(chatModelConf, applyModelDefaultMaxTokens(b.cfg, params))
 
 	logs.CtxDebugf(ctx, "build ark model with config: %v", conv.DebugJsonToStr(chatModelConf))
 

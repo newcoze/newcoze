@@ -107,7 +107,7 @@ func concatWfInput(rtDependence *AgentRuntime) string {
 	var input string
 	for _, content := range rtDependence.RunMeta.Content {
 		if content.Type == message.InputTypeText {
-			input = content.Text + "," + input
+			input += content.Text + ","
 		} else {
 			for _, file := range content.FileData {
 				input += file.Url + ","

@@ -85,7 +85,8 @@ func (c *claudeModelBuilder) Build(ctx context.Context, params *LLMParams) (Tool
 		}
 	}
 
-	c.applyParamsToChatModelConfig(conf, params)
+	conf.HTTPClient = newModelHTTPClient(c.cfg)
+	c.applyParamsToChatModelConfig(conf, applyModelDefaultMaxTokens(c.cfg, params))
 
 	return claude.NewChatModel(ctx, conf)
 }

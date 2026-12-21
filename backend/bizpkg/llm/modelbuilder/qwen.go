@@ -89,7 +89,8 @@ func (q *qwenModelBuilder) Build(ctx context.Context, params *LLMParams) (ToolCa
 		conf.EnableThinking = ptr.Of(false)
 	}
 
-	q.applyParamsToQwenConfig(conf, params)
+	conf.HTTPClient = newModelHTTPClient(q.cfg)
+	q.applyParamsToQwenConfig(conf, applyModelDefaultMaxTokens(q.cfg, params))
 
 	return qwen.NewChatModel(ctx, conf)
 }

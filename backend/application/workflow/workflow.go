@@ -127,10 +127,16 @@ func (w *ApplicationService) refreshNodeIconURLCache(ctx context.Context) error 
 					logs.Warnf("node '%s' has an empty IconURI, it will have no icon", nodeMeta.Name)
 					return nil
 				}
-				url, err := w.TosClient.GetObjectUrl(gCtx, nodeMeta.IconURI, storage.WithExpire(int64(time.Hour.Seconds())))
-				if err != nil {
-					logs.Warnf("failed to get object url for node %s: %v", nodeMeta.Name, err)
-					return err
+				var url string
+				if strings.HasPrefix(nodeMeta.IconURI, "default_icon/") {
+					url = "/api/" + nodeMeta.IconURI
+				} else {
+					var err error
+					url, err = w.TosClient.GetObjectUrl(gCtx, nodeMeta.IconURI, storage.WithExpire(int64(time.Hour.Seconds())))
+					if err != nil {
+						logs.Warnf("failed to get object url for node %s: %v", nodeMeta.Name, err)
+						return err
+					}
 				}
 				nodeTypeStr := entity.IDStrToNodeType(strconv.FormatInt(nodeMeta.ID, 10))
 				if len(nodeTypeStr) > 0 {
@@ -1583,10 +1589,17 @@ func (w *ApplicationService) OpenAPIStreamRun(ctx context.Context, req *workflow
 		connectorID = apiKeyInfo.ConnectorID
 	}
 
+	version := *meta.LatestPublishedVersion
+	locator := workflowModel.FromLatestVersion
+	if v := strings.TrimSpace(req.GetVersion()); v != "" {
+		version = v
+		locator = workflowModel.FromSpecificVersion
+	}
+
 	exeCfg := workflowModel.ExecuteConfig{
 		ID:          meta.ID,
-		From:        workflowModel.FromSpecificVersion,
-		Version:     *meta.LatestPublishedVersion,
+		From:        locator,
+		Version:     version,
 		Operator:    userID,
 		Mode:        workflowModel.ExecuteModeRelease,
 		AppID:       appID,
@@ -1773,10 +1786,17 @@ func (w *ApplicationService) OpenAPIRun(ctx context.Context, req *workflow.OpenA
 		connectorID = apiKeyInfo.ConnectorID
 	}
 
+	version := *meta.LatestPublishedVersion
+	locator := workflowModel.FromLatestVersion
+	if v := strings.TrimSpace(req.GetVersion()); v != "" {
+		version = v
+		locator = workflowModel.FromSpecificVersion
+	}
+
 	exeCfg := workflowModel.ExecuteConfig{
 		ID:          meta.ID,
-		From:        workflowModel.FromSpecificVersion,
-		Version:     *meta.LatestPublishedVersion,
+		From:        locator,
+		Version:     version,
 		Operator:    userID,
 		Mode:        workflowModel.ExecuteModeRelease,
 		AppID:       appID,

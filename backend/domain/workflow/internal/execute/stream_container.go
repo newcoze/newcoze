@@ -33,10 +33,12 @@ type StreamContainer struct {
 }
 
 func NewStreamContainer(sw *schema.StreamWriter[*entity.Message]) *StreamContainer {
-	return &StreamContainer{
+	sc := &StreamContainer{
 		sw:         sw,
 		subStreams: make(chan *schema.StreamReader[*entity.Message]),
 	}
+	sc.wg.Add(1)
+	return sc
 }
 
 func (sc *StreamContainer) AddChild(sr *schema.StreamReader[*entity.Message]) {
@@ -45,24 +47,24 @@ func (sc *StreamContainer) AddChild(sr *schema.StreamReader[*entity.Message]) {
 }
 
 func (sc *StreamContainer) PipeAll() {
-	sc.wg.Add(1)
-
 	for sr := range sc.subStreams {
-		go func() {
+		go func(sr *schema.StreamReader[*entity.Message]) {
 			defer sr.Close()
+			defer sc.wg.Done()
 
 			for {
 				msg, err := sr.Recv()
 				if err != nil {
 					if errors.Is(err, io.EOF) {
-						sc.wg.Done()
 						return
 					}
+					sc.sw.Send(msg, err)
+					return
 				}
 
-				sc.sw.Send(msg, err)
+				sc.sw.Send(msg, nil)
 			}
-		}()
+		}(sr)
 	}
 }
 

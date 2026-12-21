@@ -96,7 +96,8 @@ func (o *openaiModelBuilder) Build(ctx context.Context, params *LLMParams) (Tool
 		conf.ByAzure = o.cfg.Connection.Openai.ByAzure
 	}
 
-	o.applyParamsToOpenaiConfig(conf, params)
+	conf.HTTPClient = newModelHTTPClient(o.cfg)
+	o.applyParamsToOpenaiConfig(conf, applyModelDefaultMaxTokens(o.cfg, params))
 
 	return openai.NewChatModel(ctx, conf)
 }

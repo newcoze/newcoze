@@ -305,6 +305,9 @@ func (nc *nodeRunConfig[O]) invoke() func(ctx context.Context, input map[string]
 
 	return func(ctx context.Context, input map[string]any, opts ...O) (output map[string]any, err error) {
 		ctx, runner := newNodeRunner(ctx, nc)
+		if runner.cancelFn != nil {
+			defer runner.cancelFn()
+		}
 
 		defer func() {
 			if panicErr := recover(); panicErr != nil {
@@ -383,6 +386,9 @@ func (nc *nodeRunConfig[O]) stream() func(ctx context.Context, input map[string]
 					output = schema.StreamReaderFromArray([]map[string]any{errOutput})
 					err = nil
 				}
+				if runner.cancelFn != nil {
+					runner.cancelFn()
+				}
 			}
 		}()
 
@@ -422,6 +428,9 @@ func (nc *nodeRunConfig[O]) collect() func(ctx context.Context, input *schema.St
 
 	return func(ctx context.Context, input *schema.StreamReader[map[string]any], opts ...O) (output map[string]any, err error) {
 		ctx, runner := newNodeRunner(ctx, nc)
+		if runner.cancelFn != nil {
+			defer runner.cancelFn()
+		}
 
 		defer func() {
 			if panicErr := recover(); panicErr != nil {
@@ -491,6 +500,9 @@ func (nc *nodeRunConfig[O]) transform() func(ctx context.Context, input *schema.
 				if hasErrOutput {
 					output = schema.StreamReaderFromArray([]map[string]any{errOutput})
 					err = nil
+				}
+				if runner.cancelFn != nil {
+					runner.cancelFn()
 				}
 			}
 		}()
@@ -689,11 +701,11 @@ func (r *nodeRunner[O]) collect(ctx context.Context, input *schema.StreamReader[
 		return r.c(ctx, input, opts...)
 	}
 
-	copied := input.Copy(int(r.maxRetry))
+	copied := input.Copy(int(r.maxRetry) + 1)
 	var n int64
 
 	defer func() {
-		for i := n + 1; i < r.maxRetry; i++ {
+		for i := n + 1; i <= r.maxRetry; i++ {
 			copied[i].Close()
 		}
 	}()
@@ -734,11 +746,11 @@ func (r *nodeRunner[O]) transform(ctx context.Context, input *schema.StreamReade
 		return r.t(ctx, input, opts...)
 	}
 
-	copied := input.Copy(int(r.maxRetry))
+	copied := input.Copy(int(r.maxRetry) + 1)
 
 	var n int64
 	defer func() {
-		for i := n + 1; i < r.maxRetry; i++ {
+		for i := n + 1; i <= r.maxRetry; i++ {
 			copied[i].Close()
 		}
 	}()

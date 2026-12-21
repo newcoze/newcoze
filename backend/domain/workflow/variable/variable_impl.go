@@ -164,7 +164,7 @@ func (v *varStore) Get(ctx context.Context, path compose.FieldPath, opts ...Opti
 
 	if varSchema.IsNumberType() {
 		if value == "" {
-			return 0, nil
+			return float64(0), nil
 		}
 		result, err := strconv.ParseFloat(value, 64)
 		if err != nil {
@@ -175,9 +175,9 @@ func (v *varStore) Get(ctx context.Context, path compose.FieldPath, opts ...Opti
 
 	if varSchema.IsIntegerType() {
 		if value == "" {
-			return 0, nil
+			return int64(0), nil
 		}
-		result, err := strconv.ParseInt(value, 64, 10)
+		result, err := strconv.ParseInt(value, 10, 64)
 		if err != nil {
 			return nil, err
 		}

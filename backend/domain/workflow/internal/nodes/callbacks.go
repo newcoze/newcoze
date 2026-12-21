@@ -100,7 +100,7 @@ func ConcatStructuredCallbackOutputs(outputs []*StructuredCallbackOutput) (
 
 	if len(rawOutputList) == 1 {
 		fullRawOutput = ptr.Of(rawOutputList[0])
-	} else {
+	} else if len(rawOutputList) > 1 {
 		if s, err := concatStrings(rawOutputList); err != nil {
 			return nil, err
 		} else {
@@ -185,6 +185,7 @@ func ConcatStructuredCallbackInputs(inputs []*StructuredCallbackInput) (
 	if err != nil {
 		return nil, err
 	}
+	input = m.Interface().(map[string]any)
 
 	if len(extraList) > 0 {
 		if len(extraList) == 1 {

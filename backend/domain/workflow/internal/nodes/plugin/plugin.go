@@ -52,6 +52,9 @@ func (c *Config) Adapt(ctx context.Context, n *vo.Node, opts ...nodes.AdaptOptio
 		Configs: c,
 	}
 	inputs := n.Data.Inputs
+	if inputs == nil || inputs.PluginAPIParam == nil {
+		return nil, fmt.Errorf("plugin api params are required")
+	}
 
 	apiParams := slices.ToMap(inputs.APIParams, func(e *vo.Param) (string, *vo.Param) {
 		return e.Name, e
@@ -63,6 +66,9 @@ func (c *Config) Adapt(ctx context.Context, n *vo.Node, opts ...nodes.AdaptOptio
 	}
 
 	pID, err := strconv.ParseInt(ps.Input.Value.Content.(string), 10, 64)
+	if err != nil {
+		return nil, err
+	}
 
 	c.PluginID = pID
 	c.PluginFrom = inputs.PluginFrom

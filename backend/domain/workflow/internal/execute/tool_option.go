@@ -73,10 +73,7 @@ func GetExecuteConfig(opts ...tool.Option) workflowModel.ExecuteConfig {
 // The caller can receive from the returned StreamReader to get the messages from the tool workflow.
 func WithMessagePipe() (compose.Option, *schema.StreamReader[*entity.Message], func()) {
 	sr, sw := schema.Pipe[*entity.Message](10)
-	container := &StreamContainer{
-		sw:         sw,
-		subStreams: make(chan *schema.StreamReader[*entity.Message]),
-	}
+	container := NewStreamContainer(sw)
 
 	go container.PipeAll()
 

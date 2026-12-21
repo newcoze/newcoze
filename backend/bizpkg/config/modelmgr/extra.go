@@ -17,5 +17,7 @@
 package modelmgr
 
 type ModelExtra struct {
-	EnableBase64URL bool `json:"enable_base64_url"`
+	EnableBase64URL bool  `json:"enable_base64_url"`
+	MaxTokens       int64 `json:"max_tokens,omitempty"`
+	SkipTLSVerify   bool  `json:"skip_tls_verify,omitempty"`
 }

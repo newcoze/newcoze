@@ -20,6 +20,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 
 	"github.com/newcoze/newcoze/backend/api/model/admin/config"
 	"github.com/newcoze/newcoze/backend/api/model/app/developer_api"
@@ -105,12 +106,47 @@ func (c *ModelConfig) createModel(ctx context.Context, id *int64, modelClass dev
 		m.DisplayInfo.Name = modelShowName
 	}
 
+	if extra != nil && extra.MaxTokens > 0 {
+		applyExtraMaxTokens(m, extra.MaxTokens)
+	}
+
 	err = q.Create(m)
 	if err != nil {
 		return 0, err
 	}
 
 	return m.ID, nil
+}
+
+func applyExtraMaxTokens(m *model.ModelInstance, mt int64) {
+	if m == nil || mt <= 0 {
+		return
+	}
+	mtStr := strconv.FormatInt(mt, 10)
+	if m.DisplayInfo != nil {
+		m.DisplayInfo.OutputTokens = mt
+	}
+	for _, p := range m.Parameters {
+		if p != nil && p.Name == maxTokens {
+			p.DefaultVal = &developer_api.ModelParamDefaultValue{DefaultVal: mtStr}
+			if curMax, err := strconv.ParseInt(p.Max, 10, 64); err == nil && mt > curMax {
+				p.Max = mtStr
+			}
+			return
+		}
+	}
+	m.Parameters = append(m.Parameters, &developer_api.ModelParameter{
+		Name:       maxTokens,
+		Label:      "Response max length",
+		Type:       developer_api.ModelParamType_Int,
+		Min:        "1",
+		Max:        mtStr,
+		DefaultVal: &developer_api.ModelParamDefaultValue{DefaultVal: mtStr},
+		ParamClass: &developer_api.ModelParamClass{
+			ClassID: 2,
+			Label:   "Input and output settings",
+		},
+	})
 }
 
 func (c *ModelConfig) DeleteModel(ctx context.Context, modelID int64) error {

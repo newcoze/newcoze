@@ -259,7 +259,9 @@ func newWfTestRunner(t *testing.T) *wfTestRunner {
 		}).AnyTimes()
 
 	db, err := ormPostgres.New()
-	assert.NoError(t, err)
+	if err != nil {
+		t.Skipf("postgres unavailable: %v", err)
+	}
 
 	cacheCli := cachepostgres.New(db)
 

@@ -1887,6 +1887,8 @@ type Model struct {
 	Status          ModelStatus                     `thrift:"status,8" form:"status" json:"status" query:"status"`
 	EnableBase64URL bool                            `thrift:"enable_base64_url,9" form:"enable_base64_url" json:"enable_base64_url" query:"enable_base64_url"`
 	DeleteAtMs      int64                           `thrift:"delete_at_ms,10" form:"delete_at_ms" json:"delete_at_ms" query:"delete_at_ms"`
+	MaxTokens       int64                           `thrift:"max_tokens,11,optional" form:"max_tokens" json:"max_tokens,omitempty" query:"max_tokens"`
+	SkipTLSVerify   bool                            `thrift:"skip_tls_verify,12,optional" form:"skip_tls_verify" json:"skip_tls_verify,omitempty" query:"skip_tls_verify"`
 }
 
 func NewModel() *Model {
@@ -1956,6 +1958,14 @@ func (p *Model) GetDeleteAtMs() (v int64) {
 	return p.DeleteAtMs
 }
 
+func (p *Model) GetMaxTokens() (v int64) {
+	return p.MaxTokens
+}
+
+func (p *Model) GetSkipTLSVerify() (v bool) {
+	return p.SkipTLSVerify
+}
+
 var fieldIDToName_Model = map[int16]string{
 	1:  "id",
 	2:  "provider",
@@ -1967,6 +1977,8 @@ var fieldIDToName_Model = map[int16]string{
 	8:  "status",
 	9:  "enable_base64_url",
 	10: "delete_at_ms",
+	11: "max_tokens",
+	12: "skip_tls_verify",
 }
 
 func (p *Model) IsSetProvider() bool {
@@ -4324,6 +4336,8 @@ type CreateModelReq struct {
 	ModelName       string                   `thrift:"model_name,2" form:"model_name" json:"model_name" query:"model_name"`
 	Connection      *Connection              `thrift:"connection,3" form:"connection" json:"connection" query:"connection"`
 	EnableBase64URL bool                     `thrift:"enable_base64_url,4" form:"enable_base64_url" json:"enable_base64_url" query:"enable_base64_url"`
+	MaxTokens       int64                    `thrift:"max_tokens,5,optional" form:"max_tokens" json:"max_tokens,omitempty" query:"max_tokens"`
+	SkipTLSVerify   bool                     `thrift:"skip_tls_verify,6,optional" form:"skip_tls_verify" json:"skip_tls_verify,omitempty" query:"skip_tls_verify"`
 	Base            *base.Base               `thrift:"Base,255,optional" form:"Base" json:"Base,omitempty" query:"Base"`
 }
 
@@ -4355,6 +4369,14 @@ func (p *CreateModelReq) GetEnableBase64URL() (v bool) {
 	return p.EnableBase64URL
 }
 
+func (p *CreateModelReq) GetMaxTokens() (v int64) {
+	return p.MaxTokens
+}
+
+func (p *CreateModelReq) GetSkipTLSVerify() (v bool) {
+	return p.SkipTLSVerify
+}
+
 var CreateModelReq_Base_DEFAULT *base.Base
 
 func (p *CreateModelReq) GetBase() (v *base.Base) {
@@ -4369,6 +4391,8 @@ var fieldIDToName_CreateModelReq = map[int16]string{
 	2:   "model_name",
 	3:   "connection",
 	4:   "enable_base64_url",
+	5:   "max_tokens",
+	6:   "skip_tls_verify",
 	255: "Base",
 }
 

@@ -79,6 +79,17 @@ func staticFileRegister(r *server.Hertz) {
 	r.GET("/api/static/*filepath", localfs.ServeSignedFile)
 	r.HEAD("/api/static/*filepath", localfs.ServeSignedFile)
 
+	// Read-only public route for built-in default icons (workflow node icons, etc.)
+	// with directory listing disabled so assets never depend on external CDNs or
+	// expiring signed URLs.
+	if defaultIconRoot := resolveDefaultIconRoot(cwd); defaultIconRoot != "" {
+		r.StaticFS("/api/default_icon", &app.FS{
+			Root:               defaultIconRoot,
+			PathRewrite:        app.NewPathSlashesStripper(2),
+			GenerateIndexPages: false,
+		})
+	}
+
 	// Scope /admin strictly to resources/conf/admin with directory listing disabled
 	// so model/plugin configuration files under resources/conf are never exposed.
 	r.StaticFS("/admin", &app.FS{
@@ -111,4 +122,19 @@ func staticFileRegister(r *server.Hertz) {
 		ctx.File(staticFile)
 	})
 
+}
+
+func resolveDefaultIconRoot(cwd string) string {
+	candidates := []string{
+		"resources/conf/static_assets/default_icon",
+		"conf/static_assets/default_icon",
+		"backend/conf/static_assets/default_icon",
+	}
+	for _, rel := range candidates {
+		p := path.Join(cwd, rel)
+		if st, err := os.Stat(p); err == nil && st.IsDir() {
+			return p
+		}
+	}
+	return ""
 }

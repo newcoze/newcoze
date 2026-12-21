@@ -58,9 +58,9 @@ func (t *TokenCollector) addTokenUsage(usage *model.TokenUsage) {
 }
 
 func (t *TokenCollector) wait() *model.TokenUsage {
+	t.wg.Wait()
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.wg.Wait()
 	usage := &model.TokenUsage{
 		PromptTokens:     t.Usage.PromptTokens,
 		CompletionTokens: t.Usage.CompletionTokens,
@@ -159,6 +159,7 @@ func GetTokenCallbackHandler() callbacks.Handler {
 			safego.Go(ctx, func() {
 				defer func() {
 					output.Close()
+					c.finishStreamCounting()
 					c.wg.Done()
 				}()
 
@@ -183,7 +184,6 @@ func GetTokenCallbackHandler() callbacks.Handler {
 				if newC.TotalTokens > 0 {
 					c.addTokenUsage(newC)
 				}
-				c.finishStreamCounting()
 			})
 			return ctx
 		},

@@ -76,7 +76,9 @@ func getBuiltinChatModelConfigByPrefix(envPrefix string) *Model {
 
 	return &Model{
 		Model: &config.Model{
-			Provider: provider,
+			Provider:      provider,
+			MaxTokens:     int64(envkey.GetIntD(envPrefix+"BUILTIN_CM_MAX_TOKENS", 0)),
+			SkipTLSVerify: envkey.GetBoolD(envPrefix+"BUILTIN_CM_SKIP_TLS_VERIFY", false),
 			Connection: &config.Connection{
 				BaseConnInfo: &config.BaseConnectionInfo{
 					BaseURL: envkey.GetString(baseURLKey),

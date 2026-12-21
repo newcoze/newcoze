@@ -83,7 +83,6 @@ func (w *WorkflowSchema) Init() {
 				historyRounds = max(historyRounds, node.SubWorkflowSchema.HistoryRounds())
 				if node.SubWorkflowSchema.requireCheckPoint {
 					w.requireCheckPoint = true
-					break
 				}
 			}
 
@@ -95,7 +94,6 @@ func (w *WorkflowSchema) Init() {
 			if rc, ok := node.Configs.(RequireCheckpoint); ok {
 				if rc.RequireCheckpoint() {
 					w.requireCheckPoint = true
-					break
 				}
 			}
 		}
@@ -214,7 +212,7 @@ func (w *WorkflowSchema) IsEqual(other *WorkflowSchema) bool {
 	for _, connection := range other.Connections {
 		otherConnectionsMap[connection.ID()] = true
 	}
-	connectionsMap := make(map[string]bool, len(other.Connections))
+	connectionsMap := make(map[string]bool, len(w.Connections))
 	for _, connection := range w.Connections {
 		connectionsMap[connection.ID()] = true
 	}

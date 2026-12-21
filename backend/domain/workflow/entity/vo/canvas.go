@@ -689,7 +689,7 @@ const defaultZhCNInitCanvasJsonSchema = `{
    "data": {
     "nodeMeta": {
      "description": "工作流的起始节点，用于设定启动工作流需要的信息",
-     "icon": "https://lf3-static.bytednsdoc.com/obj/eden-cn/dvsmryvd_avi_dvsm/ljhwZthlaukjlkulzlp/icon/icon-Start.png",
+     "icon": "/api/default_icon/workflow_icon/icon-start.jpg",
      "subTitle": "",
      "title": "开始"
     },
@@ -721,7 +721,7 @@ const defaultZhCNInitCanvasJsonSchema = `{
    "data": {
     "nodeMeta": {
      "description": "工作流的最终节点，用于返回工作流运行后的结果信息",
-     "icon": "https://lf3-static.bytednsdoc.com/obj/eden-cn/dvsmryvd_avi_dvsm/ljhwZthlaukjlkulzlp/icon/icon-End.png",
+     "icon": "/api/default_icon/workflow_icon/icon-end.jpg",
      "subTitle": "",
      "title": "结束"
     },
@@ -767,7 +767,7 @@ const defaultEnUSInitCanvasJsonSchema = `{
    "data": {
     "nodeMeta": {
      "description": "The starting node of the workflow, used to set the information needed to initiate the workflow.",
-     "icon": "https://lf3-static.bytednsdoc.com/obj/eden-cn/dvsmryvd_avi_dvsm/ljhwZthlaukjlkulzlp/icon/icon-Start.png",
+     "icon": "/api/default_icon/workflow_icon/icon-start.jpg",
      "subTitle": "",
      "title": "Start"
     },
@@ -799,7 +799,7 @@ const defaultEnUSInitCanvasJsonSchema = `{
    "data": {
     "nodeMeta": {
      "description": "The final node of the workflow, used to return the result information after the workflow runs.",
-     "icon": "https://lf3-static.bytednsdoc.com/obj/eden-cn/dvsmryvd_avi_dvsm/ljhwZthlaukjlkulzlp/icon/icon-End.png",
+     "icon": "/api/default_icon/workflow_icon/icon-end.jpg",
      "subTitle": "",
      "title": "End"
     },
@@ -855,7 +855,7 @@ const defaultZhCNInitCanvasJsonSchemaChat = `{
 			}],
 			"nodeMeta": {
 				"title": "开始",
-				"icon": "https://lf3-static.bytednsdoc.com/obj/eden-cn/dvsmryvd_avi_dvsm/ljhwZthlaukjlkulzlp/icon/icon-Start.png",
+				"icon": "/api/default_icon/workflow_icon/icon-start.jpg",
 				"description": "工作流的起始节点，用于设定启动工作流需要的信息",
 				"subTitle": ""
 			}
@@ -872,7 +872,7 @@ const defaultZhCNInitCanvasJsonSchemaChat = `{
 		"data": {
 			"nodeMeta": {
 				"title": "结束",
-				"icon": "https://lf3-static.bytednsdoc.com/obj/eden-cn/dvsmryvd_avi_dvsm/ljhwZthlaukjlkulzlp/icon/icon-End.png",
+				"icon": "/api/default_icon/workflow_icon/icon-end.jpg",
 				"description": "工作流的最终节点，用于返回工作流运行后的结果信息",
 				"subTitle": ""
 			},
@@ -916,7 +916,7 @@ const defaultEnUSInitCanvasJsonSchemaChat = `{
 			}],
 			"nodeMeta": {
 				"title": "Start",
-				"icon": "https://lf3-static.bytednsdoc.com/obj/eden-cn/dvsmryvd_avi_dvsm/ljhwZthlaukjlkulzlp/icon/icon-Start.png",
+				"icon": "/api/default_icon/workflow_icon/icon-start.jpg",
 				"description": "The starting node of the workflow, used to set the information needed to initiate the workflow.",
 				"subTitle": ""
 			}
@@ -933,7 +933,7 @@ const defaultEnUSInitCanvasJsonSchemaChat = `{
 		"data": {
 			"nodeMeta": {
 				"title": "End",
-				"icon": "https://lf3-static.bytednsdoc.com/obj/eden-cn/dvsmryvd_avi_dvsm/ljhwZthlaukjlkulzlp/icon/icon-End.png",
+				"icon": "/api/default_icon/workflow_icon/icon-end.jpg",
 				"description": "The final node of the workflow, used to return the result information after the workflow runs.",
 				"subTitle": ""
 			},

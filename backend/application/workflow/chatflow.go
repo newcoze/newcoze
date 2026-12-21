@@ -599,8 +599,8 @@ func (w *ApplicationService) OpenAPIChatFlowRun(ctx context.Context, req *workfl
 		if meta.LatestPublishedVersion == nil {
 			return nil, vo.NewError(errno.ErrWorkflowNotPublished)
 		}
-		if req.IsSetVersion() {
-			version = req.GetVersion()
+		if v := strings.TrimSpace(req.GetVersion()); v != "" {
+			version = v
 			locator = workflowModel.FromSpecificVersion
 		} else {
 			version = meta.GetLatestVersion()

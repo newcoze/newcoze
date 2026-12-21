@@ -251,8 +251,15 @@ func CreateModel(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 
+	if req.MaxTokens < 0 {
+		invalidParamRequestResponse(c, "max_tokens must be non-negative")
+		return
+	}
+
 	modelBuilder, err := modelbuilder.NewModelBuilder(req.ModelClass, &config.Model{
 		EnableBase64URL: req.EnableBase64URL,
+		MaxTokens:       req.MaxTokens,
+		SkipTLSVerify:   req.SkipTLSVerify,
 		Connection:      req.Connection,
 	})
 	if err != nil {
@@ -281,6 +288,8 @@ func CreateModel(ctx context.Context, c *app.RequestContext) {
 
 	id, err := bizConf.ModelConf().CreateModel(ctx, req.ModelClass, req.ModelName, req.Connection, &modelmgr.ModelExtra{
 		EnableBase64URL: req.EnableBase64URL,
+		MaxTokens:       req.MaxTokens,
+		SkipTLSVerify:   req.SkipTLSVerify,
 	})
 	if err != nil {
 		invalidParamRequestResponse(c, fmt.Sprintf("create model failed: %v", err))

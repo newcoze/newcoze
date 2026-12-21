@@ -87,7 +87,7 @@ func (c *Config) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptOption) (*
 		}
 	}
 
-	if n.Data.Inputs.TerminatePlan == nil {
+	if n.Data.Inputs.Exit == nil || n.Data.Inputs.TerminatePlan == nil {
 		return nil, fmt.Errorf("exit node requires a TerminatePlan")
 	}
 	c.TerminatePlan = *n.Data.Inputs.TerminatePlan

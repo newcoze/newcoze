@@ -16221,7 +16221,7 @@
   "workflow_question_desc": "支持中间向用户提问问题,支持预置选项提问和开放式问题提问两种方式",
   "workflow_question_dynamic": "dynamicOption",
   "workflow_question_fixed_content": "固定内容",
-  "workflow_question_icon": "https://lf3-static.bytednsdoc.com/obj/eden-cn/dvsmryvd_avi_dvsm/ljhwZthlaukjlkulzlp/icon/icon-Question.png",
+  "workflow_question_icon": "/api/default_icon/workflow_icon/icon-question.jpg",
   "workflow_question_name": "问答",
   "workflow_question_sp": "系统提示词",
   "workflow_question_sp_placeholder": "支持额外的系统提示词,如设置人设和回复逻辑,使其追问语气更加自然",

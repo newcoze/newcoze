@@ -80,6 +80,7 @@ func (g *geminiModelBuilder) Build(ctx context.Context, params *LLMParams) (Tool
 	}
 
 	clientCfg.APIKey = base.APIKey
+	clientCfg.HTTPClient = newModelHTTPClient(g.cfg)
 	if g.cfg.Connection.Gemini != nil {
 		clientCfg.Backend = genai.Backend(g.cfg.Connection.Gemini.Backend)
 		clientCfg.Project = g.cfg.Connection.Gemini.Project
@@ -106,7 +107,7 @@ func (g *geminiModelBuilder) Build(ctx context.Context, params *LLMParams) (Tool
 		}
 	}
 
-	g.applyParamsToGeminiConfig(conf, params)
+	g.applyParamsToGeminiConfig(conf, applyModelDefaultMaxTokens(g.cfg, params))
 
 	return gemini.NewChatModel(ctx, conf)
 }

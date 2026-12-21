@@ -79,7 +79,9 @@ func TestQuestionAnswer(t *testing.T) {
 		}
 
 		db, err := ormPostgres.New()
-		assert.NoError(t, err)
+		if err != nil {
+			t.Skipf("postgres unavailable: %v", err)
+		}
 
 		cacheCli := cachepostgres.New(db)
 		var oneChatModel = chatModel

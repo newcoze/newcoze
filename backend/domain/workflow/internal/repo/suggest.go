@@ -42,7 +42,7 @@ Analyze the user's question and the assistant's answer to suggest 3 unique, conc
 **IMPORTANT**: The assistant's answer can be very long. To be fast, focus only on the main ideas and topics in the answer. Do not analyze the full text in detail.
 
 ### Persona
-{{ suggest_persona }}
+{{ persona_input }}
 
 ## Output Format
 - Return **only** a single JSON string array.
@@ -70,7 +70,7 @@ func NewSuggester(chatModel modelbuilder.BaseChatModel) (workflow.Suggester, err
 			s.answer = input.AnswerInput
 			return nil
 		})
-		output = map[string]any{}
+		output = map[string]any{"persona_input": ""}
 		if input.PersonaInput != nil {
 			output["persona_input"] = *input.PersonaInput
 		}
@@ -87,7 +87,7 @@ func NewSuggester(chatModel modelbuilder.BaseChatModel) (workflow.Suggester, err
 		err = sonic.UnmarshalString(content, &suggests)
 		if err != nil {
 			logs.CtxErrorf(ctx, "Failed unmarshalling suggestions: %s", input.Content)
-
+			return nil, err
 		}
 		return suggests, nil
 	})).Compile(context.Background())

@@ -60,6 +60,8 @@ struct Model {
     8: ModelStatus status
     9: bool enable_base64_url
     10: i64 delete_at_ms
+    11: optional i64 max_tokens
+    12: optional bool skip_tls_verify
 }
 
 enum ThinkingType {
@@ -129,6 +131,8 @@ struct CreateModelReq {
     2: string model_name
     3: Connection connection
     4: bool enable_base64_url
+    5: optional i64 max_tokens
+    6: optional bool skip_tls_verify
 
 
     255: optional base.Base Base

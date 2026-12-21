@@ -239,6 +239,8 @@ func (c *ModelConfig) toModel(ctx context.Context, q *model.ModelInstance) *Mode
 			Capability:      q.Capability,
 			Parameters:      q.Parameters,
 			EnableBase64URL: extra.EnableBase64URL,
+			MaxTokens:       extra.MaxTokens,
+			SkipTLSVerify:   extra.SkipTLSVerify,
 			DeleteAtMs:      q.DeletedAt.Time.UnixMilli(),
 		},
 	}

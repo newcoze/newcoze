@@ -96,7 +96,11 @@ func (c *conversationImpl) UpdateDraftConversationTemplateName(ctx context.Conte
 		return err
 	}
 
-	if existed && template.Name == modifiedName {
+	if !existed {
+		return vo.WrapError(errno.ErrConversationOfAppNotFound, fmt.Errorf("conversation template %d not found", templateID))
+	}
+
+	if template.Name == modifiedName {
 		return nil
 	}
 

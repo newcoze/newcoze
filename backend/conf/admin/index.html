@@ -659,6 +659,12 @@
                 'model.modal.base_url.placeholder': '选填',
                 'model.modal.enable_base64_url.label': '启用 Base64 URL',
                 'model.modal.enable_base64_url.help': '使用 base64 编码图片、文件、音频、视频 URL 给模型',
+                'model.modal.max_tokens.label': '默认 Max Tokens',
+                'model.modal.max_tokens.placeholder': '选填，例如：4096（留空使用模型默认值）',
+                'model.modal.skip_tls_verify.label': '跳过 TLS 证书校验',
+                'model.modal.skip_tls_verify.help': '仅用于自签名证书/内网 HTTPS 端点（生产环境请谨慎开启）',
+                'model.field.max_tokens': 'Max Tokens',
+                'model.field.skip_tls_verify': '跳过 TLS 校验',
                 'model.modal.ark_region.label': 'Region（Ark）',
                 'model.modal.ark_region.placeholder': '选填，例如：cn-beijing',
                 'model.modal.azure.label': '使用 Azure',
@@ -863,6 +869,12 @@
                 'model.modal.base_url.placeholder': 'Optional',
                 'model.modal.enable_base64_url.label': 'Enable Base64 URL',
                 'model.modal.enable_base64_url.help': 'Use base64-encoded URLs for images, files, audio, video',
+                'model.modal.max_tokens.label': 'Default Max Tokens',
+                'model.modal.max_tokens.placeholder': 'Optional, e.g., 4096 (uses model default if empty)',
+                'model.modal.skip_tls_verify.label': 'Skip TLS Verify',
+                'model.modal.skip_tls_verify.help': 'Only for self-signed / internal HTTPS endpoints (use with caution)',
+                'model.field.max_tokens': 'Max Tokens',
+                'model.field.skip_tls_verify': 'Skip TLS Verify',
                 'model.modal.ark_region.label': 'Region (Ark)',
                 'model.modal.ark_region.placeholder': 'Optional, e.g., cn-beijing',
                 'model.modal.azure.label': 'Use Azure',
@@ -2009,6 +2021,13 @@
                                         <input id="newModelEnableBase64Url" type="checkbox">
                                         <span style="font-size:12px;color:#6c757d;">${t('model.modal.enable_base64_url.help')}</span>
                                     </div>
+                                    <label style="font-size:12px;color:#374151;">${t('model.modal.max_tokens.label')}</label>
+                                    <input id="newModelMaxTokens" type="number" min="1" step="1" style="padding:8px;border:1px solid #e1e8ed;border-radius:8px;width:100%;" placeholder="${t('model.modal.max_tokens.placeholder')}">
+                                    <label style="font-size:12px;color:#374151;">${t('model.modal.skip_tls_verify.label')}</label>
+                                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+                                        <input id="newModelSkipTLSVerify" type="checkbox">
+                                        <span style="font-size:12px;color:#6c757d;">${t('model.modal.skip_tls_verify.help')}</span>
+                                    </div>
                                     <label id="newModelArkRegionLabel" style="font-size:12px;color:#374151;display:none;">${t('model.modal.ark_region.label')}</label>
                                     <input id="newModelArkRegion" type="text" style="padding:8px;border:1px solid #e1e8ed;border-radius:8px;width:100%;display:none;" placeholder="${t('model.modal.ark_region.placeholder')}">
                                     <label id="newModelOpenAIByAzureLabel" style="font-size:12px;color:#374151;display:none;">${t('model.modal.azure.label')}</label>
@@ -2088,6 +2107,8 @@
                                                             <div>${t('model.field.model')}：${conn.model || '-'}</div>
                                                             ${p?.model_class === 20 ? '' : `<div>${t('model.field.api_key')}：${apiKeyMasked}</div>`}
                                                             <div>${t('model.field.base64_url')}：${m.enable_base64_url ? t('common.on') : t('common.off')}</div>
+                                                            <div>${t('model.field.max_tokens')}：${m.max_tokens || di.output_tokens || '-'}</div>
+                                                            <div>${t('model.field.skip_tls_verify')}：${m.skip_tls_verify ? t('common.on') : t('common.off')}</div>
                                                             ${[2, 3, 11, 15, 20].includes(p?.model_class) ? `<div>${t('model.field.thinking_type')}：${getThinkingTypeText(conn.thinking_type ?? 0)}</div>` : ''}
                                                             ${p?.model_class === 2 ? `<div>${t('model.field.region')}：${m?.connection?.ark?.region || ''}</div>` : ''}
                                                             ${p?.model_class === 11 ? `<div>${t('model.field.backend')}：${m?.connection?.gemini?.backend ?? ''}</div><div>${t('model.field.project')}：${m?.connection?.gemini?.project || ''}</div><div>${t('model.field.location')}：${m?.connection?.gemini?.location || ''}</div>` : ''}
@@ -2162,6 +2183,10 @@
               const providerClassStr = btn?.dataset?.providerClass;
               const providerClass = providerClassStr ? Number(providerClassStr) : undefined;
               window.__selectedProvider = { name: providerName, icon: providerIcon, model_class: providerClass };
+              const maxTokensReset = document.getElementById('newModelMaxTokens');
+              if (maxTokensReset) maxTokensReset.value = '';
+              const skipTLSReset = document.getElementById('newModelSkipTLSVerify');
+              if (skipTLSReset) skipTLSReset.checked = false;
               if (nameEl) nameEl.textContent = providerName;
               if (iconEl) {
                   if (providerIcon) {
@@ -2278,6 +2303,15 @@
               // 读取“启用 Base64 URL”复选框，默认 false
               const enableBase64UrlEl = document.getElementById('newModelEnableBase64Url');
               const enableBase64Url = !!(enableBase64UrlEl && enableBase64UrlEl.checked);
+              const maxTokensEl = document.getElementById('newModelMaxTokens');
+              const maxTokensRaw = maxTokensEl ? maxTokensEl.value.trim() : '';
+              const maxTokens = maxTokensRaw !== '' ? parseInt(maxTokensRaw, 10) : 0;
+              if (maxTokensRaw !== '' && (Number.isNaN(maxTokens) || maxTokens <= 0)) {
+                  showError(t('model.modal.max_tokens.placeholder'));
+                  return;
+              }
+              const skipTLSVerifyEl = document.getElementById('newModelSkipTLSVerify');
+              const skipTLSVerify = !!(skipTLSVerifyEl && skipTLSVerifyEl.checked);
               const arkRegionInput = document.getElementById('newModelArkRegion');
               const arkRegion = arkRegionInput ? arkRegionInput.value.trim() : '';
               const connection = { base_conn_info: baseConn };
@@ -2316,8 +2350,12 @@
                   model_name: name,
                   model_class: providerClass,
                   enable_base64_url: enableBase64Url,
+                  skip_tls_verify: skipTLSVerify,
                   connection
               };
+              if (maxTokens > 0) {
+                  payload.max_tokens = maxTokens;
+              }
               try {
                   const resp = await fetch('/api/admin/config/model/create', {
                       method: 'POST',
