@@ -23,10 +23,9 @@ import {
 } from '@newcoze-community/components';
 import { SearchInput, useUsageModal } from '@newcoze-community/components';
 import { I18n } from '@newcoze-arch/i18n';
-import { IconCozDocument } from '@coze-arch/coze-design/icons';
-import { TabBar, Button } from '@coze-arch/coze-design';
+import { Button, Empty } from '@coze-arch/coze-design';
+import { IconCozIllusAdd } from '@coze-arch/coze-design/illustrations';
 import { ProductEntityType } from '@newcoze-arch/bot-api/product_api';
-import useUrlState from '@ahooksjs/use-url-state';
 
 import {
   PageList,
@@ -34,73 +33,32 @@ import {
   type TaskListServiceRes,
 } from '../../components/plugin-page-list';
 
-const { TabPanel } = TabBar;
-
-const entityTypeMap = {
-  [PluginCateTab.Local]: ProductEntityType.Plugin,
-  [PluginCateTab.Newcoze]: ProductEntityType.SaasPlugin,
-};
-
 export const PluginPage = () => {
   const { node: usageInvokeModal, open: openUsageInvokeModal } = useUsageModal(
     {},
   );
 
-  const { data: enableSaaSPlugin } = useRequest(async () => {
+  const { data: enableSaaSPlugin, loading } = useRequest(async () => {
     const res = await explore.PublicGetMarketPluginConfig({});
     return res.data?.enable_saas_plugin || false;
   });
 
-  const [{ tab }, setState] = useUrlState<{ tab: PluginCateTab }>(
-    {
-      tab: PluginCateTab.Local,
-    },
-    {
-      navigateMode: 'replace',
-    },
-  );
-
-  const customFilters = (
-    <div className="flex justify-between items-center mt-[12px] mx-[24px]">
-      <TabBar
-        tabBarClassName="mb-[20px]"
-        type="button"
-        activeKey={tab}
-        onChange={newTab => {
-          setState({ tab: newTab as PluginCateTab });
-        }}
-      >
-        <TabPanel tab="本地插件" itemKey={PluginCateTab.Local} />
-        {enableSaaSPlugin ? (
-          <TabPanel tab="Newcoze插件" itemKey={PluginCateTab.Newcoze} />
-        ) : null}
-      </TabBar>
-      {tab === PluginCateTab.Newcoze ? (
-        <Button
-          className="mx-[24px]"
-          onClick={() => {
-            openUsageInvokeModal();
-          }}
-        >
-          用量查看
-        </Button>
-      ) : (
-        <Button
-          className="mx-[24px]"
-          color="primary"
-          icon={<IconCozDocument />}
-          onClick={() => {
-            window.open(
-              'https://github.com/newcoze/newcoze/wiki/4.-%E6%8F%92%E4%BB%B6%E9%85%8D%E7%BD%AE',
-              '_blank',
-            );
-          }}
-        >
-          配置 newcoze.com 插件
-        </Button>
-      )}
-    </div>
-  );
+  if (!loading && !enableSaaSPlugin) {
+    return (
+      <div className="h-full w-full flex flex-col">
+        <h2 className="leading-[72px] text-[20px] m-[0] pl-[24px] pr-[24px]">
+          {I18n.t('Plugins')}
+        </h2>
+        <div className="flex-1 flex items-center justify-center">
+          <Empty
+            image={<IconCozIllusAdd width="140" height="140" />}
+            title="暂无可浏览的插件市场内容"
+            description="管理员在「管理后台 → 插件市场配置」启用外部插件商店后，可在此浏览与添加插件。"
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>
@@ -110,17 +68,21 @@ export const PluginPage = () => {
             <h2 className="leading-[72px] text-[20px] m-[0] pl-[24px] pr-[24px]">
               {I18n.t('Plugins')}
             </h2>
-            {tab === PluginCateTab.Newcoze && (
+            {enableSaaSPlugin && (
               <>
                 <SearchInput border entityType={ProductEntityType.Plugin} />
-                <div className="w-[88px]" />
+                <Button
+                  className="mx-[24px]"
+                  onClick={() => openUsageInvokeModal()}
+                >
+                  用量查看
+                </Button>
               </>
             )}
           </div>
         }
-        type={tab}
+        type={PluginCateTab.Newcoze}
         getDataList={getPluginData}
-        customFilters={customFilters}
         renderCard={data => <PluginCard {...(data as PluginCardProps)} />}
         renderCardSkeleton={() => <PluginCardSkeleton />}
       />
@@ -131,15 +93,14 @@ export const PluginPage = () => {
 
 const PAGE_SIZE = 20;
 
-// 滚动加载
 const getPluginData = async (
-  tab?: PluginCateTab,
+  _tab?: PluginCateTab,
   curData?: TaskListServiceRes,
 ): Promise<TaskListServiceRes> => {
   const reqPageNum = curData ? curData.page + 1 : 1;
 
   const res = await explore.PublicGetProductList({
-    entity_type: entityTypeMap[tab || PluginCateTab.Local],
+    entity_type: ProductEntityType.SaasPlugin,
     sort_type: explore.product_common.SortType.Newest,
     page_num: reqPageNum,
     page_size: PAGE_SIZE,

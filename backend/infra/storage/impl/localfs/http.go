@@ -48,11 +48,9 @@ func isActiveWebContent(contentType string) bool {
 	}
 }
 
-// ServeSignedFile serves an object from the localfs root after verifying the
-// HMAC signature and expiry carried by the request query
-// (?expires=<unix>&sign=<hex>). It is registered on /api/static/*filepath.
-func ServeSignedFile(ctx context.Context, c *app.RequestContext) {
-	f := currentFS()
+// ServeSignedFile serves an object from this LocalFS root after verifying the
+// HMAC signature and expiry carried by the request query (?expires=<unix>&sign=<hex>).
+func (f *LocalFS) ServeSignedFile(ctx context.Context, c *app.RequestContext) {
 	if f == nil {
 		c.JSON(http.StatusNotFound, map[string]any{"code": 404, "msg": "storage not configured"})
 		return
@@ -111,4 +109,9 @@ func ServeSignedFile(ctx context.Context, c *app.RequestContext) {
 	}
 	c.Status(http.StatusOK)
 	c.Response.SetBodyStream(file, int(st.Size()))
+}
+
+// ServeSignedFile serves an object from the process-wide default LocalFS instance.
+func ServeSignedFile(ctx context.Context, c *app.RequestContext) {
+	currentFS().ServeSignedFile(ctx, c)
 }

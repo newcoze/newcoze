@@ -34,7 +34,7 @@ type ConversationRepo interface {
 	Create(ctx context.Context, msg *entity.Conversation) (*entity.Conversation, error)
 	GetByID(ctx context.Context, id int64) (*entity.Conversation, error)
 	UpdateSection(ctx context.Context, id int64) (int64, error)
-	Get(ctx context.Context, userID int64, agentID int64, scene int32, connectorID int64) (*entity.Conversation, error)
+	Get(ctx context.Context, spaceID, workflowID, creatorID, apiKeyID int64, env string, scene int32) (*entity.Conversation, error)
 	Update(ctx context.Context, req *entity.UpdateMeta) (*entity.Conversation, error)
 	Delete(ctx context.Context, id int64) (int64, error)
 	List(ctx context.Context, req *entity.ListMeta) ([]*entity.Conversation, bool, error)

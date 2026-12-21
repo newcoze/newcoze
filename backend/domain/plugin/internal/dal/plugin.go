@@ -133,36 +133,48 @@ func (p *PluginDAO) MGet(ctx context.Context, pluginIDs []int64, opt *PluginSele
 }
 
 func (p *PluginDAO) List(ctx context.Context, spaceID int64, pageInfo dto.PageInfo) (plugins []*entity.PluginInfo, total int64, err error) {
+	if spaceID <= 0 {
+		return nil, 0, fmt.Errorf("spaceID is required")
+	}
 	if pageInfo.SortBy == nil || pageInfo.OrderByACS == nil {
 		return nil, 0, fmt.Errorf("sortBy or orderByACS is empty")
 	}
 
-	var orderExpr field.Expr
-	table := p.query.Plugin
-
+	var orderClause string
 	switch *pageInfo.SortBy {
 	case dto.SortByCreatedAt:
 		if *pageInfo.OrderByACS {
-			orderExpr = table.CreatedAt.Asc()
+			orderClause = "created_at ASC"
 		} else {
-			orderExpr = table.CreatedAt.Desc()
+			orderClause = "created_at DESC"
 		}
 	case dto.SortByUpdatedAt:
 		if *pageInfo.OrderByACS {
-			orderExpr = table.UpdatedAt.Asc()
+			orderClause = "updated_at ASC"
 		} else {
-			orderExpr = table.UpdatedAt.Desc()
+			orderClause = "updated_at DESC"
 		}
 	default:
 		return nil, 0, fmt.Errorf("invalid sortBy '%v'", *pageInfo.SortBy)
 	}
 
+	tx := p.query.Plugin.WithContext(ctx).UnderlyingDB().
+		Model(&model.Plugin{}).
+		Where("space_id = ?", spaceID)
+	if pageInfo.Name != nil && *pageInfo.Name != "" {
+		tx = tx.Where("COALESCE(manifest->>'name_for_human', '') ILIKE ?", "%"+*pageInfo.Name+"%")
+	}
+
+	if err = tx.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
 	offset := (pageInfo.Page - 1) * pageInfo.Size
-	pls, total, err := table.WithContext(ctx).
-		Where(table.SpaceID.Eq(spaceID)).
-		Order(orderExpr).
-		FindByPage(offset, pageInfo.Size)
-	if err != nil {
+	if offset < 0 {
+		offset = 0
+	}
+	var pls []*model.Plugin
+	if err = tx.Order(orderClause).Offset(offset).Limit(pageInfo.Size).Find(&pls).Error; err != nil {
 		return nil, 0, err
 	}
 
@@ -186,7 +198,6 @@ func (p *PluginDAO) UpsertWithTX(ctx context.Context, tx *query.QueryTx, pluginI
 			ID:          pluginInfo.ID,
 			SpaceID:     pluginInfo.SpaceID,
 			DeveloperID: pluginInfo.DeveloperID,
-			AppID:       pluginInfo.GetAPPID(),
 			Manifest:    pluginInfo.Manifest,
 			OpenapiDoc:  pluginInfo.OpenapiDoc,
 			PluginType:  int32(pluginInfo.PluginType),
@@ -200,9 +211,6 @@ func (p *PluginDAO) UpsertWithTX(ctx context.Context, tx *query.QueryTx, pluginI
 	}
 
 	updateMap := map[string]any{}
-	if pluginInfo.APPID != nil {
-		updateMap[table.AppID.ColumnName().String()] = *pluginInfo.APPID
-	}
 	if pluginInfo.IconURI != nil {
 		updateMap[table.IconURI.ColumnName().String()] = *pluginInfo.IconURI
 	}

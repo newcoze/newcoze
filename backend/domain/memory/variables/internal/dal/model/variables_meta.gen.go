@@ -27,6 +27,7 @@ const TableNameVariablesMeta = "variables_meta"
 // VariablesMeta KV Memory meta
 type VariablesMeta struct {
 	ID           int64                  `gorm:"column:id;primaryKey;comment:id" json:"id"`                                                              // id
+	SpaceID      int64                  `gorm:"column:space_id;not null;comment:space id" json:"space_id"`                                              // space id
 	CreatorID    int64                  `gorm:"column:creator_id;not null;comment:creator id" json:"creator_id"`                                        // creator id
 	BizType      int32                  `gorm:"column:biz_type;not null;comment:1 for agent，2 for app" json:"biz_type"`                                 // 1 for agent，2 for app
 	BizID        string                 `gorm:"column:biz_id;not null;comment:1 for agent_id，2 for app_id" json:"biz_id"`                               // 1 for agent_id，2 for app_id

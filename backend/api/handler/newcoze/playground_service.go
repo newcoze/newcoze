@@ -25,67 +25,10 @@ import (
 	"github.com/cloudwego/hertz/pkg/protocol/consts"
 
 	"github.com/newcoze/newcoze/backend/api/model/playground"
-	appApplication "github.com/newcoze/newcoze/backend/application/app"
 	"github.com/newcoze/newcoze/backend/application/prompt"
-	"github.com/newcoze/newcoze/backend/application/shortcutcmd"
-	"github.com/newcoze/newcoze/backend/application/singleagent"
 	"github.com/newcoze/newcoze/backend/application/upload"
 	"github.com/newcoze/newcoze/backend/application/user"
 )
-
-// UpdateDraftBotInfoAgw .
-// @router /api/playground_api/draftbot/update_draft_bot_info [POST]
-func UpdateDraftBotInfoAgw(ctx context.Context, c *app.RequestContext) {
-	var req playground.UpdateDraftBotInfoAgwRequest
-	err := c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-
-	if req.BotInfo == nil {
-		invalidParamRequestResponse(c, "bot info is nil")
-		return
-	}
-
-	if req.BotInfo.BotId == nil {
-		invalidParamRequestResponse(c, "bot id is nil")
-		return
-	}
-
-	resp, err := singleagent.SingleAgentSVC.UpdateSingleAgentDraft(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-
-	c.JSON(consts.StatusOK, resp)
-}
-
-// GetDraftBotInfoAgw .
-// @router /api/playground_api/draftbot/get_draft_bot_info [POST]
-func GetDraftBotInfoAgw(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req playground.GetDraftBotInfoAgwRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-
-	if req.BotID == 0 {
-		invalidParamRequestResponse(c, "bot id is nil")
-		return
-	}
-
-	resp, err := singleagent.SingleAgentSVC.GetAgentBotInfo(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-
-	c.JSON(consts.StatusOK, resp)
-}
 
 // GetOfficialPromptResourceList .
 // @router /api/playground_api/get_official_prompt_list [POST]
@@ -218,13 +161,26 @@ func GetImagexShortUrl(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 
-	resp, err := singleagent.SingleAgentSVC.GetImagexShortUrl(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
+	urlInfo := make(map[string]*playground.UrlInfo, len(req.Uris))
+	for _, uri := range req.Uris {
+		u, err := upload.SVC.GetSignedImageURL(ctx, uri)
+		if err != nil {
+			internalServerErrorResponse(ctx, c, err)
+			return
+		}
+		urlInfo[uri] = &playground.UrlInfo{
+			URL:          u,
+			ReviewStatus: true,
+		}
 	}
 
-	c.JSON(consts.StatusOK, resp)
+	c.JSON(consts.StatusOK, &playground.GetImagexShortUrlResponse{
+		Data: &playground.GetImagexShortUrlData{
+			URLInfo: urlInfo,
+		},
+		Code: 0,
+		Msg:  "",
+	})
 }
 
 // MGetUserBasicInfo .
@@ -247,74 +203,6 @@ func MGetUserBasicInfo(ctx context.Context, c *app.RequestContext) {
 	c.JSON(consts.StatusOK, resp)
 }
 
-// GetBotPopupInfo .
-// @router /api/playground_api/operate/get_bot_popup_info [POST]
-func GetBotPopupInfo(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req playground.GetBotPopupInfoRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-
-	if len(req.BotPopupTypes) == 0 {
-		invalidParamRequestResponse(c, "bot popup types is empty")
-		return
-	}
-
-	resp, err := singleagent.SingleAgentSVC.GetAgentPopupInfo(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-
-	c.JSON(consts.StatusOK, resp)
-}
-
-// UpdateBotPopupInfo .
-// @router /api/playground_api/operate/update_bot_popup_info [POST]
-func UpdateBotPopupInfo(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req playground.UpdateBotPopupInfoRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-
-	resp, err := singleagent.SingleAgentSVC.UpdateAgentPopupInfo(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-
-	c.JSON(consts.StatusOK, resp)
-}
-
-// CreateUpdateShortcutCommand .
-// @router /api/playground_api/create_update_shortcut_command [POST]
-func CreateUpdateShortcutCommand(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req playground.CreateUpdateShortcutCommandRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
-		return
-	}
-
-	shortCuts, err := shortcutcmd.ShortcutCmdSVC.Handler(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-	resp := new(playground.CreateUpdateShortcutCommandResponse)
-	resp.Shortcuts = shortCuts
-	resp.Code = 0
-	resp.Msg = ""
-	c.JSON(consts.StatusOK, resp)
-}
-
 // ReportUserBehavior .
 // @router /api/playground_api/report_user_behavior [POST]
 func ReportUserBehavior(ctx context.Context, c *app.RequestContext) {
@@ -331,23 +219,7 @@ func ReportUserBehavior(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 
-	resp := new(playground.ReportUserBehaviorResponse)
-
-	if req.ResourceType == playground.SpaceResourceType_DraftBot {
-		resp, err = singleagent.SingleAgentSVC.ReportUserBehavior(ctx, &req)
-		if err != nil {
-			internalServerErrorResponse(ctx, c, err)
-			return
-		}
-	} else if req.ResourceType == playground.SpaceResourceType_Project {
-		resp, err = appApplication.APPApplicationSVC.ReportUserBehavior(ctx, &req)
-		if err != nil {
-			internalServerErrorResponse(ctx, c, err)
-			return
-		}
-	}
-
-	c.JSON(consts.StatusOK, resp)
+	c.JSON(consts.StatusOK, new(playground.ReportUserBehaviorResponse))
 }
 
 // GetFileUrls .

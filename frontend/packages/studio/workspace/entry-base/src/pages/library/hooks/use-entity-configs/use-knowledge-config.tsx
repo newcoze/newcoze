@@ -28,7 +28,7 @@ import { I18n, type I18nKeysNoOptionsType } from '@newcoze-arch/i18n';
 import { IconCozClock, IconCozKnowledge } from '@coze-arch/coze-design/icons';
 import { Menu, Switch, Tag, Toast, Table } from '@coze-arch/coze-design';
 import { KnowledgeApi } from '@newcoze-arch/bot-api';
-import { safeJSONParse } from '@newcoze-agent-ide/space-bot/util';
+import { safeJSONParse } from '@newcoze-arch/bot-utils';
 
 import { BaseLibraryItem } from '../../components/base-library-item';
 import DocDefaultIcon from '../../assets/doc_default_icon.png';

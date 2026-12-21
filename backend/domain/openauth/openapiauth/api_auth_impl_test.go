@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,10 +18,12 @@ package openapiauth
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
 	"github.com/newcoze/newcoze/backend/domain/openauth/openapiauth/entity"
@@ -30,175 +32,80 @@ import (
 	"github.com/newcoze/newcoze/backend/internal/mock/infra/orm"
 )
 
-func TestApiAuthImpl_Create(t *testing.T) {
+func TestApiAuthImpl_SpaceBoundLifecycle(t *testing.T) {
 	ctx := context.Background()
 	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
 	idGen := mock.NewMockIDGenerator(ctrl)
 	idGen.EXPECT().GenID(gomock.Any()).Return(int64(10000000001), nil).Times(1)
+
 	mockDBGen := orm.NewMockDB()
 	mockDBGen.AddTable(&model.APIKey{})
 	mockDB, err := mockDBGen.DB()
-	assert.NoError(t, err)
-	components := &Components{
-		IDGen: idGen,
-		DB:    mockDB,
-	}
+	require.NoError(t, err)
 
-	apiAuth := NewService(components)
-	apiKey, err := apiAuth.Create(ctx, &entity.CreateApiKey{
-		Name:   "test",
-		Expire: time.Now().Add(time.Hour).UnixMilli(),
-		UserID: 666666,
+	apiAuth := NewService(&Components{IDGen: idGen, DB: mockDB})
+
+	created, err := apiAuth.Create(ctx, &entity.CreateApiKey{
+		SpaceID:     42,
+		Name:        "space-key",
+		ExpiredAtMs: time.Now().Add(time.Hour).UnixMilli(),
+		CreatedBy:   9,
 	})
-	t.Logf("apiKey: %v", *apiKey)
-	assert.NoError(t, err)
-	assert.NotNil(t, apiKey)
-	assert.Equal(t, "test", apiKey.Name)
-	assert.NotEmpty(t, apiKey.ApiKey)
-
+	require.NoError(t, err)
+	require.NotNil(t, created)
+	assert.Equal(t, int64(42), created.SpaceID)
+	assert.Equal(t, "space-key", created.Name)
+	assert.True(t, strings.HasPrefix(created.PlainKey, "ncz_"))
+	assert.NotEmpty(t, created.KeyPrefix)
 }
 
-func TestApiAuthImpl_Get(t *testing.T) {
+func TestApiAuthImpl_GetListAndStatus(t *testing.T) {
 	ctx := context.Background()
+	now := time.Now().UnixMilli()
 	mockDBGen := orm.NewMockDB()
-	mockDBGen.AddTable(&model.APIKey{})
-	mockDBGen.AddTable(&model.APIKey{}).
-		AddRows(
-			&model.APIKey{
-				ID:        10000000001,
-				Name:      "test",
-				APIKey:    "a5f58bea9028d49143bff3ee436b2fb663291c0c6ab242f3c9dc6bf6df9f7b74",
-				Status:    0,
-				UserID:    666666,
-				ExpiredAt: time.Now().Add(time.Hour).UnixMilli(),
-				CreatedAt: time.Now().UnixMilli(),
-				UpdatedAt: time.Now().UnixMilli(),
-			},
-		)
+	mockDBGen.AddTable(&model.APIKey{}).AddRows(
+		&model.APIKey{
+			ID:          101,
+			SpaceID:     42,
+			Name:        "k1",
+			KeyPrefix:   "ncz_aaaa",
+			KeyHash:     "hash1",
+			Status:      entity.ApiKeyStatusActive,
+			ExpiredAtMs: now + 3600_000,
+			CreatedAtMs: now,
+			UpdatedAtMs: now,
+		},
+		&model.APIKey{
+			ID:          102,
+			SpaceID:     43,
+			Name:        "k2",
+			KeyPrefix:   "ncz_bbbb",
+			KeyHash:     "hash2",
+			Status:      entity.ApiKeyStatusDisabled,
+			ExpiredAtMs: now + 3600_000,
+			CreatedAtMs: now,
+			UpdatedAtMs: now,
+		},
+	)
 
 	mockDB, err := mockDBGen.DB()
-	assert.NoError(t, err)
-	components := &Components{
-		DB: mockDB,
-	}
-	apiAuth := NewService(components)
-	apiKey, err := apiAuth.Get(ctx, &entity.GetApiKey{
-		ID: 10000000001,
-	})
+	require.NoError(t, err)
+	apiAuth := NewService(&Components{DB: mockDB})
 
-	assert.NoError(t, err)
-	assert.NotNil(t, apiKey)
-	t.Logf("apiKey: %v", *apiKey)
+	got, err := apiAuth.Get(ctx, 101)
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.Equal(t, int64(42), got.SpaceID)
+	assert.Empty(t, got.PlainKey) // never returned on subsequent reads
 
-	assert.Equal(t, "test", apiKey.Name)
-}
+	resp, err := apiAuth.List(ctx, &entity.ListApiKey{SpaceID: 42, Page: 1, PageSize: 20})
+	require.NoError(t, err)
+	assert.Equal(t, int64(1), resp.Total)
+	assert.Len(t, resp.ApiKeys, 1)
+	assert.Equal(t, int64(101), resp.ApiKeys[0].ID)
 
-func TestApiAuthImpl_Delete(t *testing.T) {
-	ctx := context.Background()
-	mockDBGen := orm.NewMockDB()
-	mockDBGen.AddTable(&model.APIKey{})
-	mockDBGen.AddTable(&model.APIKey{}).
-		AddRows(
-			&model.APIKey{
-				ID:        10000000001,
-				Name:      "test",
-				APIKey:    "df9f7b74",
-				Status:    0,
-				UserID:    666666,
-				ExpiredAt: time.Now().Add(time.Hour).UnixMilli(),
-				CreatedAt: time.Now().UnixMilli(),
-				UpdatedAt: time.Now().UnixMilli(),
-			},
-		)
-
-	mockDB, err := mockDBGen.DB()
-	assert.NoError(t, err)
-	components := &Components{
-		DB: mockDB,
-	}
-	apiAuth := NewService(components)
-	err = apiAuth.Delete(ctx, &entity.DeleteApiKey{
-		ID: 10000000001,
-	})
-	assert.NoError(t, err)
-}
-
-func TestApiAuthImpl_List(t *testing.T) {
-	ctx := context.Background()
-	mockDBGen := orm.NewMockDB()
-	mockDBGen.AddTable(&model.APIKey{})
-	mockDBGen.AddTable(&model.APIKey{}).
-		AddRows(
-			&model.APIKey{
-				ID:        10000000001,
-				Name:      "test",
-				APIKey:    "df9f7b74",
-				Status:    0,
-				UserID:    666666,
-				ExpiredAt: time.Now().Add(time.Hour).UnixMilli(),
-				CreatedAt: time.Now().UnixMilli(),
-				UpdatedAt: time.Now().UnixMilli(),
-			},
-			&model.APIKey{
-				ID:        10000000002,
-				Name:      "test2",
-				APIKey:    "adfadfad",
-				Status:    0,
-				UserID:    666666,
-				ExpiredAt: time.Now().Add(time.Hour).UnixMilli(),
-				CreatedAt: time.Now().Add(time.Hour).UnixMilli(),
-				UpdatedAt: time.Now().UnixMilli(),
-			},
-		)
-
-	mockDB, err := mockDBGen.DB()
-	assert.NoError(t, err)
-	components := &Components{
-		DB: mockDB,
-	}
-	apiAuth := NewService(components)
-	apiKeys, err := apiAuth.List(ctx, &entity.ListApiKey{
-		UserID: 666666,
-		Limit:  1,
-		Page:   1,
-	})
-	assert.NoError(t, err)
-	assert.NotNil(t, apiKeys)
-	t.Logf("apiKeys: %v", apiKeys)
-	assert.Equal(t, true, apiKeys.HasMore)
-	assert.Equal(t, 1, len(apiKeys.ApiKeys))
-
-}
-
-func TestApiAuthImpl_CheckPermission(t *testing.T) {
-	ctx := context.Background()
-	mockDBGen := orm.NewMockDB()
-	mockDBGen.AddTable(&model.APIKey{})
-	mockDBGen.AddTable(&model.APIKey{}).
-		AddRows(
-			&model.APIKey{
-				ID:        10000000001,
-				Name:      "test",
-				APIKey:    "df9f7b74",
-				Status:    0,
-				UserID:    666666,
-				ExpiredAt: time.Now().Add(time.Hour).UnixMilli(),
-				CreatedAt: time.Now().UnixMilli(),
-				UpdatedAt: time.Now().UnixMilli(),
-			},
-		)
-
-	mockDB, err := mockDBGen.DB()
-	assert.NoError(t, err)
-	components := &Components{
-		DB: mockDB,
-	}
-	apiAuth := NewService(components)
-	apiKey, err := apiAuth.CheckPermission(ctx, &entity.CheckPermission{
-		ApiKey: "df9f7b74",
-		UserID: 666666,
-	})
-	assert.NoError(t, err)
-	assert.Equal(t, "test", apiKey.Name)
-
+	require.NoError(t, apiAuth.SetStatus(ctx, 101, entity.ApiKeyStatusDisabled))
+	require.NoError(t, apiAuth.Revoke(ctx, 101))
 }

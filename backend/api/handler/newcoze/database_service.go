@@ -27,7 +27,6 @@ import (
 	"github.com/newcoze/newcoze/backend/api/model/data/database/table"
 	"github.com/newcoze/newcoze/backend/api/model/data/knowledge"
 	"github.com/newcoze/newcoze/backend/application/memory"
-	"github.com/newcoze/newcoze/backend/application/singleagent"
 )
 
 // ListDatabase .
@@ -130,46 +129,6 @@ func DeleteDatabase(ctx context.Context, c *app.RequestContext) {
 	c.JSON(consts.StatusOK, resp)
 }
 
-// BindDatabase .
-// @router /api/memory/database/bind_to_bot [POST]
-func BindDatabase(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req table.BindDatabaseToBotRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-
-	resp, err := singleagent.SingleAgentSVC.BindDatabase(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-
-	c.JSON(consts.StatusOK, resp)
-}
-
-// UnBindDatabase .
-// @router /api/memory/database/unbind_to_bot [POST]
-func UnBindDatabase(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req table.BindDatabaseToBotRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-
-	resp, err := singleagent.SingleAgentSVC.UnBindDatabase(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-
-	c.JSON(consts.StatusOK, resp)
-}
-
 // ListDatabaseRecords .
 // @router /api/memory/database/list_records [POST]
 func ListDatabaseRecords(ctx context.Context, c *app.RequestContext) {
@@ -230,26 +189,6 @@ func GetOnlineDatabaseId(ctx context.Context, c *app.RequestContext) {
 	c.JSON(consts.StatusOK, resp)
 }
 
-// ResetBotTable .
-// @router /api/memory/database/table/reset [POST]
-func ResetBotTable(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req table.ResetBotTableRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-
-	resp, err := memory.DatabaseApplicationSVC.ResetBotTable(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-
-	c.JSON(consts.StatusOK, resp)
-}
-
 // GetDatabaseTemplate .
 // @router /api/memory/database/get_template [POST]
 func GetDatabaseTemplate(ctx context.Context, c *app.RequestContext) {
@@ -282,46 +221,6 @@ func GetConnectorName(ctx context.Context, c *app.RequestContext) {
 	}
 
 	resp, err := memory.DatabaseApplicationSVC.GetConnectorName(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-
-	c.JSON(consts.StatusOK, resp)
-}
-
-// GetBotDatabase .
-// @router /api/memory/database/table/list_new [POST]
-func GetBotDatabase(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req table.GetBotTableRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-
-	resp, err := memory.DatabaseApplicationSVC.GetBotDatabase(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-
-	c.JSON(consts.StatusOK, resp)
-}
-
-// UpdateDatabaseBotSwitch .
-// @router /api/memory/database/update_bot_switch [POST]
-func UpdateDatabaseBotSwitch(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req table.UpdateDatabaseBotSwitchRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-
-	resp, err := singleagent.SingleAgentSVC.UpdatePromptDisable(ctx, &req)
 	if err != nil {
 		internalServerErrorResponse(ctx, c, err)
 		return

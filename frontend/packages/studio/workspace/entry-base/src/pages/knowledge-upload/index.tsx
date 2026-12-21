@@ -33,7 +33,7 @@ import { useSpaceStore } from '@newcoze-arch/bot-studio-store';
 
 export const KnowledgeUploadPage = () => {
   const navigate = useNavigate();
-  const spaceID = useSpaceStore(store => store.space.id);
+  const storeSpaceID = useSpaceStore(store => store.space.id);
   const locationSearchParams = new URLSearchParams(location.search);
   const type = (locationSearchParams.get('type') ||
     UnitType.TEXT_DOC) as UnitType;
@@ -42,9 +42,10 @@ export const KnowledgeUploadPage = () => {
   const isDouyinBot =
     locationSearchParams.get('is_douyin') === 'true' ? true : false;
   const { dataset_id, space_id } = useParams();
+  const spaceID = space_id || storeSpaceID || '';
   const params: IKnowledgeParams = {
     datasetID: dataset_id || '',
-    spaceID: space_id || '',
+    spaceID,
     type,
     opt,
     docID,

@@ -541,6 +541,7 @@ func isRefGlobalVariable(s *schema.NodeSchema) bool {
 
 func (i *impl) CreateChatFlowRole(ctx context.Context, role *vo.ChatFlowRoleCreate) (int64, error) {
 	id, err := i.repo.CreateChatFlowRoleConfig(ctx, &entity.ChatFlowRole{
+		SpaceID:             role.SpaceID,
 		Name:                role.Name,
 		Description:         role.Description,
 		WorkflowID:          role.WorkflowID,
@@ -617,6 +618,7 @@ func (i *impl) PublishChatFlowRole(ctx context.Context, policy *vo.PublishRolePo
 	}
 
 	_, err = i.repo.CreateChatFlowRoleConfig(ctx, &entity.ChatFlowRole{
+		SpaceID:             wf.SpaceID,
 		Name:                role.Name,
 		Description:         role.Description,
 		WorkflowID:          policy.WorkflowID,
@@ -745,6 +747,42 @@ func (i *impl) Publish(ctx context.Context, policy *vo.PublishPolicy) (err error
 		return err
 	}
 
+	// Standalone Chatflow publishing also snapshots chat_flow_role_config and workflow_conversation_template.
+	if meta.Mode == cloudworkflow.WorkflowMode_ChatFlow {
+		role, rErr, isExist := i.repo.GetChatFlowRoleConfig(ctx, policy.ID, "")
+		if isExist {
+			if rErr != nil {
+				return rErr
+			}
+			_, err = i.repo.CreateChatFlowRoleConfig(ctx, &entity.ChatFlowRole{
+				SpaceID:             meta.SpaceID,
+				Name:                role.Name,
+				Description:         role.Description,
+				WorkflowID:          policy.ID,
+				CreatorID:           policy.CreatorID,
+				AudioConfig:         role.AudioConfig,
+				UserInputConfig:     role.UserInputConfig,
+				AvatarUri:           role.AvatarUri,
+				BackgroundImageInfo: role.BackgroundImageInfo,
+				OnboardingInfo:      role.OnboardingInfo,
+				SuggestReplyInfo:    role.SuggestReplyInfo,
+				Version:             policy.Version,
+			})
+			if err != nil {
+				return err
+			}
+		}
+
+		type convTemplatePublisher interface {
+			PublishWorkflowConversationTemplates(ctx context.Context, spaceID, workflowID int64, version string) error
+		}
+		if pub, ok := i.repo.(convTemplatePublisher); ok {
+			if err = pub.PublishWorkflowConversationTemplates(ctx, meta.SpaceID, policy.ID, policy.Version); err != nil {
+				return err
+			}
+		}
+	}
+
 	return nil
 }
 
@@ -781,6 +819,7 @@ func (i *impl) CopyWorkflow(ctx context.Context, workflowID int64, policy vo.Cop
 			return nil, vo.WrapIfNeeded(errno.ErrChatFlowRoleOperationFail, err)
 		}
 		_, err = i.repo.CreateChatFlowRoleConfig(ctx, &entity.ChatFlowRole{
+			SpaceID:             wf.SpaceID,
 			Name:                role.Name,
 			Description:         role.Description,
 			WorkflowID:          wf.ID,

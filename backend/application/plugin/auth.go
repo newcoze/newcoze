@@ -27,6 +27,8 @@ import (
 	pluginAPI "github.com/newcoze/newcoze/backend/api/model/plugin_develop"
 	common "github.com/newcoze/newcoze/backend/api/model/plugin_develop/common"
 	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
+	crossuser "github.com/newcoze/newcoze/backend/crossdomain/user"
+	"github.com/newcoze/newcoze/backend/domain/permission"
 	pluginConf "github.com/newcoze/newcoze/backend/domain/plugin/conf"
 	"github.com/newcoze/newcoze/backend/domain/plugin/dto"
 	"github.com/newcoze/newcoze/backend/domain/plugin/encrypt"
@@ -42,6 +44,9 @@ func (p *PluginApplicationService) GetOAuthSchema(ctx context.Context, req *plug
 }
 
 func (p *PluginApplicationService) GetOAuthStatus(ctx context.Context, req *pluginAPI.GetOAuthStatusRequest) (resp *pluginAPI.GetOAuthStatusResponse, err error) {
+	if _, err = p.validateDraftPluginAccess(ctx, req.PluginID, permission.ActionRead, 0); err != nil {
+		return nil, err
+	}
 	userID := ctxutil.GetUIDFromCtx(ctx)
 	if userID == nil {
 		return nil, errorx.New(errno.ErrPluginPermissionCode, errorx.KV(errno.PluginMsgKey, "session is required"))
@@ -97,6 +102,11 @@ func (p *PluginApplicationService) GetQueriedOAuthPluginList(ctx context.Context
 	if userID == nil {
 		return nil, errorx.New(errno.ErrPluginPermissionCode, errorx.KV(errno.PluginMsgKey, "session is required"))
 	}
+	if req.BotID <= 0 {
+		return &pluginAPI.GetQueriedOAuthPluginListResponse{
+			OauthPluginList: []*pluginAPI.OAuthPluginInfo{},
+		}, nil
+	}
 
 	status, err := p.DomainSVC.GetAgentPluginsOAuthStatus(ctx, *userID, req.BotID)
 	if err != nil {
@@ -147,14 +157,35 @@ func (p *PluginApplicationService) RevokeAuthToken(ctx context.Context, req *plu
 }
 
 func (p *PluginApplicationService) GetUserAuthority(ctx context.Context, req *pluginAPI.GetUserAuthorityRequest) (resp *pluginAPI.GetUserAuthorityResponse, err error) {
+	uid := ctxutil.GetUIDFromCtx(ctx)
+	if uid == nil {
+		return nil, errorx.New(errno.ErrPluginPermissionCode, errorx.KV(errno.PluginMsgKey, "session is required"))
+	}
+
+	pl, err := p.DomainSVC.GetDraftPlugin(ctx, req.PluginID)
+	if err != nil {
+		return nil, errorx.Wrapf(err, "GetDraftPlugin failed, pluginID=%d", req.PluginID)
+	}
+
+	if err = permission.RequireSpaceRole(ctx, pl.SpaceID, *uid, permission.ActionRead); err != nil {
+		return nil, errorx.New(errno.ErrPluginPermissionCode, errorx.KV(errno.PluginMsgKey, err.Error()))
+	}
+
+	role, ok, err := crossuser.DefaultSVC().GetSpaceUserRole(ctx, pl.SpaceID, *uid)
+	if err != nil {
+		return nil, err
+	}
+	isEditor := ok && role == crossuser.SpaceRoleEditor
+	isMember := ok && (role == crossuser.SpaceRoleEditor || role == crossuser.SpaceRoleViewer)
+
 	resp = &pluginAPI.GetUserAuthorityResponse{
 		Data: &common.GetUserAuthorityData{
-			CanEdit:          true,
-			CanRead:          true,
-			CanDelete:        true,
-			CanDebug:         true,
-			CanPublish:       true,
-			CanReadChangelog: true,
+			CanEdit:          isEditor,
+			CanRead:          isMember,
+			CanDelete:        isEditor,
+			CanDebug:         isMember,
+			CanPublish:       isEditor,
+			CanReadChangelog: isMember,
 		},
 	}
 

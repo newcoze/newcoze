@@ -29,6 +29,7 @@ import (
 	"github.com/newcoze/newcoze/backend/pkg/kvstore"
 	"github.com/newcoze/newcoze/backend/pkg/lang/conv"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ternary"
+	"github.com/newcoze/newcoze/backend/pkg/secretbox"
 	"github.com/newcoze/newcoze/backend/types/consts"
 )
 
@@ -56,11 +57,33 @@ func (c *BaseConfig) GetBaseConfig(ctx context.Context) (*config.BasicConfigurat
 		return nil, err
 	}
 
+	if conf.PluginConfiguration != nil && conf.PluginConfiguration.NewcozeAPIToken != "" {
+		dec, dErr := secretbox.Decrypt(conf.PluginConfiguration.NewcozeAPIToken)
+		if dErr == nil {
+			conf.PluginConfiguration.NewcozeAPIToken = dec
+		}
+	}
+
 	return conf, nil
 }
 
 func (c *BaseConfig) SaveBaseConfig(ctx context.Context, v *config.BasicConfiguration) error {
-	return c.base.Save(ctx, consts.BaseConfigNameSpace, baseConfigKey, v)
+	if v == nil {
+		return errors.New("basic config is nil")
+	}
+	cp := *v
+	if v.PluginConfiguration != nil {
+		pc := *v.PluginConfiguration
+		if pc.NewcozeAPIToken != "" {
+			enc, err := secretbox.Encrypt(pc.NewcozeAPIToken)
+			if err != nil {
+				return err
+			}
+			pc.NewcozeAPIToken = enc
+		}
+		cp.PluginConfiguration = &pc
+	}
+	return c.base.Save(ctx, consts.BaseConfigNameSpace, baseConfigKey, &cp)
 }
 
 func getBasicConfigurationFromOldConfig() *config.BasicConfiguration {

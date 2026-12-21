@@ -286,11 +286,12 @@ func (dao *MessageDAO) messageDO2PO(ctx context.Context, msgDo *entity.Message) 
 	}
 	msgPO := &model.Message{
 		ID:               id,
+		SpaceID:          msgDo.SpaceID,
+		WorkflowID:       msgDo.WorkflowID,
 		ConversationID:   msgDo.ConversationID,
 		RunID:            msgDo.RunID,
-		AgentID:          msgDo.AgentID,
+		ApiKeyID:         msgDo.ApiKeyID,
 		SectionID:        msgDo.SectionID,
-		UserID:           msgDo.UserID,
 		Role:             string(msgDo.Role),
 		ContentType:      string(msgDo.ContentType),
 		MessageType:      string(msgDo.MessageType),
@@ -403,10 +404,11 @@ func (dao *MessageDAO) batchMessagePO2DO(msgPOs []*model.Message) []*entity.Mess
 	return slices.Transform(msgPOs, func(msgPO *model.Message) *entity.Message {
 		msgDO := &entity.Message{
 			ID:               msgPO.ID,
-			AgentID:          msgPO.AgentID,
+			SpaceID:          msgPO.SpaceID,
+			WorkflowID:       msgPO.WorkflowID,
 			ConversationID:   msgPO.ConversationID,
 			SectionID:        msgPO.SectionID,
-			UserID:           msgPO.UserID,
+			ApiKeyID:         msgPO.ApiKeyID,
 			RunID:            msgPO.RunID,
 			Role:             schema.RoleType(msgPO.Role),
 			ContentType:      message.ContentType(msgPO.ContentType),
@@ -434,10 +436,11 @@ func (dao *MessageDAO) batchMessagePO2DO(msgPOs []*model.Message) []*entity.Mess
 func (dao *MessageDAO) messagePO2DO(msgPO *model.Message) *entity.Message {
 	msgDO := &entity.Message{
 		ID:             msgPO.ID,
-		AgentID:        msgPO.AgentID,
+		SpaceID:        msgPO.SpaceID,
+		WorkflowID:     msgPO.WorkflowID,
 		ConversationID: msgPO.ConversationID,
 		SectionID:      msgPO.SectionID,
-		UserID:         msgPO.UserID,
+		ApiKeyID:       msgPO.ApiKeyID,
 		RunID:          msgPO.RunID,
 		Role:           schema.RoleType(msgPO.Role),
 		ContentType:    message.ContentType(msgPO.ContentType),

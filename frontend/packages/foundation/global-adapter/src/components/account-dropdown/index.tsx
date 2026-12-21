@@ -44,14 +44,6 @@ export const AccountDropdown = () => {
         <UserInfoMenu />,
         <Dropdown.Divider />,
         {
-          prefixIcon: <IconCozExit />,
-          title: I18n.t('settings_api_authorization'),
-          onClick: () => {
-            openAccountSettings('api-auth');
-          },
-          dataTestId: 'layout_avatar_api-auth',
-        },
-        {
           prefixIcon: <IconCozSetting />,
           title: I18n.t('navi_bar_account_settings'),
           onClick: () => {

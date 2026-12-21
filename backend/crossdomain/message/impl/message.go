@@ -53,8 +53,7 @@ func (c *impl) MessageList(ctx context.Context, req *crossmessage.MessageListReq
 	lm := &entity.ListMeta{
 		ConversationID: req.ConversationID,
 		Limit:          int(req.Limit), // Since the value of limit is checked inside the node, the type cast here is safe
-		UserID:         strconv.FormatInt(req.UserID, 10),
-		AgentID:        req.BizID,
+		WorkflowID:     req.BizID,
 		OrderBy:        req.OrderBy,
 	}
 	if req.BeforeID != nil {
@@ -96,7 +95,7 @@ func (c *impl) MessageList(ctx context.Context, req *crossmessage.MessageListReq
 func (c *impl) GetLatestRunIDs(ctx context.Context, req *crossmessage.GetLatestRunIDsRequest) ([]int64, error) {
 	listMeta := &agententity.ListRunRecordMeta{
 		ConversationID: req.ConversationID,
-		AgentID:        req.BizID,
+		WorkflowID:     req.BizID,
 		Limit:          int32(req.Rounds),
 		SectionID:      req.SectionID,
 	}

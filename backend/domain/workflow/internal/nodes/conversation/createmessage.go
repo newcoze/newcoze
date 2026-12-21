@@ -24,7 +24,6 @@ import (
 	"github.com/newcoze/newcoze/backend/api/model/conversation/common"
 	conventity "github.com/newcoze/newcoze/backend/domain/conversation/conversation/entity"
 
-	"strconv"
 	"sync/atomic"
 
 	einoSchema "github.com/cloudwego/eino/schema"
@@ -88,10 +87,11 @@ func (c *CreateMessage) getConversationIDByName(ctx context.Context, env vo.Env,
 
 	conversationIDGenerator := workflow.ConversationIDGenerator(func(ctx context.Context, appID int64, userID, connectorID int64) (*conventity.Conversation, error) {
 		return crossconversation.DefaultSVC().CreateConversation(ctx, &conventity.CreateMeta{
-			AgentID:     appID,
-			CreatorID:   userID,
-			ConnectorID: connectorID,
-			Scene:       common.Scene_SceneWorkflow,
+			SpaceID:    execute.GetExeCtx(ctx).ExeCfg.SpaceID,
+			WorkflowID: appID,
+			CreatorID:  userID,
+			ApiKeyID:   execute.GetExeCtx(ctx).ExeCfg.APIKeyID,
+			Scene:      common.Scene_SceneWorkflow,
 		})
 	})
 
@@ -209,10 +209,11 @@ func (c *CreateMessage) Invoke(ctx context.Context, input map[string]any) (map[s
 	if role == "user" {
 		// For user messages, always create a new run and store the ID in the context.
 		runRecord, err := crossagentrun.DefaultSVC().Create(ctx, &agententity.AgentRunMeta{
-			AgentID:        bizID,
+			SpaceID:        execCtx.ExeCfg.SpaceID,
+			WorkflowID:     bizID,
 			ConversationID: conversationID,
-			UserID:         strconv.FormatInt(userID, 10),
-			ConnectorID:    connectorID,
+			CreatorID:      userID,
+			ApiKeyID:       execCtx.ExeCfg.APIKeyID,
 			SectionID:      sectionID,
 		})
 		if err != nil {
@@ -254,10 +255,11 @@ func (c *CreateMessage) Invoke(ctx context.Context, input map[string]any) (map[s
 			runID = runIDs[0]
 		} else {
 			runRecord, err := crossagentrun.DefaultSVC().Create(ctx, &agententity.AgentRunMeta{
-				AgentID:        bizID,
+				SpaceID:        execCtx.ExeCfg.SpaceID,
+				WorkflowID:     bizID,
 				ConversationID: conversationID,
-				UserID:         strconv.FormatInt(userID, 10),
-				ConnectorID:    connectorID,
+				CreatorID:      userID,
+				ApiKeyID:       execCtx.ExeCfg.APIKeyID,
 				SectionID:      sectionID,
 			})
 			if err != nil {
@@ -268,12 +270,13 @@ func (c *CreateMessage) Invoke(ctx context.Context, input map[string]any) (map[s
 	}
 
 	message := &model.Message{
+		SpaceID:        execCtx.ExeCfg.SpaceID,
+		WorkflowID:     bizID,
 		ConversationID: conversationID,
+		ApiKeyID:       execCtx.ExeCfg.APIKeyID,
 		Role:           einoSchema.RoleType(role),
 		Content:        content,
 		ContentType:    model.ContentType("text"),
-		UserID:         strconv.FormatInt(userID, 10),
-		AgentID:        bizID,
 		RunID:          runID,
 		SectionID:      sectionID,
 	}

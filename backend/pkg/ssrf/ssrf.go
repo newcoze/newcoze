@@ -83,13 +83,38 @@ func normalizeIP(ip net.IP) net.IP {
 	return ip
 }
 
+// DynamicSSRFPolicy overrides env-based SSRF settings when configured in Admin UI.
+type SSRFPolicy struct {
+	AllowPrivateNetwork bool
+	AllowHosts          string
+	AllowCIDRs          string
+}
+
+var dynamicPolicyProvider func() SSRFPolicy
+
+// SetPolicyProvider registers a lock-free dynamic SSRF policy provider.
+func SetPolicyProvider(fn func() SSRFPolicy) {
+	dynamicPolicyProvider = fn
+}
+
 func allowPrivateNetwork() bool {
+	if dynamicPolicyProvider != nil {
+		if dynamicPolicyProvider().AllowPrivateNetwork {
+			return true
+		}
+		return false
+	}
 	v := strings.ToLower(strings.TrimSpace(os.Getenv(envAllowPrivateNetwork)))
 	return v == "true" || v == "1" || v == "yes"
 }
 
 func isHostAllowed(host string) bool {
-	raw := strings.TrimSpace(os.Getenv(envAllowHosts))
+	var raw string
+	if dynamicPolicyProvider != nil {
+		raw = strings.TrimSpace(dynamicPolicyProvider().AllowHosts)
+	} else {
+		raw = strings.TrimSpace(os.Getenv(envAllowHosts))
+	}
 	if raw == "" {
 		return false
 	}
@@ -114,7 +139,12 @@ func isHostAllowed(host string) bool {
 }
 
 func isIPInAllowedCIDRs(ip net.IP) bool {
-	raw := strings.TrimSpace(os.Getenv(envAllowCIDRs))
+	var raw string
+	if dynamicPolicyProvider != nil {
+		raw = strings.TrimSpace(dynamicPolicyProvider().AllowCIDRs)
+	} else {
+		raw = strings.TrimSpace(os.Getenv(envAllowCIDRs))
+	}
 	if raw == "" {
 		return false
 	}

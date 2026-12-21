@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,6 +22,8 @@ import (
 
 	"github.com/cloudwego/hertz/pkg/app"
 
+	"github.com/newcoze/newcoze/backend/bizpkg/config"
+	"github.com/newcoze/newcoze/backend/bizpkg/config/system"
 	"github.com/newcoze/newcoze/backend/domain/user/entity"
 	"github.com/newcoze/newcoze/backend/pkg/ctxcache"
 	"github.com/newcoze/newcoze/backend/pkg/i18n"
@@ -30,24 +32,29 @@ import (
 
 func I18nMW() app.HandlerFunc {
 	return func(c context.Context, ctx *app.RequestContext) {
-		session, ok := ctxcache.Get[*entity.Session](c, consts.SessionDataKeyInCtx)
-		if ok {
-			c = i18n.SetLocale(c, session.Locale)
+		if session, ok := ctxcache.Get[*entity.Session](c, consts.SessionDataKeyInCtx); ok && session != nil && session.Locale != "" {
+			c = i18n.SetLocale(c, system.NormalizeLocale(session.Locale))
 			ctx.Next(c)
 			return
 		}
 
-		acceptLanguage := string(ctx.Request.Header.Get("Accept-Language"))
-		locale := "en-US"
-		if acceptLanguage != "" {
-			languages := strings.Split(acceptLanguage, ",")
-			if len(languages) > 0 {
-				locale = languages[0]
+		defaultLoc := system.DefaultLocaleZH
+		if sys := config.System(); sys != nil {
+			defaultLoc = system.NormalizeLocale(sys.GetCachedSettings().DefaultLocale)
+		}
+
+		locale := defaultLoc
+		if acceptLanguage := strings.TrimSpace(string(ctx.Request.Header.Get("Accept-Language"))); acceptLanguage != "" {
+			parts := strings.Split(acceptLanguage, ",")
+			if len(parts) > 0 {
+				primary := strings.TrimSpace(strings.Split(parts[0], ";")[0])
+				if primary != "" {
+					locale = system.NormalizeLocale(primary)
+				}
 			}
 		}
 
 		c = i18n.SetLocale(c, locale)
-
 		ctx.Next(c)
 	}
 }

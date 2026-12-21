@@ -44,17 +44,19 @@ func newConversation(db *gorm.DB, opts ...gen.DOOption) conversation {
 	tableName := _conversation.conversationDo.TableName()
 	_conversation.ALL = field.NewAsterisk(tableName)
 	_conversation.ID = field.NewInt64(tableName, "id")
-	_conversation.ConnectorID = field.NewInt64(tableName, "connector_id")
-	_conversation.AgentID = field.NewInt64(tableName, "agent_id")
+	_conversation.SpaceID = field.NewInt64(tableName, "space_id")
+	_conversation.WorkflowID = field.NewInt64(tableName, "workflow_id")
+	_conversation.TemplateID = field.NewInt64(tableName, "template_id")
+	_conversation.Env = field.NewString(tableName, "env")
+	_conversation.Name = field.NewString(tableName, "name")
 	_conversation.Scene = field.NewInt32(tableName, "scene")
 	_conversation.SectionID = field.NewInt64(tableName, "section_id")
 	_conversation.CreatorID = field.NewInt64(tableName, "creator_id")
+	_conversation.ApiKeyID = field.NewInt64(tableName, "api_key_id")
 	_conversation.Ext = field.NewString(tableName, "ext")
 	_conversation.Status = field.NewInt32(tableName, "status")
 	_conversation.CreatedAt = field.NewInt64(tableName, "created_at")
 	_conversation.UpdatedAt = field.NewInt64(tableName, "updated_at")
-	_conversation.Name = field.NewString(tableName, "name")
-	_conversation.UserID = field.NewString(tableName, "user_id")
 
 	_conversation.fillFieldMap()
 
@@ -66,18 +68,20 @@ type conversation struct {
 	conversationDo
 
 	ALL         field.Asterisk
-	ID          field.Int64  // id
-	ConnectorID field.Int64  // Publish Connector ID
-	AgentID     field.Int64  // agent_id
-	Scene       field.Int32  // conversation scene
-	SectionID   field.Int64  // section_id
-	CreatorID   field.Int64  // creator_id
-	Ext         field.String // ext
-	Status      field.Int32  // status: 1-normal 2-deleted
-	CreatedAt   field.Int64  // Create Time in Milliseconds
-	UpdatedAt   field.Int64  // Update Time in Milliseconds
-	Name        field.String // conversation name
-	UserID      field.String // user id
+	ID         field.Int64  // id
+	SpaceID    field.Int64  // space_id
+	WorkflowID field.Int64  // workflow_id
+	TemplateID field.Int64  // template_id
+	Env        field.String // env
+	Name       field.String // conversation name
+	Scene      field.Int32  // conversation scene
+	SectionID  field.Int64  // section_id
+	CreatorID  field.Int64  // creator_id
+	ApiKeyID   field.Int64  // api_key_id
+	Ext        field.String // ext
+	Status     field.Int32  // status: 1-normal 2-deleted
+	CreatedAt  field.Int64  // Create Time in Milliseconds
+	UpdatedAt  field.Int64  // Update Time in Milliseconds
 
 	fieldMap map[string]field.Expr
 }
@@ -95,17 +99,19 @@ func (c conversation) As(alias string) *conversation {
 func (c *conversation) updateTableName(table string) *conversation {
 	c.ALL = field.NewAsterisk(table)
 	c.ID = field.NewInt64(table, "id")
-	c.ConnectorID = field.NewInt64(table, "connector_id")
-	c.AgentID = field.NewInt64(table, "agent_id")
+	c.SpaceID = field.NewInt64(table, "space_id")
+	c.WorkflowID = field.NewInt64(table, "workflow_id")
+	c.TemplateID = field.NewInt64(table, "template_id")
+	c.Env = field.NewString(table, "env")
+	c.Name = field.NewString(table, "name")
 	c.Scene = field.NewInt32(table, "scene")
 	c.SectionID = field.NewInt64(table, "section_id")
 	c.CreatorID = field.NewInt64(table, "creator_id")
+	c.ApiKeyID = field.NewInt64(table, "api_key_id")
 	c.Ext = field.NewString(table, "ext")
 	c.Status = field.NewInt32(table, "status")
 	c.CreatedAt = field.NewInt64(table, "created_at")
 	c.UpdatedAt = field.NewInt64(table, "updated_at")
-	c.Name = field.NewString(table, "name")
-	c.UserID = field.NewString(table, "user_id")
 
 	c.fillFieldMap()
 
@@ -122,19 +128,21 @@ func (c *conversation) GetFieldByName(fieldName string) (field.OrderExpr, bool) 
 }
 
 func (c *conversation) fillFieldMap() {
-	c.fieldMap = make(map[string]field.Expr, 12)
+	c.fieldMap = make(map[string]field.Expr, 14)
 	c.fieldMap["id"] = c.ID
-	c.fieldMap["connector_id"] = c.ConnectorID
-	c.fieldMap["agent_id"] = c.AgentID
+	c.fieldMap["space_id"] = c.SpaceID
+	c.fieldMap["workflow_id"] = c.WorkflowID
+	c.fieldMap["template_id"] = c.TemplateID
+	c.fieldMap["env"] = c.Env
+	c.fieldMap["name"] = c.Name
 	c.fieldMap["scene"] = c.Scene
 	c.fieldMap["section_id"] = c.SectionID
 	c.fieldMap["creator_id"] = c.CreatorID
+	c.fieldMap["api_key_id"] = c.ApiKeyID
 	c.fieldMap["ext"] = c.Ext
 	c.fieldMap["status"] = c.Status
 	c.fieldMap["created_at"] = c.CreatedAt
 	c.fieldMap["updated_at"] = c.UpdatedAt
-	c.fieldMap["name"] = c.Name
-	c.fieldMap["user_id"] = c.UserID
 }
 
 func (c conversation) clone(db *gorm.DB) conversation {

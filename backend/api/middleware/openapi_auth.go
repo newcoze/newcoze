@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -12,18 +12,12 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
- *
- * This file has been modified by newcoze Authors ("newcoze Modifications").
- * All newcoze Modifications are Copyright 2026 newcoze Authors.
  */
 
 package middleware
 
 import (
 	"context"
-	"crypto/md5"
-	"encoding/hex"
-	"regexp"
 	"strings"
 
 	"github.com/cloudwego/hertz/pkg/app"
@@ -31,48 +25,11 @@ import (
 	"github.com/newcoze/newcoze/backend/api/internal/httputil"
 	"github.com/newcoze/newcoze/backend/application/openauth"
 	"github.com/newcoze/newcoze/backend/pkg/ctxcache"
-	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
 	"github.com/newcoze/newcoze/backend/types/consts"
-	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
 const HeaderAuthorizationKey = "Authorization"
-
-var needAuthPath = map[string]bool{
-	"/v3/chat":                            true,
-	"/v1/conversations":                   true,
-	"/v1/conversation/create":             true,
-	"/v1/conversation/message/list":       true,
-	"/v1/files/upload":                    true,
-	"/v1/workflow/run":                    true,
-	"/v1/workflow/stream_run":             true,
-	"/v1/workflow/stream_resume":          true,
-	"/v1/workflow/get_run_history":        true,
-	"/v1/bot/get_online_info":             true,
-	"/v1/workflows/chat":                  true,
-	"/v1/workflow/conversation/create":    true,
-	"/v3/chat/cancel":                     true,
-	"/v1/conversation/retrieve":           true,
-	"/v3/chat/retrieve":                   true,
-	"/v3/chat/message/list":               true,
-	"/open_api/knowledge/document/delete": true,
-	"/open_api/knowledge/document/create": true,
-	"/open_api/knowledge/document/update": true,
-	"/open_api/knowledge/document/list":   true,
-	"/v1/datasets":                        true,
-}
-
-var needAuthRegexes = []*regexp.Regexp{
-	regexp.MustCompile(`^/v1/conversations/[0-9]+/clear$`), // v1/conversations/:conversation_id/clear
-	regexp.MustCompile(`^/v1/bots/[0-9]+$`),
-	regexp.MustCompile(`^/v1/conversations/[0-9]+$`),
-	regexp.MustCompile(`^/v1/workflows/[0-9]+$`),
-	regexp.MustCompile(`^/v1/apps/[0-9]+$`),
-	regexp.MustCompile(`^/v1/datasets/[0-9]+$`),         // v1/datasets/:dataset_id
-	regexp.MustCompile(`^/v1/datasets/[0-9]+/images$`),  // v1/datasets/:dataset_id/images
-	regexp.MustCompile(`^/v1/datasets/[0-9]+/process$`), // v1/datasets/:dataset_id/process
-}
 
 func parseBearerAuthToken(authHeader string) string {
 	trimmed := strings.TrimSpace(authHeader)
@@ -82,64 +39,31 @@ func parseBearerAuthToken(authHeader string) string {
 	return strings.TrimSpace(trimmed[len("Bearer "):])
 }
 
-func isNeedOpenapiAuth(c *app.RequestContext) bool {
-	uriPath := string(c.GetRequest().URI().Path())
-	if needAuthPath[uriPath] {
-		return true
-	}
-	for _, re := range needAuthRegexes {
-		if re.MatchString(uriPath) {
-			return true
-		}
-	}
-	return false
-}
-
+// OpenapiAuthMW enforces a valid active, unexpired space-bound API key (Authorization: Bearer ncz_...).
+// Attach directly to /v1 and /open_api route groups (fail-closed, zero path allowlists).
 func OpenapiAuthMW() app.HandlerFunc {
 	return func(ctx context.Context, c *app.RequestContext) {
-		requestAuthType := c.GetInt32(RequestAuthTypeStr)
-		if requestAuthType != int32(RequestAuthTypeOpenAPI) {
-			c.Next(ctx)
+		authHeader := c.Request.Header.Get(HeaderAuthorizationKey)
+		token := parseBearerAuthToken(authHeader)
+		if token == "" {
+			httputil.Unauthorized(c, "missing or invalid Authorization Bearer API key")
 			return
 		}
 
-		// open api auth
-		if len(c.Request.Header.Get(HeaderAuthorizationKey)) == 0 {
-			httputil.InternalError(ctx, c,
-				errorx.New(errno.ErrUserAuthenticationFailed, errorx.KV("reason", "missing authorization in header")))
-			return
-		}
-
-		apiKey := parseBearerAuthToken(c.Request.Header.Get(HeaderAuthorizationKey))
-		if len(apiKey) == 0 {
-			httputil.InternalError(ctx, c,
-				errorx.New(errno.ErrUserAuthenticationFailed, errorx.KV("reason", "missing api_key in request")))
-			return
-		}
-
-		md5Hash := md5.Sum([]byte(apiKey))
-		md5Key := hex.EncodeToString(md5Hash[:])
-		apiKeyInfo, err := openauth.OpenAuthApplication.CheckPermission(ctx, md5Key)
-
+		apiKeyInfo, err := openauth.OpenAuthApplication.AuthenticateToken(ctx, token)
 		if err != nil {
-			logs.CtxErrorf(ctx, "OpenAuthApplication.CheckPermission failed, err=%v", err)
-			httputil.InternalError(ctx, c,
-				errorx.New(errno.ErrUserAuthenticationFailed, errorx.KV("reason", err.Error())))
+			logs.CtxErrorf(ctx, "[OpenapiAuthMW] authenticate token error: %v", err)
+			httputil.Unauthorized(c, "authentication failed")
+			return
+		}
+		if apiKeyInfo == nil || apiKeyInfo.SpaceID <= 0 {
+			httputil.Unauthorized(c, "invalid, disabled, or expired API key")
 			return
 		}
 
-		if apiKeyInfo == nil {
-			httputil.InternalError(ctx, c,
-				errorx.New(errno.ErrUserAuthenticationFailed, errorx.KV("reason", "api key invalid")))
-			return
-		}
-
-		apiKeyInfo.ConnectorID = consts.APIConnectorID
-		logs.CtxInfof(ctx, "OpenapiAuthMW: id=%d user_id=%d connector_id=%d", apiKeyInfo.ID, apiKeyInfo.UserID, apiKeyInfo.ConnectorID)
 		ctxcache.Store(ctx, consts.OpenapiAuthKeyInCtx, apiKeyInfo)
-		err = openauth.OpenAuthApplication.UpdateLastUsedAt(ctx, apiKeyInfo.ID, apiKeyInfo.UserID)
-		if err != nil {
-			logs.CtxErrorf(ctx, "OpenAuthApplication.UpdateLastUsedAt failed, err=%v", err)
+		if err := openauth.OpenAuthApplication.TouchLastUsed(ctx, apiKeyInfo.ID); err != nil {
+			logs.CtxWarnf(ctx, "[OpenapiAuthMW] update last_used_at failed: %v", err)
 		}
 		c.Next(ctx)
 	}

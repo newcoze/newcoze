@@ -31,12 +31,11 @@ import (
 	common "github.com/newcoze/newcoze/backend/api/model/plugin_develop/common"
 	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/consts"
-	"github.com/newcoze/newcoze/backend/crossdomain/plugin/convert/api"
+	"github.com/newcoze/newcoze/backend/domain/permission"
 	"github.com/newcoze/newcoze/backend/domain/plugin/dto"
 	"github.com/newcoze/newcoze/backend/domain/plugin/entity"
 	"github.com/newcoze/newcoze/backend/domain/plugin/repository"
 	"github.com/newcoze/newcoze/backend/domain/plugin/service"
-	search "github.com/newcoze/newcoze/backend/domain/search/service"
 	userEntity "github.com/newcoze/newcoze/backend/domain/user/entity"
 	user "github.com/newcoze/newcoze/backend/domain/user/service"
 	"github.com/newcoze/newcoze/backend/infra/storage"
@@ -50,7 +49,6 @@ var PluginApplicationSVC = &PluginApplicationService{}
 
 type PluginApplicationService struct {
 	DomainSVC service.PluginService
-	eventbus  search.ResourceEventBus
 	oss       storage.Storage
 	userSVC   user.User
 
@@ -59,6 +57,9 @@ type PluginApplicationService struct {
 }
 
 func (p *PluginApplicationService) CheckAndLockPluginEdit(ctx context.Context, req *pluginAPI.CheckAndLockPluginEditRequest) (resp *pluginAPI.CheckAndLockPluginEditResponse, err error) {
+	if _, err = p.validateDraftPluginAccess(ctx, req.PluginID, permission.ActionWrite, 0); err != nil {
+		return nil, err
+	}
 	resp = &pluginAPI.CheckAndLockPluginEditResponse{
 		Data: &common.CheckAndLockPluginEditData{
 			Seized: true,
@@ -68,53 +69,12 @@ func (p *PluginApplicationService) CheckAndLockPluginEdit(ctx context.Context, r
 	return resp, nil
 }
 
-func (p *PluginApplicationService) GetBotDefaultParams(ctx context.Context, req *pluginAPI.GetBotDefaultParamsRequest) (resp *pluginAPI.GetBotDefaultParamsResponse, err error) {
-
-	draftAgentTool, err := p.DomainSVC.GetDraftAgentToolByName(ctx, req.BotID, req.PluginID, req.APIName)
-	if err != nil {
-		return nil, errorx.Wrapf(err, "GetDraftAgentToolByName failed, agentID=%d, toolName=%s", req.BotID, req.APIName)
-	}
-	reqAPIParams, err := draftAgentTool.ToReqAPIParameter()
-	if err != nil {
-		return nil, err
-	}
-	respAPIParams, err := draftAgentTool.ToRespAPIParameter()
-	if err != nil {
-		return nil, err
-	}
-
-	resp = &pluginAPI.GetBotDefaultParamsResponse{
-		RequestParams:  reqAPIParams,
-		ResponseParams: respAPIParams,
-	}
-
-	return resp, nil
-}
-
-func (p *PluginApplicationService) UpdateBotDefaultParams(ctx context.Context, req *pluginAPI.UpdateBotDefaultParamsRequest) (resp *pluginAPI.UpdateBotDefaultParamsResponse, err error) {
-	op, err := api.APIParamsToOpenapiOperation(req.RequestParams, req.ResponseParams)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.DomainSVC.UpdateBotDefaultParams(ctx, &dto.UpdateBotDefaultParamsRequest{
-		PluginID:    req.PluginID,
-		ToolName:    req.APIName,
-		AgentID:     req.BotID,
-		Parameters:  op.Parameters,
-		RequestBody: op.RequestBody,
-		Responses:   op.Responses,
-	})
-	if err != nil {
-		return nil, errorx.Wrapf(err, "UpdateBotDefaultParams failed, agentID=%d, toolName=%s", req.BotID, req.APIName)
-	}
-
-	resp = &pluginAPI.UpdateBotDefaultParamsResponse{}
-
-	return resp, nil
-}
-
 func (p *PluginApplicationService) UnlockPluginEdit(ctx context.Context, req *pluginAPI.UnlockPluginEditRequest) (resp *pluginAPI.UnlockPluginEditResponse, err error) {
+	if req.PluginID > 0 {
+		if _, err = p.validateDraftPluginAccess(ctx, req.PluginID, permission.ActionWrite, 0); err != nil {
+			return nil, err
+		}
+	}
 	resp = &pluginAPI.UnlockPluginEditResponse{
 		Released: true,
 	}
@@ -302,7 +262,7 @@ func (p *PluginApplicationService) PublicGetProductDetail(ctx context.Context, r
 	return resp, nil
 }
 
-func (p *PluginApplicationService) validateDraftPluginAccess(ctx context.Context, pluginID int64) (plugin *entity.PluginInfo, err error) {
+func (p *PluginApplicationService) validateDraftPluginAccess(ctx context.Context, pluginID int64, action permission.Action, expectedSpaceID int64) (plugin *entity.PluginInfo, err error) {
 	uid := ctxutil.GetUIDFromCtx(ctx)
 	if uid == nil {
 		return nil, errorx.New(errno.ErrPluginPermissionCode, errorx.KV(errno.PluginMsgKey, "session is required"))
@@ -313,8 +273,14 @@ func (p *PluginApplicationService) validateDraftPluginAccess(ctx context.Context
 		return nil, errorx.Wrapf(err, "GetDraftPlugin failed, pluginID=%d", pluginID)
 	}
 
-	if plugin.DeveloperID != *uid {
-		return nil, errorx.New(errno.ErrPluginPermissionCode, errorx.KV(errno.PluginMsgKey, "you are not the plugin owner"))
+	if expectedSpaceID > 0 {
+		if err = permission.AssertResourceInSpace(plugin.SpaceID, expectedSpaceID); err != nil {
+			return nil, errorx.New(errno.ErrPluginPermissionCode, errorx.KV(errno.PluginMsgKey, err.Error()))
+		}
+	}
+
+	if err = permission.RequireSpaceRole(ctx, plugin.SpaceID, *uid, action); err != nil {
+		return nil, errorx.New(errno.ErrPluginPermissionCode, errorx.KV(errno.PluginMsgKey, err.Error()))
 	}
 
 	return plugin, nil
@@ -630,17 +596,18 @@ func (p *PluginApplicationService) GetProductCallInfo(ctx context.Context, req *
 }
 
 func (p *PluginApplicationService) GetMarketPluginConfig(ctx context.Context, req *productAPI.GetMarketPluginConfigRequest) (resp *productAPI.GetMarketPluginConfigResponse, err error) {
-
-	baseConfig, err := config.Base().GetBaseConfig(ctx)
+	cfg, err := config.System().GetSettings(ctx)
 	if err != nil {
-		logs.CtxErrorf(ctx, "GetBaseConfig failed: %v", err)
+		logs.CtxErrorf(ctx, "GetSettings failed: %v", err)
+		return nil, err
+	}
+	saasAPIKey, err := config.System().GetSaasPluginAPIToken(ctx)
+	if err != nil {
+		logs.CtxErrorf(ctx, "GetSaasPluginAPIToken failed: %v", err)
 		return nil, err
 	}
 
-	newcozeSaasPluginEnabled := baseConfig.PluginConfiguration.NewcozeSaasPluginEnabled
-	saasAPIKey := baseConfig.PluginConfiguration.NewcozeAPIToken
-
-	enableSaasPlugin := newcozeSaasPluginEnabled && len(saasAPIKey) > 0
+	enableSaasPlugin := cfg.SaasPluginEnabled && len(saasAPIKey) > 0
 
 	resp = &productAPI.GetMarketPluginConfigResponse{
 		Code:    0,

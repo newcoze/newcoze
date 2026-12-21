@@ -14,21 +14,25 @@
  * limitations under the License.
  */
 
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { type FC, type PropsWithChildren } from 'react';
 
-import { GlobalLayout } from '@newcoze-foundation/layout';
-import { useCreateBotAction } from '@newcoze-foundation/global';
+import { useSpaceStore } from '@newcoze-foundation/space-store';
+import { GlobalLayout, type LayoutButtonItem } from '@newcoze-foundation/layout';
+import { useCommonConfigStore } from '@newcoze-foundation/global-store';
 import { RequireAuthContainer } from '@newcoze-foundation/account-ui-adapter';
+import { useUserInfo } from '@newcoze-arch/foundation-sdk';
 import { I18n } from '@newcoze-arch/i18n';
 import { useRouteConfig } from '@newcoze-arch/bot-hooks';
 import {
-  IconCozPlusCircle,
-  IconCozWorkspace,
-  IconCozWorkspaceFill,
+  IconCozChat,
   IconCozCompass,
   IconCozCompassFill,
   IconCozDocument,
+  IconCozKnowledge,
+  IconCozKnowledgeFill,
+  IconCozSetting,
+  IconCozWorkflow,
 } from '@coze-arch/coze-design/icons';
 
 import { AccountDropdown } from '../account-dropdown';
@@ -37,11 +41,39 @@ import { useHasSider } from './hooks/use-has-sider';
 export const GlobalLayoutComposed: FC<PropsWithChildren> = ({ children }) => {
   const config = useRouteConfig();
   const hasSider = useHasSider();
+  const navigate = useNavigate();
   const { space_id } = useParams();
+  const userInfo = useUserInfo() as { is_admin?: boolean } | null;
+  const docsUrl = useCommonConfigStore(state => state.commonConfigs.docsUrl);
+  const currentSpaceId = useSpaceStore(state => state.space?.id);
+  const firstSpaceId = useSpaceStore(state => state.spaceList[0]?.id);
+  const activeSpaceId = space_id || currentSpaceId || firstSpaceId;
 
-  const { createBot, createBotModal } = useCreateBotAction({
-    currentSpaceId: space_id,
-  });
+  const spaceTarget = (sub: string) =>
+    activeSpaceId ? `/space/${activeSpaceId}/${sub}` : '/no-space';
+
+  // Bottom-left strictly ordered: 文档 -> 管理后台 (admins only) -> 个人中心
+  const extras: LayoutButtonItem[] = [];
+  if (docsUrl) {
+    extras.push({
+      icon: <IconCozDocument />,
+      tooltip: I18n.t('menu_documents', {}, '文档'),
+      onClick: () => {
+        window.open(docsUrl, '_blank', 'noopener,noreferrer');
+      },
+      dataTestId: 'layout_document-button',
+    });
+  }
+  if (userInfo?.is_admin) {
+    extras.push({
+      icon: <IconCozSetting />,
+      tooltip: '管理后台',
+      onClick: () => {
+        navigate('/admin');
+      },
+      dataTestId: 'layout_admin-button',
+    });
+  }
 
   return (
     <RequireAuthContainer
@@ -51,45 +83,45 @@ export const GlobalLayoutComposed: FC<PropsWithChildren> = ({ children }) => {
       <GlobalLayout
         hasSider={hasSider}
         banner={null}
-        actions={[
-          {
-            tooltip: I18n.t('creat_tooltip_create'),
-            icon: <IconCozPlusCircle />,
-            onClick: createBot,
-            dataTestId: 'layout_create-agent-button',
-          },
-        ]}
+        actions={[]}
         menus={[
           {
-            title: I18n.t('navigation_workspace'),
-            icon: <IconCozWorkspace />,
-            activeIcon: <IconCozWorkspaceFill />,
-            path: '/space',
-            dataTestId: 'layout_workspace-button',
+            title: '工作流',
+            icon: <IconCozWorkflow />,
+            activeIcon: <IconCozWorkflow className="text-[#2B5CFF]" />,
+            path: spaceTarget('workflows'),
+            activeMatch: '/workflows',
+            dataTestId: 'layout_workflows-button',
           },
           {
-            title: I18n.t('menu_title_store'),
+            title: '对话流',
+            icon: <IconCozChat />,
+            activeIcon: <IconCozChat className="text-[#2B5CFF]" />,
+            path: spaceTarget('chatflows'),
+            activeMatch: '/chatflows',
+            dataTestId: 'layout_chatflows-button',
+          },
+          {
+            title: '知识库',
+            icon: <IconCozKnowledge />,
+            activeIcon: <IconCozKnowledgeFill className="text-[#2B5CFF]" />,
+            path: spaceTarget('knowledge'),
+            activeMatch: '/knowledge',
+            dataTestId: 'layout_knowledge-button',
+          },
+          {
+            title: '探索',
             icon: <IconCozCompass />,
-            activeIcon: <IconCozCompassFill />,
+            activeIcon: <IconCozCompassFill className="text-[#2B5CFF]" />,
             path: '/explore',
+            dividerBefore: true,
             dataTestId: 'layout_explore-button',
           },
         ]}
-        extras={[
-          {
-            icon: <IconCozDocument />,
-            tooltip: I18n.t('menu_documents'),
-            onClick: () => {
-              // cp-disable-next-line
-              window.open('https://www.newcoze.com/open/docs/guides');
-            },
-            dataTestId: 'layout_document-button',
-          },
-        ]}
+        extras={extras}
         footer={<AccountDropdown />}
       >
         {children}
-        {createBotModal}
       </GlobalLayout>
     </RequireAuthContainer>
   );

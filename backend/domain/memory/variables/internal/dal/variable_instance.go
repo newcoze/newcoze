@@ -18,6 +18,7 @@ package dal
 
 import (
 	"context"
+	"strconv"
 
 	"gorm.io/gen"
 	"gorm.io/gorm"
@@ -81,14 +82,24 @@ func (v *VariablesDAO) DeleteAllVariableData(ctx context.Context, bizType projec
 	return err
 }
 
+func parseCreatorID(uid string) int64 {
+	if uid == "" {
+		return 0
+	}
+	id, err := strconv.ParseInt(uid, 10, 64)
+	if err != nil {
+		return 0
+	}
+	return id
+}
+
 func (v *VariablesDAO) DeleteVariableInstance(ctx context.Context, do *entity.UserVariableMeta, keywords []string) error {
 	table := query.VariableInstance
 	condWhere := []gen.Condition{
 		table.BizType.Eq(int32(do.BizType)),
 		table.BizID.Eq(do.BizID),
 		table.Version.Eq(do.Version),
-		table.ConnectorUID.Eq(do.ConnectorUID),
-		table.ConnectorID.Eq(do.ConnectorID),
+		table.CreatorID.Eq(parseCreatorID(do.ConnectorUID)),
 	}
 
 	if len(keywords) > 0 {
@@ -109,8 +120,7 @@ func (v *VariablesDAO) GetVariableInstances(ctx context.Context, do *entity.User
 		table.BizType.Eq(int32(do.BizType)),
 		table.BizID.Eq(do.BizID),
 		table.Version.Eq(do.Version),
-		table.ConnectorUID.Eq(do.ConnectorUID),
-		table.ConnectorID.Eq(do.ConnectorID),
+		table.CreatorID.Eq(parseCreatorID(do.ConnectorUID)),
 	}
 
 	if len(keywords) > 0 {
@@ -131,13 +141,19 @@ func (v *VariablesDAO) GetVariableInstances(ctx context.Context, do *entity.User
 }
 
 func (v *VariablesDAO) variableInstanceToDO(po *model.VariableInstance) *entity.VariableInstance {
+	creatorStr := ""
+	if po.CreatorID != 0 {
+		creatorStr = strconv.FormatInt(po.CreatorID, 10)
+	}
 	return &entity.VariableInstance{
 		ID:           po.ID,
+		SpaceID:      po.SpaceID,
+		ApiKeyID:     po.ApiKeyID,
+		CreatorID:    po.CreatorID,
 		BizType:      project_memory.VariableConnector(po.BizType),
 		BizID:        po.BizID,
 		Version:      po.Version,
-		ConnectorUID: po.ConnectorUID,
-		ConnectorID:  po.ConnectorID,
+		ConnectorUID: creatorStr,
 		Keyword:      po.Keyword,
 		Type:         po.Type,
 		Content:      po.Content,
@@ -147,18 +163,23 @@ func (v *VariablesDAO) variableInstanceToDO(po *model.VariableInstance) *entity.
 }
 
 func (v *VariablesDAO) variableInstanceToPO(po *entity.VariableInstance) *model.VariableInstance {
+	creatorID := po.CreatorID
+	if creatorID == 0 && po.ApiKeyID == 0 {
+		creatorID = parseCreatorID(po.ConnectorUID)
+	}
 	return &model.VariableInstance{
-		ID:           po.ID,
-		BizType:      int32(po.BizType),
-		BizID:        po.BizID,
-		Version:      po.Version,
-		ConnectorUID: po.ConnectorUID,
-		ConnectorID:  po.ConnectorID,
-		Keyword:      po.Keyword,
-		Type:         po.Type,
-		Content:      po.Content,
-		CreatedAt:    po.CreatedAt,
-		UpdatedAt:    po.UpdatedAt,
+		ID:        po.ID,
+		SpaceID:   po.SpaceID,
+		BizType:   int32(po.BizType),
+		BizID:     po.BizID,
+		Version:   po.Version,
+		ApiKeyID:  po.ApiKeyID,
+		CreatorID: creatorID,
+		Keyword:   po.Keyword,
+		Type:      po.Type,
+		Content:   po.Content,
+		CreatedAt: po.CreatedAt,
+		UpdatedAt: po.UpdatedAt,
 	}
 }
 

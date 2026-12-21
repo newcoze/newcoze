@@ -1,0 +1,650 @@
+/*
+ * Copyright 2026 newcoze Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package newcoze
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/cloudwego/hertz/pkg/app"
+
+	"github.com/newcoze/newcoze/backend/application/base/appinfra"
+	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
+	"github.com/newcoze/newcoze/backend/application/openauth"
+	"github.com/newcoze/newcoze/backend/application/user"
+	"github.com/newcoze/newcoze/backend/bizpkg/config"
+	"github.com/newcoze/newcoze/backend/bizpkg/config/system"
+	"github.com/newcoze/newcoze/backend/domain/openauth/openapiauth/entity"
+	userentity "github.com/newcoze/newcoze/backend/domain/user/entity"
+	usersvc "github.com/newcoze/newcoze/backend/domain/user/service"
+	storageimpl "github.com/newcoze/newcoze/backend/infra/storage/impl"
+)
+
+func okJSON(c *app.RequestContext, data any) {
+	c.JSON(http.StatusOK, map[string]any{"code": 0, "msg": "ok", "data": data})
+}
+
+func errJSON(c *app.RequestContext, status int, msg string) {
+	c.JSON(status, map[string]any{"code": status, "msg": msg})
+}
+
+func parsePageParams(c *app.RequestContext) (int, int) {
+	page, _ := strconv.Atoi(c.Query("page"))
+	pageSize, _ := strconv.Atoi(c.Query("page_size"))
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 || pageSize > 200 {
+		pageSize = 20
+	}
+	return page, pageSize
+}
+
+func parseIDParam(raw string) (int64, error) {
+	id, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
+	if err != nil || id <= 0 {
+		return 0, errors.New("invalid id")
+	}
+	return id, nil
+}
+
+// GetPublicConfig returns anonymous frontend bootstrap config (docs_url, default_locale).
+// @router /api/config/public [GET]
+func GetPublicConfig(ctx context.Context, c *app.RequestContext) {
+	st := system.DefaultSettings()
+	if sys := config.System(); sys != nil {
+		if loaded, err := sys.GetSettings(ctx); err == nil && loaded != nil {
+			st = loaded
+		}
+	}
+	okJSON(c, map[string]any{
+		"docs_url":       st.DocsURL,
+		"default_locale": st.DefaultLocale,
+	})
+}
+
+// ---------------- Users (Admin Only) ----------------
+
+type adminUserDTO struct {
+	UserID      string             `json:"user_id"`
+	Name        string             `json:"name"`
+	UniqueName  string             `json:"unique_name"`
+	Email       string             `json:"email"`
+	Description string             `json:"description"`
+	AvatarURL   string             `json:"avatar_url"`
+	Locale      string             `json:"locale"`
+	IsAdmin     bool               `json:"is_admin"`
+	Status      int16              `json:"status"`
+	CreatedAt   int64              `json:"created_at"`
+	UpdatedAt   int64              `json:"updated_at"`
+	Spaces      []adminUserSpaceDTO `json:"spaces"`
+}
+
+type adminUserSpaceDTO struct {
+	SpaceID  string `json:"space_id"`
+	Name     string `json:"name"`
+	RoleType int16  `json:"role_type"`
+}
+
+func AdminListUsers(ctx context.Context, c *app.RequestContext) {
+	page, pageSize := parsePageParams(c)
+	users, total, err := user.UserApplicationSVC.DomainSVC.ListUsers(ctx, c.Query("keyword"), page, pageSize)
+	if err != nil {
+		errJSON(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	ids := make([]int64, 0, len(users))
+	for _, u := range users {
+		ids = append(ids, u.UserID)
+	}
+	spaceMap, _ := user.UserApplicationSVC.DomainSVC.GetUserSpaceRolesMap(ctx, ids)
+	items := make([]adminUserDTO, 0, len(users))
+	for _, u := range users {
+		spaces := make([]adminUserSpaceDTO, 0)
+		for _, sp := range spaceMap[u.UserID] {
+			spaces = append(spaces, adminUserSpaceDTO{
+				SpaceID:  strconv.FormatInt(sp.ID, 10),
+				Name:     sp.Name,
+				RoleType: int16(sp.RoleType),
+			})
+		}
+		items = append(items, adminUserDTO{
+			UserID:      strconv.FormatInt(u.UserID, 10),
+			Name:        u.Name,
+			UniqueName:  u.UniqueName,
+			Email:       u.Email,
+			Description: u.Description,
+			AvatarURL:   u.IconURL,
+			Locale:      u.Locale,
+			IsAdmin:     u.IsAdmin,
+			Status:      u.Status,
+			CreatedAt:   u.CreatedAt,
+			UpdatedAt:   u.UpdatedAt,
+			Spaces:      spaces,
+		})
+	}
+	okJSON(c, map[string]any{"list": items, "total": total, "page": page, "page_size": pageSize})
+}
+
+func AdminCreateUser(ctx context.Context, c *app.RequestContext) {
+	var req struct {
+		Email       string `json:"email"`
+		Password    string `json:"password"`
+		Name        string `json:"name"`
+		UniqueName  string `json:"unique_name"`
+		Description string `json:"description"`
+		Locale      string `json:"locale"`
+		IsAdmin     bool   `json:"is_admin"`
+	}
+	if err := c.BindJSON(&req); err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	if strings.TrimSpace(req.Email) == "" || len(req.Password) < 4 {
+		errJSON(c, http.StatusBadRequest, "valid email and password (min 4 chars) are required")
+		return
+	}
+	u, err := user.UserApplicationSVC.DomainSVC.Create(ctx, &usersvc.CreateUserRequest{
+		Email:       req.Email,
+		Password:    req.Password,
+		Name:        req.Name,
+		UniqueName:  req.UniqueName,
+		Description: req.Description,
+		Locale:      req.Locale,
+		IsAdmin:     req.IsAdmin,
+	})
+	if err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	okJSON(c, map[string]any{
+		"user_id": strconv.FormatInt(u.UserID, 10),
+		"email":   u.Email,
+		"name":    u.Name,
+	})
+}
+
+func AdminUpdateUser(ctx context.Context, c *app.RequestContext) {
+	uid, err := parseIDParam(c.Param("id"))
+	if err != nil {
+		errJSON(c, http.StatusBadRequest, "invalid user id")
+		return
+	}
+	var req struct {
+		Name        *string `json:"name"`
+		Description *string `json:"description"`
+		Locale      *string `json:"locale"`
+		IsAdmin     *bool   `json:"is_admin"`
+		Status      *int16  `json:"status"`
+	}
+	if err := c.BindJSON(&req); err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := user.UserApplicationSVC.DomainSVC.AdminUpdateUser(ctx, uid, req.Name, req.Description, req.Locale, req.IsAdmin, req.Status); err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	okJSON(c, map[string]any{})
+}
+
+func AdminResetUserPassword(ctx context.Context, c *app.RequestContext) {
+	uid, err := parseIDParam(c.Param("id"))
+	if err != nil {
+		errJSON(c, http.StatusBadRequest, "invalid user id")
+		return
+	}
+	var req struct {
+		Password string `json:"password"`
+	}
+	if err := c.BindJSON(&req); err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := user.UserApplicationSVC.DomainSVC.ResetPasswordByID(ctx, uid, req.Password); err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	okJSON(c, map[string]any{})
+}
+
+func AdminSetUserStatus(ctx context.Context, c *app.RequestContext) {
+	uid, err := parseIDParam(c.Param("id"))
+	if err != nil {
+		errJSON(c, http.StatusBadRequest, "invalid user id")
+		return
+	}
+	var req struct {
+		Status int16 `json:"status"`
+	}
+	if err := c.BindJSON(&req); err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := user.UserApplicationSVC.DomainSVC.AdminUpdateUser(ctx, uid, nil, nil, nil, nil, &req.Status); err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	okJSON(c, map[string]any{})
+}
+
+// ---------------- Spaces & Members (Admin Only) ----------------
+
+func AdminListSpaces(ctx context.Context, c *app.RequestContext) {
+	page, pageSize := parsePageParams(c)
+	list, total, err := user.UserApplicationSVC.DomainSVC.ListAllSpaces(ctx, c.Query("keyword"), page, pageSize)
+	if err != nil {
+		errJSON(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	items := make([]map[string]any, 0, len(list))
+	for _, s := range list {
+		items = append(items, map[string]any{
+			"id":           strconv.FormatInt(s.Space.ID, 10),
+			"name":         s.Space.Name,
+			"description":  s.Space.Description,
+			"icon_url":     s.Space.IconURL,
+			"member_count": s.MemberCount,
+			"created_by":   strconv.FormatInt(s.Space.CreatedBy, 10),
+			"created_at":   s.Space.CreatedAt,
+			"updated_at":   s.Space.UpdatedAt,
+		})
+	}
+	okJSON(c, map[string]any{"list": items, "total": total, "page": page, "page_size": pageSize})
+}
+
+func AdminCreateSpace(ctx context.Context, c *app.RequestContext) {
+	var req struct {
+		Name        string `json:"name"`
+		Description string `json:"description"`
+	}
+	if err := c.BindJSON(&req); err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	creatorID := ctxutil.MustGetUIDFromCtx(ctx)
+	sp, err := user.UserApplicationSVC.DomainSVC.CreateSpace(ctx, creatorID, req.Name, req.Description)
+	if err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	okJSON(c, map[string]any{
+		"id":          strconv.FormatInt(sp.ID, 10),
+		"name":        sp.Name,
+		"description": sp.Description,
+		"icon_url":    sp.IconURL,
+	})
+}
+
+func AdminUpdateSpace(ctx context.Context, c *app.RequestContext) {
+	sid, err := parseIDParam(c.Param("id"))
+	if err != nil {
+		errJSON(c, http.StatusBadRequest, "invalid space id")
+		return
+	}
+	var req struct {
+		Name        string `json:"name"`
+		Description string `json:"description"`
+	}
+	if err := c.BindJSON(&req); err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := user.UserApplicationSVC.DomainSVC.UpdateSpace(ctx, sid, req.Name, req.Description); err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	okJSON(c, map[string]any{})
+}
+
+func AdminDeleteSpace(ctx context.Context, c *app.RequestContext) {
+	sid, err := parseIDParam(c.Param("id"))
+	if err != nil {
+		errJSON(c, http.StatusBadRequest, "invalid space id")
+		return
+	}
+	if err := user.UserApplicationSVC.DomainSVC.DeleteSpace(ctx, sid); err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	okJSON(c, map[string]any{})
+}
+
+func AdminListSpaceMembers(ctx context.Context, c *app.RequestContext) {
+	sid, err := parseIDParam(c.Param("id"))
+	if err != nil {
+		errJSON(c, http.StatusBadRequest, "invalid space id")
+		return
+	}
+	members, err := user.UserApplicationSVC.DomainSVC.ListSpaceMembers(ctx, sid)
+	if err != nil {
+		errJSON(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	items := make([]map[string]any, 0, len(members))
+	for _, m := range members {
+		items = append(items, map[string]any{
+			"user_id":    strconv.FormatInt(m.UserID, 10),
+			"name":       m.Name,
+			"email":      m.Email,
+			"avatar_url": m.IconURL,
+			"status":     m.Status,
+			"role_type":  int16(m.RoleType),
+		})
+	}
+	okJSON(c, map[string]any{"list": items})
+}
+
+func AdminReplaceSpaceMembers(ctx context.Context, c *app.RequestContext) {
+	sid, err := parseIDParam(c.Param("id"))
+	if err != nil {
+		errJSON(c, http.StatusBadRequest, "invalid space id")
+		return
+	}
+	var req struct {
+		Members []struct {
+			UserID   string `json:"user_id"`
+			RoleType int16  `json:"role_type"`
+		} `json:"members"`
+	}
+	if err := c.BindJSON(&req); err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	inputs := make([]usersvc.SpaceMemberInput, 0, len(req.Members))
+	for _, m := range req.Members {
+		uid, err := parseIDParam(m.UserID)
+		if err != nil {
+			errJSON(c, http.StatusBadRequest, "invalid member user_id")
+			return
+		}
+		inputs = append(inputs, usersvc.SpaceMemberInput{
+			UserID:   uid,
+			RoleType: userentity.SpaceRole(m.RoleType),
+		})
+	}
+	if err := user.UserApplicationSVC.DomainSVC.ReplaceSpaceMembers(ctx, sid, inputs); err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	okJSON(c, map[string]any{})
+}
+
+// ---------------- Space-bound API Keys (Admin Only) ----------------
+
+func AdminListAPIKeys(ctx context.Context, c *app.RequestContext) {
+	page, pageSize := parsePageParams(c)
+	var spaceID int64
+	if raw := strings.TrimSpace(c.Query("space_id")); raw != "" {
+		var err error
+		spaceID, err = parseIDParam(raw)
+		if err != nil {
+			errJSON(c, http.StatusBadRequest, "invalid space_id")
+			return
+		}
+	}
+	resp, err := openauth.OpenAuthApplication.ListSpaceAPIKeys(ctx, &entity.ListApiKey{
+		SpaceID:  spaceID,
+		Page:     page,
+		PageSize: pageSize,
+	})
+	if err != nil {
+		errJSON(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	okJSON(c, map[string]any{"list": resp.ApiKeys, "total": resp.Total, "page": page, "page_size": pageSize})
+}
+
+func AdminCreateAPIKey(ctx context.Context, c *app.RequestContext) {
+	var req struct {
+		SpaceID     string `json:"space_id"`
+		Name        string `json:"name"`
+		ExpiredAtMs int64  `json:"expired_at_ms"`
+	}
+	if err := c.BindJSON(&req); err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	sid, err := parseIDParam(req.SpaceID)
+	if err != nil {
+		errJSON(c, http.StatusBadRequest, "valid space_id is required")
+		return
+	}
+	if strings.TrimSpace(req.Name) == "" {
+		errJSON(c, http.StatusBadRequest, "name is required")
+		return
+	}
+	creatorID := ctxutil.MustGetUIDFromCtx(ctx)
+	created, err := openauth.OpenAuthApplication.CreateSpaceAPIKey(ctx, &entity.CreateApiKey{
+		SpaceID:     sid,
+		Name:        strings.TrimSpace(req.Name),
+		ExpiredAtMs: req.ExpiredAtMs,
+		CreatedBy:   creatorID,
+	})
+	if err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	okJSON(c, created)
+}
+
+func AdminSetAPIKeyStatus(ctx context.Context, c *app.RequestContext) {
+	id, err := parseIDParam(c.Param("id"))
+	if err != nil {
+		errJSON(c, http.StatusBadRequest, "invalid api key id")
+		return
+	}
+	var req struct {
+		Status int16 `json:"status"`
+	}
+	if err := c.BindJSON(&req); err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	if req.Status != entity.ApiKeyStatusActive && req.Status != entity.ApiKeyStatusDisabled && req.Status != entity.ApiKeyStatusRevoked {
+		errJSON(c, http.StatusBadRequest, "invalid status")
+		return
+	}
+	if err := openauth.OpenAuthApplication.SetAPIKeyStatus(ctx, id, req.Status); err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	okJSON(c, map[string]any{})
+}
+
+func AdminDeleteAPIKey(ctx context.Context, c *app.RequestContext) {
+	id, err := parseIDParam(c.Param("id"))
+	if err != nil {
+		errJSON(c, http.StatusBadRequest, "invalid api key id")
+		return
+	}
+	if err := openauth.OpenAuthApplication.RevokeAPIKey(ctx, id); err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	okJSON(c, map[string]any{})
+}
+
+// ---------------- Storage Config (Admin Only, Hot-Reloadable) ----------------
+
+type storageConfigReqDTO struct {
+	Type              string  `json:"type"`
+	UploadHTTPScheme  string  `json:"upload_http_scheme"`
+	LocalFSRoot       string  `json:"localfs_root"`
+	LocalFSURLBase    string  `json:"localfs_url_base"`
+	LocalFSURLSecret  *string `json:"localfs_url_secret,omitempty"`
+	S3Endpoint        string  `json:"s3_endpoint"`
+	S3Region          string  `json:"s3_region"`
+	S3Bucket          string  `json:"s3_bucket"`
+	S3AccessKey       string  `json:"s3_access_key"`
+	S3SecretKey       *string `json:"s3_secret_key,omitempty"`
+	S3ForcePathStyle  bool    `json:"s3_force_path_style"`
+	S3SkipBucketCheck bool    `json:"s3_skip_bucket_check"`
+}
+
+func AdminGetStorageConfig(ctx context.Context, c *app.RequestContext) {
+	cfg, err := config.System().GetStorageConfig(ctx)
+	if err != nil {
+		errJSON(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	okJSON(c, map[string]any{
+		"type":                 cfg.Type,
+		"upload_http_scheme":   cfg.UploadHTTPScheme,
+		"localfs_root":         cfg.LocalFSRoot,
+		"localfs_url_base":     cfg.LocalFSURLBase,
+		"has_localfs_secret":   cfg.LocalFSURLSecret != "",
+		"s3_endpoint":          cfg.S3Endpoint,
+		"s3_region":            cfg.S3Region,
+		"s3_bucket":            cfg.S3Bucket,
+		"s3_access_key":        cfg.S3AccessKey,
+		"has_s3_secret":        cfg.S3SecretKey != "",
+		"s3_force_path_style":  cfg.S3ForcePathStyle,
+		"s3_skip_bucket_check": cfg.S3SkipBucketCheck,
+	})
+}
+
+func mergeStorageReq(ctx context.Context, req storageConfigReqDTO) (storageimpl.BackendConfig, error) {
+	existing, err := config.System().GetStorageConfig(ctx)
+	if err != nil {
+		return storageimpl.BackendConfig{}, err
+	}
+	cfg := storageimpl.BackendConfig{
+		Type:              req.Type,
+		UploadHTTPScheme:  req.UploadHTTPScheme,
+		LocalFSRoot:       req.LocalFSRoot,
+		LocalFSURLBase:    req.LocalFSURLBase,
+		LocalFSURLSecret:  existing.LocalFSURLSecret,
+		S3Endpoint:        req.S3Endpoint,
+		S3Region:          req.S3Region,
+		S3Bucket:          req.S3Bucket,
+		S3AccessKey:       req.S3AccessKey,
+		S3SecretKey:       existing.S3SecretKey,
+		S3ForcePathStyle:  req.S3ForcePathStyle,
+		S3SkipBucketCheck: req.S3SkipBucketCheck,
+	}
+	if req.LocalFSURLSecret != nil && *req.LocalFSURLSecret != "" {
+		cfg.LocalFSURLSecret = *req.LocalFSURLSecret
+	}
+	if req.S3SecretKey != nil && *req.S3SecretKey != "" {
+		cfg.S3SecretKey = *req.S3SecretKey
+	}
+	return cfg, nil
+}
+
+func AdminTestStorageConfig(ctx context.Context, c *app.RequestContext) {
+	var req storageConfigReqDTO
+	if err := c.BindJSON(&req); err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	cfg, err := mergeStorageReq(ctx, req)
+	if err != nil {
+		errJSON(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if err := storageimpl.TestBackend(ctx, cfg); err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	okJSON(c, map[string]any{"status": "connected"})
+}
+
+func AdminSaveStorageConfig(ctx context.Context, c *app.RequestContext) {
+	var req storageConfigReqDTO
+	if err := c.BindJSON(&req); err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	cfg, err := mergeStorageReq(ctx, req)
+	if err != nil {
+		errJSON(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	// Verify connectivity before persisting & hot-swapping.
+	if err := storageimpl.TestBackend(ctx, cfg); err != nil {
+		errJSON(c, http.StatusBadRequest, "storage connectivity check failed: "+err.Error())
+		return
+	}
+	if err := config.System().SaveStorageConfig(ctx, cfg, req.LocalFSURLSecret, req.S3SecretKey); err != nil {
+		errJSON(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	appinfra.NotifyConfigReload(ctx)
+	okJSON(c, map[string]any{"reloaded": true})
+}
+
+// ---------------- System Settings & SSRF (Admin Only) ----------------
+
+func AdminGetSystemSettings(ctx context.Context, c *app.RequestContext) {
+	st, err := config.System().GetSettings(ctx)
+	if err != nil {
+		errJSON(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	okJSON(c, map[string]any{
+		"server_host":              st.ServerHost,
+		"docs_url":                 st.DocsURL,
+		"default_locale":           st.DefaultLocale,
+		"session_ttl_days":         st.SessionTTLDays,
+		"ssrf_allow_private_network": st.SSRFAllowPrivateNetwork,
+		"ssrf_allow_hosts":         st.SSRFAllowHosts,
+		"ssrf_allow_cidrs":         st.SSRFAllowCIDRs,
+		"saas_plugin_enabled":      st.SaasPluginEnabled,
+		"saas_plugin_api_base_url": st.SaasPluginAPIBaseURL,
+		"has_saas_plugin_token":    st.SaasPluginAPITokenCipher != "",
+	})
+}
+
+func AdminSaveSystemSettings(ctx context.Context, c *app.RequestContext) {
+	var req struct {
+		ServerHost              string  `json:"server_host"`
+		DocsURL                 string  `json:"docs_url"`
+		DefaultLocale           string  `json:"default_locale"`
+		SessionTTLDays          int     `json:"session_ttl_days"`
+		SSRFAllowPrivateNetwork bool    `json:"ssrf_allow_private_network"`
+		SSRFAllowHosts          string  `json:"ssrf_allow_hosts"`
+		SSRFAllowCIDRs          string  `json:"ssrf_allow_cidrs"`
+		SaasPluginEnabled       bool    `json:"saas_plugin_enabled"`
+		SaasPluginAPIBaseURL    string  `json:"saas_plugin_api_base_url"`
+		SaasPluginAPIToken      *string `json:"saas_plugin_api_token,omitempty"`
+	}
+	if err := c.BindJSON(&req); err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	in := &system.Settings{
+		ServerHost:              strings.TrimSpace(req.ServerHost),
+		DocsURL:                 strings.TrimSpace(req.DocsURL),
+		DefaultLocale:           system.NormalizeLocale(req.DefaultLocale),
+		SessionTTLDays:          req.SessionTTLDays,
+		SSRFAllowPrivateNetwork: req.SSRFAllowPrivateNetwork,
+		SSRFAllowHosts:          strings.TrimSpace(req.SSRFAllowHosts),
+		SSRFAllowCIDRs:          strings.TrimSpace(req.SSRFAllowCIDRs),
+		SaasPluginEnabled:       req.SaasPluginEnabled,
+		SaasPluginAPIBaseURL:    strings.TrimSpace(req.SaasPluginAPIBaseURL),
+	}
+	if err := config.System().SaveSettings(ctx, in, req.SaasPluginAPIToken); err != nil {
+		errJSON(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	appinfra.NotifyConfigReload(ctx)
+	okJSON(c, map[string]any{"reloaded": true})
+}

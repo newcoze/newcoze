@@ -29,12 +29,13 @@ const DatabaseDetailPage = () => {
   const queryParams = new URLSearchParams(location.search);
   const navigate = useNavigate();
   const params: IKnowledgeParams = {
-    botID: queryParams.get('bot_id') || '',
+    spaceID: urlParams.space_id || '',
+    botID: '',
     pageMode: (queryParams.get('page_mode') ||
       'normal') as IKnowledgeParams['pageMode'],
     biz: (queryParams.get('biz') || 'library') as IKnowledgeParams['biz'],
     workflowID: queryParams.get('workflow_id') || '',
-    agentID: queryParams.get('agent_id') || '',
+    agentID: '',
     tableID: urlParams.table_id || '',
     initialTab: (queryParams.get('initial_tab') ||
       'structure') as IKnowledgeParams['initialTab'],

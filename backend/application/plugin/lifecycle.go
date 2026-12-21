@@ -18,24 +18,22 @@ package plugin
 
 import (
 	"context"
-	"time"
 
 	pluginAPI "github.com/newcoze/newcoze/backend/api/model/plugin_develop"
 	common "github.com/newcoze/newcoze/backend/api/model/plugin_develop/common"
-	resCommon "github.com/newcoze/newcoze/backend/api/model/resource/common"
 	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/model"
+	"github.com/newcoze/newcoze/backend/domain/permission"
 	"github.com/newcoze/newcoze/backend/domain/plugin/dto"
 	"github.com/newcoze/newcoze/backend/domain/plugin/entity"
-	searchEntity "github.com/newcoze/newcoze/backend/domain/search/entity"
+	"github.com/newcoze/newcoze/backend/domain/star"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
-	"github.com/newcoze/newcoze/backend/pkg/logs"
 	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
 func (p *PluginApplicationService) PublishPlugin(ctx context.Context, req *pluginAPI.PublishPluginRequest) (resp *pluginAPI.PublishPluginResponse, err error) {
-	_, err = p.validateDraftPluginAccess(ctx, req.PluginID)
+	_, err = p.validateDraftPluginAccess(ctx, req.PluginID, permission.ActionWrite, 0)
 	if err != nil {
 		return nil, errorx.Wrapf(err, "validatePublishPluginRequest failed")
 	}
@@ -49,26 +47,13 @@ func (p *PluginApplicationService) PublishPlugin(ctx context.Context, req *plugi
 		return nil, errorx.Wrapf(err, "PublishPlugin failed, pluginID=%d", req.PluginID)
 	}
 
-	err = p.eventbus.PublishResources(ctx, &searchEntity.ResourceDomainEvent{
-		OpType: searchEntity.Updated,
-		Resource: &searchEntity.ResourceDocument{
-			ResType:       resCommon.ResType_Plugin,
-			ResID:         req.PluginID,
-			PublishStatus: ptr.Of(resCommon.PublishStatus_Published),
-			PublishTimeMS: ptr.Of(time.Now().UnixMilli()),
-		},
-	})
-	if err != nil {
-		logs.CtxErrorf(ctx, "publish resource '%d' failed, err=%v", req.PluginID, err)
-	}
-
 	resp = &pluginAPI.PublishPluginResponse{}
 
 	return resp, nil
 }
 
 func (p *PluginApplicationService) DelPlugin(ctx context.Context, req *pluginAPI.DelPluginRequest) (resp *pluginAPI.DelPluginResponse, err error) {
-	_, err = p.validateDraftPluginAccess(ctx, req.PluginID)
+	pl, err := p.validateDraftPluginAccess(ctx, req.PluginID, permission.ActionWrite, 0)
 	if err != nil {
 		return nil, errorx.Wrapf(err, "validateDelPluginRequest failed")
 	}
@@ -78,17 +63,7 @@ func (p *PluginApplicationService) DelPlugin(ctx context.Context, req *pluginAPI
 		return nil, errorx.Wrapf(err, "DeleteDraftPlugin failed, pluginID=%d", req.PluginID)
 	}
 
-	err = p.eventbus.PublishResources(ctx, &searchEntity.ResourceDomainEvent{
-		OpType: searchEntity.Deleted,
-		Resource: &searchEntity.ResourceDocument{
-			ResType:      resCommon.ResType_Plugin,
-			ResID:        req.PluginID,
-			UpdateTimeMS: ptr.Of(time.Now().UnixMilli()),
-		},
-	})
-	if err != nil {
-		return nil, errorx.Wrapf(err, "publish resource '%d' failed", req.PluginID)
-	}
+	_ = star.Default().Delete(ctx, pl.SpaceID, star.ResTypePlugin, req.PluginID)
 
 	resp = &pluginAPI.DelPluginResponse{}
 
@@ -96,7 +71,7 @@ func (p *PluginApplicationService) DelPlugin(ctx context.Context, req *pluginAPI
 }
 
 func (p *PluginApplicationService) GetPluginNextVersion(ctx context.Context, req *pluginAPI.GetPluginNextVersionRequest) (resp *pluginAPI.GetPluginNextVersionResponse, err error) {
-	_, err = p.validateDraftPluginAccess(ctx, req.PluginID)
+	_, err = p.validateDraftPluginAccess(ctx, req.PluginID, permission.ActionRead, req.SpaceID)
 	if err != nil {
 		return nil, errorx.Wrapf(err, "validateGetPluginNextVersionRequest failed")
 	}
@@ -112,10 +87,12 @@ func (p *PluginApplicationService) GetPluginNextVersion(ctx context.Context, req
 }
 
 func (p *PluginApplicationService) GetDevPluginList(ctx context.Context, req *pluginAPI.GetDevPluginListRequest) (resp *pluginAPI.GetDevPluginListResponse, err error) {
-
 	uid := ctxutil.GetUIDFromCtx(ctx)
 	if uid == nil {
 		return nil, errorx.New(errno.ErrPluginPermissionCode, errorx.KV(errno.PluginMsgKey, "session is required"))
+	}
+	if err = permission.RequireSpaceRole(ctx, req.SpaceID, *uid, permission.ActionRead); err != nil {
+		return nil, errorx.New(errno.ErrPluginPermissionCode, errorx.KV(errno.PluginMsgKey, err.Error()))
 	}
 
 	pageInfo := dto.PageInfo{
@@ -132,19 +109,14 @@ func (p *PluginApplicationService) GetDevPluginList(ctx context.Context, req *pl
 
 	res, err := p.DomainSVC.ListDraftPlugins(ctx, &dto.ListDraftPluginsRequest{
 		SpaceID:  req.SpaceID,
-		APPID:    req.ProjectID,
 		PageInfo: pageInfo,
 	})
 	if err != nil {
-		return nil, errorx.Wrapf(err, "ListDraftPlugins failed, spaceID=%d, appID=%d", req.SpaceID, req.ProjectID)
+		return nil, errorx.Wrapf(err, "ListDraftPlugins failed, spaceID=%d", req.SpaceID)
 	}
 
 	pluginList := make([]*common.PluginInfoForPlayground, 0, len(res.Plugins))
 	for _, pl := range res.Plugins {
-
-		if pl.DeveloperID > 0 && pl.DeveloperID != *uid {
-			return nil, errorx.New(errno.ErrPluginPermissionCode, errorx.KV(errno.PluginMsgKey, "plugin developer is not current user"))
-		}
 		tools, err := p.toolRepo.GetPluginAllDraftTools(ctx, pl.ID)
 		if err != nil {
 			return nil, errorx.Wrapf(err, "GetPluginAllDraftTools failed, pluginID=%d", pl.ID)
@@ -155,7 +127,7 @@ func (p *PluginApplicationService) GetDevPluginList(ctx context.Context, req *pl
 			return nil, err
 		}
 
-		pluginInfo.VersionTs = "0" // when you get the plugin information in the project, version ts is set to 0 by default
+		pluginInfo.VersionTs = "0"
 		pluginList = append(pluginList, pluginInfo)
 	}
 
@@ -168,24 +140,10 @@ func (p *PluginApplicationService) GetDevPluginList(ctx context.Context, req *pl
 }
 
 func (p *PluginApplicationService) DeleteAPPAllPlugins(ctx context.Context, appID int64) (err error) {
-	pluginIDs, err := p.DomainSVC.DeleteAPPAllPlugins(ctx, appID)
+	_, err = p.DomainSVC.DeleteAPPAllPlugins(ctx, appID)
 	if err != nil {
 		return errorx.Wrapf(err, "DeleteAPPAllPlugins failed, appID=%d", appID)
 	}
-
-	for _, id := range pluginIDs {
-		err = p.eventbus.PublishResources(ctx, &searchEntity.ResourceDomainEvent{
-			OpType: searchEntity.Deleted,
-			Resource: &searchEntity.ResourceDocument{
-				ResType: resCommon.ResType_Plugin,
-				ResID:   id,
-			},
-		})
-		if err != nil {
-			return errorx.Wrapf(err, "publish resource '%d' failed", id)
-		}
-	}
-
 	return nil
 }
 
@@ -198,33 +156,6 @@ func (p *PluginApplicationService) CopyPlugin(ctx context.Context, req *dto.Copy
 	})
 	if err != nil {
 		return nil, errorx.Wrapf(err, "CopyPlugin failed, pluginID=%d", req.PluginID)
-	}
-
-	plugin := res.Plugin
-
-	now := time.Now().UnixMilli()
-	resDoc := &searchEntity.ResourceDocument{
-		ResType:       resCommon.ResType_Plugin,
-		ResSubType:    ptr.Of(int32(plugin.PluginType)),
-		ResID:         plugin.ID,
-		Name:          ptr.Of(plugin.GetName()),
-		SpaceID:       &plugin.SpaceID,
-		APPID:         plugin.APPID,
-		OwnerID:       &req.UserID,
-		PublishStatus: ptr.Of(resCommon.PublishStatus_UnPublished),
-		CreateTimeMS:  ptr.Of(now),
-	}
-	if plugin.Published() {
-		resDoc.PublishStatus = ptr.Of(resCommon.PublishStatus_Published)
-		resDoc.PublishTimeMS = ptr.Of(now)
-	}
-
-	err = p.eventbus.PublishResources(ctx, &searchEntity.ResourceDomainEvent{
-		OpType:   searchEntity.Created,
-		Resource: resDoc,
-	})
-	if err != nil {
-		return nil, errorx.Wrapf(err, "publish resource '%d' failed", plugin.ID)
 	}
 
 	resp = &dto.CopyPluginResponse{
@@ -240,23 +171,5 @@ func (p *PluginApplicationService) MoveAPPPluginToLibrary(ctx context.Context, p
 	if err != nil {
 		return nil, errorx.Wrapf(err, "MoveAPPPluginToLibrary failed, pluginID=%d", pluginID)
 	}
-
-	now := time.Now().UnixMilli()
-
-	err = p.eventbus.PublishResources(ctx, &searchEntity.ResourceDomainEvent{
-		OpType: searchEntity.Updated,
-		Resource: &searchEntity.ResourceDocument{
-			ResType:       resCommon.ResType_Plugin,
-			ResID:         pluginID,
-			APPID:         ptr.Of(int64(0)),
-			PublishStatus: ptr.Of(resCommon.PublishStatus_Published),
-			PublishTimeMS: ptr.Of(now),
-			UpdateTimeMS:  ptr.Of(now),
-		},
-	})
-	if err != nil {
-		return nil, errorx.Wrapf(err, "publish resource '%d' failed", pluginID)
-	}
-
 	return plugin, nil
 }

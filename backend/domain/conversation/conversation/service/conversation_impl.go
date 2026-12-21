@@ -39,13 +39,20 @@ func NewService(c *Components) Conversation {
 func (c *conversationImpl) Create(ctx context.Context, req *entity.CreateMeta) (*entity.Conversation, error) {
 	var resp *entity.Conversation
 
+	env := req.Env
+	if env == "" {
+		env = "draft"
+	}
 	doData := &entity.Conversation{
-		CreatorID:   req.CreatorID,
-		AgentID:     req.AgentID,
-		Scene:       req.Scene,
-		ConnectorID: req.ConnectorID,
-		Ext:         req.Ext,
-		UserID:      req.UserID,
+		Name:       req.Name,
+		SpaceID:    req.SpaceID,
+		WorkflowID: req.WorkflowID,
+		TemplateID: req.TemplateID,
+		Env:        env,
+		CreatorID:  req.CreatorID,
+		ApiKeyID:   req.ApiKeyID,
+		Scene:      req.Scene,
+		Ext:        req.Ext,
 	}
 
 	resp, err := c.ConversationRepo.Create(ctx, doData)
@@ -83,7 +90,7 @@ func (c *conversationImpl) NewConversationCtx(ctx context.Context, req *entity.N
 
 func (c *conversationImpl) GetCurrentConversation(ctx context.Context, req *entity.GetCurrent) (*entity.Conversation, error) {
 	// get conversation
-	conversation, err := c.ConversationRepo.Get(ctx, req.UserID, req.AgentID, int32(req.Scene), req.ConnectorID)
+	conversation, err := c.ConversationRepo.Get(ctx, req.SpaceID, req.WorkflowID, req.CreatorID, req.ApiKeyID, req.Env, int32(req.Scene))
 
 	if err != nil {
 		return nil, err

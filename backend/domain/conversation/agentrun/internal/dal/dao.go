@@ -164,23 +164,27 @@ func (dao *RunRecordDAO) buildCreatePO(ctx context.Context, runMeta *entity.Agen
 
 	return &model.RunRecord{
 		ID:             runID,
+		SpaceID:        runMeta.SpaceID,
+		WorkflowID:     runMeta.WorkflowID,
 		ConversationID: runMeta.ConversationID,
 		SectionID:      runMeta.SectionID,
-		AgentID:        runMeta.AgentID,
+		ApiKeyID:       runMeta.ApiKeyID,
+		CreatorID:      runMeta.CreatorID,
 		Status:         string(entity.RunStatusCreated),
 		ChatRequest:    string(reqOrigin),
-		UserID:         runMeta.UserID,
 		CreatedAt:      timeNow,
-		CreatorID:      runMeta.NewcozeUID,
 	}, nil
 }
 
 func (dao *RunRecordDAO) buildPo2Do(po *model.RunRecord) *entity.RunRecordMeta {
 	runMeta := &entity.RunRecordMeta{
 		ID:             po.ID,
+		SpaceID:        po.SpaceID,
+		WorkflowID:     po.WorkflowID,
 		ConversationID: po.ConversationID,
 		SectionID:      po.SectionID,
-		AgentID:        po.AgentID,
+		ApiKeyID:       po.ApiKeyID,
+		CreatorID:      po.CreatorID,
 		Status:         entity.RunStatus(po.Status),
 		Ext:            po.Ext,
 		CreatedAt:      po.CreatedAt,
@@ -188,7 +192,6 @@ func (dao *RunRecordDAO) buildPo2Do(po *model.RunRecord) *entity.RunRecordMeta {
 		CompletedAt:    po.CompletedAt,
 		FailedAt:       po.FailedAt,
 		Usage:          po.Usage,
-		CreatorID:      po.CreatorID,
 	}
 
 	return runMeta

@@ -24,9 +24,11 @@ import (
 
 type Message struct {
 	ID               int64                   `json:"id"`
+	SpaceID          int64                   `json:"space_id"`
+	WorkflowID       int64                   `json:"workflow_id"`
 	ConversationID   int64                   `json:"conversation_id"`
 	RunID            int64                   `json:"run_id"`
-	AgentID          int64                   `json:"agent_id"`
+	ApiKeyID         int64                   `json:"api_key_id"`
 	SectionID        int64                   `json:"section_id"`
 	Content          string                  `json:"content"`
 	MultiContent     []*InputMetaData        `json:"multi_content"`
@@ -38,7 +40,6 @@ type Message struct {
 	MessageType      MessageType             `json:"message_type"`
 	ModelContent     string                  `json:"model_content"`
 	Position         int32                   `json:"position"`
-	UserID           string                  `json:"user_id"`
 	Ext              map[string]string       `json:"ext"`
 	ReasoningContent string                  `json:"reasoning_content"`
 	RequiredAction   *message.RequiredAction `json:"required_action"`

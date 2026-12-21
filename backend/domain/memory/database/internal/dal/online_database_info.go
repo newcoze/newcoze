@@ -62,7 +62,6 @@ func (o *OlineImpl) CreateWithTX(ctx context.Context, tx *query.QueryTx, databas
 	now := time.Now().UnixMilli()
 	onlineInfo := &model.OnlineDatabaseInfo{
 		ID:             onlineID,
-		AppID:          database.AppID,
 		SpaceID:        database.SpaceID,
 		RelatedDraftID: draftID,
 		IsVisible:      1, // visible by default
@@ -110,12 +109,10 @@ func (o *OlineImpl) Get(ctx context.Context, id int64) (*entity.Database, error)
 	}
 
 	db := &entity.Database{
-		ID:        info.ID,
-		SpaceID:   info.SpaceID,
-		CreatorID: info.CreatorID,
-		IconURI:   info.IconURI,
-
-		AppID:           info.AppID,
+		ID:              info.ID,
+		SpaceID:         info.SpaceID,
+		CreatorID:       info.CreatorID,
+		IconURI:         info.IconURI,
 		DraftID:         &info.RelatedDraftID,
 		OnlineID:        &info.ID,
 		IsVisible:       info.IsVisible == 1,
@@ -143,7 +140,6 @@ func (o *OlineImpl) UpdateWithTX(ctx context.Context, tx *query.QueryTx, databas
 
 	// Build update content
 	updates := map[string]interface{}{
-		"app_id":      database.AppID,
 		"table_name":  database.TableName,
 		"table_desc":  database.TableDesc,
 		"table_field": fieldJsonStr,
@@ -204,12 +200,10 @@ func (o *OlineImpl) MGet(ctx context.Context, ids []int64) ([]*entity.Database, 
 	databases := make([]*entity.Database, 0, len(records))
 	for _, info := range records {
 		db := &entity.Database{
-			ID:        info.ID,
-			SpaceID:   info.SpaceID,
-			CreatorID: info.CreatorID,
-			IconURI:   info.IconURI,
-
-			AppID:           info.AppID,
+			ID:              info.ID,
+			SpaceID:         info.SpaceID,
+			CreatorID:       info.CreatorID,
+			IconURI:         info.IconURI,
 			DraftID:         &info.RelatedDraftID,
 			OnlineID:        &info.ID,
 			IsVisible:       info.IsVisible == 1,
@@ -246,10 +240,6 @@ func (o *OlineImpl) List(ctx context.Context, filter *entity.DatabaseFilter, pag
 
 		if filter.SpaceID != nil {
 			q = q.Where(res.SpaceID.Eq(*filter.SpaceID))
-		}
-
-		if filter.AppID != nil {
-			q = q.Where(res.AppID.Eq(*filter.AppID))
 		}
 
 		if filter.TableName != nil {
@@ -306,12 +296,10 @@ func (o *OlineImpl) List(ctx context.Context, filter *entity.DatabaseFilter, pag
 	databases := make([]*entity.Database, 0, len(records))
 	for _, info := range records {
 		d := &entity.Database{
-			ID:        info.ID,
-			SpaceID:   info.SpaceID,
-			CreatorID: info.CreatorID,
-			IconURI:   info.IconURI,
-
-			AppID:           info.AppID,
+			ID:              info.ID,
+			SpaceID:         info.SpaceID,
+			CreatorID:       info.CreatorID,
+			IconURI:         info.IconURI,
 			DraftID:         &info.RelatedDraftID,
 			OnlineID:        &info.ID,
 			IsVisible:       info.IsVisible == 1,

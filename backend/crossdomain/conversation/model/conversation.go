@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,10 +19,12 @@ package model
 import "github.com/newcoze/newcoze/backend/api/model/conversation/common"
 
 type GetCurrent struct {
-	UserID      int64        `json:"user_id"`
-	Scene       common.Scene `json:"scene"`
-	AgentID     int64        `json:"agent_id"`
-	ConnectorID int64        `json:"connector_id"`
+	SpaceID    int64        `json:"space_id"`
+	WorkflowID int64        `json:"workflow_id"`
+	CreatorID  int64        `json:"creator_id"`
+	ApiKeyID   int64        `json:"api_key_id"`
+	Env        string       `json:"env"`
+	Scene      common.Scene `json:"scene"`
 }
 
 type Scene int32
@@ -31,7 +33,7 @@ const (
 	SceneDefault           Scene = 0
 	SceneExplore           Scene = 1
 	SceneBotStore          Scene = 2
-	SceneNewcozeHome          Scene = 3
+	SceneNewcozeHome       Scene = 3
 	ScenePlayground        Scene = 4
 	SceneEvaluation        Scene = 5
 	SceneAgentAPP          Scene = 6
@@ -41,18 +43,20 @@ const (
 )
 
 type Conversation struct {
-	ID          int64              `json:"id"`
-	Name        string             `json:"name"`
-	SectionID   int64              `json:"section_id"`
-	AgentID     int64              `json:"agent_id"`
-	ConnectorID int64              `json:"connector_id"`
-	CreatorID   int64              `json:"creator_id"`
-	UserID      *string            `json:"user_id"`
-	Scene       common.Scene       `json:"scene"`
-	Status      ConversationStatus `json:"status"`
-	Ext         string             `json:"ext"`
-	CreatedAt   int64              `json:"created_at"`
-	UpdatedAt   int64              `json:"updated_at"`
+	ID         int64              `json:"id"`
+	SpaceID    int64              `json:"space_id"`
+	WorkflowID int64              `json:"workflow_id"`
+	TemplateID int64              `json:"template_id"`
+	Env        string             `json:"env"`
+	Name       string             `json:"name"`
+	SectionID  int64              `json:"section_id"`
+	CreatorID  int64              `json:"creator_id"`
+	ApiKeyID   int64              `json:"api_key_id"`
+	Scene      common.Scene       `json:"scene"`
+	Status     ConversationStatus `json:"status"`
+	Ext        string             `json:"ext"`
+	CreatedAt  int64              `json:"created_at"`
+	UpdatedAt  int64              `json:"updated_at"`
 }
 
 type ConversationStatus int32

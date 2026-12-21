@@ -48,6 +48,8 @@ export interface UserInfo {
   birthday: string;
   description: string;
   status: number;
+  is_admin?: boolean;
+  locale?: string;
   new_user: number;
   first_login_app: number;
   session_key: string;

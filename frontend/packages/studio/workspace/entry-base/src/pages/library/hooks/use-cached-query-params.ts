@@ -20,7 +20,7 @@ import { parse } from 'qs';
 import { useUpdateEffect } from 'ahooks';
 import { localStorageService } from '@newcoze-foundation/local-storage';
 import { ResType } from '@newcoze-arch/idl/plugin_develop';
-import { safeJSONParse } from '@newcoze-agent-ide/space-bot/util';
+import { safeJSONParse } from '@newcoze-arch/bot-utils';
 
 import { compareObjects } from '@/utils';
 

@@ -26,15 +26,26 @@ import (
 	"github.com/newcoze/newcoze/backend/api/model/marketplace/product_common"
 	pluginAPI "github.com/newcoze/newcoze/backend/api/model/plugin_develop"
 	common "github.com/newcoze/newcoze/backend/api/model/plugin_develop/common"
+	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/convert"
+	"github.com/newcoze/newcoze/backend/domain/permission"
 	"github.com/newcoze/newcoze/backend/domain/plugin/dto"
 	"github.com/newcoze/newcoze/backend/domain/plugin/entity"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
+	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
 func (p *PluginApplicationService) GetPlaygroundPluginList(ctx context.Context, req *pluginAPI.GetPlaygroundPluginListRequest) (resp *pluginAPI.GetPlaygroundPluginListResponse, err error) {
+	uid := ctxutil.GetUIDFromCtx(ctx)
+	if uid == nil {
+		return nil, errorx.New(errno.ErrPluginPermissionCode, errorx.KV(errno.PluginMsgKey, "session is required"))
+	}
+	if err = permission.RequireSpaceRole(ctx, req.GetSpaceID(), *uid, permission.ActionRead); err != nil {
+		return nil, errorx.New(errno.ErrPluginPermissionCode, errorx.KV(errno.PluginMsgKey, err.Error()))
+	}
+
 	var (
 		plugins []*entity.PluginInfo
 		total   int64
@@ -48,7 +59,7 @@ func (p *PluginApplicationService) GetPlaygroundPluginList(ctx context.Context, 
 		if isSaasPlugin {
 			plugins, total, err = p.getSaasPluginListByIDs(ctx, req.PluginIds)
 		} else {
-			plugins, total, err = p.getPlaygroundPluginListByIDs(ctx, req.PluginIds)
+			plugins, total, err = p.getPlaygroundPluginListByIDs(ctx, req.GetSpaceID(), req.PluginIds)
 		}
 	} else {
 		plugins, total, err = p.getPlaygroundPluginList(ctx, req)
@@ -134,7 +145,7 @@ func (p *PluginApplicationService) getSaasPluginListByIDs(ctx context.Context, p
 	return plugins, int64(len(plugins)), nil
 }
 
-func (p *PluginApplicationService) getPlaygroundPluginListByIDs(ctx context.Context, pluginIDs []string) (plugins []*entity.PluginInfo, total int64, err error) {
+func (p *PluginApplicationService) getPlaygroundPluginListByIDs(ctx context.Context, spaceID int64, pluginIDs []string) (plugins []*entity.PluginInfo, total int64, err error) {
 	ids := make([]int64, 0, len(pluginIDs))
 	for _, id := range pluginIDs {
 		pluginID, pErr := strconv.ParseInt(id, 10, 64)
@@ -147,6 +158,13 @@ func (p *PluginApplicationService) getPlaygroundPluginListByIDs(ctx context.Cont
 	plugins, err = p.pluginRepo.MGetOnlinePlugins(ctx, ids)
 	if err != nil {
 		return nil, 0, errorx.Wrapf(err, "MGetOnlinePlugins failed, pluginIDs=%v", pluginIDs)
+	}
+	for _, pl := range plugins {
+		if pl.SpaceID != 0 && pl.SpaceID != 999999 {
+			if err = permission.AssertResourceInSpace(pl.SpaceID, spaceID); err != nil {
+				return nil, 0, errorx.New(errno.ErrPluginPermissionCode, errorx.KV(errno.PluginMsgKey, err.Error()))
+			}
+		}
 	}
 
 	total = int64(len(plugins))

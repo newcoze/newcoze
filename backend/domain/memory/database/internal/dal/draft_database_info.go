@@ -63,7 +63,6 @@ func (d *DraftImpl) CreateWithTX(ctx context.Context, tx *query.QueryTx, databas
 
 	draftInfo := &model.DraftDatabaseInfo{
 		ID:              draftID,
-		AppID:           database.AppID,
 		SpaceID:         database.SpaceID,
 		RelatedOnlineID: onlineID,
 		IsVisible:       1, // visible by default
@@ -112,12 +111,10 @@ func (d *DraftImpl) Get(ctx context.Context, id int64) (*entity.Database, error)
 
 	// Build the returned database object
 	db := &entity.Database{
-		ID:        info.ID,
-		SpaceID:   info.SpaceID,
-		CreatorID: info.CreatorID,
-		IconURI:   info.IconURI,
-
-		AppID:           info.AppID,
+		ID:              info.ID,
+		SpaceID:         info.SpaceID,
+		CreatorID:       info.CreatorID,
+		IconURI:         info.IconURI,
 		IsVisible:       info.IsVisible == 1,
 		PromptDisabled:  info.PromptDisabled == 1,
 		TableName:       info.TableName_,
@@ -151,12 +148,10 @@ func (d *DraftImpl) MGet(ctx context.Context, ids []int64) ([]*entity.Database, 
 	for _, info := range records {
 
 		db := &entity.Database{
-			ID:        info.ID,
-			SpaceID:   info.SpaceID,
-			CreatorID: info.CreatorID,
-			IconURI:   info.IconURI,
-
-			AppID:           info.AppID,
+			ID:              info.ID,
+			SpaceID:         info.SpaceID,
+			CreatorID:       info.CreatorID,
+			IconURI:         info.IconURI,
 			IsVisible:       info.IsVisible == 1,
 			PromptDisabled:  info.PromptDisabled == 1,
 			TableName:       info.TableName_,
@@ -189,7 +184,6 @@ func (d *DraftImpl) UpdateWithTX(ctx context.Context, tx *query.QueryTx, databas
 	now := time.Now().UnixMilli()
 
 	updates := map[string]interface{}{
-		"app_id":      database.AppID,
 		"table_name":  database.TableName,
 		"table_desc":  database.TableDesc,
 		"table_field": fieldJsonStr,
@@ -242,10 +236,6 @@ func (d *DraftImpl) List(ctx context.Context, filter *entity.DatabaseFilter, pag
 
 		if filter.SpaceID != nil {
 			q = q.Where(res.SpaceID.Eq(*filter.SpaceID))
-		}
-
-		if filter.AppID != nil {
-			q = q.Where(res.AppID.Eq(*filter.AppID))
 		}
 
 		if filter.TableName != nil {
@@ -301,12 +291,10 @@ func (d *DraftImpl) List(ctx context.Context, filter *entity.DatabaseFilter, pag
 	databases := make([]*entity.Database, 0, len(records))
 	for _, info := range records {
 		db := &entity.Database{
-			ID:        info.ID,
-			SpaceID:   info.SpaceID,
-			CreatorID: info.CreatorID,
-			IconURI:   info.IconURI,
-
-			AppID:           info.AppID,
+			ID:              info.ID,
+			SpaceID:         info.SpaceID,
+			CreatorID:       info.CreatorID,
+			IconURI:         info.IconURI,
 			IsVisible:       info.IsVisible == 1,
 			PromptDisabled:  info.PromptDisabled == 1,
 			TableName:       info.TableName_,

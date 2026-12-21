@@ -17,10 +17,16 @@
 package middleware
 
 import (
+	"context"
 	"testing"
 
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/stretchr/testify/require"
+
+	"github.com/newcoze/newcoze/backend/domain/user/entity"
+	"github.com/newcoze/newcoze/backend/pkg/ctxcache"
+	"github.com/newcoze/newcoze/backend/pkg/i18n"
+	"github.com/newcoze/newcoze/backend/types/consts"
 )
 
 func TestParseBearerAuthToken(t *testing.T) {
@@ -28,9 +34,9 @@ func TestParseBearerAuthToken(t *testing.T) {
 		header string
 		want   string
 	}{
-		{"Bearer pat_12345", "pat_12345"},
-		{"bearer pat_lower", "pat_lower"},
-		{"BEARER   pat_spaces  ", "pat_spaces"},
+		{"Bearer ncz_12345", "ncz_12345"},
+		{"bearer ncz_lower", "ncz_lower"},
+		{"BEARER   ncz_spaces  ", "ncz_spaces"},
 		{"Bearer tokenWithBearerInside", "tokenWithBearerInside"},
 		{"Basic dXNlcjpwYXNz", ""},
 		{"Bearer", ""},
@@ -41,44 +47,28 @@ func TestParseBearerAuthToken(t *testing.T) {
 	}
 }
 
-func TestIsStaticFileIncludesSignedLocalFSAndHealthProbes(t *testing.T) {
-	for _, p := range []string{
-		"/api/static/default_icon/connector-newcoze.png",
-		"/healthz",
-		"/readyz",
-		"/static/app.js",
-		"/admin/index.html",
-	} {
-		ctx := app.NewContext(0)
-		ctx.Request.SetRequestURI(p)
-		require.True(t, isStaticFile(ctx), "expected static/public path: %s", p)
+func runI18n(ctx context.Context, acceptLang string) i18n.Locale {
+	var got i18n.Locale
+	rc := app.NewContext(0)
+	if acceptLang != "" {
+		rc.Request.Header.Set("Accept-Language", acceptLang)
 	}
-
-	for _, p := range []string{
-		"/api/bot/get_bot_info",
-		"/v3/chat",
-		"/v1/workflow/run",
-	} {
-		ctx := app.NewContext(0)
-		ctx.Request.SetRequestURI(p)
-		require.False(t, isStaticFile(ctx), "expected authenticated path: %s", p)
-	}
+	rc.SetHandlers([]app.HandlerFunc{
+		I18nMW(),
+		func(c context.Context, _ *app.RequestContext) {
+			got = i18n.GetLocale(c)
+		},
+	})
+	rc.Next(ctx)
+	return got
 }
 
-func TestIsNeedOpenapiAuth(t *testing.T) {
-	for _, p := range []string{
-		"/v3/chat",
-		"/v1/workflow/run",
-		"/v1/bots/12345",
-		"/v1/conversations/999/clear",
-		"/open_api/knowledge/document/create",
-	} {
-		ctx := app.NewContext(0)
-		ctx.Request.SetRequestURI(p)
-		require.True(t, isNeedOpenapiAuth(ctx), "expected openapi auth: %s", p)
-	}
+func TestI18nMWDefaultsToChineseAndRespectsSession(t *testing.T) {
+	require.Equal(t, i18n.LocaleZH, runI18n(context.Background(), ""))
+	require.Equal(t, i18n.LocaleEN, runI18n(context.Background(), "en-US;q=0.9,zh-CN;q=0.8"))
+	require.Equal(t, i18n.LocaleZH, runI18n(context.Background(), "zh-CN,en-US;q=0.5"))
 
-	ctx := app.NewContext(0)
-	ctx.Request.SetRequestURI("/api/user/me")
-	require.False(t, isNeedOpenapiAuth(ctx))
+	ctx := ctxcache.Init(context.Background())
+	ctxcache.Store(ctx, consts.SessionDataKeyInCtx, &entity.Session{Locale: "en-US"})
+	require.Equal(t, i18n.LocaleEN, runI18n(ctx, "zh-CN"))
 }

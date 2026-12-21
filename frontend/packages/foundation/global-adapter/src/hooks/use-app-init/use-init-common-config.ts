@@ -14,17 +14,41 @@
  * limitations under the License.
  */
 
-/**
- * @File open source version does not support background configuration for future expansion
- */
 import { useEffect } from 'react';
 
 import { useCommonConfigStore } from '@newcoze-foundation/global-store';
 
 export const useInitCommonConfig = () => {
   const setInitialized = useCommonConfigStore(state => state.setInitialized);
+  const updateCommonConfigs = useCommonConfigStore(
+    state => state.updateCommonConfigs,
+  );
 
   useEffect(() => {
-    setInitialized();
+    let active = true;
+    fetch('/api/config/public', { credentials: 'include' })
+      .then(res => (res.ok ? res.json() : null))
+      .then(payload => {
+        if (!active || !payload?.data) {
+          return;
+        }
+        const cur = useCommonConfigStore.getState().commonConfigs;
+        updateCommonConfigs({
+          ...cur,
+          docsUrl: payload.data.docs_url ?? '',
+          defaultLocale: payload.data.default_locale || 'zh-CN',
+        });
+      })
+      .catch(() => {
+        // non-blocking bootstrap fallback
+      })
+      .finally(() => {
+        if (active) {
+          setInitialized();
+        }
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 };

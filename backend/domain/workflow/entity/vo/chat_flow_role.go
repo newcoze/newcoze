@@ -17,6 +17,7 @@
 package vo
 
 type ChatFlowRoleCreate struct {
+	SpaceID             int64
 	WorkflowID          int64
 	CreatorID           int64
 	Name                string

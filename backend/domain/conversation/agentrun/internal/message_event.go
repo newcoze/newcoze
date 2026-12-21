@@ -31,7 +31,6 @@ import (
 
 	crossmessage "github.com/newcoze/newcoze/backend/crossdomain/message"
 
-	singleagent "github.com/newcoze/newcoze/backend/crossdomain/agent/model"
 	agentrun "github.com/newcoze/newcoze/backend/crossdomain/agentrun/model"
 	message "github.com/newcoze/newcoze/backend/crossdomain/message/model"
 	crossworkflow "github.com/newcoze/newcoze/backend/crossdomain/workflow"
@@ -126,9 +125,10 @@ func (mh *MessageEventHandler) handlerErr(_ context.Context, err error) {
 func (mh *MessageEventHandler) handlerAckMessage(_ context.Context, input *msgEntity.Message) error {
 	sendMsg := &entity.ChunkMessageItem{
 		ID:             input.ID,
+		SpaceID:        input.SpaceID,
+		WorkflowID:     input.WorkflowID,
 		ConversationID: input.ConversationID,
 		SectionID:      input.SectionID,
-		AgentID:        input.AgentID,
 		Role:           entity.RoleType(input.Role),
 		MessageType:    message.MessageTypeAck,
 		ReplyID:        input.ID,
@@ -320,58 +320,6 @@ func (mh *MessageEventHandler) handlerWfUsage(ctx context.Context, msg *entity.C
 	return nil
 }
 
-func (mh *MessageEventHandler) handlerInterrupt(ctx context.Context, chunk *entity.AgentRespEvent, rtDependence *AgentRuntime, firstAnswerMsg *msgEntity.Message, reasoningContent string) error {
-	interruptData, cType, err := parseInterruptData(ctx, chunk.Interrupt)
-	if err != nil {
-		return err
-	}
-	preMsg, err := preCreateAnswer(ctx, rtDependence)
-	if err != nil {
-		return err
-	}
-	deltaAnswer := &entity.ChunkMessageItem{
-		ID:             preMsg.ID,
-		ConversationID: preMsg.ConversationID,
-		SectionID:      preMsg.SectionID,
-		RunID:          preMsg.RunID,
-		AgentID:        preMsg.AgentID,
-		Role:           entity.RoleType(preMsg.Role),
-		Content:        interruptData,
-		MessageType:    preMsg.MessageType,
-		ContentType:    cType,
-		ReplyID:        preMsg.RunID,
-		Ext:            preMsg.Ext,
-		IsFinish:       false,
-	}
-
-	mh.messageEvent.SendMsgEvent(entity.RunEventMessageDelta, deltaAnswer, mh.sw)
-	finalAnswer := deepcopy.Copy(deltaAnswer).(*entity.ChunkMessageItem)
-	if len(reasoningContent) > 0 && firstAnswerMsg == nil {
-		finalAnswer.ReasoningContent = ptr.Of(reasoningContent)
-	}
-	usage := func() *msgEntity.UsageExt {
-		if rtDependence.GetUsage() != nil {
-			return &msgEntity.UsageExt{
-				TotalCount:   rtDependence.GetUsage().LlmTotalTokens,
-				InputTokens:  rtDependence.GetUsage().LlmPromptTokens,
-				OutputTokens: rtDependence.GetUsage().LlmCompletionTokens,
-			}
-		}
-		return nil
-	}
-
-	err = mh.handlerAnswer(ctx, finalAnswer, usage(), rtDependence, preMsg)
-	if err != nil {
-		return err
-	}
-
-	err = mh.handlerInterruptVerbose(ctx, chunk, rtDependence)
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
 func (mh *MessageEventHandler) handlerWfInterruptMsg(ctx context.Context, stateMsg *crossworkflow.StateMessage, rtDependence *AgentRuntime) {
 	interruptData, cType, err := handlerWfInterruptEvent(ctx, stateMsg.InterruptEvent)
 	if err != nil {
@@ -383,10 +331,11 @@ func (mh *MessageEventHandler) handlerWfInterruptMsg(ctx context.Context, stateM
 	}
 	deltaAnswer := &entity.ChunkMessageItem{
 		ID:             preMsg.ID,
+		SpaceID:        preMsg.SpaceID,
+		WorkflowID:     preMsg.WorkflowID,
 		ConversationID: preMsg.ConversationID,
 		SectionID:      preMsg.SectionID,
 		RunID:          preMsg.RunID,
-		AgentID:        preMsg.AgentID,
 		Role:           entity.RoleType(preMsg.Role),
 		Content:        interruptData,
 		MessageType:    preMsg.MessageType,
@@ -406,9 +355,8 @@ func (mh *MessageEventHandler) handlerWfInterruptMsg(ctx context.Context, stateM
 
 	err = mh.handlerInterruptVerbose(ctx, &entity.AgentRespEvent{
 		EventType: message.MessageTypeInterrupt,
-		Interrupt: &singleagent.InterruptInfo{
-
-			InterruptType:     singleagent.InterruptEventType(stateMsg.InterruptEvent.EventType),
+		Interrupt: &entity.InterruptInfo{
+			InterruptType:     entity.EventType(stateMsg.InterruptEvent.EventType),
 			InterruptID:       strconv.FormatInt(stateMsg.InterruptEvent.ID, 10),
 			ChatflowInterrupt: stateMsg,
 		},
@@ -434,19 +382,16 @@ func (mh *MessageEventHandler) HandlerInput(ctx context.Context, rtDependence *A
 }
 
 func (mh *MessageEventHandler) ParseAdditionalMessages(ctx context.Context, rtDependence *AgentRuntime, runRecord *entity.RunRecordMeta) error {
-
 	if len(rtDependence.GetRunMeta().AdditionalMessages) == 0 {
 		return nil
 	}
 
 	additionalMessages := make([]*message.Message, 0, len(rtDependence.GetRunMeta().AdditionalMessages))
-
 	for _, msg := range rtDependence.GetRunMeta().AdditionalMessages {
-		cm := buildAdditionalMessage2Create(ctx, runRecord, msg, rtDependence.GetRunMeta().UserID)
+		cm := buildAdditionalMessage2Create(ctx, runRecord, msg)
 		additionalMessages = append(additionalMessages, cm)
 	}
 
 	_, err := crossmessage.DefaultSVC().BatchCreate(ctx, additionalMessages)
-
 	return err
 }

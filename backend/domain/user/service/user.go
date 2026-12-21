@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -55,30 +55,52 @@ type CreateUserRequest struct {
 	Name        string
 	UniqueName  string
 	Description string
-	SpaceID     int64
 	Locale      string
+	IsAdmin     bool
 }
 
-type CreateUserResponse struct {
-	UserID int64
+type SpaceMemberInput struct {
+	UserID   int64
+	RoleType entity.SpaceRole
+}
+
+type SpaceSummary struct {
+	Space       *entity.Space
+	MemberCount int64
 }
 
 type User interface {
 	SaasUserProvider
-	// Create creates or registers a new user.
 	Create(ctx context.Context, req *CreateUserRequest) (user *entity.User, err error)
+	EnsureInitialAdmin(ctx context.Context, email, password, name string) error
 	Login(ctx context.Context, email, password string) (user *entity.User, err error)
-	Logout(ctx context.Context, userID int64) (err error)
-	ResetPassword(ctx context.Context, email, password string) (err error)
+	LogoutToken(ctx context.Context, token string) error
+	Logout(ctx context.Context, userID int64) error
+	ResetPassword(ctx context.Context, email, password string) error
+	ResetPasswordByID(ctx context.Context, userID int64, password string) error
 	GetUserInfo(ctx context.Context, userID int64) (user *entity.User, err error)
 	UpdateAvatar(ctx context.Context, userID int64, ext string, imagePayload []byte) (url string, err error)
-	UpdateProfile(ctx context.Context, req *UpdateProfileRequest) (err error)
+	UpdateProfile(ctx context.Context, req *UpdateProfileRequest) error
 	ValidateProfileUpdate(ctx context.Context, req *ValidateProfileUpdateRequest) (resp *ValidateProfileUpdateResponse, err error)
 	GetUserProfiles(ctx context.Context, userID int64) (user *entity.User, err error)
 	MGetUserProfiles(ctx context.Context, userIDs []int64) (users []*entity.User, err error)
 	ValidateSession(ctx context.Context, sessionKey string) (session *entity.Session, exist bool, err error)
+
+	// Space queries & RBAC
 	GetUserSpaceList(ctx context.Context, userID int64) (spaces []*entity.Space, err error)
-	GetUserSpaceBySpaceID(ctx context.Context, spaceID []int64) (space []*entity.Space, err error)
+	GetUserSpaceBySpaceID(ctx context.Context, spaceID []int64) (spaces []*entity.Space, err error)
+	GetSpaceUserRole(ctx context.Context, spaceID, userID int64) (entity.SpaceRole, bool, error)
+
+	// Admin user & space management
+	ListUsers(ctx context.Context, keyword string, page, pageSize int) ([]*entity.User, int64, error)
+	AdminUpdateUser(ctx context.Context, userID int64, name, description, locale *string, isAdmin *bool, status *int16) error
+	ListAllSpaces(ctx context.Context, keyword string, page, pageSize int) ([]*SpaceSummary, int64, error)
+	CreateSpace(ctx context.Context, creatorID int64, name, description string) (*entity.Space, error)
+	UpdateSpace(ctx context.Context, spaceID int64, name, description string) error
+	DeleteSpace(ctx context.Context, spaceID int64) error
+	ListSpaceMembers(ctx context.Context, spaceID int64) ([]*entity.SpaceMember, error)
+	ReplaceSpaceMembers(ctx context.Context, spaceID int64, members []SpaceMemberInput) error
+	GetUserSpaceRolesMap(ctx context.Context, userIDs []int64) (map[int64][]*entity.Space, error)
 }
 
 type SaasUserProvider interface {

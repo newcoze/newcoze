@@ -50,6 +50,7 @@ import (
 	"github.com/newcoze/newcoze/backend/api/model/file/upload"
 	"github.com/newcoze/newcoze/backend/api/model/playground"
 	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
+	"github.com/newcoze/newcoze/backend/domain/permission"
 	"github.com/newcoze/newcoze/backend/domain/upload/entity"
 	"github.com/newcoze/newcoze/backend/domain/upload/service"
 	"github.com/newcoze/newcoze/backend/infra/cache"
@@ -87,23 +88,111 @@ type UploadService struct {
 }
 
 const (
-	uploadKey     = "UploadServiceUpload:%s"
-	uploadPartKey = "UploadServiceUpload:%s/parts"
-	partKey       = "UploadServiceUpload/%s/part-%s"
+	uploadKey           = "UploadServiceUpload:%s"
+	uploadPartKey       = "UploadServiceUpload:%s/parts"
+	partKey             = "UploadServiceUpload/%s/part-%s"
+	sessionSpaceKey     = "UploadServiceSessionSpace:%s"
+	allowedExtMaxLength = 16
 )
 
-func (u *UploadService) PartUploadFileInit(ctx context.Context, objKey string) (uploadID string, err error) {
+var safeExtRegexp = regexp.MustCompile(`^\.[a-z0-9]+$`)
+
+func sanitizeUploadExt(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	if strings.ContainsAny(raw, "/\\") || strings.Contains(raw, "..") {
+		raw = path.Base(strings.ReplaceAll(raw, "\\", "/"))
+	}
+	ext := raw
+	if !strings.HasPrefix(ext, ".") || strings.Count(ext, ".") > 1 {
+		ext = path.Ext(raw)
+	}
+	ext = strings.ToLower(ext)
+	if len(ext) > allowedExtMaxLength || !safeExtRegexp.MatchString(ext) {
+		return ""
+	}
+	return ext
+}
+
+func genSpaceObjKey(spaceID int64, ext string) string {
+	return fmt.Sprintf("spaces/%d/%s%s", spaceID, uuid.NewString(), sanitizeUploadExt(ext))
+}
+
+func hasPathTraversal(s string) bool {
+	return strings.Contains(s, "..") || strings.Contains(s, "\\")
+}
+
+// ValidateImageURIAccess allows only public icon/avatar prefixes or spaces/<space_id>/ URIs
+// where uid has ActionRead membership in space_id.
+func ValidateImageURIAccess(ctx context.Context, uid int64, uri string) error {
+	if uid <= 0 || uri == "" || hasPathTraversal(uri) || strings.HasPrefix(uri, "/") {
+		return permission.ErrForbidden
+	}
+	if strings.HasPrefix(uri, "default_icon/") ||
+		strings.HasPrefix(uri, "official_plugin_icon/") ||
+		strings.HasPrefix(uri, "user_avatar/") {
+		return nil
+	}
+	if strings.HasPrefix(uri, "spaces/") {
+		rest := strings.TrimPrefix(uri, "spaces/")
+		parts := strings.SplitN(rest, "/", 2)
+		if len(parts) < 2 || parts[0] == "" || parts[1] == "" {
+			return permission.ErrForbidden
+		}
+		spaceID, err := strconv.ParseInt(parts[0], 10, 64)
+		if err != nil || spaceID <= 0 {
+			return permission.ErrForbidden
+		}
+		return permission.RequireSpaceRole(ctx, spaceID, uid, permission.ActionRead)
+	}
+	return permission.ErrForbidden
+}
+
+// GetSignedImageURL validates URI allowlist & space RBAC before returning a presigned URL.
+func (u *UploadService) GetSignedImageURL(ctx context.Context, uri string) (string, error) {
+	uid := ctxutil.GetUIDFromCtx(ctx)
+	if uid == nil {
+		return "", errorx.New(errno.ErrUploadPermissionCode, errorx.KV("msg", "session required"))
+	}
+	if err := ValidateImageURIAccess(ctx, *uid, uri); err != nil {
+		return "", errorx.New(errno.ErrUploadPermissionCode, errorx.KV("msg", err.Error()))
+	}
+	return u.oss.GetObjectUrl(ctx, uri)
+}
+
+func (u *UploadService) PartUploadFileInit(ctx context.Context, spaceID int64, ext string) (uploadID string, objKey string, err error) {
 	uploadID = uuid.NewString()
+	objKey = genSpaceObjKey(spaceID, ext)
 	key := fmt.Sprintf(uploadKey, uploadID)
 	err = u.cache.HSet(ctx,
 		key,
 		"objkey", objKey,
+		"space_id", strconv.FormatInt(spaceID, 10),
 	).Err()
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	err = u.cache.Expire(ctx, key, time.Minute*10).Err()
-	return
+	return uploadID, objKey, err
+}
+
+func (u *UploadService) loadPartUploadSession(ctx context.Context, uploadID string) (objKey string, spaceID int64, err error) {
+	if uploadID == "" || hasPathTraversal(uploadID) {
+		return "", 0, errors.New("upload session invalid")
+	}
+	key := fmt.Sprintf(uploadKey, uploadID)
+	meta, err := u.cache.HGetAll(ctx, key).Result()
+	if err != nil || len(meta) == 0 {
+		return "", 0, fmt.Errorf("upload session invalid")
+	}
+	objKey = meta["objkey"]
+	spaceID, err = strconv.ParseInt(meta["space_id"], 10, 64)
+	if err != nil || spaceID <= 0 || !strings.HasPrefix(objKey, fmt.Sprintf("spaces/%d/", spaceID)) || hasPathTraversal(objKey) {
+		return "", 0, errors.New("upload session invalid")
+	}
+	return objKey, spaceID, nil
 }
 
 type PartUploadFileRequest struct {
@@ -118,18 +207,27 @@ type PartUploadFileResponse struct {
 
 type PartUploadFileCompleteRequest struct {
 	UploadID string
-	ObjKey   string
 	Crc32Map map[string]string
 }
 
 func (u *UploadService) PartUploadFile(ctx context.Context, req *PartUploadFileRequest) (resp *PartUploadFileResponse, err error) {
-	key := fmt.Sprintf(uploadKey, req.UploadID)
-	exists, err := u.cache.Exists(ctx, key).Result()
-	if err != nil || exists == 0 {
-		return nil, fmt.Errorf("upload session invalid: %v", err)
+	uid := ctxutil.GetUIDFromCtx(ctx)
+	if uid == nil {
+		return nil, errorx.New(errno.ErrUploadPermissionCode, errorx.KV("msg", "session required"))
+	}
+	_, spaceID, err := u.loadPartUploadSession(ctx, req.UploadID)
+	if err != nil {
+		return nil, err
+	}
+	if err := permission.RequireSpaceRole(ctx, spaceID, *uid, permission.ActionWrite); err != nil {
+		return nil, errorx.New(errno.ErrUploadPermissionCode, errorx.KV("msg", err.Error()))
+	}
+	partNum, err := strconv.ParseInt(req.PartNumber, 10, 64)
+	if err != nil || partNum <= 0 {
+		return nil, errors.New("invalid part number")
 	}
 	crc32Val := crc32.ChecksumIEEE(req.Data)
-	partTosKey := fmt.Sprintf(partKey, req.UploadID, req.PartNumber)
+	partTosKey := fmt.Sprintf(partKey, req.UploadID, strconv.FormatInt(partNum, 10))
 	err = u.oss.PutObject(ctx, partTosKey, req.Data, storage.WithExpires(time.Now().Add(10*time.Minute)))
 	if err != nil {
 		return nil, err
@@ -141,12 +239,12 @@ func (u *UploadService) PartUploadFile(ctx context.Context, req *PartUploadFileR
 	if err != nil {
 		return nil, err
 	}
-	partKey := fmt.Sprintf(uploadPartKey, req.UploadID)
-	err = u.cache.HSet(ctx, partKey, req.PartNumber, string(partMetaData)).Err()
+	pKey := fmt.Sprintf(uploadPartKey, req.UploadID)
+	err = u.cache.HSet(ctx, pKey, strconv.FormatInt(partNum, 10), string(partMetaData)).Err()
 	if err != nil {
 		return nil, err
 	}
-	err = u.cache.Expire(ctx, partKey, time.Minute*10).Err()
+	err = u.cache.Expire(ctx, pKey, time.Minute*10).Err()
 	if err != nil {
 		return nil, err
 	}
@@ -171,56 +269,70 @@ func getContentType(uri string) (contentType string) {
 	return
 }
 
-func (u *UploadService) PartUploadFileComplete(ctx context.Context, req *PartUploadFileCompleteRequest) error {
-	partKey := fmt.Sprintf(uploadPartKey, req.UploadID)
-	parts, err := u.cache.HGetAll(ctx, partKey).Result()
+func (u *UploadService) PartUploadFileComplete(ctx context.Context, req *PartUploadFileCompleteRequest) (objKey string, spaceID int64, fileSize int64, contentType string, err error) {
+	uid := ctxutil.GetUIDFromCtx(ctx)
+	if uid == nil {
+		return "", 0, 0, "", errorx.New(errno.ErrUploadPermissionCode, errorx.KV("msg", "session required"))
+	}
+	objKey, spaceID, err = u.loadPartUploadSession(ctx, req.UploadID)
 	if err != nil {
-		return err
+		return "", 0, 0, "", err
+	}
+	if err := permission.RequireSpaceRole(ctx, spaceID, *uid, permission.ActionWrite); err != nil {
+		return "", 0, 0, "", errorx.New(errno.ErrUploadPermissionCode, errorx.KV("msg", err.Error()))
+	}
+	pKey := fmt.Sprintf(uploadPartKey, req.UploadID)
+	parts, err := u.cache.HGetAll(ctx, pKey).Result()
+	if err != nil {
+		return "", 0, 0, "", err
 	}
 	tosParts := []*tosPart{}
 	for partNumStr, partData := range parts {
 		var partMeta map[string]string
 		if err := sonic.Unmarshal([]byte(partData), &partMeta); err != nil {
-			return fmt.Errorf("failed to parse part metadata: %v", err)
+			return "", 0, 0, "", fmt.Errorf("failed to parse part metadata: %v", err)
 		}
 		partNum, err := strconv.ParseInt(partNumStr, 10, 64)
 		if err != nil {
-			return err
+			return "", 0, 0, "", err
 		}
-		objKey, exist := partMeta["tos_key"]
-		if !exist {
-			return errors.New("tos key not exist")
+		partTosKey, exist := partMeta["tos_key"]
+		if !exist || hasPathTraversal(partTosKey) {
+			return "", 0, 0, "", errors.New("tos key not exist")
 		}
-		byteData, err := u.oss.GetObject(ctx, objKey)
+		byteData, err := u.oss.GetObject(ctx, partTosKey)
 		if err != nil {
-			return err
+			return "", 0, 0, "", err
 		}
 		tosParts = append(tosParts, &tosPart{PartNum: int(partNum), Data: byteData})
 	}
 	if len(tosParts) == 0 {
-		return errors.New("tos part is null")
+		return "", 0, 0, "", errors.New("tos part is null")
 	}
 	sort.Slice(tosParts, func(i, j int) bool { return tosParts[i].PartNum < tosParts[j].PartNum })
 	if tosParts[len(tosParts)-1].PartNum != len(tosParts) || len(tosParts) != len(req.Crc32Map) {
-		return errors.New("check parts fail")
+		return "", 0, 0, "", errors.New("check parts fail")
 	}
 	totalData := []byte{}
 	for _, val := range tosParts {
-		crc32 := fmt.Sprintf("%08x", crc32.ChecksumIEEE(val.Data))
+		crc32Val := fmt.Sprintf("%08x", crc32.ChecksumIEEE(val.Data))
 		crc32Check := req.Crc32Map[strconv.Itoa(val.PartNum)]
-		if crc32 != crc32Check {
-			return errors.New("crc32 check fail")
+		if crc32Val != crc32Check {
+			return "", 0, 0, "", errors.New("crc32 check fail")
 		}
 		totalData = append(totalData, val.Data...)
 	}
-	contentType := getContentType(req.ObjKey)
+	contentType = getContentType(objKey)
 	if len(contentType) != 0 {
-		err = u.oss.PutObject(ctx, req.ObjKey, totalData, storage.WithContentType(contentType))
+		err = u.oss.PutObject(ctx, objKey, totalData, storage.WithContentType(contentType))
 	} else {
-		err = u.oss.PutObject(ctx, req.ObjKey, totalData)
+		err = u.oss.PutObject(ctx, objKey, totalData)
 	}
-
-	return err
+	if err != nil {
+		return "", 0, 0, "", err
+	}
+	_ = u.cache.Del(ctx, fmt.Sprintf(uploadKey, req.UploadID), pKey).Err()
+	return objKey, spaceID, int64(len(totalData)), contentType, nil
 }
 
 func (u *UploadService) GetIcon(ctx context.Context, req *developer_api.GetIconRequest) (
@@ -278,21 +390,35 @@ func stringToMap(input string) map[string]string {
 
 	return result
 }
-func (u *UploadService) UploadFileCommon(ctx context.Context, req *upload.CommonUploadRequest, fullPath string) (*upload.CommonUploadResponse, error) {
+func (u *UploadService) UploadFileCommon(ctx context.Context, req *upload.CommonUploadRequest, fullPath string, spaceID int64) (*upload.CommonUploadResponse, error) {
+	uid := ctxutil.GetUIDFromCtx(ctx)
+	if uid == nil {
+		return nil, errorx.New(errno.ErrUploadPermissionCode, errorx.KV("msg", "session required"))
+	}
+	if hasPathTraversal(fullPath) {
+		return nil, errorx.New(errno.ErrUploadInvalidParamCode, errorx.KV("msg", "invalid upload path"))
+	}
 	resp := upload.NewCommonUploadResponse()
 	re := regexp.MustCompile(consts.UploadURI + `/([^?]+)`)
 	match := re.FindStringSubmatch(fullPath)
-	if len(match) == 0 {
-		return nil, errorx.New(errno.ErrUploadInvalidParamCode, errorx.KV("msg", "tos key not found"))
+	rawPath := ""
+	if len(match) > 1 {
+		rawPath = match[1]
 	}
-	objKey := match[1]
+	if hasPathTraversal(rawPath) {
+		return nil, errorx.New(errno.ErrUploadInvalidParamCode, errorx.KV("msg", "invalid upload path"))
+	}
+	ext := sanitizeUploadExt(path.Ext(path.Base(rawPath)))
 	if strings.Contains(fullPath, "?uploads") {
-		uploadID, err := u.PartUploadFileInit(ctx, objKey)
+		if err := permission.RequireSpaceRole(ctx, spaceID, *uid, permission.ActionWrite); err != nil {
+			return resp, errorx.New(errno.ErrUploadPermissionCode, errorx.KV("msg", err.Error()))
+		}
+		uploadID, objKey, err := u.PartUploadFileInit(ctx, spaceID, ext)
 		if err != nil {
 			return resp, errorx.New(errno.ErrUploadSystemErrorCode, errorx.KV("msg", err.Error()))
 		}
 		resp.Error = &upload.Error{Code: 200}
-		resp.Payload = &upload.Payload{UploadID: uploadID}
+		resp.Payload = &upload.Payload{UploadID: uploadID, Key: objKey}
 		return resp, nil
 	}
 	if len(ptr.From(req.PartNumber)) != 0 {
@@ -309,18 +435,40 @@ func (u *UploadService) UploadFileCommon(ctx context.Context, req *upload.Common
 	}
 	if len(ptr.From(req.UploadID)) != 0 {
 		mp := stringToMap(string(req.ByteData))
-		err := u.PartUploadFileComplete(ctx, &PartUploadFileCompleteRequest{
+		objKey, sessSpaceID, fileSize, contentType, err := u.PartUploadFileComplete(ctx, &PartUploadFileCompleteRequest{
 			UploadID: ptr.From(req.UploadID),
-			ObjKey:   objKey,
 			Crc32Map: mp,
 		})
 		if err != nil {
 			return resp, errorx.New(errno.ErrUploadSystemErrorCode, errorx.KV("msg", err.Error()))
 		}
+		now := time.Now().UnixMilli()
+		_, err = u.UploadSVC.UploadFile(ctx, &service.UploadFileRequest{File: &entity.File{
+			SpaceID:     sessSpaceID,
+			ApiKeyID:    0,
+			Name:        path.Base(objKey),
+			FileSize:    fileSize,
+			TosURI:      objKey,
+			Status:      entity.FileStatusValid,
+			Source:      entity.FileSourceAPI,
+			CreatorID:   strconv.FormatInt(*uid, 10),
+			ContentType: contentType,
+			CreatedAt:   now,
+			UpdatedAt:   now,
+		}})
+		if err != nil {
+			return resp, errorx.New(errno.ErrUploadSystemErrorCode, errorx.KV("msg", err.Error()))
+		}
 		resp.Error = &upload.Error{Code: 200}
-		resp.Payload = &upload.Payload{Key: uuid.NewString()}
+		resp.Payload = &upload.Payload{Key: objKey}
 		return resp, nil
 	}
+
+	if err := permission.RequireSpaceRole(ctx, spaceID, *uid, permission.ActionWrite); err != nil {
+		return resp, errorx.New(errno.ErrUploadPermissionCode, errorx.KV("msg", err.Error()))
+	}
+	// Always generate a server-side UUID key under spaces/<space_id>/; never trust client objKey.
+	objKey := genSpaceObjKey(spaceID, ext)
 	var err error
 	contentType := getContentType(objKey)
 	if len(contentType) != 0 {
@@ -331,14 +479,40 @@ func (u *UploadService) UploadFileCommon(ctx context.Context, req *upload.Common
 	if err != nil {
 		return resp, errorx.New(errno.ErrUploadSystemErrorCode, errorx.KV("msg", err.Error()))
 	}
+	now := time.Now().UnixMilli()
+	_, err = u.UploadSVC.UploadFile(ctx, &service.UploadFileRequest{File: &entity.File{
+		SpaceID:     spaceID,
+		ApiKeyID:    0,
+		Name:        path.Base(objKey),
+		FileSize:    int64(len(req.ByteData)),
+		TosURI:      objKey,
+		Status:      entity.FileStatusValid,
+		Source:      entity.FileSourceAPI,
+		CreatorID:   strconv.FormatInt(*uid, 10),
+		ContentType: contentType,
+		CreatedAt:   now,
+		UpdatedAt:   now,
+	}})
+	if err != nil {
+		return resp, errorx.New(errno.ErrUploadSystemErrorCode, errorx.KV("msg", err.Error()))
+	}
 	resp.Error = &upload.Error{Code: 200}
-	resp.Payload = &upload.Payload{Key: uuid.NewString()}
-	return resp, err
+	resp.Payload = &upload.Payload{Key: objKey}
+	return resp, nil
 }
 
-func (u *UploadService) UploadFile(ctx context.Context, data []byte, objKey string) (*developer_api.UploadFileResponse, error) {
+func (u *UploadService) UploadFile(ctx context.Context, data []byte, spaceID int64, ext string) (*developer_api.UploadFileResponse, error) {
+	uid := ctxutil.GetUIDFromCtx(ctx)
+	if uid == nil {
+		return nil, errorx.New(errno.ErrUploadPermissionCode, errorx.KV("msg", "session required"))
+	}
+	if err := permission.RequireSpaceRole(ctx, spaceID, *uid, permission.ActionWrite); err != nil {
+		return nil, errorx.New(errno.ErrUploadPermissionCode, errorx.KV("msg", err.Error()))
+	}
+	objKey := genSpaceObjKey(spaceID, ext)
 	var err error
-	if contentType := getContentType(objKey); len(contentType) != 0 {
+	contentType := getContentType(objKey)
+	if len(contentType) != 0 {
 		err = u.oss.PutObject(ctx, objKey, data, storage.WithContentType(contentType))
 	} else {
 		err = u.oss.PutObject(ctx, objKey, data)
@@ -404,10 +578,12 @@ func genObjName(name string, id string) string {
 func (u *UploadService) UploadFileOpen(ctx context.Context, req *bot_open_api.UploadFileOpenRequest) (*bot_open_api.UploadFileOpenResponse, error) {
 	resp := bot_open_api.UploadFileOpenResponse{}
 	resp.File = new(bot_open_api.File)
-	uid := ctxutil.MustGetUIDFromApiAuthCtx(ctx)
-	if uid == 0 {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
+	apiAuth := ctxutil.GetApiAuthFromCtx(ctx)
+	if apiAuth == nil || apiAuth.SpaceID <= 0 || apiAuth.ID <= 0 {
+		return nil, errorx.New(errno.ErrUploadPermissionCode, errorx.KV("msg", "space api key required"))
 	}
+	spaceID := apiAuth.SpaceID
+	apiKeyID := apiAuth.ID
 	form, err := parseMultipartFormData(ctx, req)
 	if err != nil {
 		logs.CtxErrorf(ctx, "parse multipart form data failed, err: %v", err)
@@ -431,11 +607,12 @@ func (u *UploadService) UploadFileOpen(ctx context.Context, req *bot_open_api.Up
 		return nil, errorx.New(errno.ErrUploadSystemErrorCode, errorx.KV("msg", "file upload io read failed"))
 	}
 	resp.File.Bytes = int64(len(data))
-	randID := uuid.NewString()
-	objName := genObjName(fileHeader.Filename, randID)
-	resp.File.FileName = fileHeader.Filename
+	safeName := path.Base(strings.ReplaceAll(fileHeader.Filename, "\\", "/"))
+	objName := genSpaceObjKey(spaceID, path.Ext(safeName))
+	resp.File.FileName = safeName
 	resp.File.URI = objName
-	err = u.oss.PutObject(ctx, objName, data, storage.WithContentType(fileHeader.Header.Get("Content-Type")))
+	contentType := fileHeader.Header.Get("Content-Type")
+	err = u.oss.PutObject(ctx, objName, data, storage.WithContentType(contentType))
 	if err != nil {
 		return nil, errorx.New(errno.ErrUploadSystemErrorCode, errorx.KV("msg", "file upload to oss failed"))
 	}
@@ -445,17 +622,19 @@ func (u *UploadService) UploadFileOpen(ctx context.Context, req *bot_open_api.Up
 	}
 	resp.File.CreatedAt = time.Now().Unix()
 	resp.File.URL = url
+	now := time.Now().UnixMilli()
 	fileEntity := entity.File{
-		Name:          fileHeader.Filename,
-		FileSize:      fileHeader.Size,
-		TosURI:        objName,
-		Status:        entity.FileStatusValid,
-		CreatorID:     strconv.FormatInt(uid, 10),
-		Source:        entity.FileSourceAPI,
-		NewcozeAccountID: uid,
-		ContentType:   fileHeader.Header.Get("Content-Type"),
-		CreatedAt:     time.Now().UnixMilli(),
-		UpdatedAt:     time.Now().UnixMilli(),
+		SpaceID:     spaceID,
+		ApiKeyID:    apiKeyID,
+		Name:        safeName,
+		FileSize:    int64(len(data)),
+		TosURI:      objName,
+		Status:      entity.FileStatusValid,
+		CreatorID:   "", // OpenAPI records api_key_id only, never user_id
+		Source:      entity.FileSourceAPI,
+		ContentType: contentType,
+		CreatedAt:   now,
+		UpdatedAt:   now,
 	}
 	domainResp, err := u.UploadSVC.UploadFile(ctx, &service.UploadFileRequest{File: &fileEntity})
 	if err != nil {
@@ -509,6 +688,9 @@ func isImageUri(uri string) bool {
 	uri = strings.ToLower(uri)
 	fileExtension := path.Base(uri)
 	ext := path.Ext(fileExtension)
+	if len(ext) <= 1 {
+		return false
+	}
 	ext = ext[1:]
 	imageExtensions := map[string]bool{
 		"jpg":  true,
@@ -648,12 +830,22 @@ func isSVG(uri string) bool {
 	uri = strings.ToLower(uri)
 	fileExtension := path.Base(uri)
 	ext := path.Ext(fileExtension)
+	if len(ext) <= 1 {
+		return false
+	}
 	ext = ext[1:]
 	return ext == "svg"
 }
-func (u *UploadService) ApplyImageUpload(ctx context.Context, req *upload.ApplyUploadActionRequest, host string) (*upload.ApplyUploadActionResponse, error) {
+func (u *UploadService) ApplyImageUpload(ctx context.Context, req *upload.ApplyUploadActionRequest, host string, spaceID int64) (*upload.ApplyUploadActionResponse, error) {
+	uid := ctxutil.GetUIDFromCtx(ctx)
+	if uid == nil {
+		return nil, errorx.New(errno.ErrUploadPermissionCode, errorx.KV("msg", "session required"))
+	}
+	if err := permission.RequireSpaceRole(ctx, spaceID, *uid, permission.ActionWrite); err != nil {
+		return nil, errorx.New(errno.ErrUploadPermissionCode, errorx.KV("msg", err.Error()))
+	}
 	resp := upload.ApplyUploadActionResponse{}
-	storeUri := "tos-cn-i-v4nquku3lp/" + uuid.NewString() + ptr.From(req.FileExtension)
+	storeUri := genSpaceObjKey(spaceID, ptr.From(req.FileExtension))
 	sessionKey := uuid.NewString()
 	auth := uuid.NewString()
 	uploadID := uuid.NewString()
@@ -698,10 +890,17 @@ func (u *UploadService) ApplyImageUpload(ctx context.Context, req *upload.ApplyU
 	if err != nil {
 		return &resp, errorx.New(errno.ErrUploadSystemErrorCode, errorx.KV("msg", err.Error()))
 	}
+	if err := u.cache.Set(ctx, fmt.Sprintf(sessionSpaceKey, sessionKey), strconv.FormatInt(spaceID, 10), time.Minute*30).Err(); err != nil {
+		return &resp, errorx.New(errno.ErrUploadSystemErrorCode, errorx.KV("msg", err.Error()))
+	}
 	return &resp, nil
 }
 
 func (u *UploadService) CommitImageUpload(ctx context.Context, req *upload.ApplyUploadActionRequest, host string) (*upload.ApplyUploadActionResponse, error) {
+	uid := ctxutil.GetUIDFromCtx(ctx)
+	if uid == nil {
+		return nil, errorx.New(errno.ErrUploadPermissionCode, errorx.KV("msg", "session required"))
+	}
 	resp := upload.ApplyUploadActionResponse{}
 	type ssKey struct {
 		SessionKey string `json:"SessionKey"`
@@ -711,9 +910,23 @@ func (u *UploadService) CommitImageUpload(ctx context.Context, req *upload.Apply
 	if err != nil {
 		return &resp, errorx.New(errno.ErrUploadSystemErrorCode, errorx.KV("msg", err.Error()))
 	}
+	spaceIDStr, err := u.cache.Get(ctx, fmt.Sprintf(sessionSpaceKey, sskey.SessionKey)).Result()
+	if err != nil {
+		return &resp, errorx.New(errno.ErrUploadPermissionCode, errorx.KV("msg", "invalid upload session"))
+	}
+	spaceID, err := strconv.ParseInt(spaceIDStr, 10, 64)
+	if err != nil || spaceID <= 0 {
+		return &resp, errorx.New(errno.ErrUploadPermissionCode, errorx.KV("msg", "invalid upload session space"))
+	}
+	if err := permission.RequireSpaceRole(ctx, spaceID, *uid, permission.ActionWrite); err != nil {
+		return &resp, errorx.New(errno.ErrUploadPermissionCode, errorx.KV("msg", err.Error()))
+	}
 	objInfo, err := u.GetObjInfoBySessionKey(ctx, sskey.SessionKey)
 	if err != nil {
 		return &resp, errorx.New(errno.ErrUploadSystemErrorCode, errorx.KV("msg", err.Error()))
+	}
+	if !strings.HasPrefix(objInfo.ObjKey, fmt.Sprintf("spaces/%d/", spaceID)) || hasPathTraversal(objInfo.ObjKey) {
+		return &resp, errorx.New(errno.ErrUploadPermissionCode, errorx.KV("msg", "cross-space upload denied"))
 	}
 	resp.ResponseMetadata = &upload.ResponseMetadata{
 		RequestId: uuid.NewString(),

@@ -430,80 +430,6 @@ func UpdatePluginMeta(ctx context.Context, c *app.RequestContext) {
 	c.JSON(consts.StatusOK, resp)
 }
 
-// GetBotDefaultParams .
-// @router /api/plugin_api/get_bot_default_params [POST]
-func GetBotDefaultParams(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req plugin_develop.GetBotDefaultParamsRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-
-	if req.SpaceID <= 0 {
-		invalidParamRequestResponse(c, "spaceID is invalid")
-		return
-	}
-	if req.BotID <= 0 {
-		invalidParamRequestResponse(c, "botID is invalid")
-		return
-	}
-	if req.PluginID <= 0 {
-		invalidParamRequestResponse(c, "pluginID is invalid")
-		return
-	}
-	if req.APIName == "" {
-		invalidParamRequestResponse(c, "apiName is invalid")
-		return
-	}
-
-	resp, err := plugin.PluginApplicationSVC.GetBotDefaultParams(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-
-	c.JSON(consts.StatusOK, resp)
-}
-
-// UpdateBotDefaultParams .
-// @router /api/plugin_api/update_bot_default_params [POST]
-func UpdateBotDefaultParams(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req plugin_develop.UpdateBotDefaultParamsRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-
-	if req.SpaceID <= 0 {
-		invalidParamRequestResponse(c, "spaceID is invalid")
-		return
-	}
-	if req.BotID <= 0 {
-		invalidParamRequestResponse(c, "botID is invalid")
-		return
-	}
-	if req.PluginID <= 0 {
-		invalidParamRequestResponse(c, "pluginID is invalid")
-		return
-	}
-	if req.APIName == "" {
-		invalidParamRequestResponse(c, "apiName is invalid")
-		return
-	}
-
-	resp, err := plugin.PluginApplicationSVC.UpdateBotDefaultParams(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-
-	c.JSON(consts.StatusOK, resp)
-}
-
 // CreateAPI .
 // @router /api/plugin_api/create_api [POST]
 func CreateAPI(ctx context.Context, c *app.RequestContext) {
@@ -728,10 +654,6 @@ func GetDevPluginList(ctx context.Context, c *app.RequestContext) {
 		invalidParamRequestResponse(c, "spaceID is invalid")
 		return
 	}
-	if req.ProjectID <= 0 {
-		invalidParamRequestResponse(c, "projectID is invalid")
-		return
-	}
 	if req.GetPage() <= 0 {
 		invalidParamRequestResponse(c, "page is invalid")
 		return
@@ -897,11 +819,6 @@ func GetQueriedOAuthPluginList(ctx context.Context, c *app.RequestContext) {
 	err = c.BindAndValidate(&req)
 	if err != nil {
 		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-
-	if req.BotID <= 0 {
-		invalidParamRequestResponse(c, "entityID is required")
 		return
 	}
 

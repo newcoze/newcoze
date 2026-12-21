@@ -37,24 +37,27 @@ func TestAPIKeyCRUDWithPostgres(t *testing.T) {
 	}
 	ctx := context.Background()
 	q := query.Use(db)
+	now := time.Now().UnixMilli()
 
 	k := &model.APIKey{
-		APIKey:    "pg-it-key-" + time.Now().Format("150405.000000000"),
-		Name:      "pg-it",
-		Status:    0,
-		UserID:    1,
-		ExpiredAt: time.Now().Add(time.Hour).Unix(),
-		AkType:    0,
+		ID:          now,
+		SpaceID:     1,
+		Name:        "pg-it",
+		KeyPrefix:   "ncz_pgit",
+		KeyHash:     "pg-it-hash-" + time.Now().Format("150405.000000000"),
+		Status:      1,
+		ExpiredAtMs: now + 3600_000,
+		CreatedBy:   1,
+		CreatedAtMs: now,
+		UpdatedAtMs: now,
 	}
 	if err := q.APIKey.WithContext(ctx).Create(k); err != nil {
 		t.Fatalf("create api key: %v", err)
 	}
 	defer db.Exec("DELETE FROM api_key WHERE id = ?", k.ID)
-	if k.ID == 0 {
-		t.Fatal("expected identity id")
-	}
+
 	got, err := q.APIKey.WithContext(ctx).Where(q.APIKey.ID.Eq(k.ID)).First()
-	if err != nil || got.APIKey != k.APIKey {
+	if err != nil || got.KeyHash != k.KeyHash || got.SpaceID != 1 {
 		t.Fatalf("query api key: %v %+v", err, got)
 	}
 }

@@ -26,6 +26,9 @@ export const LoginPage = lazy(() =>
 // documentation page
 export const Redirect = lazy(() => import('../pages/redirect'));
 
+// no-space empty state page
+export const NoSpacePage = lazy(() => import('../pages/no-space'));
+
 // Workspace Sidebar Component
 export const spaceSubMenu = lazy(() =>
   import('@newcoze-foundation/space-ui-adapter').then(exps => ({
@@ -47,43 +50,24 @@ export const SpaceIdLayout = lazy(() =>
   })),
 );
 
-// project development page
-export const Develop = lazy(() => import('../pages/develop'));
-
-// resource library page
-export const Library = lazy(() => import('../pages/library'));
-
-// Agent IDE Layout Component
-export const AgentIDELayout = lazy(
-  () => import('@newcoze-agent-ide/layout-adapter'),
+// Dedicated resource list pages (direct PG + space-shared stars)
+export const WorkflowsPage = lazy(() =>
+  import('../pages/resources').then(m => ({ default: m.WorkflowsPage })),
 );
-
-// Agent IDE page
-export const AgentIDE = lazy(() =>
-  import('@newcoze-agent-ide/entry-adapter').then(res => ({
-    default: res.BotEditor,
-  })),
+export const ChatflowsPage = lazy(() =>
+  import('../pages/resources').then(m => ({ default: m.ChatflowsPage })),
 );
-
-// Agent IDE Release Page
-export const AgentPublishPage = lazy(() =>
-  import('@newcoze-agent-ide/agent-publish').then(exps => ({
-    default: exps.AgentPublishPage,
-  })),
+export const KnowledgePage = lazy(() =>
+  import('../pages/resources').then(m => ({ default: m.KnowledgePage })),
 );
-
-// Project IDE Page
-export const ProjectIDE = lazy(() =>
-  import('@newcoze-project-ide/main').then(exps => ({
-    default: exps.IDELayout,
-  })),
+export const PluginsPage = lazy(() =>
+  import('../pages/resources').then(m => ({ default: m.PluginsPage })),
 );
-
-// Project IDE Release Page
-export const ProjectIDEPublish = lazy(() =>
-  import('@newcoze/project-publish').then(exps => ({
-    default: exps.ProjectPublish,
-  })),
+export const PromptsPage = lazy(() =>
+  import('../pages/resources').then(m => ({ default: m.PromptsPage })),
+);
+export const DatabasesPage = lazy(() =>
+  import('../pages/resources').then(m => ({ default: m.DatabasesPage })),
 );
 
 // Knowledge Base Preview Page
@@ -156,4 +140,39 @@ export const OAuthConsentConfirmPage = lazy(() =>
   import('@newcoze/open-auth').then(exps => ({
     default: exps.ConsentConfirmPage,
   })),
+);
+
+// React Admin Panel
+export const adminSubMenu = lazy(() =>
+  import('../pages/admin').then(m => ({ default: m.AdminSubMenu })),
+);
+export const AdminLayout = lazy(() =>
+  import('../pages/admin').then(m => ({ default: m.AdminLayout })),
+);
+export const AdminUsersPage = lazy(() =>
+  import('../pages/admin').then(m => ({ default: m.AdminUsersPage })),
+);
+export const AdminSpacesPage = lazy(() =>
+  import('../pages/admin').then(m => ({ default: m.AdminSpacesPage })),
+);
+export const AdminApiKeysPage = lazy(() =>
+  import('../pages/admin').then(m => ({ default: m.AdminApiKeysPage })),
+);
+export const AdminModelsPage = lazy(() =>
+  import('../pages/admin').then(m => ({ default: m.AdminModelsPage })),
+);
+export const AdminKnowledgePage = lazy(() =>
+  import('../pages/admin').then(m => ({ default: m.AdminKnowledgePage })),
+);
+export const AdminStoragePage = lazy(() =>
+  import('../pages/admin').then(m => ({ default: m.AdminStoragePage })),
+);
+export const AdminSandboxPage = lazy(() =>
+  import('../pages/admin').then(m => ({ default: m.AdminSandboxPage })),
+);
+export const AdminPluginsConfigPage = lazy(() =>
+  import('../pages/admin').then(m => ({ default: m.AdminPluginsConfigPage })),
+);
+export const AdminSystemPage = lazy(() =>
+  import('../pages/admin').then(m => ({ default: m.AdminSystemPage })),
 );

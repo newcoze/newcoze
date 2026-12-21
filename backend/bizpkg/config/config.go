@@ -25,6 +25,7 @@ import (
 	"github.com/newcoze/newcoze/backend/bizpkg/config/base"
 	"github.com/newcoze/newcoze/backend/bizpkg/config/knowledge"
 	"github.com/newcoze/newcoze/backend/bizpkg/config/modelmgr"
+	"github.com/newcoze/newcoze/backend/bizpkg/config/system"
 	"github.com/newcoze/newcoze/backend/infra/storage"
 )
 
@@ -54,14 +55,17 @@ type Config struct {
 	base      *base.BaseConfig
 	knowledge *knowledge.KnowledgeConfig
 	model     *modelmgr.ModelConfig
+	system    *system.Store
 }
 
 var shardConfig *Config
 
 func Init(ctx context.Context, db *gorm.DB, oss storage.Storage) error {
+	sysStore := system.NewStore(db)
 	shardConfig = &Config{
 		base:      base.NewBaseConfig(db),
 		knowledge: knowledge.NewKnowledgeConfig(db),
+		system:    sysStore,
 	}
 
 	m, err := modelmgr.Init(ctx, db, oss)
@@ -72,6 +76,31 @@ func Init(ctx context.Context, db *gorm.DB, oss storage.Storage) error {
 	shardConfig.model = m
 
 	return nil
+}
+
+// InitSystem creates just the system store before OSS is constructed so object storage
+// configuration can be loaded from kv_entries on startup.
+func InitSystem(db *gorm.DB) *system.Store {
+	s := system.NewStore(db)
+	if shardConfig == nil {
+		shardConfig = &Config{system: s}
+	} else {
+		shardConfig.system = s
+	}
+	return s
+}
+
+func System() *system.Store {
+	if shardConfig == nil {
+		return nil
+	}
+	return shardConfig.system
+}
+
+func SetModelOSS(oss storage.Storage) {
+	if shardConfig != nil && shardConfig.model != nil {
+		shardConfig.model.SetOSS(oss)
+	}
 }
 
 func Base() *base.BaseConfig {

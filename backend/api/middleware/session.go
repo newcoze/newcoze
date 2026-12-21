@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -12,106 +12,62 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
- *
- * This file has been modified by newcoze Authors ("newcoze Modifications").
- * All newcoze Modifications are Copyright 2026 newcoze Authors.
  */
 
 package middleware
 
 import (
 	"context"
-	"os"
-	"strings"
 
 	"github.com/cloudwego/hertz/pkg/app"
 
 	"github.com/newcoze/newcoze/backend/api/internal/httputil"
 	"github.com/newcoze/newcoze/backend/application/user"
-	"github.com/newcoze/newcoze/backend/bizpkg/config"
 	"github.com/newcoze/newcoze/backend/domain/user/entity"
 	"github.com/newcoze/newcoze/backend/pkg/ctxcache"
-	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
 	"github.com/newcoze/newcoze/backend/types/consts"
-	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
-var noNeedSessionCheckPath = map[string]bool{
-	"/api/passport/web/email/login/":       true,
-	"/api/passport/web/email/register/v2/": true,
-}
-
+// SessionAuthMW enforces a valid Redis-backed web session cookie.
+// Attach directly to authenticated WebAPI route groups (fail-closed by default).
 func SessionAuthMW() app.HandlerFunc {
 	return func(c context.Context, ctx *app.RequestContext) {
-		requestAuthType := ctx.GetInt32(RequestAuthTypeStr)
-		if requestAuthType != int32(RequestAuthTypeWebAPI) {
-			ctx.Next(c)
-			return
-		}
-
-		if noNeedSessionCheckPath[string(ctx.GetRequest().URI().Path())] {
-			ctx.Next(c)
-			return
-		}
-
 		s := ctx.Cookie(entity.SessionKey)
 		if len(s) == 0 {
-			logs.Errorf("[SessionAuthMW] session id is nil")
-			httputil.Unauthorized(ctx, "missing session_key in cookie")
+			httputil.Unauthorized(ctx, "missing session key")
 			return
 		}
 
-		// sessionID -> sessionData
 		session, err := user.UserApplicationSVC.ValidateSession(c, string(s))
 		if err != nil {
-			logs.Errorf("[SessionAuthMW] validate session failed, err: %v", err)
-			httputil.InternalError(c, ctx, err)
+			logs.CtxWarnf(c, "[SessionAuthMW] validate session failed: %v", err)
+			httputil.Unauthorized(ctx, "invalid or expired session")
+			return
+		}
+		if session == nil {
+			httputil.Unauthorized(ctx, "session not found")
 			return
 		}
 
-		if session != nil {
-			ctxcache.Store(c, consts.SessionDataKeyInCtx, session)
-		}
-
+		ctxcache.Store(c, consts.SessionDataKeyInCtx, session)
 		ctx.Next(c)
 	}
 }
 
+// AdminAuthMW enforces that the authenticated user currently has is_admin = true in DB.
+// Must run after SessionAuthMW.
 func AdminAuthMW() app.HandlerFunc {
 	return func(c context.Context, ctx *app.RequestContext) {
 		session, ok := ctxcache.Get[*entity.Session](c, consts.SessionDataKeyInCtx)
-		if !ok {
-			logs.Errorf("[AdminAuthMW] session data is nil")
-			httputil.InternalError(c, ctx,
-				errorx.New(errno.ErrUserAuthenticationFailed, errorx.KV("reason", "session data is nil")))
+		if !ok || session == nil {
+			httputil.Unauthorized(ctx, "authentication required")
 			return
 		}
-
-		baseConf, err := config.Base().GetBaseConfig(c)
-		if err != nil {
-			logs.Errorf("[AdminAuthMW] get base config failed, err: %v", err)
-			httputil.InternalError(c, ctx, err)
+		if !session.IsAdmin {
+			httputil.Forbidden(ctx, "administrator permission required")
 			return
 		}
-
-		if baseConf.AdminEmails == "" {
-			baseConf.AdminEmails = os.Getenv(consts.AllowRegistrationEmail)
-		}
-
-		if baseConf.AdminEmails == "" {
-			logs.CtxWarnf(c, "[AdminAuthMW] admin emails is empty, you can set it by env %s", consts.AllowRegistrationEmail)
-		}
-
-		adminEmails := strings.Split(baseConf.AdminEmails, ",")
-		for _, adminEmail := range adminEmails {
-			trimmed := strings.TrimSpace(adminEmail)
-			if trimmed != "" && strings.EqualFold(trimmed, session.UserEmail) {
-				ctx.Next(c)
-				return
-			}
-		}
-
-		httputil.Unauthorized(ctx, "the account does not have permission to access")
+		ctx.Next(c)
 	}
 }

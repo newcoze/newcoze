@@ -25,6 +25,7 @@ import (
 
 type VariablesMeta struct {
 	ID        int64
+	SpaceID   int64
 	CreatorID int64
 	BizType   project_memory.VariableConnector
 	BizID     string

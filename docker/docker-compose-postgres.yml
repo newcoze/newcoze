@@ -18,9 +18,8 @@ name: newcoze
 #
 # Topology:
 #   - postgres            : PostgreSQL 18 + pgvector + pg_trgm; holds business data,
-#                           search index, vectors, event queue, ID segments and
-#                           search side tables. In production point POSTGRES_DSN to an
-#                           HA cluster (Patroni / RDS / PolarDB / CloudNativePG).
+#                           vectors, event queue, ID segments and runtime settings.
+#                           In production point POSTGRES_DSN to an HA cluster.
 #   - redis               : required runtime cache / workflow checkpoint / signal store
 #                           (enable AOF + primary/replica or managed Redis in production).
 #   - newcoze-server      : backend, built locally from backend/Dockerfile.
@@ -48,8 +47,7 @@ x-newcoze-server-common: &newcoze-server-common
   volumes:
     - .env:/app/.env:ro
     - ../backend/conf:/app/resources/conf:ro
-    # Shared file storage for STORAGE_TYPE=localfs (use an NFS / RWX volume in production).
-    # Ignored when STORAGE_TYPE=s3 / tos / minio.
+    # Shared file storage for localfs mode (configure localfs/s3 live in /admin/storage).
     - newcoze-files:/data/newcoze-files
   depends_on:
     postgres:

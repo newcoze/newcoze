@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,21 +16,27 @@
 
 package entity
 
+const (
+	UserStatusDisabled int16 = 0
+	UserStatusActive   int16 = 1
+)
+
 type User struct {
 	UserID int64
 
-	Name         string // nickname
-	UniqueName   string // unique name
-	Email        string // email
-	Description  string // user description
-	IconURI      string // avatar URI
-	IconURL      string // avatar URL
-	UserVerified bool   // Is the user authenticated?
-	Locale       string
-	SessionKey   string // session key
+	Name        string
+	UniqueName  string
+	Email       string
+	Description string
+	IconURI     string
+	IconURL     string
+	Locale      string
+	IsAdmin     bool
+	Status      int16
+	SessionKey  string // populated transiently only on login response to set cookie
 
-	CreatedAt int64 // creation time
-	UpdatedAt int64 // update time
+	CreatedAt int64
+	UpdatedAt int64
 }
 
 type UserBenefit struct {

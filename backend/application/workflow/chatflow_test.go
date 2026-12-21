@@ -19,7 +19,6 @@ package workflow
 import (
 	"context"
 	"errors"
-	"strconv"
 	"testing"
 
 	"github.com/cloudwego/eino/schema"
@@ -166,7 +165,7 @@ func Test_toConversationMessage(t *testing.T) {
 	mockUpload := uploadmock.NewMockUploader(ctrl)
 	crossupload.SetDefaultSVC(mockUpload)
 
-	bizID, cid, userID, roundID, sectionID := int64(2), int64(1), int64(4), int64(3), int64(5)
+	spaceID, bizID, cid, apiKeyID, roundID, sectionID := int64(99), int64(2), int64(1), int64(4), int64(3), int64(5)
 
 	tests := []struct {
 		name        string
@@ -186,13 +185,14 @@ func Test_toConversationMessage(t *testing.T) {
 			setupMock:   func() {},
 			expected: &messageentity.Message{
 				Role:           schema.User,
+				SpaceID:        spaceID,
+				WorkflowID:     bizID,
 				ConversationID: cid,
-				AgentID:        bizID,
+				ApiKeyID:       apiKeyID,
 				RunID:          roundID,
 				Content:        "hello",
 				ContentType:    messageentity.ContentTypeText,
 				MessageType:    messageentity.MessageTypeQuestion,
-				UserID:         strconv.FormatInt(userID, 10),
 				SectionID:      sectionID,
 			},
 			expectErr: false,
@@ -208,9 +208,10 @@ func Test_toConversationMessage(t *testing.T) {
 			expected: &messageentity.Message{
 				Role:           schema.User,
 				MessageType:    messageentity.MessageTypeQuestion,
+				SpaceID:        spaceID,
+				WorkflowID:     bizID,
 				ConversationID: cid,
-				AgentID:        bizID,
-				UserID:         strconv.FormatInt(userID, 10),
+				ApiKeyID:       apiKeyID,
 				RunID:          roundID,
 				ContentType:    messageentity.ContentTypeMix,
 				DisplayContent: `[{"type": "text", "text": "hello"}]`,
@@ -236,9 +237,10 @@ func Test_toConversationMessage(t *testing.T) {
 			expected: &messageentity.Message{
 				Role:           schema.User,
 				MessageType:    messageentity.MessageTypeQuestion,
+				SpaceID:        spaceID,
+				WorkflowID:     bizID,
 				ConversationID: cid,
-				AgentID:        bizID,
-				UserID:         strconv.FormatInt(userID, 10),
+				ApiKeyID:       apiKeyID,
 				RunID:          roundID,
 				ContentType:    messageentity.ContentTypeMix,
 				DisplayContent: `[{"type": "file", "file_id": "123"}]`,
@@ -307,7 +309,7 @@ func Test_toConversationMessage(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			tt.setupMock()
-			result, err := toConversationMessage(ctx, bizID, cid, userID, roundID, sectionID, tt.messageType, tt.msg)
+			result, err := toConversationMessage(ctx, spaceID, bizID, cid, apiKeyID, roundID, sectionID, tt.messageType, tt.msg)
 			if tt.expectErr {
 				assert.Error(t, err)
 			} else {
@@ -478,7 +480,7 @@ func Test_makeChatFlowHistoryMessages(t *testing.T) {
 	mockUpload := uploadmock.NewMockUploader(ctrl)
 	crossupload.SetDefaultSVC(mockUpload)
 
-	bizID, conversationID, userID, sectionID, connectorID := int64(2), int64(1), int64(3), int64(4), int64(5)
+	spaceID, bizID, conversationID, apiKeyID, sectionID := int64(99), int64(2), int64(1), int64(3), int64(4)
 
 	tests := []struct {
 		name      string
@@ -505,13 +507,14 @@ func Test_makeChatFlowHistoryMessages(t *testing.T) {
 			expected: []*messageentity.Message{
 				{
 					Role:           schema.User,
+					SpaceID:        spaceID,
+					WorkflowID:     bizID,
 					ConversationID: conversationID,
-					AgentID:        bizID,
+					ApiKeyID:       apiKeyID,
 					RunID:          100,
 					Content:        "hello",
 					ContentType:    messageentity.ContentTypeText,
 					MessageType:    messageentity.MessageTypeQuestion,
-					UserID:         strconv.FormatInt(userID, 10),
 					SectionID:      sectionID,
 				},
 			},
@@ -529,24 +532,26 @@ func Test_makeChatFlowHistoryMessages(t *testing.T) {
 			expected: []*messageentity.Message{
 				{
 					Role:           schema.User,
+					SpaceID:        spaceID,
+					WorkflowID:     bizID,
 					ConversationID: conversationID,
-					AgentID:        bizID,
+					ApiKeyID:       apiKeyID,
 					RunID:          100,
 					Content:        "hello",
 					ContentType:    messageentity.ContentTypeText,
 					MessageType:    messageentity.MessageTypeQuestion,
-					UserID:         strconv.FormatInt(userID, 10),
 					SectionID:      sectionID,
 				},
 				{
 					Role:           schema.User,
+					SpaceID:        spaceID,
+					WorkflowID:     bizID,
 					ConversationID: conversationID,
-					AgentID:        bizID,
+					ApiKeyID:       apiKeyID,
 					RunID:          100,
 					Content:        "hi",
 					ContentType:    messageentity.ContentTypeText,
 					MessageType:    messageentity.MessageTypeAnswer,
-					UserID:         strconv.FormatInt(userID, 10),
 					SectionID:      sectionID,
 				},
 			},
@@ -594,7 +599,7 @@ func Test_makeChatFlowHistoryMessages(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			tt.setupMock()
-			result, err := makeChatFlowHistoryMessages(ctx, bizID, conversationID, userID, sectionID, connectorID, tt.messages)
+			result, err := makeChatFlowHistoryMessages(ctx, spaceID, bizID, conversationID, apiKeyID, sectionID, tt.messages)
 			if tt.expectErr {
 				assert.Error(t, err)
 			} else {

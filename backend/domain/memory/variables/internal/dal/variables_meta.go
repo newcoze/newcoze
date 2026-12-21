@@ -131,6 +131,7 @@ func (m *VariablesDAO) variablesMetaPO2DO(po *model.VariablesMeta) *entity.Varia
 
 	return &entity.VariablesMeta{
 		ID:        po.ID,
+		SpaceID:   po.SpaceID,
 		CreatorID: po.CreatorID,
 		BizType:   project_memory.VariableConnector(po.BizType),
 		BizID:     po.BizID,
@@ -148,6 +149,7 @@ func (m *VariablesDAO) variablesMetaDO2PO(do *entity.VariablesMeta) *model.Varia
 
 	return &model.VariablesMeta{
 		ID:           do.ID,
+		SpaceID:      do.SpaceID,
 		CreatorID:    do.CreatorID,
 		BizType:      int32(do.BizType),
 		BizID:        do.BizID,

@@ -55,7 +55,6 @@ func (p pluginDraftPO) ToDO() *entity.PluginInfo {
 		ID:          p.ID,
 		SpaceID:     p.SpaceID,
 		DeveloperID: p.DeveloperID,
-		APPID:       &p.AppID,
 		IconURI:     &p.IconURI,
 		ServerURL:   &p.ServerURL,
 		PluginType:  plugin_develop_common.PluginType(p.PluginType),
@@ -107,7 +106,6 @@ func (p *PluginDraftDAO) Create(ctx context.Context, plugin *entity.PluginInfo) 
 		PluginType:  int32(plugin.PluginType),
 		IconURI:     plugin.GetIconURI(),
 		ServerURL:   plugin.GetServerURL(),
-		AppID:       plugin.GetAPPID(),
 		Manifest:    mf,
 		OpenapiDoc:  plugin.OpenapiDoc,
 	})
@@ -156,37 +154,7 @@ func (p *PluginDraftDAO) Get(ctx context.Context, pluginID int64, opt *PluginSel
 }
 
 func (p *PluginDraftDAO) GetAPPAllPlugins(ctx context.Context, appID int64, opt *PluginSelectedOption) (plugins []*entity.PluginInfo, err error) {
-	table := p.query.PluginDraft
-
-	cursor := int64(0)
-	limit := 20
-
-	for {
-		pls, err := table.WithContext(ctx).
-			Select(p.getSelected(opt)...).
-			Where(
-				table.AppID.Eq(appID),
-				table.ID.Gt(cursor),
-			).
-			Order(table.ID.Asc()).
-			Limit(limit).
-			Find()
-		if err != nil {
-			return nil, err
-		}
-
-		for _, pl := range pls {
-			plugins = append(plugins, pluginDraftPO(*pl).ToDO())
-		}
-
-		if len(pls) < limit {
-			break
-		}
-
-		cursor = pls[len(pls)-1].ID
-	}
-
-	return plugins, nil
+	return nil, nil
 }
 
 func (p *PluginDraftDAO) MGet(ctx context.Context, pluginIDs []int64, opt *PluginSelectedOption) (plugins []*entity.PluginInfo, err error) {
@@ -211,40 +179,49 @@ func (p *PluginDraftDAO) MGet(ctx context.Context, pluginIDs []int64, opt *Plugi
 	return plugins, nil
 }
 
-func (p *PluginDraftDAO) List(ctx context.Context, spaceID, appID int64, pageInfo dto.PageInfo) (plugins []*entity.PluginInfo, total int64, err error) {
+func (p *PluginDraftDAO) List(ctx context.Context, spaceID int64, pageInfo dto.PageInfo) (plugins []*entity.PluginInfo, total int64, err error) {
+	if spaceID <= 0 {
+		return nil, 0, fmt.Errorf("spaceID is required")
+	}
 	if pageInfo.SortBy == nil || pageInfo.OrderByACS == nil {
 		return nil, 0, fmt.Errorf("sortBy or orderByACS is empty")
 	}
 
-	var orderExpr field.Expr
-	table := p.query.PluginDraft
-
+	var orderClause string
 	switch *pageInfo.SortBy {
 	case dto.SortByCreatedAt:
 		if *pageInfo.OrderByACS {
-			orderExpr = table.CreatedAt.Asc()
+			orderClause = "created_at ASC"
 		} else {
-			orderExpr = table.CreatedAt.Desc()
+			orderClause = "created_at DESC"
 		}
 	case dto.SortByUpdatedAt:
 		if *pageInfo.OrderByACS {
-			orderExpr = table.UpdatedAt.Asc()
+			orderClause = "updated_at ASC"
 		} else {
-			orderExpr = table.UpdatedAt.Desc()
+			orderClause = "updated_at DESC"
 		}
 	default:
 		return nil, 0, fmt.Errorf("invalid sortBy '%v'", *pageInfo.SortBy)
 	}
 
+	tx := p.query.PluginDraft.WithContext(ctx).UnderlyingDB().
+		Model(&model.PluginDraft{}).
+		Where("space_id = ? AND deleted_at IS NULL", spaceID)
+	if pageInfo.Name != nil && *pageInfo.Name != "" {
+		tx = tx.Where("COALESCE(manifest->>'name_for_human', '') ILIKE ?", "%"+*pageInfo.Name+"%")
+	}
+
+	if err = tx.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
 	offset := (pageInfo.Page - 1) * pageInfo.Size
-	pls, total, err := table.WithContext(ctx).
-		Where(
-			table.SpaceID.Eq(spaceID),
-			table.AppID.Eq(appID),
-		).
-		Order(orderExpr).
-		FindByPage(offset, pageInfo.Size)
-	if err != nil {
+	if offset < 0 {
+		offset = 0
+	}
+	var pls []*model.PluginDraft
+	if err = tx.Order(orderClause).Offset(offset).Limit(pageInfo.Size).Find(&pls).Error; err != nil {
 		return nil, 0, err
 	}
 
@@ -303,7 +280,6 @@ func (p *PluginDraftDAO) CreateWithTX(ctx context.Context, tx *query.QueryTx, pl
 		PluginType:  int32(plugin.PluginType),
 		IconURI:     plugin.GetIconURI(),
 		ServerURL:   plugin.GetServerURL(),
-		AppID:       plugin.GetAPPID(),
 		Manifest:    mf,
 		OpenapiDoc:  plugin.OpenapiDoc,
 	})
@@ -343,9 +319,6 @@ func (p *PluginDraftDAO) UpdateWithTX(ctx context.Context, tx *query.QueryTx, pl
 	}
 	if plugin.ServerURL != nil {
 		updateMap[table.ServerURL.ColumnName().String()] = *plugin.ServerURL
-	}
-	if plugin.APPID != nil {
-		updateMap[table.AppID.ColumnName().String()] = *plugin.APPID
 	}
 
 	_, err := table.WithContext(ctx).

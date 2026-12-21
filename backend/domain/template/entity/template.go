@@ -16,10 +16,11 @@
 
 package entity
 
+const ProductEntityTypeWorkflowTemplateV2 int64 = 23
+
 // TemplateFilter defines filters for listing templates
 type TemplateFilter struct {
-	AgentID           *int64
-	SpaceID           *int64
+	WorkflowID        *int64
 	ProductEntityType *int64
 }
 

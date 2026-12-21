@@ -18,7 +18,7 @@ import { type FC, useState } from 'react';
 
 import cls from 'classnames';
 import { explore } from '@newcoze/api-schema';
-import { useSpaceList } from '@newcoze-foundation/space-store';
+import { useSpaceStore } from '@newcoze-foundation/space-store';
 import { I18n } from '@newcoze-arch/i18n';
 import { Image, Input, Modal, Space, Toast } from '@coze-arch/coze-design';
 import { type ProductEntityType } from '@newcoze-arch/bot-api/product_api';
@@ -36,6 +36,14 @@ export type TemplateCardProps = ProductInfo;
 
 export const TemplateCard: FC<TemplateCardProps> = props => {
   const [visible, setVisible] = useState(false);
+  const currentSpaceId = useSpaceStore(state => state.space?.id);
+  const spaceList = useSpaceStore(state => state.spaceList);
+  const activeSpace =
+    spaceList.find(s => s.id === currentSpaceId) || spaceList[0];
+  const canDuplicate =
+    Boolean(activeSpace?.id) &&
+    (activeSpace as unknown as { role_type?: number })?.role_type === 1;
+
   return (
     <CardContainer className={styles.template} shadowMode="default">
       <div className={styles['template-wrapper']}>
@@ -50,7 +58,23 @@ export const TemplateCard: FC<TemplateCardProps> = props => {
         />
         <Space className={styles['btn-container']}>
           <CardButton
+            disabled={!canDuplicate}
+            title={
+              !activeSpace?.id
+                ? '未加入任何空间'
+                : !canDuplicate
+                  ? '只读成员不可复制模板到当前空间'
+                  : undefined
+            }
             onClick={() => {
+              if (!canDuplicate) {
+                Toast.warning(
+                  !activeSpace?.id
+                    ? '请先加入空间后再复制模板'
+                    : '只读成员不可从探索页复制模板',
+                );
+                return;
+              }
               setVisible(true);
             }}
             className="w-full"
@@ -59,10 +83,12 @@ export const TemplateCard: FC<TemplateCardProps> = props => {
           </CardButton>
         </Space>
       </div>
-      {visible ? (
+      {visible && activeSpace?.id ? (
         <DuplicateModal
           productId={props.meta_info.id}
           entityType={props.meta_info.entity_type}
+          spaceId={activeSpace.id}
+          spaceName={activeSpace.name || activeSpace.id}
           defaultTitle={`${props.meta_info?.name}(${I18n.t(
             'duplicate_rename_copy',
           )})`}
@@ -77,11 +103,11 @@ const DuplicateModal: FC<{
   defaultTitle: string;
   productId: string;
   entityType: explore.product_common.ProductEntityType;
+  spaceId: string;
+  spaceName: string;
   hide: () => void;
-}> = ({ defaultTitle, hide, productId, entityType }) => {
+}> = ({ defaultTitle, hide, productId, entityType, spaceId, spaceName }) => {
   const [title, setTitle] = useState(defaultTitle);
-  const { spaces } = useSpaceList();
-  const spaceId = spaces?.[0]?.id;
   return (
     <Modal
       type="modal"
@@ -106,7 +132,10 @@ const DuplicateModal: FC<{
       cancelText={I18n.t('Cancel')}
       okText={I18n.t('Confirm')}
     >
-      <Space vertical spacing={4} className="w-full">
+      <Space vertical spacing={8} className="w-full">
+        <div className="text-[12px] coz-fg-secondary w-full">
+          目标空间：<strong>{spaceName}</strong>
+        </div>
         <Space className="w-full">
           <span className="coz-fg-primary font-medium leading-[20px]">
             {I18n.t('creat_project_project_name')}

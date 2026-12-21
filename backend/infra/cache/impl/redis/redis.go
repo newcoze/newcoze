@@ -256,3 +256,8 @@ func (p *pipelineImpl) Set(ctx context.Context, key string, value interface{}, e
 func (r *redisImpl) Ping(ctx context.Context) error {
 	return r.client.Ping(ctx).Err()
 }
+
+// Client returns the underlying go-redis client for sets and pub/sub.
+func (r *redisImpl) Client() *redis.Client {
+	return r.client
+}

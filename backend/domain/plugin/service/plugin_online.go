@@ -22,11 +22,8 @@ import (
 	"sort"
 
 	pluginCommon "github.com/newcoze/newcoze/backend/api/model/plugin_develop/common"
-	resCommon "github.com/newcoze/newcoze/backend/api/model/resource/common"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/consts"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/model"
-	crosssearch "github.com/newcoze/newcoze/backend/crossdomain/search"
-	searchModel "github.com/newcoze/newcoze/backend/crossdomain/search/model"
 	pluginConf "github.com/newcoze/newcoze/backend/domain/plugin/conf"
 	"github.com/newcoze/newcoze/backend/domain/plugin/dto"
 	"github.com/newcoze/newcoze/backend/domain/plugin/entity"
@@ -34,7 +31,6 @@ import (
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 	"github.com/newcoze/newcoze/backend/pkg/lang/slices"
-	"github.com/newcoze/newcoze/backend/pkg/logs"
 	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
@@ -148,51 +144,10 @@ func (p *pluginServiceImpl) MGetVersionPlugins(ctx context.Context, versionPlugi
 }
 
 func (p *pluginServiceImpl) ListCustomOnlinePlugins(ctx context.Context, spaceID int64, pageInfo dto.PageInfo) (plugins []*entity.PluginInfo, total int64, err error) {
-	if pageInfo.Name == nil || *pageInfo.Name == "" {
-		plugins, total, err = p.pluginRepo.ListCustomOnlinePlugins(ctx, spaceID, pageInfo)
-		if err != nil {
-			return nil, 0, errorx.Wrapf(err, "ListCustomOnlinePlugins failed, spaceID=%d", spaceID)
-		}
-		return plugins, total, nil
-	}
-
-	res, err := crosssearch.DefaultSVC().SearchResources(ctx, &searchModel.SearchResourcesRequest{
-		SpaceID:  spaceID,
-		Name:     *pageInfo.Name,
-		OrderAsc: false,
-		ResTypeFilter: []resCommon.ResType{
-			resCommon.ResType_Plugin,
-		},
-		OrderFiledName: func() string {
-			if pageInfo.SortBy == nil || *pageInfo.SortBy != dto.SortByCreatedAt {
-				return searchModel.FieldOfUpdateTime
-			}
-			return searchModel.FieldOfCreateTime
-		}(),
-		Page:  ptr.Of(int32(pageInfo.Page)),
-		Limit: int32(pageInfo.Size),
-	})
+	plugins, total, err = p.pluginRepo.ListCustomOnlinePlugins(ctx, spaceID, pageInfo)
 	if err != nil {
-		return nil, 0, errorx.Wrapf(err, "SearchResources failed, spaceID=%d", spaceID)
+		return nil, 0, errorx.Wrapf(err, "ListCustomOnlinePlugins failed, spaceID=%d", spaceID)
 	}
-
-	plugins = make([]*entity.PluginInfo, 0, len(res.Data))
-	for _, pl := range res.Data {
-		draftPlugin, exist, err := p.pluginRepo.GetOnlinePlugin(ctx, pl.ResID)
-		if err != nil {
-			return nil, 0, errorx.Wrapf(err, "GetOnlinePlugin failed, pluginID=%d", pl.ResID)
-		}
-		if !exist {
-			logs.CtxWarnf(ctx, "online plugin not exist, pluginID=%d", pl.ResID)
-			continue
-		}
-		plugins = append(plugins, draftPlugin)
-	}
-
-	if res.TotalHits != nil {
-		total = *res.TotalHits
-	}
-
 	return plugins, total, nil
 }
 

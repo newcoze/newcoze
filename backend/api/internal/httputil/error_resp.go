@@ -40,6 +40,10 @@ func Unauthorized(c *app.RequestContext, errMsg string) {
 	c.AbortWithStatusJSON(http.StatusUnauthorized, data{Code: http.StatusUnauthorized, Msg: errMsg})
 }
 
+func Forbidden(c *app.RequestContext, errMsg string) {
+	c.AbortWithStatusJSON(http.StatusForbidden, data{Code: http.StatusForbidden, Msg: errMsg})
+}
+
 func InternalError(ctx context.Context, c *app.RequestContext, err error) {
 	var customErr errorx.StatusError
 

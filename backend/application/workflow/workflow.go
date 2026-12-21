@@ -31,27 +31,19 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/newcoze/newcoze/backend/api/model/app/bot_common"
-	"github.com/newcoze/newcoze/backend/api/model/data/database/table"
 	"github.com/newcoze/newcoze/backend/api/model/playground"
 	pluginAPI "github.com/newcoze/newcoze/backend/api/model/plugin_develop"
 	common "github.com/newcoze/newcoze/backend/api/model/plugin_develop/common"
-	resource "github.com/newcoze/newcoze/backend/api/model/resource/common"
 	"github.com/newcoze/newcoze/backend/api/model/workflow"
 	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
-	appknowledge "github.com/newcoze/newcoze/backend/application/knowledge"
-	appmemory "github.com/newcoze/newcoze/backend/application/memory"
-	appplugin "github.com/newcoze/newcoze/backend/application/plugin"
 	"github.com/newcoze/newcoze/backend/application/user"
 	"github.com/newcoze/newcoze/backend/bizpkg/debugutil"
 	crossknowledge "github.com/newcoze/newcoze/backend/crossdomain/knowledge"
 	model "github.com/newcoze/newcoze/backend/crossdomain/knowledge/model"
-	crosspermission "github.com/newcoze/newcoze/backend/crossdomain/permission"
-	pluginConsts "github.com/newcoze/newcoze/backend/crossdomain/plugin/consts"
 	crossuser "github.com/newcoze/newcoze/backend/crossdomain/user"
 	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
 	"github.com/newcoze/newcoze/backend/domain/permission"
-	"github.com/newcoze/newcoze/backend/domain/plugin/dto"
-	search "github.com/newcoze/newcoze/backend/domain/search/entity"
+	"github.com/newcoze/newcoze/backend/domain/star"
 	domainWorkflow "github.com/newcoze/newcoze/backend/domain/workflow"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
@@ -244,22 +236,8 @@ func (w *ApplicationService) CreateWorkflow(ctx context.Context, req *workflow.C
 
 	uID := ctxutil.MustGetUIDFromCtx(ctx)
 	spaceID := mustParseInt64(req.GetSpaceID())
-	if err := checkUserSpace(ctx, uID, spaceID); err != nil {
+	if err := permission.RequireSpaceRole(ctx, spaceID, uID, permission.ActionWrite); err != nil {
 		return nil, err
-	}
-
-	var createConversation bool
-	if req.ProjectID != nil && req.IsSetFlowMode() && req.GetFlowMode() == workflow.WorkflowMode_ChatFlow && req.IsSetCreateConversation() && req.GetCreateConversation() {
-		createConversation = true
-		_, err := GetWorkflowDomainSVC().CreateDraftConversationTemplate(ctx, &vo.CreateConversationTemplateMeta{
-			AppID:   mustParseInt64(req.GetProjectID()),
-			UserID:  uID,
-			SpaceID: spaceID,
-			Name:    req.Name,
-		})
-		if err != nil {
-			return nil, err
-		}
 	}
 
 	wf := &vo.MetaCreate{
@@ -269,34 +247,16 @@ func (w *ApplicationService) CreateWorkflow(ctx context.Context, req *workflow.C
 		Name:             req.Name,
 		Desc:             req.Desc,
 		IconURI:          req.IconURI,
-		AppID:            parseInt64(req.ProjectID),
 		Mode:             ternary.IFElse(req.IsSetFlowMode(), req.GetFlowMode(), workflow.WorkflowMode_Workflow),
 		InitCanvasSchema: vo.GetDefaultInitCanvasJsonSchema(i18n.GetLocale(ctx)),
 	}
 	if req.IsSetFlowMode() && req.GetFlowMode() == workflow.WorkflowMode_ChatFlow {
-		conversationName := req.Name
-		if !req.IsSetProjectID() || mustParseInt64(req.GetProjectID()) == 0 || !createConversation {
-			conversationName = "Default"
-		}
-
-		wf.InitCanvasSchema = vo.GetDefaultInitCanvasJsonSchemaChat(i18n.GetLocale(ctx), conversationName)
+		wf.InitCanvasSchema = vo.GetDefaultInitCanvasJsonSchemaChat(i18n.GetLocale(ctx), "Default")
 	}
 
 	id, err := GetWorkflowDomainSVC().Create(ctx, wf)
 	if err != nil {
 		return nil, err
-	}
-
-	err = PublishWorkflowResource(ctx, id, ptr.Of(int32(wf.Mode)), search.Created, &search.ResourceDocument{
-		Name:          &wf.Name,
-		APPID:         wf.AppID,
-		SpaceID:       &wf.SpaceID,
-		OwnerID:       &wf.CreatorID,
-		PublishStatus: ptr.Of(resource.PublishStatus_UnPublished),
-		CreateTimeMS:  ptr.Of(time.Now().UnixMilli()),
-	})
-	if err != nil {
-		return nil, vo.WrapError(errno.ErrNotifyWorkflowResourceChangeErr, err)
 	}
 
 	return &workflow.CreateWorkflowResponse{
@@ -319,11 +279,17 @@ func (w *ApplicationService) SaveWorkflow(ctx context.Context, req *workflow.Sav
 		}
 	}()
 
-	if err := checkUserSpace(ctx, ctxutil.MustGetUIDFromCtx(ctx), mustParseInt64(req.GetSpaceID())); err != nil {
+	uID := ctxutil.MustGetUIDFromCtx(ctx)
+	spaceID := mustParseInt64(req.GetSpaceID())
+	workflowID := mustParseInt64(req.WorkflowID)
+	if err := requireWorkflowAccess(ctx, uID, spaceID, workflowID, permission.ActionWrite); err != nil {
+		return nil, err
+	}
+	if err := validateCanvasSpaceReferences(ctx, spaceID, req.GetSchema()); err != nil {
 		return nil, err
 	}
 
-	if err := GetWorkflowDomainSVC().Save(ctx, mustParseInt64(req.WorkflowID), req.GetSchema()); err != nil {
+	if err := GetWorkflowDomainSVC().Save(ctx, workflowID, req.GetSchema()); err != nil {
 		return nil, err
 	}
 
@@ -345,13 +311,14 @@ func (w *ApplicationService) UpdateWorkflowMeta(ctx context.Context, req *workfl
 		}
 	}()
 
-	if err := checkUserSpace(ctx, ctxutil.MustGetUIDFromCtx(ctx), mustParseInt64(req.GetSpaceID())); err != nil {
+	uID := ctxutil.MustGetUIDFromCtx(ctx)
+	spaceID := mustParseInt64(req.GetSpaceID())
+	workflowID := mustParseInt64(req.GetWorkflowID())
+	if err := requireWorkflowAccess(ctx, uID, spaceID, workflowID, permission.ActionWrite); err != nil {
 		return nil, err
 	}
 
-	workflowID := mustParseInt64(req.GetWorkflowID())
-
-	err = GetWorkflowDomainSVC().UpdateMeta(ctx, mustParseInt64(req.GetWorkflowID()), &vo.MetaUpdate{
+	err = GetWorkflowDomainSVC().UpdateMeta(ctx, workflowID, &vo.MetaUpdate{
 		Name:         req.Name,
 		Desc:         req.Desc,
 		IconURI:      req.IconURI,
@@ -360,16 +327,6 @@ func (w *ApplicationService) UpdateWorkflowMeta(ctx context.Context, req *workfl
 	if err != nil {
 		return nil, err
 	}
-
-	safego.Go(ctx, func() {
-		err := PublishWorkflowResource(ctx, workflowID, nil, search.Updated, &search.ResourceDocument{
-			Name:         req.Name,
-			UpdateTimeMS: ptr.Of(time.Now().UnixMilli()),
-		})
-		if err != nil {
-			logs.CtxErrorf(ctx, "publish update workflow resource failed, workflowID: %d, err: %v", workflowID, err)
-		}
-	})
 
 	return &workflow.UpdateWorkflowMetaResponse{}, nil
 }
@@ -394,26 +351,24 @@ func (w *ApplicationService) DeleteWorkflow(ctx context.Context, req *workflow.D
 	}, nil
 }
 
-func (w *ApplicationService) deleteWorkflowResource(ctx context.Context, policy *vo.DeletePolicy) error {
+func (w *ApplicationService) deleteWorkflowResource(ctx context.Context, spaceID int64, policy *vo.DeletePolicy) error {
 	ids, err := GetWorkflowDomainSVC().Delete(ctx, policy)
 	if err != nil {
 		return err
 	}
-
-	safego.Go(ctx, func() {
+	if repo := star.Default(); repo != nil && spaceID > 0 {
 		for _, id := range ids {
-			if err = PublishWorkflowResource(ctx, id, nil, search.Deleted, &search.ResourceDocument{}); err != nil {
-				logs.CtxErrorf(ctx, "publish delete workflow event resource failed, workflowID: %d, err: %v", id, err)
-			}
+			_ = repo.Delete(ctx, spaceID, star.ResTypeWorkflow, id)
 		}
-	})
-
+	}
 	return nil
 }
 
 func (w *ApplicationService) BatchDeleteWorkflow(ctx context.Context, req *workflow.BatchDeleteWorkflowRequest) (
 	_ *workflow.BatchDeleteWorkflowResponse, err error) {
-	if err := checkUserSpace(ctx, ctxutil.MustGetUIDFromCtx(ctx), mustParseInt64(req.GetSpaceID())); err != nil {
+	uID := ctxutil.MustGetUIDFromCtx(ctx)
+	spaceID := mustParseInt64(req.GetSpaceID())
+	if err := permission.RequireSpaceRole(ctx, spaceID, uID, permission.ActionWrite); err != nil {
 		return nil, err
 	}
 
@@ -423,8 +378,13 @@ func (w *ApplicationService) BatchDeleteWorkflow(ctx context.Context, req *workf
 	if err != nil {
 		return nil, err
 	}
+	for _, id := range ids {
+		if err := requireWorkflowAccess(ctx, uID, spaceID, id, permission.ActionWrite); err != nil {
+			return nil, err
+		}
+	}
 
-	err = w.deleteWorkflowResource(ctx, &vo.DeletePolicy{
+	err = w.deleteWorkflowResource(ctx, spaceID, &vo.DeletePolicy{
 		IDs: ids,
 	})
 	if err != nil {
@@ -451,10 +411,8 @@ func (w *ApplicationService) GetCanvasInfo(ctx context.Context, req *workflow.Ge
 		}
 	}()
 
-	if req.GetSpaceID() != strconv.FormatInt(consts.TemplateSpaceID, 10) {
-		if err := checkUserSpace(ctx, ctxutil.MustGetUIDFromCtx(ctx), mustParseInt64(req.GetSpaceID())); err != nil {
-			return nil, err
-		}
+	if err := requireWorkflowAccess(ctx, ctxutil.MustGetUIDFromCtx(ctx), mustParseInt64(req.GetSpaceID()), mustParseInt64(req.GetWorkflowID()), permission.ActionRead); err != nil {
+		return nil, err
 	}
 
 	wf, err := GetWorkflowDomainSVC().Get(ctx, &vo.GetPolicy{
@@ -542,37 +500,37 @@ func (w *ApplicationService) TestRun(ctx context.Context, req *workflow.WorkFlow
 	}()
 
 	uID := ctxutil.MustGetUIDFromCtx(ctx)
+	spaceID := mustParseInt64(req.GetSpaceID())
+	wfID := mustParseInt64(req.GetWorkflowID())
 
-	if err := checkUserSpace(ctx, uID, mustParseInt64(req.GetSpaceID())); err != nil {
+	role, ok, err := crossuser.DefaultSVC().GetSpaceUserRole(ctx, spaceID, uID)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, permission.ErrForbidden
+	}
+	if err := permission.CheckRoleForAction(role, permission.ActionRead); err != nil {
+		return nil, err
+	}
+	if err := requireWorkflowAccess(ctx, uID, spaceID, wfID, permission.ActionRead); err != nil {
 		return nil, err
 	}
 
-	var appID, agentID *int64
-	if req.IsSetProjectID() {
-		appID = ptr.Of(mustParseInt64(req.GetProjectID()))
-	}
-	if req.IsSetBotID() {
-		agentID = ptr.Of(mustParseInt64(req.GetBotID()))
-	}
-
 	exeCfg := workflowModel.ExecuteConfig{
-		ID:           mustParseInt64(req.GetWorkflowID()),
-		From:         workflowModel.FromDraft,
-		CommitID:     req.GetCommitID(),
-		Operator:     uID,
-		Mode:         workflowModel.ExecuteModeDebug,
-		AppID:        appID,
-		AgentID:      agentID,
-		ConnectorID:  consts.NewcozeConnectorID,
-		ConnectorUID: strconv.FormatInt(uID, 10),
-		TaskType:     workflowModel.TaskTypeForeground,
-		SyncPattern:  workflowModel.SyncPatternAsync,
-		BizType:      workflowModel.BizTypeWorkflow,
-		Cancellable:  true,
-	}
-
-	if exeCfg.AppID != nil && exeCfg.AgentID != nil {
-		return nil, errors.New("project_id and bot_id cannot be set at the same time")
+		ID:               wfID,
+		SpaceID:          spaceID,
+		From:             workflowModel.FromDraft,
+		CommitID:         req.GetCommitID(),
+		Operator:         uID,
+		IsReadOnlyViewer: role == crossuser.SpaceRoleViewer,
+		Mode:             workflowModel.ExecuteModeDebug,
+		ConnectorID:      consts.NewcozeConnectorID,
+		ConnectorUID:     strconv.FormatInt(uID, 10),
+		TaskType:         workflowModel.TaskTypeForeground,
+		SyncPattern:      workflowModel.SyncPatternAsync,
+		BizType:          workflowModel.BizTypeWorkflow,
+		Cancellable:      true,
 	}
 
 	exeID, err := GetWorkflowDomainSVC().AsyncExecute(ctx, exeCfg, maps.ToAnyValue(req.Input))
@@ -602,8 +560,20 @@ func (w *ApplicationService) NodeDebug(ctx context.Context, req *workflow.Workfl
 	}()
 
 	uID := ctxutil.MustGetUIDFromCtx(ctx)
+	spaceID := mustParseInt64(req.GetSpaceID())
+	wfID := mustParseInt64(req.GetWorkflowID())
 
-	if err := checkUserSpace(ctx, uID, mustParseInt64(req.GetSpaceID())); err != nil {
+	role, ok, err := crossuser.DefaultSVC().GetSpaceUserRole(ctx, spaceID, uID)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, permission.ErrForbidden
+	}
+	if err := permission.CheckRoleForAction(role, permission.ActionRead); err != nil {
+		return nil, err
+	}
+	if err := requireWorkflowAccess(ctx, uID, spaceID, wfID, permission.ActionRead); err != nil {
 		return nil, err
 	}
 
@@ -619,31 +589,19 @@ func (w *ApplicationService) NodeDebug(ctx context.Context, req *workflow.Workfl
 		mergedInput[k] = v
 	}
 
-	var appID, agentID *int64
-	if req.IsSetProjectID() {
-		appID = ptr.Of(mustParseInt64(req.GetProjectID()))
-	}
-	if req.IsSetBotID() {
-		agentID = ptr.Of(mustParseInt64(req.GetBotID()))
-	}
-
 	exeCfg := workflowModel.ExecuteConfig{
-		ID:           mustParseInt64(req.GetWorkflowID()),
-		From:         workflowModel.FromDraft,
-		Operator:     uID,
-		Mode:         workflowModel.ExecuteModeNodeDebug,
-		AppID:        appID,
-		AgentID:      agentID,
-		ConnectorID:  consts.NewcozeConnectorID,
-		ConnectorUID: strconv.FormatInt(uID, 10),
-		TaskType:     workflowModel.TaskTypeForeground,
-		SyncPattern:  workflowModel.SyncPatternAsync,
-		BizType:      workflowModel.BizTypeWorkflow,
-		Cancellable:  true,
-	}
-
-	if exeCfg.AppID != nil && exeCfg.AgentID != nil {
-		return nil, errors.New("project_id and bot_id cannot be set at the same time")
+		ID:               wfID,
+		SpaceID:          spaceID,
+		From:             workflowModel.FromDraft,
+		Operator:         uID,
+		IsReadOnlyViewer: role == crossuser.SpaceRoleViewer,
+		Mode:             workflowModel.ExecuteModeNodeDebug,
+		ConnectorID:      consts.NewcozeConnectorID,
+		ConnectorUID:     strconv.FormatInt(uID, 10),
+		TaskType:         workflowModel.TaskTypeForeground,
+		SyncPattern:      workflowModel.SyncPatternAsync,
+		BizType:          workflowModel.BizTypeWorkflow,
+		Cancellable:      true,
 	}
 
 	exeID, err := GetWorkflowDomainSVC().AsyncExecuteNode(ctx, req.NodeID, exeCfg, maps.ToAnyValue(mergedInput))
@@ -673,7 +631,9 @@ func (w *ApplicationService) GetProcess(ctx context.Context, req *workflow.GetWo
 		}
 	}()
 
-	if err := checkUserSpace(ctx, ctxutil.MustGetUIDFromCtx(ctx), mustParseInt64(req.GetSpaceID())); err != nil {
+	spaceID := mustParseInt64(req.GetSpaceID())
+	wfID := mustParseInt64(req.GetWorkflowID())
+	if err := requireWorkflowAccess(ctx, ctxutil.MustGetUIDFromCtx(ctx), spaceID, wfID, permission.ActionRead); err != nil {
 		return nil, err
 	}
 
@@ -681,18 +641,21 @@ func (w *ApplicationService) GetProcess(ctx context.Context, req *workflow.GetWo
 	if req.SubExecuteID == nil {
 		wfExeEntity = &entity.WorkflowExecution{
 			ID:         mustParseInt64(req.GetExecuteID()),
-			WorkflowID: mustParseInt64(req.GetWorkflowID()),
+			WorkflowID: wfID,
 		}
 	} else {
 		wfExeEntity = &entity.WorkflowExecution{
 			ID:              mustParseInt64(req.GetSubExecuteID()),
-			WorkflowID:      mustParseInt64(req.GetWorkflowID()),
+			WorkflowID:      wfID,
 			RootExecutionID: mustParseInt64(req.GetExecuteID()),
 		}
 	}
 
 	wfExeEntity, err = GetWorkflowDomainSVC().GetExecution(ctx, wfExeEntity, true)
 	if err != nil {
+		return nil, err
+	}
+	if err = permission.AssertResourceInSpace(wfExeEntity.SpaceID, spaceID); err != nil {
 		return nil, err
 	}
 
@@ -858,7 +821,9 @@ func (w *ApplicationService) GetNodeExecuteHistory(ctx context.Context, req *wor
 		}
 	}()
 
-	if err := checkUserSpace(ctx, ctxutil.MustGetUIDFromCtx(ctx), mustParseInt64(req.GetSpaceID())); err != nil {
+	spaceID := mustParseInt64(req.GetSpaceID())
+	wfID := mustParseInt64(req.GetWorkflowID())
+	if err := requireWorkflowAccess(ctx, ctxutil.MustGetUIDFromCtx(ctx), spaceID, wfID, permission.ActionRead); err != nil {
 		return nil, err
 	}
 
@@ -872,7 +837,7 @@ func (w *ApplicationService) GetNodeExecuteHistory(ctx context.Context, req *wor
 
 		nodeID := req.GetNodeID()
 		if nodeID == "100001" {
-			nodeExe, found, err := GetWorkflowDomainSVC().GetLatestTestRunInput(ctx, mustParseInt64(req.GetWorkflowID()),
+			nodeExe, found, err := GetWorkflowDomainSVC().GetLatestTestRunInput(ctx, wfID,
 				ptr.FromOrDefault(ctxutil.GetUIDFromCtx(ctx), 0))
 			if err != nil {
 				return nil, err
@@ -892,7 +857,7 @@ func (w *ApplicationService) GetNodeExecuteHistory(ctx context.Context, req *wor
 				Data: result,
 			}, nil
 		} else {
-			nodeExe, innerExe, found, err := GetWorkflowDomainSVC().GetLatestNodeDebugInput(ctx, mustParseInt64(req.GetWorkflowID()), nodeID,
+			nodeExe, innerExe, found, err := GetWorkflowDomainSVC().GetLatestNodeDebugInput(ctx, wfID, nodeID,
 				ptr.FromOrDefault(ctxutil.GetUIDFromCtx(ctx), 0))
 			if err != nil {
 				return nil, err
@@ -928,6 +893,16 @@ func (w *ApplicationService) GetNodeExecuteHistory(ctx context.Context, req *wor
 		if len(executeID) == 0 {
 			return nil, fmt.Errorf("when scene is not test_run_input, execute_id should not be empty")
 		}
+		exeMeta, err := GetWorkflowDomainSVC().GetExecution(ctx, &entity.WorkflowExecution{
+			ID:         mustParseInt64(executeID),
+			WorkflowID: wfID,
+		}, false)
+		if err != nil {
+			return nil, err
+		}
+		if err = permission.AssertResourceInSpace(exeMeta.SpaceID, spaceID); err != nil {
+			return nil, err
+		}
 
 		nodeExe, innerNodeExe, err := GetWorkflowDomainSVC().GetNodeExecution(ctx, mustParseInt64(executeID), req.GetNodeID())
 		if err != nil {
@@ -958,9 +933,7 @@ func (w *ApplicationService) GetNodeExecuteHistory(ctx context.Context, req *wor
 }
 
 func (w *ApplicationService) DeleteWorkflowsByAppID(ctx context.Context, appID int64) (err error) {
-	return w.deleteWorkflowResource(ctx, &vo.DeletePolicy{
-		AppID: ptr.Of(appID),
-	})
+	return errors.New("app module has been removed")
 }
 
 func (w *ApplicationService) CheckWorkflowsExistByAppID(ctx context.Context, appID int64) (_ bool, err error) {
@@ -991,108 +964,7 @@ func (w *ApplicationService) CheckWorkflowsExistByAppID(ctx context.Context, app
 
 func (w *ApplicationService) CopyWorkflowFromAppToLibrary(ctx context.Context, workflowID int64, spaceID, appID int64) (
 	_ int64, _ []*vo.ValidateIssue, err error) {
-	defer func() {
-		if panicErr := recover(); panicErr != nil {
-			err = safego.NewPanicErr(panicErr, debug.Stack())
-		}
-
-		if err != nil {
-			err = vo.WrapIfNeeded(errno.ErrWorkflowOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-		}
-	}()
-
-	ds, err := GetWorkflowDomainSVC().GetWorkflowDependenceResource(ctx, workflowID)
-	if err != nil {
-		return 0, nil, err
-	}
-
-	pluginMap := make(map[int64]*vo.PluginEntity)
-	pluginToolMap := make(map[int64]int64)
-
-	if len(ds.PluginIDs) > 0 {
-		for idx := range ds.PluginIDs {
-			id := ds.PluginIDs[idx]
-			response, err := appplugin.PluginApplicationSVC.CopyPlugin(ctx, &dto.CopyPluginRequest{
-				PluginID:  id,
-				UserID:    ctxutil.MustGetUIDFromCtx(ctx),
-				CopyScene: pluginConsts.CopySceneOfToLibrary,
-			})
-			if err != nil {
-				return 0, nil, err
-			}
-			pInfo := response.Plugin
-			pluginMap[id] = &vo.PluginEntity{
-				PluginID:      pInfo.ID,
-				PluginVersion: pInfo.Version,
-			}
-			for o, n := range response.Tools {
-				pluginToolMap[o] = n.ID
-			}
-
-		}
-	}
-
-	relatedKnowledgeMap := make(map[int64]int64, len(ds.KnowledgeIDs))
-	if len(ds.KnowledgeIDs) > 0 {
-		taskUniqIDs, err := w.IDGenerator.GenMultiIDs(ctx, len(ds.KnowledgeIDs))
-		if err != nil {
-			return 0, nil, err
-		}
-
-		for idx := range ds.KnowledgeIDs {
-			id := ds.KnowledgeIDs[idx]
-			response, err := appknowledge.KnowledgeSVC.CopyKnowledge(ctx, &model.CopyKnowledgeRequest{
-				KnowledgeID:   id,
-				TargetSpaceID: spaceID,
-				TargetUserID:  ctxutil.MustGetUIDFromCtx(ctx),
-				TaskUniqKey:   strconv.FormatInt(taskUniqIDs[idx], 10),
-			})
-			if err != nil {
-				return 0, nil, err
-			}
-			if response.CopyStatus == model.CopyStatus_Failed {
-				return 0, nil, fmt.Errorf("failed to copy knowledge, knowledge id=%d", id)
-			}
-			relatedKnowledgeMap[id] = response.TargetKnowledgeID
-		}
-	}
-
-	relatedDatabaseMap := make(map[int64]int64, len(ds.DatabaseIDs))
-	if len(ds.DatabaseIDs) > 0 {
-		response, err := appmemory.DatabaseApplicationSVC.CopyDatabase(ctx, &appmemory.CopyDatabaseRequest{
-			DatabaseIDs: ds.DatabaseIDs,
-			TableType:   table.TableType_OnlineTable,
-			CreatorID:   ctxutil.MustGetUIDFromCtx(ctx),
-		})
-		if err != nil {
-			return 0, nil, err
-		}
-		for oid, e := range response.Databases {
-			relatedDatabaseMap[oid] = e.ID
-		}
-
-	}
-
-	relatedWorkflows, vIssues, err := w.copyWorkflowFromAppToLibrary(ctx, workflowID, appID, vo.ExternalResourceRelated{
-		PluginMap:     pluginMap,
-		PluginToolMap: pluginToolMap,
-		KnowledgeMap:  relatedKnowledgeMap,
-		DatabaseMap:   relatedDatabaseMap,
-	})
-	if err != nil {
-		return 0, nil, err
-	}
-
-	if len(vIssues) > 0 {
-		return 0, vIssues, nil
-	}
-
-	copiedWf, ok := relatedWorkflows[workflowID]
-	if !ok {
-		return 0, nil, fmt.Errorf("failed to get copy workflow id, workflow id=%d", workflowID)
-	}
-
-	return copiedWf.ID, vIssues, nil
+	return 0, nil, errors.New("app module has been removed")
 }
 
 func (w *ApplicationService) copyWorkflowFromAppToLibrary(ctx context.Context, workflowID int64, appID int64, related vo.ExternalResourceRelated) (map[int64]entity.IDVersionPair, []*vo.ValidateIssue, error) {
@@ -1100,24 +972,6 @@ func (w *ApplicationService) copyWorkflowFromAppToLibrary(ctx context.Context, w
 	if err != nil {
 		return nil, nil, err
 	}
-
-	for index := range resp.CopiedWorkflows {
-		wf := resp.CopiedWorkflows[index]
-
-		err = PublishWorkflowResource(ctx, wf.ID, ptr.Of(int32(wf.Meta.Mode)), search.Created, &search.ResourceDocument{
-			Name:    &wf.Name,
-			SpaceID: &wf.SpaceID,
-			OwnerID: &wf.CreatorID,
-
-			PublishStatus: ptr.Of(resource.PublishStatus_UnPublished),
-			CreateTimeMS:  ptr.Of(time.Now().UnixMilli()),
-		})
-		if err != nil {
-			logs.CtxErrorf(ctx, "failed to publish workflow resource, workflow id=%d, err=%v", wf.ID, err)
-			return nil, nil, err
-		}
-	}
-
 	return resp.WorkflowIDVersionMap, resp.ValidateIssues, nil
 }
 
@@ -1159,21 +1013,6 @@ func (w *ApplicationService) DuplicateWorkflowsByAppID(ctx context.Context, sour
 
 	logs.CtxInfof(ctx, "[DuplicateWorkflowsByAppID] %s", conv.DebugJsonToStr(copiedWorkflowArray))
 
-	for index := range copiedWorkflowArray {
-		wf := copiedWorkflowArray[index]
-		err = PublishWorkflowResource(ctx, wf.ID, ptr.Of(int32(wf.Meta.Mode)), search.Created, &search.ResourceDocument{
-			Name:          &wf.Name,
-			SpaceID:       &wf.SpaceID,
-			OwnerID:       &wf.CreatorID,
-			APPID:         &targetAppID,
-			PublishStatus: ptr.Of(resource.PublishStatus_UnPublished),
-			CreateTimeMS:  ptr.Of(time.Now().UnixMilli()),
-		})
-		if err != nil {
-			logs.CtxErrorf(ctx, "failed to publish workflow resource, workflow id=%d, err=%v", wf.ID, err)
-		}
-	}
-
 	return nil
 }
 
@@ -1201,111 +1040,12 @@ func (w *ApplicationService) CopyWorkflowFromLibraryToApp(ctx context.Context, w
 }
 
 func (w *ApplicationService) copyWorkflow(ctx context.Context, workflowID int64, policy vo.CopyWorkflowPolicy) (*entity.Workflow, error) {
-	wf, err := GetWorkflowDomainSVC().CopyWorkflow(ctx, workflowID, policy)
-	if err != nil {
-		return nil, err
-	}
-
-	err = PublishWorkflowResource(ctx, wf.ID, ptr.Of(int32(wf.Meta.Mode)), search.Created, &search.ResourceDocument{
-		Name:          &wf.Name,
-		APPID:         wf.AppID,
-		SpaceID:       &wf.SpaceID,
-		OwnerID:       &wf.CreatorID,
-		PublishStatus: ptr.Of(resource.PublishStatus_UnPublished),
-		CreateTimeMS:  ptr.Of(time.Now().UnixMilli()),
-	})
-	if err != nil {
-		logs.CtxErrorf(ctx, "public copy workflow event failed, workflowID=%d, err=%v", wf.ID, err)
-		return nil, err
-	}
-
-	return wf, nil
+	return GetWorkflowDomainSVC().CopyWorkflow(ctx, workflowID, policy)
 }
 
 func (w *ApplicationService) MoveWorkflowFromAppToLibrary(ctx context.Context, workflowID int64, spaceID, /*not used for now*/
 	appID int64) (_ int64, _ []*vo.ValidateIssue, err error) {
-	defer func() {
-		if panicErr := recover(); panicErr != nil {
-			err = safego.NewPanicErr(panicErr, debug.Stack())
-		}
-
-		if err != nil {
-			err = vo.WrapIfNeeded(errno.ErrWorkflowOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-		}
-	}()
-
-	ds, err := GetWorkflowDomainSVC().GetWorkflowDependenceResource(ctx, workflowID)
-	if err != nil {
-		return 0, nil, err
-	}
-
-	pluginMap := make(map[int64]*vo.PluginEntity)
-	if len(ds.PluginIDs) > 0 {
-		for idx := range ds.PluginIDs {
-			id := ds.PluginIDs[idx]
-			pInfo, err := appplugin.PluginApplicationSVC.MoveAPPPluginToLibrary(ctx, id)
-			if err != nil {
-				return 0, nil, err
-			}
-			pluginMap[id] = &vo.PluginEntity{
-				PluginID:      pInfo.ID,
-				PluginVersion: pInfo.Version,
-			}
-
-		}
-	}
-
-	if len(ds.KnowledgeIDs) > 0 {
-		for idx := range ds.KnowledgeIDs {
-			id := ds.KnowledgeIDs[idx]
-			err := appknowledge.KnowledgeSVC.MoveKnowledgeToLibrary(ctx, &model.MoveKnowledgeToLibraryRequest{
-				KnowledgeID: id,
-			})
-			if err != nil {
-				return 0, nil, err
-			}
-		}
-	}
-
-	if len(ds.DatabaseIDs) > 0 {
-		_, err = appmemory.DatabaseApplicationSVC.MoveDatabaseToLibrary(ctx, &appmemory.MoveDatabaseToLibraryRequest{
-			DatabaseIDs: ds.DatabaseIDs,
-		})
-		if err != nil {
-			return 0, nil, err
-		}
-	}
-
-	relatedWorkflows, vIssues, err := w.copyWorkflowFromAppToLibrary(ctx, workflowID, appID, vo.ExternalResourceRelated{
-		PluginMap: pluginMap,
-	})
-	if err != nil {
-		return 0, nil, err
-	}
-	if len(vIssues) > 0 {
-		return 0, vIssues, nil
-	}
-
-	err = GetWorkflowDomainSVC().SyncRelatedWorkflowResources(ctx, appID, relatedWorkflows, vo.ExternalResourceRelated{
-		PluginMap: pluginMap,
-	})
-	if err != nil {
-		return 0, nil, err
-	}
-
-	deleteWorkflowIDs := xmaps.Keys(relatedWorkflows)
-	err = w.deleteWorkflowResource(ctx, &vo.DeletePolicy{
-		IDs: deleteWorkflowIDs,
-	})
-	if err != nil {
-		return 0, nil, err
-	}
-	copiedWf, ok := relatedWorkflows[workflowID]
-	if !ok {
-		return 0, nil, fmt.Errorf("failed to get copy workflow id, workflow id=%d", workflowID)
-	}
-
-	return copiedWf.ID, nil, nil
+	return 0, nil, errors.New("app module has been removed")
 }
 
 func convertNodeExecution(nodeExe *entity.NodeExecution) (*workflow.NodeResult, error) {
@@ -1538,7 +1278,9 @@ func (w *ApplicationService) OpenAPIStreamRun(ctx context.Context, req *workflow
 	}()
 
 	apiKeyInfo := ctxutil.GetApiAuthFromCtx(ctx)
-	userID := apiKeyInfo.UserID
+	if apiKeyInfo == nil || apiKeyInfo.SpaceID <= 0 {
+		return nil, vo.NewError(errno.ErrUserAuthenticationFailed)
+	}
 
 	runtimeUserID := func() *string {
 		if uID, ok := req.Ext["user_id"]; ok {
@@ -1566,27 +1308,8 @@ func (w *ApplicationService) OpenAPIStreamRun(ctx context.Context, req *workflow
 		return nil, vo.NewError(errno.ErrWorkflowNotPublished)
 	}
 
-	if err = checkUserSpace(ctx, userID, meta.SpaceID); err != nil {
+	if err = permission.AssertResourceInSpace(meta.SpaceID, apiKeyInfo.SpaceID); err != nil {
 		return nil, err
-	}
-
-	var appID, agentID *int64
-	if req.IsSetAppID() {
-		appID = ptr.Of(mustParseInt64(req.GetAppID()))
-	} else if req.IsSetProjectID() {
-		appID = ptr.Of(mustParseInt64(req.GetProjectID()))
-	}
-	if req.IsSetBotID() {
-		agentID = ptr.Of(mustParseInt64(req.GetBotID()))
-	}
-
-	var connectorID int64
-	if req.IsSetConnectorID() {
-		connectorID = mustParseInt64(req.GetConnectorID())
-	}
-
-	if connectorID != consts.WebSDKConnectorID {
-		connectorID = apiKeyInfo.ConnectorID
 	}
 
 	version := *meta.LatestPublishedVersion
@@ -1598,27 +1321,23 @@ func (w *ApplicationService) OpenAPIStreamRun(ctx context.Context, req *workflow
 
 	exeCfg := workflowModel.ExecuteConfig{
 		ID:          meta.ID,
+		SpaceID:     apiKeyInfo.SpaceID,
+		APIKeyID:    apiKeyInfo.ID,
 		From:        locator,
 		Version:     version,
-		Operator:    userID,
+		Operator:    0,
 		Mode:        workflowModel.ExecuteModeRelease,
-		AppID:       appID,
-		AgentID:     agentID,
-		ConnectorID: connectorID,
+		ConnectorID: consts.NewcozeConnectorID,
 		ConnectorUID: func() string {
 			if runtimeUserID != nil {
 				return *runtimeUserID
 			}
-			return strconv.FormatInt(userID, 10)
+			return fmt.Sprintf("api_key:%d", apiKeyInfo.ID)
 		}(),
 		TaskType:      workflowModel.TaskTypeForeground,
 		SyncPattern:   workflowModel.SyncPatternStream,
 		InputFailFast: true,
 		BizType:       workflowModel.BizTypeWorkflow,
-	}
-
-	if exeCfg.AppID != nil && exeCfg.AgentID != nil {
-		return nil, errors.New("project_id and bot_id cannot be set at the same time")
 	}
 
 	sr, err := GetWorkflowDomainSVC().StreamExecute(ctx, exeCfg, parameters)
@@ -1668,7 +1387,9 @@ func (w *ApplicationService) OpenAPIStreamResume(ctx context.Context, req *workf
 	}
 
 	apiKeyInfo := ctxutil.GetApiAuthFromCtx(ctx)
-	userID := apiKeyInfo.UserID
+	if apiKeyInfo == nil || apiKeyInfo.SpaceID <= 0 {
+		return nil, vo.NewError(errno.ErrUserAuthenticationFailed)
+	}
 	runtimeUserID := func() *string {
 		if uID, ok := req.Ext["user_id"]; ok {
 			return ptr.Of(uID)
@@ -1676,39 +1397,37 @@ func (w *ApplicationService) OpenAPIStreamResume(ctx context.Context, req *workf
 		return nil
 	}()
 
-	checkResult, err := crosspermission.DefaultSVC().CheckAuthz(ctx, &permission.CheckAuthzData{
-		OperatorID: userID,
-		ResourceIdentifier: []*permission.ResourceIdentifier{
-			{
-				Type:   permission.ResourceTypeWorkflow,
-				ID:     []int64{workflowID},
-				Action: permission.ActionRead,
-			},
-		},
+	meta, err := GetWorkflowDomainSVC().Get(ctx, &vo.GetPolicy{
+		ID:       workflowID,
+		MetaOnly: true,
 	})
-
 	if err != nil {
 		return nil, err
 	}
-
-	if checkResult.Decision != permission.Allow {
-		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "no permission"))
+	if err = permission.AssertResourceInSpace(meta.SpaceID, apiKeyInfo.SpaceID); err != nil {
+		return nil, err
 	}
-
-	var connectorID int64
-	if req.IsSetConnectorID() {
-		connectorID = mustParseInt64(req.GetConnectorID())
+	exeMeta, err := GetWorkflowDomainSVC().GetExecution(ctx, &entity.WorkflowExecution{
+		ID: executeID,
+	}, false)
+	if err != nil {
+		return nil, err
+	}
+	if err = permission.AssertResourceInSpace(exeMeta.SpaceID, apiKeyInfo.SpaceID); err != nil {
+		return nil, err
 	}
 
 	sr, err := GetWorkflowDomainSVC().StreamResume(ctx, resumeReq, workflowModel.ExecuteConfig{
-		Operator:    userID,
+		SpaceID:     apiKeyInfo.SpaceID,
+		APIKeyID:    apiKeyInfo.ID,
+		Operator:    0,
 		Mode:        workflowModel.ExecuteModeRelease,
-		ConnectorID: connectorID,
+		ConnectorID: consts.NewcozeConnectorID,
 		ConnectorUID: func() string {
 			if runtimeUserID != nil {
 				return *runtimeUserID
 			}
-			return strconv.FormatInt(userID, 10)
+			return fmt.Sprintf("api_key:%d", apiKeyInfo.ID)
 		}(),
 		BizType: workflowModel.BizTypeWorkflow,
 	})
@@ -1735,7 +1454,9 @@ func (w *ApplicationService) OpenAPIRun(ctx context.Context, req *workflow.OpenA
 	}()
 
 	apiKeyInfo := ctxutil.GetApiAuthFromCtx(ctx)
-	userID := apiKeyInfo.UserID
+	if apiKeyInfo == nil || apiKeyInfo.SpaceID <= 0 {
+		return nil, vo.NewError(errno.ErrUserAuthenticationFailed)
+	}
 	runtimeUserID := func() *string {
 		if uID, ok := req.Ext["user_id"]; ok {
 			return ptr.Of(uID)
@@ -1763,27 +1484,8 @@ func (w *ApplicationService) OpenAPIRun(ctx context.Context, req *workflow.OpenA
 		return nil, vo.NewError(errno.ErrWorkflowNotPublished)
 	}
 
-	if err = checkUserSpace(ctx, userID, meta.SpaceID); err != nil {
+	if err = permission.AssertResourceInSpace(meta.SpaceID, apiKeyInfo.SpaceID); err != nil {
 		return nil, err
-	}
-
-	var appID, agentID *int64
-	if req.IsSetAppID() {
-		appID = ptr.Of(mustParseInt64(req.GetAppID()))
-	} else if req.IsSetProjectID() {
-		appID = ptr.Of(mustParseInt64(req.GetProjectID()))
-	}
-	if req.IsSetBotID() {
-		agentID = ptr.Of(mustParseInt64(req.GetBotID()))
-	}
-
-	var connectorID int64
-	if req.IsSetConnectorID() {
-		connectorID = mustParseInt64(req.GetConnectorID())
-	}
-
-	if connectorID != consts.WebSDKConnectorID {
-		connectorID = apiKeyInfo.ConnectorID
 	}
 
 	version := *meta.LatestPublishedVersion
@@ -1795,25 +1497,21 @@ func (w *ApplicationService) OpenAPIRun(ctx context.Context, req *workflow.OpenA
 
 	exeCfg := workflowModel.ExecuteConfig{
 		ID:          meta.ID,
+		SpaceID:     apiKeyInfo.SpaceID,
+		APIKeyID:    apiKeyInfo.ID,
 		From:        locator,
 		Version:     version,
-		Operator:    userID,
+		Operator:    0,
 		Mode:        workflowModel.ExecuteModeRelease,
-		AppID:       appID,
-		AgentID:     agentID,
-		ConnectorID: connectorID,
+		ConnectorID: consts.NewcozeConnectorID,
 		ConnectorUID: func() string {
 			if runtimeUserID != nil {
 				return *runtimeUserID
 			}
-			return strconv.FormatInt(userID, 10)
+			return fmt.Sprintf("api_key:%d", apiKeyInfo.ID)
 		}(),
 		InputFailFast: true,
 		BizType:       workflowModel.BizTypeWorkflow,
-	}
-
-	if exeCfg.AppID != nil && exeCfg.AgentID != nil {
-		return nil, errors.New("project_id and bot_id cannot be set at the same time")
 	}
 
 	if req.GetIsAsync() {
@@ -1882,7 +1580,9 @@ func (w *ApplicationService) OpenAPIGetWorkflowRunHistory(ctx context.Context, r
 	}()
 
 	apiKeyInfo := ctxutil.GetApiAuthFromCtx(ctx)
-	userID := apiKeyInfo.UserID
+	if apiKeyInfo == nil || apiKeyInfo.SpaceID <= 0 {
+		return nil, vo.NewError(errno.ErrUserAuthenticationFailed)
+	}
 
 	exe, err := GetWorkflowDomainSVC().GetExecution(ctx, &entity.WorkflowExecution{
 		ID: mustParseInt64(req.GetExecuteID()),
@@ -1891,7 +1591,7 @@ func (w *ApplicationService) OpenAPIGetWorkflowRunHistory(ctx context.Context, r
 		return nil, err
 	}
 
-	if err = checkUserSpace(ctx, userID, exe.SpaceID); err != nil {
+	if err = permission.AssertResourceInSpace(exe.SpaceID, apiKeyInfo.SpaceID); err != nil {
 		return nil, err
 	}
 
@@ -1989,10 +1689,8 @@ func (w *ApplicationService) GetWorkflowReferences(ctx context.Context, req *wor
 		}
 	}()
 
-	if req.GetSpaceID() != strconv.FormatInt(consts.TemplateSpaceID, 10) {
-		if err := checkUserSpace(ctx, ctxutil.MustGetUIDFromCtx(ctx), mustParseInt64(req.GetSpaceID())); err != nil {
-			return nil, err
-		}
+	if err := requireWorkflowAccess(ctx, ctxutil.MustGetUIDFromCtx(ctx), mustParseInt64(req.GetSpaceID()), mustParseInt64(req.GetWorkflowID()), permission.ActionRead); err != nil {
+		return nil, err
 	}
 	workflows, err := GetWorkflowDomainSVC().GetWorkflowReference(ctx, mustParseInt64(req.GetWorkflowID()))
 	if err != nil {
@@ -2048,7 +1746,25 @@ func (w *ApplicationService) TestResume(ctx context.Context, req *workflow.Workf
 		}
 	}()
 
-	if err := checkUserSpace(ctx, ctxutil.MustGetUIDFromCtx(ctx), mustParseInt64(req.GetSpaceID())); err != nil {
+	uID := ctxutil.MustGetUIDFromCtx(ctx)
+	spaceID := mustParseInt64(req.GetSpaceID())
+	role, ok, err := crossuser.DefaultSVC().GetSpaceUserRole(ctx, spaceID, uID)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, permission.ErrForbidden
+	}
+	if err := permission.CheckRoleForAction(role, permission.ActionRead); err != nil {
+		return nil, err
+	}
+	exeMeta, err := GetWorkflowDomainSVC().GetExecution(ctx, &entity.WorkflowExecution{
+		ID: mustParseInt64(req.GetExecuteID()),
+	}, false)
+	if err != nil {
+		return nil, err
+	}
+	if err = permission.AssertResourceInSpace(exeMeta.SpaceID, spaceID); err != nil {
 		return nil, err
 	}
 
@@ -2058,10 +1774,12 @@ func (w *ApplicationService) TestResume(ctx context.Context, req *workflow.Workf
 		ResumeData: req.GetData(),
 	}
 	err = GetWorkflowDomainSVC().AsyncResume(ctx, resumeReq, workflowModel.ExecuteConfig{
-		Operator:    ptr.FromOrDefault(ctxutil.GetUIDFromCtx(ctx), 0),
-		Mode:        workflowModel.ExecuteModeDebug, // at this stage it could be debug or node debug, we will decide it within AsyncResume
-		BizType:     workflowModel.BizTypeWorkflow,
-		Cancellable: true,
+		SpaceID:          spaceID,
+		Operator:         uID,
+		IsReadOnlyViewer: role == crossuser.SpaceRoleViewer,
+		Mode:             workflowModel.ExecuteModeDebug, // at this stage it could be debug or node debug, we will decide it within AsyncResume
+		BizType:          workflowModel.BizTypeWorkflow,
+		Cancellable:      true,
 	})
 	if err != nil {
 		return nil, err
@@ -2083,7 +1801,7 @@ func (w *ApplicationService) Cancel(ctx context.Context, req *workflow.CancelWor
 		}
 	}()
 
-	if err := checkUserSpace(ctx, ctxutil.MustGetUIDFromCtx(ctx), mustParseInt64(req.GetSpaceID())); err != nil {
+	if err := requireWorkflowAccess(ctx, ctxutil.MustGetUIDFromCtx(ctx), mustParseInt64(req.GetSpaceID()), mustParseInt64(req.GetWorkflowID()), permission.ActionRead); err != nil {
 		return nil, err
 	}
 
@@ -2109,7 +1827,7 @@ func (w *ApplicationService) QueryWorkflowNodeTypes(ctx context.Context, req *wo
 		}
 	}()
 
-	if err := checkUserSpace(ctx, ctxutil.MustGetUIDFromCtx(ctx), mustParseInt64(req.GetSpaceID())); err != nil {
+	if err := requireWorkflowAccess(ctx, ctxutil.MustGetUIDFromCtx(ctx), mustParseInt64(req.GetSpaceID()), mustParseInt64(req.GetWorkflowID()), permission.ActionRead); err != nil {
 		return nil, err
 	}
 
@@ -2187,12 +1905,19 @@ func (w *ApplicationService) PublishWorkflow(ctx context.Context, req *workflow.
 	}()
 
 	userID := ctxutil.MustGetUIDFromCtx(ctx)
-	if err := checkUserSpace(ctx, userID, mustParseInt64(req.GetSpaceID())); err != nil {
+	spaceID := mustParseInt64(req.GetSpaceID())
+	wfID := mustParseInt64(req.GetWorkflowID())
+	if err := requireWorkflowAccess(ctx, userID, spaceID, wfID, permission.ActionWrite); err != nil {
 		return nil, err
+	}
+	if draftWf, gErr := GetWorkflowDomainSVC().Get(ctx, &vo.GetPolicy{ID: wfID, QType: workflowModel.FromDraft}); gErr == nil && draftWf != nil {
+		if err := validateCanvasSpaceReferences(ctx, spaceID, draftWf.Canvas); err != nil {
+			return nil, err
+		}
 	}
 
 	info := &vo.PublishPolicy{
-		ID:                 mustParseInt64(req.GetWorkflowID()),
+		ID:                 wfID,
 		Version:            req.GetWorkflowVersion(),
 		VersionDescription: req.GetVersionDescription(),
 		CreatorID:          userID,
@@ -2653,7 +2378,7 @@ func (w *ApplicationService) GetWorkflowUploadAuthToken(ctx context.Context, req
 
 	var (
 		sceneToUploadPrefixMap = map[string]string{
-			"imageflow": "imageflow-",
+			"workflow": "workflow-",
 		}
 		prefix string
 		ok     bool
@@ -2683,6 +2408,10 @@ func (w *ApplicationService) GetWorkflowUploadAuthToken(ctx context.Context, req
 			Schema: authToken.HostScheme,
 		},
 	}, nil
+}
+
+func (w *ApplicationService) GetAuthToken(ctx context.Context) (*bot_common.AuthToken, error) {
+	return w.getAuthToken(ctx)
 }
 
 func (w *ApplicationService) getAuthToken(ctx context.Context) (*bot_common.AuthToken, error) {
@@ -2716,7 +2445,30 @@ func (w *ApplicationService) SignImageURL(ctx context.Context, req *workflow.Sig
 		}
 	}()
 
-	url, err := w.ImageX.GetResourceURL(ctx, req.GetURI())
+	// Verify caller auth and scope signed URLs to public default assets or spaces the caller can read.
+	uid := ctxutil.MustGetUIDFromCtx(ctx)
+	uri := strings.TrimLeft(strings.TrimSpace(req.GetURI()), "/")
+	if uri == "" || strings.Contains(uri, "..") || strings.Contains(uri, "\\") {
+		return nil, permission.ErrForbidden
+	}
+	allowed := strings.HasPrefix(uri, "default_icon/") ||
+		strings.HasPrefix(uri, "official_plugin_icon/") ||
+		strings.HasPrefix(uri, "user_avatar/")
+	if !allowed && strings.HasPrefix(uri, "spaces/") {
+		parts := strings.SplitN(uri, "/", 3)
+		if len(parts) >= 3 {
+			if sid, pErr := strconv.ParseInt(parts[1], 10, 64); pErr == nil && sid > 0 {
+				if permission.RequireSpaceRole(ctx, sid, uid, permission.ActionRead) == nil {
+					allowed = true
+				}
+			}
+		}
+	}
+	if !allowed {
+		return nil, permission.ErrForbidden
+	}
+
+	url, err := w.ImageX.GetResourceURL(ctx, uri)
 	if err != nil {
 		return nil, err
 	}
@@ -3238,12 +2990,11 @@ func (w *ApplicationService) CopyWorkflow(ctx context.Context, req *workflow.Cop
 		return nil, err
 	}
 
-	if err = checkUserSpace(ctx, ctxutil.MustGetUIDFromCtx(ctx), spaceID); err != nil {
-		return nil, err
-	}
-
 	workflowID, err := strconv.ParseInt(req.GetWorkflowID(), 10, 64)
 	if err != nil {
+		return nil, err
+	}
+	if err = requireWorkflowAccess(ctx, ctxutil.MustGetUIDFromCtx(ctx), spaceID, workflowID, permission.ActionWrite); err != nil {
 		return nil, err
 	}
 
@@ -3275,11 +3026,10 @@ func (w *ApplicationService) GetHistorySchema(ctx context.Context, req *workflow
 	}()
 
 	spaceID := mustParseInt64(req.GetSpaceID())
-	if err = checkUserSpace(ctx, ctxutil.MustGetUIDFromCtx(ctx), mustParseInt64(req.GetSpaceID())); err != nil {
+	workflowID := mustParseInt64(req.GetWorkflowID())
+	if err = requireWorkflowAccess(ctx, ctxutil.MustGetUIDFromCtx(ctx), spaceID, workflowID, permission.ActionRead); err != nil {
 		return nil, err
 	}
-
-	workflowID := mustParseInt64(req.GetWorkflowID())
 	executeID := mustParseInt64(req.GetExecuteID())
 
 	var subExecuteID *int64
@@ -3305,9 +3055,12 @@ func (w *ApplicationService) GetHistorySchema(ctx context.Context, req *workflow
 		return nil, err
 	}
 
-	// verify the workflowID
+	// verify the workflowID and spaceID
 	if exe.WorkflowID != workflowID {
 		return nil, fmt.Errorf("workflowID mismatch")
+	}
+	if err = permission.AssertResourceInSpace(exe.SpaceID, spaceID); err != nil {
+		return nil, err
 	}
 
 	// get the workflow entity for that workflowID and commitID
@@ -3438,7 +3191,7 @@ func (w *ApplicationService) CopyWkTemplateApi(ctx context.Context, req *workflo
 		}
 	}()
 
-	if err = checkUserSpace(ctx, ctxutil.MustGetUIDFromCtx(ctx), req.GetTargetSpaceID()); err != nil {
+	if err = permission.RequireSpaceRole(ctx, req.GetTargetSpaceID(), ctxutil.MustGetUIDFromCtx(ctx), permission.ActionWrite); err != nil {
 		return nil, err
 	}
 
@@ -3541,23 +3294,7 @@ func (w *ApplicationService) CopyWkTemplateApi(ctx context.Context, req *workflo
 }
 
 func (w *ApplicationService) publishWorkflowResource(ctx context.Context, policy *vo.PublishPolicy) error {
-	err := GetWorkflowDomainSVC().Publish(ctx, policy)
-	if err != nil {
-		return err
-	}
-
-	safego.Go(ctx, func() {
-		now := time.Now().UnixMilli()
-		if err := PublishWorkflowResource(ctx, policy.ID, nil, search.Updated, &search.ResourceDocument{
-			PublishStatus: ptr.Of(resource.PublishStatus_Published),
-			UpdateTimeMS:  ptr.Of(now),
-			PublishTimeMS: ptr.Of(now),
-		}); err != nil {
-			logs.CtxErrorf(ctx, "publish workflow resource failed workflowID = %d, err: %v", policy.ID, err)
-		}
-	})
-
-	return nil
+	return GetWorkflowDomainSVC().Publish(ctx, policy)
 }
 
 func mustParseInt64(s string) int64 {
@@ -3920,24 +3657,7 @@ func (g *GetLLMNodeFCSettingDetailResponse) MarshalJSON() ([]byte, error) {
 }
 
 func checkUserSpace(ctx context.Context, uid int64, spaceID int64) error {
-	spaces, err := crossuser.DefaultSVC().GetUserSpaceList(ctx, uid)
-	if err != nil {
-		return err
-	}
-
-	var match bool
-	for _, s := range spaces {
-		if s.ID == spaceID {
-			match = true
-			break
-		}
-	}
-
-	if !match {
-		return fmt.Errorf("user %d does not have access to space %d", uid, spaceID)
-	}
-
-	return nil
+	return permission.RequireSpaceRole(ctx, spaceID, uid, permission.ActionRead)
 }
 
 func (w *ApplicationService) populateChatFlowRoleFields(role *workflow.ChatFlowRole, targetRole interface{}) error {
@@ -4061,7 +3781,7 @@ func (w *ApplicationService) CreateChatFlowRole(ctx context.Context, req *workfl
 	if err != nil {
 		return nil, err
 	}
-	if err = checkUserSpace(ctx, uID, wf.Meta.SpaceID); err != nil {
+	if err = requireWorkflowAccess(ctx, uID, wf.Meta.SpaceID, wf.ID, permission.ActionWrite); err != nil {
 		return nil, err
 	}
 
@@ -4136,7 +3856,7 @@ func (w *ApplicationService) DeleteChatFlowRole(ctx context.Context, req *workfl
 	if err != nil {
 		return nil, err
 	}
-	if err = checkUserSpace(ctx, uID, wf.Meta.SpaceID); err != nil {
+	if err = requireWorkflowAccess(ctx, uID, wf.Meta.SpaceID, wf.ID, permission.ActionWrite); err != nil {
 		return nil, err
 	}
 
@@ -4305,7 +4025,10 @@ func (w *ApplicationService) OpenAPIGetWorkflowInfo(ctx context.Context, req *wo
 		}
 	}()
 
-	uID := ctxutil.GetApiAuthFromCtx(ctx).UserID
+	apiKeyInfo := ctxutil.GetApiAuthFromCtx(ctx)
+	if apiKeyInfo == nil || apiKeyInfo.SpaceID <= 0 {
+		return nil, vo.NewError(errno.ErrUserAuthenticationFailed)
+	}
 	wf, err := GetWorkflowDomainSVC().Get(ctx, &vo.GetPolicy{
 		ID:       mustParseInt64(req.GetWorkflowID()),
 		MetaOnly: true,
@@ -4313,7 +4036,7 @@ func (w *ApplicationService) OpenAPIGetWorkflowInfo(ctx context.Context, req *wo
 	if err != nil {
 		return nil, err
 	}
-	if err = checkUserSpace(ctx, uID, wf.Meta.SpaceID); err != nil {
+	if err = permission.AssertResourceInSpace(wf.Meta.SpaceID, apiKeyInfo.SpaceID); err != nil {
 		return nil, err
 	}
 

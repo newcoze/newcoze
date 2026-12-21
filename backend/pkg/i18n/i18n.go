@@ -36,7 +36,7 @@ func SetLocale(ctx context.Context, locale string) context.Context {
 func GetLocale(ctx context.Context) Locale {
 	locale := ctx.Value(key)
 	if locale == nil {
-		return LocaleEN
+		return LocaleZH
 	}
 
 	switch locale.(string) {
@@ -45,6 +45,6 @@ func GetLocale(ctx context.Context) Locale {
 	case "zh-CN":
 		return LocaleZH
 	default:
-		return LocaleEN
+		return LocaleZH
 	}
 }

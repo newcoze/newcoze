@@ -1,0 +1,129 @@
+/*
+ * Copyright 2026 newcoze Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { useEffect, useState } from 'react';
+
+import {
+  Button,
+  Input,
+  InputNumber,
+  Select,
+  Toast,
+} from '@coze-arch/coze-design';
+
+import { adminFetch } from './api';
+
+export const AdminSandboxPage = () => {
+  const [rawCfg, setRawCfg] = useState<any>({});
+  const [runnerType, setRunnerType] = useState<number>(1);
+  const [timeoutSec, setTimeoutSec] = useState<number>(30);
+  const [memMB, setMemMB] = useState<number>(128);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    adminFetch<any>('/api/admin/config/basic/get')
+      .then(data => {
+        const cfg = data.configuration || {};
+        setRawCfg(cfg);
+        setRunnerType(cfg.code_runner_type ?? 1);
+        setTimeoutSec(cfg.sandbox_config?.timeout_seconds ?? 30);
+        setMemMB(cfg.sandbox_config?.memory_limit_mb ?? 128);
+      })
+      .catch(e => Toast.error((e as Error).message));
+  }, []);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const next = {
+        ...rawCfg,
+        server_host: rawCfg.server_host || window.location.origin,
+        code_runner_type: runnerType,
+        sandbox_config: {
+          ...(rawCfg.sandbox_config || {}),
+          timeout_seconds: timeoutSec,
+          memory_limit_mb: memMB,
+        },
+      };
+      await adminFetch('/api/admin/config/basic/save', {
+        method: 'POST',
+        body: JSON.stringify({ configuration: next }),
+      });
+      Toast.success('代码沙箱配置已保存并热重载');
+    } catch (e) {
+      Toast.error((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-[16px]">
+      <div>
+        <h2 className="text-[20px] font-semibold m-0">代码沙箱</h2>
+        <p className="text-[13px] coz-fg-secondary mt-[4px] mb-0">
+          配置工作流代码节点的执行引擎与资源限制，保存后热更新生效。
+        </p>
+      </div>
+      <div className="coz-bg-max rounded-[12px] border border-solid coz-stroke-primary p-[20px] flex flex-col gap-[14px] max-w-[600px]">
+        <div>
+          <div className="text-[13px] mb-[4px]">运行模式</div>
+          <Select
+            value={runnerType}
+            onChange={v => setRunnerType(Number(v))}
+            optionList={[
+              { label: '本地进程 (Local)', value: 0 },
+              { label: 'Deno 沙箱 (推荐)', value: 1 },
+            ]}
+            className="w-[240px]"
+          />
+        </div>
+        <div>
+          <div className="text-[13px] mb-[4px]">执行超时（秒）</div>
+          <InputNumber
+            min={1}
+            max={300}
+            value={timeoutSec}
+            onChange={v => setTimeoutSec(Number(v) || 30)}
+          />
+        </div>
+        <div>
+          <div className="text-[13px] mb-[4px]">内存上限（MB）</div>
+          <InputNumber
+            min={32}
+            max={4096}
+            value={memMB}
+            onChange={v => setMemMB(Number(v) || 128)}
+          />
+        </div>
+        <div>
+          <div className="text-[13px] mb-[4px]">Server Host（只读回显）</div>
+          <Input value={rawCfg.server_host || window.location.origin} readOnly />
+        </div>
+        <div>
+          <Button
+            color="hgltplus"
+            className="!bg-[#2B5CFF]"
+            loading={saving}
+            onClick={handleSave}
+          >
+            保存配置
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+};

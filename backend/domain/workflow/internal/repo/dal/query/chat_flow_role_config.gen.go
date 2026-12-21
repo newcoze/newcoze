@@ -44,6 +44,7 @@ func newChatFlowRoleConfig(db *gorm.DB, opts ...gen.DOOption) chatFlowRoleConfig
 	tableName := _chatFlowRoleConfig.chatFlowRoleConfigDo.TableName()
 	_chatFlowRoleConfig.ALL = field.NewAsterisk(tableName)
 	_chatFlowRoleConfig.ID = field.NewInt64(tableName, "id")
+	_chatFlowRoleConfig.SpaceID = field.NewInt64(tableName, "space_id")
 	_chatFlowRoleConfig.WorkflowID = field.NewInt64(tableName, "workflow_id")
 	_chatFlowRoleConfig.Name = field.NewString(tableName, "name")
 	_chatFlowRoleConfig.Description = field.NewString(tableName, "description")
@@ -58,7 +59,6 @@ func newChatFlowRoleConfig(db *gorm.DB, opts ...gen.DOOption) chatFlowRoleConfig
 	_chatFlowRoleConfig.CreatedAt = field.NewInt64(tableName, "created_at")
 	_chatFlowRoleConfig.UpdatedAt = field.NewInt64(tableName, "updated_at")
 	_chatFlowRoleConfig.DeletedAt = field.NewField(tableName, "deleted_at")
-	_chatFlowRoleConfig.ConnectorID = field.NewInt64(tableName, "connector_id")
 
 	_chatFlowRoleConfig.fillFieldMap()
 
@@ -70,6 +70,7 @@ type chatFlowRoleConfig struct {
 
 	ALL                 field.Asterisk
 	ID                  field.Int64  // id
+	SpaceID             field.Int64  // space id
 	WorkflowID          field.Int64  // workflow id
 	Name                field.String // role name
 	Description         field.String // role description
@@ -84,7 +85,6 @@ type chatFlowRoleConfig struct {
 	CreatedAt           field.Int64  // create time in millisecond
 	UpdatedAt           field.Int64  // update time in millisecond
 	DeletedAt           field.Field  // delete time in millisecond
-	ConnectorID         field.Int64  // connector id
 
 	fieldMap map[string]field.Expr
 }
@@ -102,6 +102,7 @@ func (c chatFlowRoleConfig) As(alias string) *chatFlowRoleConfig {
 func (c *chatFlowRoleConfig) updateTableName(table string) *chatFlowRoleConfig {
 	c.ALL = field.NewAsterisk(table)
 	c.ID = field.NewInt64(table, "id")
+	c.SpaceID = field.NewInt64(table, "space_id")
 	c.WorkflowID = field.NewInt64(table, "workflow_id")
 	c.Name = field.NewString(table, "name")
 	c.Description = field.NewString(table, "description")
@@ -116,7 +117,6 @@ func (c *chatFlowRoleConfig) updateTableName(table string) *chatFlowRoleConfig {
 	c.CreatedAt = field.NewInt64(table, "created_at")
 	c.UpdatedAt = field.NewInt64(table, "updated_at")
 	c.DeletedAt = field.NewField(table, "deleted_at")
-	c.ConnectorID = field.NewInt64(table, "connector_id")
 
 	c.fillFieldMap()
 
@@ -135,6 +135,7 @@ func (c *chatFlowRoleConfig) GetFieldByName(fieldName string) (field.OrderExpr, 
 func (c *chatFlowRoleConfig) fillFieldMap() {
 	c.fieldMap = make(map[string]field.Expr, 16)
 	c.fieldMap["id"] = c.ID
+	c.fieldMap["space_id"] = c.SpaceID
 	c.fieldMap["workflow_id"] = c.WorkflowID
 	c.fieldMap["name"] = c.Name
 	c.fieldMap["description"] = c.Description
@@ -149,7 +150,6 @@ func (c *chatFlowRoleConfig) fillFieldMap() {
 	c.fieldMap["created_at"] = c.CreatedAt
 	c.fieldMap["updated_at"] = c.UpdatedAt
 	c.fieldMap["deleted_at"] = c.DeletedAt
-	c.fieldMap["connector_id"] = c.ConnectorID
 }
 
 func (c chatFlowRoleConfig) clone(db *gorm.DB) chatFlowRoleConfig {

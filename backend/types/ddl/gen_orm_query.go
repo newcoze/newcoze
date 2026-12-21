@@ -31,55 +31,14 @@ import (
 	"gorm.io/gorm/schema"
 
 	"github.com/newcoze/newcoze/backend/api/model/admin/config"
-	"github.com/newcoze/newcoze/backend/api/model/app/bot_common"
 	"github.com/newcoze/newcoze/backend/api/model/app/developer_api"
-	"github.com/newcoze/newcoze/backend/api/model/playground"
 	agentrun "github.com/newcoze/newcoze/backend/crossdomain/agentrun/model"
 	database "github.com/newcoze/newcoze/backend/crossdomain/database/model"
 	plugin "github.com/newcoze/newcoze/backend/crossdomain/plugin/model"
-	appEntity "github.com/newcoze/newcoze/backend/domain/app/entity"
 	variableEntity "github.com/newcoze/newcoze/backend/domain/memory/variables/entity"
 )
 
 var path2Table2Columns2Model = map[string]map[string]map[string]any{
-	"domain/datacopy/internal/dal/query": {
-		"data_copy_task": {},
-	},
-	"domain/agent/singleagent/internal/dal/query": {
-		"single_agent_draft": {
-			// "variable":        []*bot_common.Variable{},
-			"model_info":                 &bot_common.ModelInfo{},
-			"onboarding_info":            &bot_common.OnboardingInfo{},
-			"prompt":                     &bot_common.PromptInfo{},
-			"plugin":                     []*bot_common.PluginInfo{},
-			"knowledge":                  &bot_common.Knowledge{},
-			"workflow":                   []*bot_common.WorkflowInfo{},
-			"suggest_reply":              &bot_common.SuggestReplyInfo{},
-			"jump_config":                &bot_common.JumpConfig{},
-			"background_image_info_list": []*bot_common.BackgroundImageInfo{},
-			"database_config":            []*bot_common.Database{},
-			"shortcut_command":           []string{},
-			"layout_info":                &bot_common.LayoutInfo{},
-		},
-		"single_agent_version": {
-			// "variable":        []*bot_common.Variable{},
-			"model_info":                 &bot_common.ModelInfo{},
-			"onboarding_info":            &bot_common.OnboardingInfo{},
-			"prompt":                     &bot_common.PromptInfo{},
-			"plugin":                     []*bot_common.PluginInfo{},
-			"knowledge":                  &bot_common.Knowledge{},
-			"workflow":                   []*bot_common.WorkflowInfo{},
-			"suggest_reply":              &bot_common.SuggestReplyInfo{},
-			"jump_config":                &bot_common.JumpConfig{},
-			"background_image_info_list": []*bot_common.BackgroundImageInfo{},
-			"database_config":            []*bot_common.Database{},
-			"shortcut_command":           []string{},
-			"layout_info":                &bot_common.LayoutInfo{},
-		},
-		"single_agent_publish": {
-			"connector_ids": []int64{},
-		},
-	},
 	"domain/plugin/internal/dal/query": {
 		"plugin": {
 			"manifest":    &plugin.PluginManifest{},
@@ -163,27 +122,12 @@ var path2Table2Columns2Model = map[string]map[string]map[string]any{
 		"workflow_snapshot":          {},
 		"connector_workflow_version": {},
 
-		"chat_flow_role_config": {},
-
-		"app_conversation_template_draft":  {},
-		"app_conversation_template_online": {},
-
-		"app_static_conversation_draft":  {},
-		"app_static_conversation_online": {},
-
-		"app_dynamic_conversation_draft":  {},
-		"app_dynamic_conversation_online": {},
+		"chat_flow_role_config":          {},
+		"workflow_conversation_template": {},
 	},
 
 	"domain/openauth/openapiauth/internal/dal/query": {
 		"api_key": {},
-	},
-	"domain/shortcutcmd/internal/dal/query": {
-		"shortcut_command": {
-			"tool_info":     &playground.ToolInfo{},
-			"components":    []*playground.Components{},
-			"shortcut_icon": &playground.ShortcutFileInfo{},
-		},
 	},
 
 	"domain/memory/database/internal/dal/query": {
@@ -193,22 +137,11 @@ var path2Table2Columns2Model = map[string]map[string]map[string]any{
 		"draft_database_info": {
 			"table_field": []*database.FieldItem{},
 		},
-		"agent_to_database": {},
 	},
 	"domain/user/internal/dal/query": {
 		"user":       {},
 		"space":      {},
 		"space_user": {},
-	},
-	"domain/app/internal/dal/query": {
-		"app_draft": {},
-		"app_release_record": {
-			"connector_ids": []int64{},
-			"extra_info":    &appEntity.PublishRecordExtraInfo{},
-		},
-		"app_connector_release_ref": {
-			"publish_config": appEntity.PublishConfig{},
-		},
 	},
 	"domain/upload/internal/dal/query": {
 		"files": {},
@@ -224,9 +157,7 @@ var path2Table2Columns2Model = map[string]map[string]map[string]any{
 	},
 }
 
-var fieldNullablePath = map[string]bool{
-	"domain/agent/singleagent/internal/dal/query": true,
-}
+var fieldNullablePath = map[string]bool{}
 
 func main() {
 	dsn := os.Getenv("POSTGRES_DSN")

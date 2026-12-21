@@ -20,7 +20,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"time"
 
 	"github.com/bytedance/sonic"
 	"github.com/getkin/kin-openapi/openapi3"
@@ -28,13 +27,12 @@ import (
 
 	pluginAPI "github.com/newcoze/newcoze/backend/api/model/plugin_develop"
 	common "github.com/newcoze/newcoze/backend/api/model/plugin_develop/common"
-	resCommon "github.com/newcoze/newcoze/backend/api/model/resource/common"
 	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/consts"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/convert"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/model"
+	"github.com/newcoze/newcoze/backend/domain/permission"
 	"github.com/newcoze/newcoze/backend/domain/plugin/dto"
-	searchEntity "github.com/newcoze/newcoze/backend/domain/search/entity"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 	commonConsts "github.com/newcoze/newcoze/backend/types/consts"
@@ -45,6 +43,9 @@ func (p *PluginApplicationService) RegisterPluginMeta(ctx context.Context, req *
 	userID := ctxutil.GetUIDFromCtx(ctx)
 	if userID == nil {
 		return nil, errorx.New(errno.ErrPluginPermissionCode, errorx.KV(errno.PluginMsgKey, "session is required"))
+	}
+	if err = permission.RequireSpaceRole(ctx, req.GetSpaceID(), *userID, permission.ActionWrite); err != nil {
+		return nil, errorx.New(errno.ErrPluginPermissionCode, errorx.KV(errno.PluginMsgKey, err.Error()))
 	}
 
 	_authType, ok := convert.ToAuthType(req.GetAuthType())
@@ -98,24 +99,6 @@ func (p *PluginApplicationService) RegisterPluginMeta(ctx context.Context, req *
 		return nil, errorx.Wrapf(err, "CreateDraftPlugin failed")
 	}
 
-	err = p.eventbus.PublishResources(ctx, &searchEntity.ResourceDomainEvent{
-		OpType: searchEntity.Created,
-		Resource: &searchEntity.ResourceDocument{
-			ResType:       resCommon.ResType_Plugin,
-			ResSubType:    ptr.Of(int32(req.GetPluginType())),
-			ResID:         pluginID,
-			Name:          &req.Name,
-			SpaceID:       &req.SpaceID,
-			APPID:         req.ProjectID,
-			OwnerID:       userID,
-			PublishStatus: ptr.Of(resCommon.PublishStatus_UnPublished),
-			CreateTimeMS:  ptr.Of(time.Now().UnixMilli()),
-		},
-	})
-	if err != nil {
-		return nil, fmt.Errorf("publish resource '%d' failed, err=%v", pluginID, err)
-	}
-
 	resp = &pluginAPI.RegisterPluginMetaResponse{
 		PluginID: pluginID,
 	}
@@ -127,6 +110,9 @@ func (p *PluginApplicationService) RegisterPlugin(ctx context.Context, req *plug
 	userID := ctxutil.GetUIDFromCtx(ctx)
 	if userID == nil {
 		return nil, errorx.New(errno.ErrPluginPermissionCode, errorx.KV(errno.PluginMsgKey, "session is required"))
+	}
+	if err = permission.RequireSpaceRole(ctx, req.GetSpaceID(), *userID, permission.ActionWrite); err != nil {
+		return nil, errorx.New(errno.ErrPluginPermissionCode, errorx.KV(errno.PluginMsgKey, err.Error()))
 	}
 
 	mf := &model.PluginManifest{}
@@ -153,24 +139,6 @@ func (p *PluginApplicationService) RegisterPlugin(ctx context.Context, req *plug
 		return nil, errorx.Wrapf(err, "CreateDraftPluginWithCode failed")
 	}
 
-	err = p.eventbus.PublishResources(ctx, &searchEntity.ResourceDomainEvent{
-		OpType: searchEntity.Created,
-		Resource: &searchEntity.ResourceDocument{
-			ResType:       resCommon.ResType_Plugin,
-			ResSubType:    ptr.Of(int32(res.Plugin.PluginType)),
-			ResID:         res.Plugin.ID,
-			Name:          ptr.Of(res.Plugin.GetName()),
-			APPID:         req.ProjectID,
-			SpaceID:       &req.SpaceID,
-			OwnerID:       userID,
-			PublishStatus: ptr.Of(resCommon.PublishStatus_UnPublished),
-			CreateTimeMS:  ptr.Of(time.Now().UnixMilli()),
-		},
-	})
-	if err != nil {
-		return nil, fmt.Errorf("publish resource '%d' failed, err=%v", res.Plugin.ID, err)
-	}
-
 	resp = &pluginAPI.RegisterPluginResponse{
 		Data: &common.RegisterPluginData{
 			PluginID: res.Plugin.ID,
@@ -182,6 +150,14 @@ func (p *PluginApplicationService) RegisterPlugin(ctx context.Context, req *plug
 }
 
 func (p *PluginApplicationService) Convert2OpenAPI(ctx context.Context, req *pluginAPI.Convert2OpenAPIRequest) (resp *pluginAPI.Convert2OpenAPIResponse, err error) {
+	userID := ctxutil.GetUIDFromCtx(ctx)
+	if userID == nil {
+		return nil, errorx.New(errno.ErrPluginPermissionCode, errorx.KV(errno.PluginMsgKey, "session is required"))
+	}
+	if err = permission.RequireSpaceRole(ctx, req.SpaceID, *userID, permission.ActionRead); err != nil {
+		return nil, errorx.New(errno.ErrPluginPermissionCode, errorx.KV(errno.PluginMsgKey, err.Error()))
+	}
+
 	res := p.DomainSVC.ConvertToOpenapi3Doc(ctx, &dto.ConvertToOpenapi3DocRequest{
 		RawInput:        req.Data,
 		PluginServerURL: req.PluginURL,

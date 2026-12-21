@@ -43,6 +43,9 @@ func NewUserVariableMeta(v *variables.UserVariableMeta) *UserVariableMeta {
 
 type VariableInstance struct {
 	ID           int64
+	SpaceID      int64
+	ApiKeyID     int64
+	CreatorID    int64
 	BizType      project_memory.VariableConnector
 	BizID        string
 	Version      string

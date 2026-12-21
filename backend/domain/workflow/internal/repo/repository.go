@@ -48,7 +48,6 @@ import (
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 	"github.com/newcoze/newcoze/backend/pkg/lang/slices"
-	"github.com/newcoze/newcoze/backend/pkg/lang/ternary"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
 	"github.com/newcoze/newcoze/backend/pkg/safego"
 	"github.com/newcoze/newcoze/backend/pkg/sonic"
@@ -141,10 +140,6 @@ func (r *RepositoryImpl) CreateMeta(ctx context.Context, meta *vo.Meta) (int64, 
 
 	if meta.SourceID != nil {
 		wfMeta.SourceID = *meta.SourceID
-	}
-
-	if meta.AppID != nil {
-		wfMeta.AppID = *meta.AppID
 	}
 
 	if err = r.query.WorkflowMeta.Create(wfMeta); err != nil {
@@ -482,9 +477,6 @@ func (r *RepositoryImpl) convertMeta(ctx context.Context, meta *model.WorkflowMe
 	if meta.SourceID != 0 {
 		wfMeta.SourceID = &meta.SourceID
 	}
-	if meta.AppID != 0 {
-		wfMeta.AppID = &meta.AppID
-	}
 	if meta.UpdatedAt > 0 {
 		wfMeta.UpdatedAt = ptr.Of(time.UnixMilli(meta.UpdatedAt))
 	}
@@ -643,6 +635,7 @@ func (r *RepositoryImpl) CreateChatFlowRoleConfig(ctx context.Context, chatFlowR
 	}
 	chatFlowRoleConfig := &model.ChatFlowRoleConfig{
 		ID:                  id,
+		SpaceID:             chatFlowRole.SpaceID,
 		WorkflowID:          chatFlowRole.WorkflowID,
 		Name:                chatFlowRole.Name,
 		Description:         chatFlowRole.Description,
@@ -694,7 +687,8 @@ func (r *RepositoryImpl) UpdateChatFlowRoleConfig(ctx context.Context, workflowI
 		return nil
 	}
 
-	_, err := r.query.ChatFlowRoleConfig.WithContext(ctx).Where(r.query.ChatFlowRoleConfig.WorkflowID.Eq(workflowID)).
+	_, err := r.query.ChatFlowRoleConfig.WithContext(ctx).
+		Where(r.query.ChatFlowRoleConfig.WorkflowID.Eq(workflowID), r.query.ChatFlowRoleConfig.Version.Eq("")).
 		UpdateColumnSimple(expressions...)
 	if err != nil {
 		return vo.WrapError(errno.ErrDatabaseError, fmt.Errorf("update chat flow role: %w", err))
@@ -713,7 +707,7 @@ func (r *RepositoryImpl) GetChatFlowRoleConfig(ctx context.Context, workflowID i
 	if version != "" {
 		role, err = r.query.ChatFlowRoleConfig.WithContext(ctx).Where(r.query.ChatFlowRoleConfig.WorkflowID.Eq(workflowID), r.query.ChatFlowRoleConfig.Version.Eq(version)).First()
 	} else {
-		role, err = r.query.ChatFlowRoleConfig.WithContext(ctx).Where(r.query.ChatFlowRoleConfig.WorkflowID.Eq(workflowID)).First()
+		role, err = r.query.ChatFlowRoleConfig.WithContext(ctx).Where(r.query.ChatFlowRoleConfig.WorkflowID.Eq(workflowID), r.query.ChatFlowRoleConfig.Version.Eq("")).First()
 	}
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -723,9 +717,11 @@ func (r *RepositoryImpl) GetChatFlowRoleConfig(ctx context.Context, workflowID i
 	}
 	res := &entity.ChatFlowRole{
 		ID:                  role.ID,
+		SpaceID:             role.SpaceID,
 		WorkflowID:          role.WorkflowID,
 		Name:                role.Name,
 		Description:         role.Description,
+		Version:             role.Version,
 		AvatarUri:           role.Avatar,
 		AudioConfig:         role.AudioConfig,
 		BackgroundImageInfo: role.BackgroundImageInfo,
@@ -779,16 +775,15 @@ func (r *RepositoryImpl) GetVersion(ctx context.Context, id int64, version strin
 	}, true, nil
 }
 
-func (r *RepositoryImpl) GetVersionListByConnectorAndWorkflowID(ctx context.Context, connectorID, workflowID int64, limit int) (_ []string, err error) {
+func (r *RepositoryImpl) GetVersionListByConnectorAndWorkflowID(ctx context.Context, _ int64, workflowID int64, limit int) (_ []string, err error) {
 	if limit <= 0 {
 		return nil, vo.WrapError(errno.ErrInvalidParameter, errors.New("limit must be greater than 0"))
 	}
 
-	connectorWorkflowVersion := r.query.ConnectorWorkflowVersion
-	vl, err := connectorWorkflowVersion.WithContext(ctx).
-		Where(connectorWorkflowVersion.ConnectorID.Eq(connectorID),
-			connectorWorkflowVersion.WorkflowID.Eq(workflowID)).
-		Order(connectorWorkflowVersion.CreatedAt.Desc()).
+	wfVer := r.query.WorkflowVersion
+	vl, err := wfVer.WithContext(ctx).
+		Where(wfVer.WorkflowID.Eq(workflowID)).
+		Order(wfVer.CreatedAt.Desc()).
 		Limit(limit).
 		Find()
 	if err != nil {
@@ -801,12 +796,11 @@ func (r *RepositoryImpl) GetVersionListByConnectorAndWorkflowID(ctx context.Cont
 	return versionList, nil
 }
 
-func (r *RepositoryImpl) IsApplicationConnectorWorkflowVersion(ctx context.Context, connectorID, workflowID int64, version string) (b bool, err error) {
-	connectorWorkflowVersion := r.query.ConnectorWorkflowVersion
-	_, err = connectorWorkflowVersion.WithContext(ctx).
-		Where(connectorWorkflowVersion.ConnectorID.Eq(connectorID),
-			connectorWorkflowVersion.WorkflowID.Eq(workflowID),
-			connectorWorkflowVersion.Version.Eq(version)).
+func (r *RepositoryImpl) IsApplicationConnectorWorkflowVersion(ctx context.Context, _ int64, workflowID int64, version string) (b bool, err error) {
+	wfVer := r.query.WorkflowVersion
+	_, err = wfVer.WithContext(ctx).
+		Where(wfVer.WorkflowID.Eq(workflowID),
+			wfVer.Version.Eq(version)).
 		First()
 
 	if err != nil {
@@ -923,14 +917,6 @@ func (r *RepositoryImpl) MGetDrafts(ctx context.Context, policy *vo.MGetPolicy) 
 		}
 	}
 
-	if q.AppID != nil {
-		conditions = append(conditions, r.query.WorkflowMeta.AppID.Eq(*q.AppID))
-	}
-
-	if q.LibOnly {
-		conditions = append(conditions, r.query.WorkflowMeta.AppID.Eq(0))
-	}
-
 	if q.Mode != nil {
 		conditions = append(conditions, r.query.WorkflowMeta.Mode.Eq(int32(*q.Mode)))
 	}
@@ -939,7 +925,6 @@ func (r *RepositoryImpl) MGetDrafts(ctx context.Context, policy *vo.MGetPolicy) 
 		model.WorkflowDraft
 		Name          string `gorm:"column:name"`
 		Description   string `gorm:"column:description"`
-		AppID         int64  `gorm:"column:app_id"`
 		Status        int32  `gorm:"column:status"`
 		SpaceID       int64  `gorm:"column:space_id"`
 		IconURI       string `gorm:"column:icon_uri"`
@@ -954,7 +939,6 @@ func (r *RepositoryImpl) MGetDrafts(ctx context.Context, policy *vo.MGetPolicy) 
 	selectColumns := r.query.WorkflowDraft.Columns(r.query.WorkflowDraft.ALL)
 	selectColumns = append(selectColumns, r.query.WorkflowMeta.Name.As("name"),
 		r.query.WorkflowMeta.Description.As("description"),
-		r.query.WorkflowMeta.AppID.As("app_id"),
 		r.query.WorkflowMeta.Status.As("status"),
 		r.query.WorkflowMeta.SpaceID.As("space_id"),
 		r.query.WorkflowMeta.IconURI.As("icon_uri"),
@@ -1039,9 +1023,6 @@ func (r *RepositoryImpl) MGetDrafts(ctx context.Context, policy *vo.MGetPolicy) 
 		if draft.Tag != 0 {
 			wf.Meta.Tag = ptr.Of(entity.Tag(draft.Tag))
 		}
-		if draft.AppID != 0 {
-			wf.Meta.AppID = &draft.AppID
-		}
 		if draft.Status > 0 {
 			wf.Meta.HasPublished = true
 		}
@@ -1091,14 +1072,6 @@ func (r *RepositoryImpl) MGetLatestVersion(ctx context.Context, policy *vo.MGetP
 		} else {
 			conditions = append(conditions, r.query.WorkflowMeta.Status.Eq(0))
 		}
-	}
-
-	if q.AppID != nil {
-		conditions = append(conditions, r.query.WorkflowMeta.AppID.Eq(*q.AppID))
-	}
-
-	if q.LibOnly {
-		conditions = append(conditions, r.query.WorkflowMeta.AppID.Eq(0))
 	}
 
 	if q.Mode != nil {
@@ -1201,9 +1174,6 @@ func (r *RepositoryImpl) MGetLatestVersion(ctx context.Context, policy *vo.MGetP
 
 		if version.Tag != 0 {
 			wf.Meta.Tag = ptr.Of(entity.Tag(version.Tag))
-		}
-		if version.AppID != 0 {
-			wf.Meta.AppID = &version.AppID
 		}
 		if version.Status > 0 {
 			wf.Meta.HasPublished = true
@@ -1319,14 +1289,6 @@ func (r *RepositoryImpl) MGetMetas(ctx context.Context, query *vo.MetaQuery) (
 		} else {
 			conditions = append(conditions, r.query.WorkflowMeta.Status.Eq(0))
 		}
-	}
-
-	if query.AppID != nil {
-		conditions = append(conditions, r.query.WorkflowMeta.AppID.Eq(*query.AppID))
-	}
-
-	if query.LibOnly { // if AppID not specified, we can only query those within Library
-		conditions = append(conditions, r.query.WorkflowMeta.AppID.Eq(0))
 	}
 
 	if query.Mode != nil {
@@ -1657,9 +1619,6 @@ func (r *RepositoryImpl) CopyWorkflow(ctx context.Context, workflowID int64, pol
 		if policy.TargetSpaceID != nil {
 			wfMeta.SpaceID = *policy.TargetSpaceID
 		}
-		if policy.TargetAppID != nil {
-			wfMeta.AppID = *policy.TargetAppID
-		}
 		wfMeta.CreatorID = ctxutil.MustGetUIDFromCtx(ctx)
 		err = workflowMeta.WithContext(ctx).Create(wfMeta)
 		if err != nil {
@@ -1695,7 +1654,6 @@ func (r *RepositoryImpl) CopyWorkflow(ctx context.Context, workflowID int64, pol
 			CreatorID: wfMeta.CreatorID,
 			IconURI:   wfMeta.IconURI,
 			Desc:      wfMeta.Description,
-			AppID:     ternary.IFElse(wfMeta.AppID == 0, (*int64)(nil), ptr.Of(wfMeta.AppID)),
 			Mode:      workflowModel.WorkflowMode(wfMeta.Mode),
 		},
 		CanvasInfo: &vo.CanvasInfo{
@@ -1708,62 +1666,50 @@ func (r *RepositoryImpl) CopyWorkflow(ctx context.Context, workflowID int64, pol
 	return copiedWorkflow, nil
 }
 
-func (r *RepositoryImpl) GetDraftWorkflowsByAppID(ctx context.Context, AppID int64) (
+func (r *RepositoryImpl) GetDraftWorkflowsByAppID(_ context.Context, _ int64) (
 	_ map[int64]*vo.DraftInfo, _ map[int64]string, err error) {
-	defer func() {
-		if err != nil {
-			err = vo.WrapIfNeeded(errno.ErrDatabaseError, err)
-		}
-	}()
-
-	var (
-		workflowMeta  = r.query.WorkflowMeta
-		workflowDraft = r.query.WorkflowDraft
-	)
-
-	wfMetas, err := workflowMeta.WithContext(ctx).Where(workflowMeta.AppID.Eq(AppID)).Find()
-	if err != nil {
-		return nil, nil, err
-	}
-	draftIDs := slices.Transform(wfMetas, func(a *model.WorkflowMeta) int64 {
-		return a.ID
-	})
-
-	wfDrafts, err := workflowDraft.WithContext(ctx).Where(workflowDraft.ID.In(draftIDs...)).Find()
-	if err != nil {
-		return nil, nil, err
-	}
-	result := make(map[int64]*vo.DraftInfo, len(wfDrafts))
-	for _, d := range wfDrafts {
-		result[d.ID] = &vo.DraftInfo{
-			Canvas:          d.Canvas,
-			InputParamsStr:  d.InputParams,
-			OutputParamsStr: d.OutputParams,
-		}
-	}
-
-	wid2Named := slices.ToMap(wfMetas, func(e *model.WorkflowMeta) (int64, string) {
-		return e.ID, e.Name
-	})
-	return result, wid2Named, nil
+	return map[int64]*vo.DraftInfo{}, map[int64]string{}, nil
 }
 
-func (r *RepositoryImpl) BatchCreateConnectorWorkflowVersion(ctx context.Context, appID, connectorID int64, workflowIDs []int64, version string) error {
-	objects := make([]*model.ConnectorWorkflowVersion, 0, len(workflowIDs))
-	for idx := range workflowIDs {
-		workflowID := workflowIDs[idx]
-		objects = append(objects, &model.ConnectorWorkflowVersion{
-			AppID:       appID,
-			ConnectorID: connectorID,
-			Version:     version,
-			WorkflowID:  workflowID,
-		})
+// PublishWorkflowConversationTemplates clones draft rows (version='') in workflow_conversation_template
+// to the specified published version for a standalone Chatflow.
+func (r *RepositoryImpl) PublishWorkflowConversationTemplates(ctx context.Context, spaceID, workflowID int64, version string) error {
+	if version == "" {
+		return nil
 	}
-	err := r.query.ConnectorWorkflowVersion.WithContext(ctx).CreateInBatches(objects, batchCreateSize)
+	t := r.query.WorkflowConversationTemplate
+	drafts, err := t.WithContext(ctx).
+		Where(t.SpaceID.Eq(spaceID), t.WorkflowID.Eq(workflowID), t.Version.Eq("")).
+		Find()
 	if err != nil {
 		return vo.WrapError(errno.ErrDatabaseError, err)
 	}
+	if len(drafts) == 0 {
+		return nil
+	}
+	ids, err := r.GenMultiIDs(ctx, len(drafts))
+	if err != nil {
+		return vo.WrapError(errno.ErrIDGenError, err)
+	}
+	rows := make([]*model.WorkflowConversationTemplate, 0, len(drafts))
+	for i, d := range drafts {
+		rows = append(rows, &model.WorkflowConversationTemplate{
+			ID:         ids[i],
+			SpaceID:    d.SpaceID,
+			WorkflowID: d.WorkflowID,
+			Name:       d.Name,
+			Version:    version,
+			CreatorID:  d.CreatorID,
+		})
+	}
+	if err := t.WithContext(ctx).CreateInBatches(rows, batchCreateSize); err != nil {
+		return vo.WrapError(errno.ErrDatabaseError, err)
+	}
+	return nil
+}
 
+func (r *RepositoryImpl) BatchCreateConnectorWorkflowVersion(_ context.Context, _, _ int64, _ []int64, _ string) error {
+	// connector_workflow_version table removed in greenfield schema; versions live in workflow_version.
 	return nil
 }
 

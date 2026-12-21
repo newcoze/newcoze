@@ -13,10 +13,11 @@
     "test:cov": "npm run test -- --coverage"
   },
   "dependencies": {
-    "@newcoze-arch/bot-hooks": "workspace:*",
     "@coze-arch/coze-design": "0.0.7",
+    "@newcoze-arch/bot-hooks": "workspace:*",
     "@newcoze-arch/i18n": "workspace:*",
     "@newcoze-arch/idl": "workspace:*",
+    "@newcoze-foundation/local-storage": "workspace:*",
     "@newcoze-foundation/space-store": "workspace:*",
     "@newcoze-foundation/space-ui-base": "workspace:*",
     "react-router-dom": "^6.30.6"

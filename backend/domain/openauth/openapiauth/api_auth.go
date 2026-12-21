@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,10 +24,10 @@ import (
 
 type APIAuth interface {
 	Create(ctx context.Context, req *entity.CreateApiKey) (*entity.ApiKey, error)
-	Delete(ctx context.Context, req *entity.DeleteApiKey) error
-	Get(ctx context.Context, req *entity.GetApiKey) (*entity.ApiKey, error)
 	List(ctx context.Context, req *entity.ListApiKey) (*entity.ListApiKeyResp, error)
-	Save(ctx context.Context, req *entity.SaveMeta) error
-
-	CheckPermission(ctx context.Context, req *entity.CheckPermission) (*entity.ApiKey, error)
+	Get(ctx context.Context, id int64) (*entity.ApiKey, error)
+	SetStatus(ctx context.Context, id int64, status int16) error
+	Revoke(ctx context.Context, id int64) error
+	Authenticate(ctx context.Context, plainToken string) (*entity.ApiKey, error)
+	TouchLastUsed(ctx context.Context, id int64) error
 }

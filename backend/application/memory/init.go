@@ -17,13 +17,11 @@
 package memory
 
 import (
-
 	"gorm.io/gorm"
 
 	database "github.com/newcoze/newcoze/backend/domain/memory/database/service"
 	"github.com/newcoze/newcoze/backend/domain/memory/variables/repository"
 	variables "github.com/newcoze/newcoze/backend/domain/memory/variables/service"
-	search "github.com/newcoze/newcoze/backend/domain/search/service"
 	"github.com/newcoze/newcoze/backend/infra/cache"
 	"github.com/newcoze/newcoze/backend/infra/idgen"
 	"github.com/newcoze/newcoze/backend/infra/rdb"
@@ -38,12 +36,10 @@ type MemoryApplicationServices struct {
 }
 
 type ServiceComponents struct {
-	IDGen                  idgen.IDGenerator
-	DB                     *gorm.DB
-	EventBus               search.ResourceEventBus
-	TosClient              storage.Storage
-	ResourceDomainNotifier search.ResourceEventBus
-	CacheCli               cache.Cmdable
+	IDGen     idgen.IDGenerator
+	DB        *gorm.DB
+	TosClient storage.Storage
+	CacheCli  cache.Cmdable
 }
 
 func InitService(c *ServiceComponents) *MemoryApplicationServices {
@@ -54,7 +50,6 @@ func InitService(c *ServiceComponents) *MemoryApplicationServices {
 
 	VariableApplicationSVC.DomainSVC = variablesDomainSVC
 	DatabaseApplicationSVC.DomainSVC = databaseDomainSVC
-	DatabaseApplicationSVC.eventbus = c.ResourceDomainNotifier
 
 	return &MemoryApplicationServices{
 		VariablesDomainSVC: variablesDomainSVC,

@@ -19,16 +19,14 @@ package prompt
 import (
 	"gorm.io/gorm"
 
-	"github.com/newcoze/newcoze/backend/application/search"
 	"github.com/newcoze/newcoze/backend/domain/prompt/repository"
 	prompt "github.com/newcoze/newcoze/backend/domain/prompt/service"
 	"github.com/newcoze/newcoze/backend/infra/idgen"
 )
 
-func InitService(db *gorm.DB, idGenSVC idgen.IDGenerator, re search.ResourceEventBus) *PromptApplicationService {
+func InitService(db *gorm.DB, idGenSVC idgen.IDGenerator) *PromptApplicationService {
 	repo := repository.NewPromptRepo(db, idGenSVC)
 	PromptSVC.DomainSVC = prompt.NewService(repo)
-	PromptSVC.eventbus = re
 
 	return PromptSVC
 }

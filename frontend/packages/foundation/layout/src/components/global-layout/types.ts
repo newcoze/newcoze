@@ -38,6 +38,8 @@ export interface LayoutMenuItem {
   activeIcon: ReactNode;
   path: string | string[];
   dataTestId?: string;
+  activeMatch?: string;
+  dividerBefore?: boolean;
 }
 
 export type LayoutAccountMenuItem =

@@ -34,8 +34,8 @@ When enterprises build internal AI applications with both product and engineerin
 - Engineers excel at system architecture, security, reliability, and product integration—and should not spend their days tweaking prompts and manually comparing LLM outputs.
 
 **Newcoze separates AI iteration from product engineering so each team focuses on what it does best:**
-- **Product teams** design, evaluate, and version-publish agents, prompts, RAG knowledge bases, plugins, and visual workflows inside the low-code Studio.
-- **Engineering teams** integrate published AI capabilities into internal and customer-facing products through stable **OpenAPI** endpoints (PAT / OAuth auth, streaming chat & workflow execution) and **Chat SDK**.
+- **Product teams** design, evaluate, and version-publish **Workflows**, **Chatflows**, **Knowledge Bases**, **Plugins**, **Prompts**, and **Databases** inside strictly isolated spaces with space-shared stars.
+- **Engineering teams** integrate published workflows and chatflows through stable **OpenAPI** endpoints authenticated exclusively by **space-bound API keys** issued from the Admin Console (`/admin/api-keys`).
 
 ## Simplified Architecture
 
@@ -45,23 +45,21 @@ Instead of operating MySQL, Elasticsearch, Milvus, MinIO, NSQ, and Etcd, Newcoze
 | --- | --- | --- |
 | Primary Database | MySQL 8.4 | **PostgreSQL 18** |
 | Vector Store (RAG) | Milvus | **PostgreSQL (`pgvector` HNSW)** |
-| Full-Text & Workspace Search | Elasticsearch + SmartCN | **PostgreSQL (`pg_trgm` GIN + reconcile job)** |
+| Full-Text Search | Elasticsearch + SmartCN | **PostgreSQL (`pg_trgm` GIN directly on primary tables, zero side index tables)** |
 | Async Event Queue | NSQ / RocketMQ / Kafka / Pulsar / NATS | **PostgreSQL (`sys_event_queue` `SKIP LOCKED` + `LISTEN/NOTIFY`)** |
 | Distributed ID Generator | Redis | **PostgreSQL Leaf segment table (`sys_id_segment`)** |
 | Cache & Workflow Checkpoints | Redis | **Redis 7.4** (the only other required runtime service) |
-| Object & Icon Storage | MinIO / S3 / TOS | Built-in HMAC-signed **localfs** with auto-seeded default icons; optional S3 / OSS / TOS for multi-node HA |
+| Object & Icon Storage | MinIO / S3 / TOS | Visual hot-switchable **localfs** (HMAC-signed) or **S3-compatible storage** (no auto-migration of historical files) |
 | Office Doc Preview | Proprietary service | Pure browser-side `.docx` rendering (`docx-preview`) + self-hosted `pdfjs` assets (zero extra services / CDN) |
 
 ## Feature List
 
 | **Module** | **Capabilities** |
 | --- | --- |
-| Model Management | Manage LLM & embedding providers including OpenAI, Claude, Gemini, DeepSeek, Qwen, Volcengine Ark, and self-hosted Ollama |
-| Agent Studio | Visual prompt/persona configuration, model parameter tuning, memory variables, knowledge bases, plugins, and publishing |
-| Visual Workflow | Drag-and-drop DAG builder (LLM, branching, loops, batch, code sandbox, HTTP, database, intent classification) |
-| Knowledge & RAG | Document, table, and image knowledge bases with semantic, keyword, and RRF hybrid search powered by `pgvector` + `pg_trgm` |
-| Resources & Plugins | OpenAPI custom plugins, reusable prompt templates, and structured tables |
-| OpenAPI & Chat SDK | Streaming chat (`/v3/chat`), workflow execution (`/v1/workflow/run`, `/v1/workflow/stream_run`), knowledge APIs, and embeddable Chat SDK |
+| Workflows & Chatflows | Drag-and-drop DAG builder (LLM, branching, loops, batch, code sandbox, HTTP, database) with read-only viewer debug support |
+| Knowledge & Resources | Document/table/image RAG (`pgvector` + `pg_trgm`), plugins, prompts, and databases across 6 dedicated space-isolated lists with space-shared stars |
+| Admin Console (`/admin`) | Unified React + Semi Design console: Users (no self-registration), Spaces & Members (`editor`/`viewer`, admins not auto-added), Space API Keys, Models, Knowledge Config, Storage, Sandbox, SaaS Plugin Market, System & SSRF |
+| OpenAPI | Workflow & chatflow execution (`/v1/workflow/run`, `/v1/workflow/stream_run`, etc.) scoped strictly to space-bound API keys (`api_key_id` audit only) |
 
 ## Quickstart
 
@@ -89,12 +87,13 @@ Instead of operating MySQL, Elasticsearch, Milvus, MinIO, NSQ, and Etcd, Newcoze
    ```
 
 3. Initial setup:
-   - Register an account at `http://localhost:8888/sign`.
-   - Configure LLM providers at `http://localhost:8888/admin/#model-management`.
-   - Open Newcoze Studio at `http://localhost:8888/`.
+   - On an empty database, the backend initializes one default admin: `admin@newcoze.local` with fixed initial password `newcoze` (override via `INIT_ADMIN_EMAIL` / `INIT_ADMIN_PASSWORD`).
+   - Sign in at `http://localhost:8888/sign` (self-registration is disabled).
+   - Open the Admin Console at `/admin` (visible only to admins in the bottom-left rail) to create users, spaces, assign members (`editor`/`viewer`), generate space API keys, and configure models/knowledge/storage.
+   - Open Newcoze Studio at `http://localhost:8888/` (users with zero spaces see the `/no-space` prompt).
 
 > [!WARNING]
-> **Production Security Checklist**: Before exposing Newcoze on a corporate or public network, replace default credentials and `LOCALFS_URL_SECRET` in `docker/.env`, restrict `CORS_ALLOW_ORIGINS`, configure `ADMIN_EMAILS`, review Python code-node sandboxing and outbound HTTP SSRF policies, and place TLS termination in front of the service.
+> **Production Security Checklist**: Before exposing Newcoze on a corporate or public network, replace `CONFIG_ENCRYPT_KEY` (32-byte random master key), `INIT_ADMIN_PASSWORD`, `LOCALFS_URL_SECRET`, and default database credentials in `docker/.env`, restrict `CORS_ALLOW_ORIGINS`, review SSRF policies in `/admin/system`, and place TLS termination in front of the service.
 
 ## Developer Guide
 

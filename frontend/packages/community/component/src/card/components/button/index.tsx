@@ -23,13 +23,22 @@ import styles from './index.module.less';
 export const CardButton: FC<
   PropsWithChildren<{
     className?: string;
+    disabled?: boolean;
+    title?: string;
     onClick?: () => void;
   }>
-> = ({ className, onClick, children }) => (
+> = ({ className, disabled, title, onClick, children }) => (
   <button
-    className={cls(styles['card-button'], className)}
+    type="button"
+    disabled={disabled}
+    title={title}
+    className={cls(
+      styles['card-button'],
+      disabled && 'opacity-50 cursor-not-allowed',
+      className,
+    )}
     color="primary"
-    onClick={onClick}
+    onClick={disabled ? undefined : onClick}
   >
     {children}
   </button>

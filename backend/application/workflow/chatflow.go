@@ -262,7 +262,7 @@ func (w *ApplicationService) CreateApplicationConversationDef(ctx context.Contex
 		userID  = ctxutil.MustGetUIDFromCtx(ctx)
 	)
 
-	if err := checkUserSpace(ctx, userID, spaceID); err != nil {
+	if err := permission.RequireSpaceRole(ctx, spaceID, userID, permission.ActionWrite); err != nil {
 		return nil, err
 	}
 
@@ -299,7 +299,7 @@ func (w *ApplicationService) UpdateApplicationConversationDef(ctx context.Contex
 		userID     = ctxutil.MustGetUIDFromCtx(ctx)
 	)
 
-	if err := checkUserSpace(ctx, userID, spaceID); err != nil {
+	if err := permission.RequireSpaceRole(ctx, spaceID, userID, permission.ActionWrite); err != nil {
 		return nil, err
 	}
 
@@ -324,7 +324,7 @@ func (w *ApplicationService) DeleteApplicationConversationDef(ctx context.Contex
 		appID      = mustParseInt64(req.GetProjectID())
 		templateID = mustParseInt64(req.GetUniqueID())
 	)
-	if err := checkUserSpace(ctx, ctxutil.MustGetUIDFromCtx(ctx), mustParseInt64(req.GetSpaceID())); err != nil {
+	if err := permission.RequireSpaceRole(ctx, mustParseInt64(req.GetSpaceID()), ctxutil.MustGetUIDFromCtx(ctx), permission.ActionWrite); err != nil {
 		return nil, err
 	}
 	if req.GetCheckOnly() {
@@ -470,42 +470,6 @@ func (w *ApplicationService) ListApplicationConversationDef(ctx context.Context,
 
 	return resp, nil
 }
-func checkPermission(ctx context.Context, userID int64, workflowID int64, appID *int64, agentID *int64) error {
-	rd := []*permission.ResourceIdentifier{
-		{
-			Type:   permission.ResourceTypeWorkflow,
-			ID:     []int64{workflowID},
-			Action: permission.ActionRead,
-		},
-	}
-	if appID != nil {
-		rd = append(rd, &permission.ResourceIdentifier{
-			Type:   permission.ResourceTypeApp,
-			ID:     []int64{*appID},
-			Action: permission.ActionRead,
-		})
-	}
-	if agentID != nil {
-		rd = append(rd, &permission.ResourceIdentifier{
-			Type:   permission.ResourceTypeAgent,
-			ID:     []int64{*agentID},
-			Action: permission.ActionRead,
-		})
-	}
-
-	checkResult, err := permission.DefaultSVC().CheckAuthz(ctx, &permission.CheckAuthzData{
-		OperatorID:         userID,
-		ResourceIdentifier: rd,
-	})
-	if err != nil {
-		return err
-	}
-	if checkResult.Decision != permission.Allow {
-		return errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "no permission"))
-	}
-	return nil
-}
-
 func (w *ApplicationService) OpenAPIChatFlowRun(ctx context.Context, req *workflow.ChatFlowRunRequest) (
 	_ *schema.StreamReader[[]*workflow.ChatFlowRunResponse], err error) {
 	defer func() {
@@ -540,15 +504,15 @@ func (w *ApplicationService) OpenAPIChatFlowRun(ctx context.Context, req *workfl
 	var (
 		workflowID     = mustParseInt64(req.GetWorkflowID())
 		isDebug        = req.GetExecuteMode() == "DEBUG"
-		appID, agentID *int64
-		bizID          int64
+		bizID          = workflowID
 		conversationID int64
 		sectionID      int64
 		version        string
 		locator        workflowModel.Locator
 		apiKeyInfo     = ctxutil.GetApiAuthFromCtx(ctx)
-		userID         int64
-		connectorID    int64
+		spaceID        int64
+		apiKeyID       int64
+		connectorID    = consts.NewcozeConnectorID
 		runtimeUserID  = func() *string {
 			if uID, ok := req.Ext["user_id"]; ok {
 				return ptr.Of(uID)
@@ -556,46 +520,26 @@ func (w *ApplicationService) OpenAPIChatFlowRun(ctx context.Context, req *workfl
 			return nil
 		}()
 	)
-	if apiKeyInfo == nil {
+	if apiKeyInfo == nil || apiKeyInfo.SpaceID <= 0 {
 		return nil, vo.NewError(errno.ErrUserAuthenticationFailed)
 	}
-	userID = apiKeyInfo.UserID
+	spaceID = apiKeyInfo.SpaceID
+	apiKeyID = apiKeyInfo.ID
 
-	if len(req.GetConnectorID()) == 0 {
-		connectorID = ternary.IFElse(isDebug, consts.NewcozeConnectorID, apiKeyInfo.ConnectorID)
-	} else {
-		connectorID = mustParseInt64(req.GetConnectorID())
-	}
-
-	if req.IsSetAppID() {
-		appID = ptr.Of(mustParseInt64(req.GetAppID()))
-		bizID = mustParseInt64(req.GetAppID())
-	}
-	if req.IsSetBotID() {
-		agentID = ptr.Of(mustParseInt64(req.GetBotID()))
-		bizID = mustParseInt64(req.GetBotID())
-	}
-
-	if appID != nil && agentID != nil {
-		return nil, errors.New("project_id and bot_id cannot be set at the same time")
-	}
-
-	err = checkPermission(ctx, userID, workflowID, appID, agentID)
+	meta, err := GetWorkflowDomainSVC().Get(ctx, &vo.GetPolicy{
+		ID:       workflowID,
+		MetaOnly: true,
+	})
 	if err != nil {
+		return nil, err
+	}
+	if err = permission.AssertResourceInSpace(meta.SpaceID, spaceID); err != nil {
 		return nil, err
 	}
 
 	if isDebug {
 		locator = workflowModel.FromDraft
 	} else {
-		meta, err := GetWorkflowDomainSVC().Get(ctx, &vo.GetPolicy{
-			ID:       workflowID,
-			MetaOnly: true,
-		})
-		if err != nil {
-			return nil, err
-		}
-
 		if meta.LatestPublishedVersion == nil {
 			return nil, vo.NewError(errno.ErrWorkflowNotPublished)
 		}
@@ -608,15 +552,18 @@ func (w *ApplicationService) OpenAPIChatFlowRun(ctx context.Context, req *workfl
 		}
 	}
 
-	if req.IsSetConversationID() && !req.IsSetBotID() {
+	if req.IsSetConversationID() {
 		conversationID = mustParseInt64(req.GetConversationID())
 		cInfo, err := crossconversation.DefaultSVC().GetByID(ctx, conversationID)
 		if err != nil {
 			return nil, err
 		}
+		if cInfo.SpaceID != 0 && cInfo.SpaceID != spaceID {
+			return nil, permission.ErrSpaceMismatch
+		}
 		sectionID = cInfo.SectionID
 
-		//  only trust the conversation name under the app
+		//  only trust the conversation name under the chatflow
 		conversationName, existed, err := GetWorkflowDomainSVC().GetConversationNameByID(ctx, ternary.IFElse(isDebug, vo.Draft, vo.Online), bizID, connectorID, conversationID)
 		if err != nil {
 			return nil, err
@@ -625,20 +572,12 @@ func (w *ApplicationService) OpenAPIChatFlowRun(ctx context.Context, req *workfl
 			return nil, fmt.Errorf("conversation not found")
 		}
 		parameters[vo.ConversationNameKey] = conversationName
-	} else if req.IsSetConversationID() && req.IsSetBotID() {
-		parameters[vo.ConversationNameKey] = "Default"
-		conversationID = mustParseInt64(req.GetConversationID())
-		cInfo, err := crossconversation.DefaultSVC().GetByID(ctx, conversationID)
-		if err != nil {
-			return nil, err
-		}
-		sectionID = cInfo.SectionID
 	} else {
 		conversationName, ok := parameters[vo.ConversationNameKey].(string)
 		if !ok {
 			return nil, fmt.Errorf("conversation name is requried")
 		}
-		cID, sID, err := GetWorkflowDomainSVC().GetOrCreateConversation(ctx, ternary.IFElse(isDebug, vo.Draft, vo.Online), bizID, connectorID, userID, conversationName)
+		cID, sID, err := GetWorkflowDomainSVC().GetOrCreateConversation(ctx, ternary.IFElse(isDebug, vo.Draft, vo.Online), bizID, connectorID, apiKeyID, conversationName)
 		if err != nil {
 			return nil, err
 		}
@@ -647,10 +586,10 @@ func (w *ApplicationService) OpenAPIChatFlowRun(ctx context.Context, req *workfl
 	}
 
 	runRecord, err := crossagentrun.DefaultSVC().Create(ctx, &agententity.AgentRunMeta{
-		AgentID:        bizID,
+		SpaceID:        spaceID,
+		WorkflowID:     workflowID,
 		ConversationID: conversationID,
-		UserID:         strconv.FormatInt(userID, 10),
-		ConnectorID:    connectorID,
+		ApiKeyID:       apiKeyID,
 		SectionID:      sectionID,
 	})
 	if err != nil {
@@ -659,7 +598,7 @@ func (w *ApplicationService) OpenAPIChatFlowRun(ctx context.Context, req *workfl
 
 	roundID := runRecord.ID
 
-	userMessage, err := toConversationMessage(ctx, bizID, conversationID, userID, roundID, sectionID, message.MessageTypeQuestion, lastUserMessage)
+	userMessage, err := toConversationMessage(ctx, spaceID, workflowID, conversationID, apiKeyID, roundID, sectionID, message.MessageTypeQuestion, lastUserMessage)
 	if err != nil {
 		return nil, err
 	}
@@ -686,14 +625,16 @@ func (w *ApplicationService) OpenAPIChatFlowRun(ctx context.Context, req *workfl
 			ExecuteID:  info.ExecID,
 			ResumeData: lastUserMessage.Content,
 		}, workflowModel.ExecuteConfig{
-			Operator:    userID,
+			SpaceID:     spaceID,
+			APIKeyID:    apiKeyID,
+			Operator:    0,
 			Mode:        ternary.IFElse(isDebug, workflowModel.ExecuteModeDebug, workflowModel.ExecuteModeRelease),
 			ConnectorID: connectorID,
 			ConnectorUID: func() string {
 				if runtimeUserID != nil {
 					return *runtimeUserID
 				}
-				return strconv.FormatInt(userID, 10)
+				return fmt.Sprintf("api_key:%d", apiKeyID)
 			}(),
 			BizType: workflowModel.BizTypeWorkflow,
 		})
@@ -706,6 +647,7 @@ func (w *ApplicationService) OpenAPIChatFlowRun(ctx context.Context, req *workfl
 			return nil, err
 		}
 		return schema.StreamReaderWithConvert(sr, w.convertToChatFlowRunResponseList(ctx, convertToChatFlowInfo{
+			spaceID:          spaceID,
 			bizID:            bizID,
 			conversationID:   conversationID,
 			roundID:          roundID,
@@ -719,19 +661,19 @@ func (w *ApplicationService) OpenAPIChatFlowRun(ctx context.Context, req *workfl
 	}
 
 	exeCfg := workflowModel.ExecuteConfig{
-		ID:          mustParseInt64(req.GetWorkflowID()),
+		ID:          workflowID,
+		SpaceID:     spaceID,
+		APIKeyID:    apiKeyID,
 		From:        locator,
 		Version:     version,
-		Operator:    userID,
+		Operator:    0,
 		Mode:        ternary.IFElse(isDebug, workflowModel.ExecuteModeDebug, workflowModel.ExecuteModeRelease),
-		AppID:       appID,
-		AgentID:     agentID,
 		ConnectorID: connectorID,
 		ConnectorUID: func() string {
 			if runtimeUserID != nil {
 				return *runtimeUserID
 			}
-			return strconv.FormatInt(userID, 10)
+			return fmt.Sprintf("api_key:%d", apiKeyID)
 		}(),
 		TaskType:      workflowModel.TaskTypeForeground,
 		SyncPattern:   workflowModel.SyncPatternStream,
@@ -747,7 +689,7 @@ func (w *ApplicationService) OpenAPIChatFlowRun(ctx context.Context, req *workfl
 		Cancellable: isDebug,
 	}
 
-	historyMessages, err := makeChatFlowHistoryMessages(ctx, bizID, conversationID, userID, sectionID, connectorID, messages[:len(req.GetAdditionalMessages())-1])
+	historyMessages, err := makeChatFlowHistoryMessages(ctx, spaceID, workflowID, conversationID, apiKeyID, sectionID, messages[:len(req.GetAdditionalMessages())-1])
 	if err != nil {
 		return nil, err
 	}
@@ -780,6 +722,7 @@ func (w *ApplicationService) OpenAPIChatFlowRun(ctx context.Context, req *workfl
 	}
 
 	return schema.StreamReaderWithConvert(sr, w.convertToChatFlowRunResponseList(ctx, convertToChatFlowInfo{
+		spaceID:          spaceID,
 		bizID:            bizID,
 		conversationID:   conversationID,
 		roundID:          roundID,
@@ -801,7 +744,7 @@ func (w *ApplicationService) convertToChatFlowRunResponseList(ctx context.Contex
 		sectionID      = info.sectionID
 		unbinding      = info.unbinding
 		userMessage    = info.userMessage
-		spaceID        int64
+		spaceID        = info.spaceID
 		executeID      int64
 
 		intermediateMessage *message.Message
@@ -993,7 +936,8 @@ func (w *ApplicationService) convertToChatFlowRunResponseList(ctx context.Contex
 				}
 
 				_, err = crossmessage.DefaultSVC().Create(ctx, &message.Message{
-					AgentID:        bizID,
+					SpaceID:        spaceID,
+					WorkflowID:     workflowID,
 					RunID:          roundID,
 					SectionID:      sectionID,
 					Content:        msgContent,
@@ -1110,7 +1054,8 @@ func (w *ApplicationService) convertToChatFlowRunResponseList(ctx context.Contex
 				}
 				intermediateMessage = &message.Message{
 					ID:             id,
-					AgentID:        bizID,
+					SpaceID:        spaceID,
+					WorkflowID:     workflowID,
 					RunID:          roundID,
 					SectionID:      sectionID,
 					ConversationID: conversationID,
@@ -1221,7 +1166,7 @@ func (w *ApplicationService) makeChatFlowUserInput(ctx context.Context, message 
 	}
 }
 
-func makeChatFlowHistoryMessages(ctx context.Context, bizID, conversationID, userID, sectionID, connectorID int64, messages []*workflow.EnterMessage) ([]*message.Message, error) {
+func makeChatFlowHistoryMessages(ctx context.Context, spaceID, workflowID, conversationID, apiKeyID, sectionID int64, messages []*workflow.EnterMessage) ([]*message.Message, error) {
 
 	var (
 		rID       int64
@@ -1234,10 +1179,10 @@ func makeChatFlowHistoryMessages(ctx context.Context, bizID, conversationID, use
 	for _, msg := range messages {
 		if msg.Role == userRole {
 			runRecord, err = crossagentrun.DefaultSVC().Create(ctx, &agententity.AgentRunMeta{
-				AgentID:        bizID,
+				SpaceID:        spaceID,
+				WorkflowID:     workflowID,
 				ConversationID: conversationID,
-				UserID:         strconv.FormatInt(userID, 10),
-				ConnectorID:    connectorID,
+				ApiKeyID:       apiKeyID,
 				SectionID:      sectionID,
 			})
 			if err != nil {
@@ -1252,7 +1197,7 @@ func makeChatFlowHistoryMessages(ctx context.Context, bizID, conversationID, use
 			return nil, fmt.Errorf("invalid role type %v", msg.Role)
 		}
 
-		m, err := toConversationMessage(ctx, bizID, conversationID, userID, rID, sectionID, ternary.IFElse(msg.Role == userRole, message.MessageTypeQuestion, message.MessageTypeAnswer), msg)
+		m, err := toConversationMessage(ctx, spaceID, workflowID, conversationID, apiKeyID, rID, sectionID, ternary.IFElse(msg.Role == userRole, message.MessageTypeQuestion, message.MessageTypeAnswer), msg)
 		if err != nil {
 			return nil, err
 		}
@@ -1277,30 +1222,21 @@ func (w *ApplicationService) OpenAPICreateConversation(ctx context.Context, req 
 	var (
 		appID      = mustParseInt64(req.GetAppID())
 		apiKeyInfo = ctxutil.GetApiAuthFromCtx(ctx)
-		userID     = apiKeyInfo.UserID
 		env        = ternary.IFElse(req.GetDraftMode(), vo.Draft, vo.Online)
 		cID        int64
 	)
-
-	checkResult, err := permission.DefaultSVC().CheckAuthz(ctx, &permission.CheckAuthzData{
-		OperatorID: userID,
-		ResourceIdentifier: []*permission.ResourceIdentifier{
-			{
-				Type:   permission.ResourceTypeApp,
-				ID:     []int64{mustParseInt64(req.GetAppID())},
-				Action: permission.ActionRead,
-			},
-		},
-	})
-	if err != nil {
-		return nil, err
+	if apiKeyInfo == nil || apiKeyInfo.SpaceID <= 0 {
+		return nil, vo.NewError(errno.ErrUserAuthenticationFailed)
 	}
-	if checkResult.Decision != permission.Allow {
-		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "no permission"))
+	if appID > 0 {
+		if err = requireWorkflowSpaceMatch(ctx, appID, apiKeyInfo.SpaceID); err != nil {
+			return nil, err
+		}
 	}
+	apiKeyID := apiKeyInfo.ID
 
 	if !req.GetGetOrCreate() {
-		cID, err = GetWorkflowDomainSVC().UpdateConversation(ctx, env, appID, req.GetConnectorId(), userID, req.GetConversationMame())
+		cID, err = GetWorkflowDomainSVC().UpdateConversation(ctx, env, appID, req.GetConnectorId(), apiKeyID, req.GetConversationMame())
 	} else {
 		var tplExisted, dcExisted bool
 		var tplErr, dcErr error
@@ -1314,7 +1250,7 @@ func (w *ApplicationService) OpenAPICreateConversation(ctx context.Context, req 
 
 		safego.Go(ctx, func() {
 			defer wg.Done()
-			_, dcExisted, dcErr = GetWorkflowDomainSVC().GetDynamicConversationByName(ctx, env, appID, req.GetConnectorId(), userID, req.GetConversationMame())
+			_, dcExisted, dcErr = GetWorkflowDomainSVC().GetDynamicConversationByName(ctx, env, appID, req.GetConnectorId(), apiKeyID, req.GetConversationMame())
 		})
 
 		wg.Wait()
@@ -1333,7 +1269,7 @@ func (w *ApplicationService) OpenAPICreateConversation(ctx context.Context, req 
 			}, nil
 		}
 
-		cID, _, err = GetWorkflowDomainSVC().GetOrCreateConversation(ctx, env, appID, req.GetConnectorId(), userID, req.GetConversationMame())
+		cID, _, err = GetWorkflowDomainSVC().GetOrCreateConversation(ctx, env, appID, req.GetConnectorId(), apiKeyID, req.GetConversationMame())
 
 	}
 	if err != nil {
@@ -1353,7 +1289,15 @@ func (w *ApplicationService) OpenAPICreateConversation(ctx context.Context, req 
 	}, nil
 }
 
-func toConversationMessage(ctx context.Context, bizID, cid, userID, roundID, sectionID int64, messageType message.MessageType, msg *workflow.EnterMessage) (*message.Message, error) {
+func requireWorkflowSpaceMatch(ctx context.Context, workflowID, expectedSpaceID int64) error {
+	meta, err := GetWorkflowDomainSVC().Get(ctx, &vo.GetPolicy{ID: workflowID, MetaOnly: true})
+	if err != nil {
+		return err
+	}
+	return permission.AssertResourceInSpace(meta.SpaceID, expectedSpaceID)
+}
+
+func toConversationMessage(ctx context.Context, spaceID, workflowID, cid, apiKeyID, roundID, sectionID int64, messageType message.MessageType, msg *workflow.EnterMessage) (*message.Message, error) {
 	type content struct {
 		Type   string  `json:"type"`
 		FileID *string `json:"file_id"`
@@ -1362,13 +1306,14 @@ func toConversationMessage(ctx context.Context, bizID, cid, userID, roundID, sec
 	if msg.ContentType == "text" {
 		return &message.Message{
 			Role:           schema.User,
+			SpaceID:        spaceID,
+			WorkflowID:     workflowID,
 			ConversationID: cid,
-			AgentID:        bizID,
 			RunID:          roundID,
+			ApiKeyID:       apiKeyID,
 			Content:        msg.Content,
 			ContentType:    message.ContentTypeText,
 			MessageType:    messageType,
-			UserID:         strconv.FormatInt(userID, 10),
 			SectionID:      sectionID,
 		}, nil
 
@@ -1382,9 +1327,10 @@ func toConversationMessage(ctx context.Context, bizID, cid, userID, roundID, sec
 		m := &message.Message{
 			Role:           schema.User,
 			MessageType:    messageType,
+			SpaceID:        spaceID,
+			WorkflowID:     workflowID,
 			ConversationID: cid,
-			AgentID:        bizID,
-			UserID:         strconv.FormatInt(userID, 10),
+			ApiKeyID:       apiKeyID,
 			RunID:          roundID,
 			ContentType:    message.ContentTypeMix,
 			DisplayContent: msg.Content,
@@ -1511,6 +1457,7 @@ func toSchemaMessage(ctx context.Context, msg *workflow.EnterMessage) (*schema.M
 }
 
 type convertToChatFlowInfo struct {
+	spaceID          int64
 	userMessage      *schema.Message
 	bizID            int64
 	conversationID   int64

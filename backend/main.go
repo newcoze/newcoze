@@ -113,16 +113,14 @@ func startHttpServer() {
 	}
 	corsHandler := cors.New(corsCfg)
 
-	// Middleware order matters
-	s.Use(middleware.ContextCacheMW())     // must be first
-	s.Use(middleware.RequestInspectorMW()) // must be second
+	// Middleware order matters: auth middlewares are attached directly on route groups
+	// inside api/router/newcoze/api.go (fail-closed, zero path allowlists).
+	s.Use(middleware.ContextCacheMW()) // must be first
 	s.Use(middleware.SetHostMW())
 	s.Use(middleware.SetLogIDMW())
 	s.Use(corsHandler)
 	s.Use(middleware.AccessLogMW())
-	s.Use(middleware.OpenapiAuthMW())
-	s.Use(middleware.SessionAuthMW())
-	s.Use(middleware.I18nMW()) // must after SessionAuthMW
+	s.Use(middleware.I18nMW())
 
 	router.GeneratedRegister(s)
 	s.Spin()

@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,8 +18,6 @@ package user
 
 import (
 	"context"
-	"net/mail"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -27,7 +25,6 @@ import (
 	"github.com/newcoze/newcoze/backend/api/model/passport"
 	"github.com/newcoze/newcoze/backend/api/model/playground"
 	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
-	"github.com/newcoze/newcoze/backend/bizpkg/config"
 	"github.com/newcoze/newcoze/backend/domain/user/entity"
 	user "github.com/newcoze/newcoze/backend/domain/user/service"
 	"github.com/newcoze/newcoze/backend/infra/storage"
@@ -44,138 +41,53 @@ type UserApplicationService struct {
 	DomainSVC user.User
 }
 
-// Add a simple email verification function
-func isValidEmail(email string) bool {
-	// If the email string is not in the correct format, it will return an error.
-	_, err := mail.ParseAddress(email)
-	return err == nil
+func (u *UserApplicationService) PassportWebLogoutGet(ctx context.Context, token string, req *passport.PassportWebLogoutGetRequest) (*passport.PassportWebLogoutGetResponse, error) {
+	if token != "" {
+		if err := u.DomainSVC.LogoutToken(ctx, token); err != nil {
+			return nil, err
+		}
+	}
+	return &passport.PassportWebLogoutGetResponse{Code: 0}, nil
 }
 
-func (u *UserApplicationService) PassportWebEmailRegisterV2(ctx context.Context, locale string, req *passport.PassportWebEmailRegisterV2PostRequest) (
-	resp *passport.PassportWebEmailRegisterV2PostResponse, sessionKey string, err error,
-) {
-	// Verify that the email format is legitimate
-	if !isValidEmail(req.GetEmail()) {
-		return nil, "", errorx.New(errno.ErrUserInvalidParamCode, errorx.KV("msg", "Invalid email"))
-	}
-
-	baseConf, err := config.Base().GetBaseConfig(ctx)
-	if err != nil {
-		return nil, "", err
-	}
-
-	// Allow Register Checker
-	if !u.allowRegisterChecker(req.GetEmail(), baseConf) {
-		return nil, "", errorx.New(errno.ErrNotAllowedRegisterCode)
-	}
-
-	_, err = u.DomainSVC.Create(ctx, &user.CreateUserRequest{
-		Email:    req.GetEmail(),
-		Password: req.GetPassword(),
-
-		Locale: locale,
-	})
-	if err != nil {
-		return nil, "", err
-	}
-
+func (u *UserApplicationService) PassportWebEmailLoginPost(ctx context.Context, req *passport.PassportWebEmailLoginPostRequest) (*passport.PassportWebEmailLoginPostResponse, string, error) {
 	userInfo, err := u.DomainSVC.Login(ctx, req.GetEmail(), req.GetPassword())
 	if err != nil {
 		return nil, "", err
 	}
-
-	return &passport.PassportWebEmailRegisterV2PostResponse{
-		Data: userDo2PassportTo(userInfo),
-		Code: 0,
-	}, userInfo.SessionKey, nil
-}
-
-func (u *UserApplicationService) allowRegisterChecker(email string, baseConf *config.BasicConfiguration) bool {
-	if !baseConf.DisableUserRegistration {
-		return true
-	}
-
-	allowedEmails := baseConf.AllowRegistrationEmail
-	if allowedEmails == "" {
-		return false
-	}
-
-	return slices.Contains(strings.Split(allowedEmails, ","), strings.ToLower(email))
-}
-
-// PassportWebLogoutGet handle user logout requests
-func (u *UserApplicationService) PassportWebLogoutGet(ctx context.Context, req *passport.PassportWebLogoutGetRequest) (
-	resp *passport.PassportWebLogoutGetResponse, err error,
-) {
-	uid := ctxutil.MustGetUIDFromCtx(ctx)
-
-	err = u.DomainSVC.Logout(ctx, uid)
-	if err != nil {
-		return nil, err
-	}
-
-	return &passport.PassportWebLogoutGetResponse{
-		Code: 0,
-	}, nil
-}
-
-// PassportWebEmailLoginPost handle user email login requests
-func (u *UserApplicationService) PassportWebEmailLoginPost(ctx context.Context, req *passport.PassportWebEmailLoginPostRequest) (
-	resp *passport.PassportWebEmailLoginPostResponse, sessionKey string, err error,
-) {
-	userInfo, err := u.DomainSVC.Login(ctx, req.GetEmail(), req.GetPassword())
-	if err != nil {
-		return nil, "", err
-	}
-
 	return &passport.PassportWebEmailLoginPostResponse{
 		Data: userDo2PassportTo(userInfo),
 		Code: 0,
 	}, userInfo.SessionKey, nil
 }
 
-func (u *UserApplicationService) PassportWebEmailPasswordResetGet(ctx context.Context, req *passport.PassportWebEmailPasswordResetGetRequest) (
-	resp *passport.PassportWebEmailPasswordResetGetResponse, err error,
-) {
+func (u *UserApplicationService) PassportWebEmailPasswordResetGet(ctx context.Context, req *passport.PassportWebEmailPasswordResetGetRequest) (*passport.PassportWebEmailPasswordResetGetResponse, error) {
 	session := ctxutil.GetUserSessionFromCtx(ctx)
 	if session == nil {
 		return nil, errorx.New(errno.ErrUserAuthenticationFailed, errorx.KV("reason", "session data is nil"))
 	}
-	if !strings.EqualFold(session.UserEmail, req.GetEmail()) {
+	if req.GetEmail() != "" && !strings.EqualFold(session.UserEmail, req.GetEmail()) {
 		return nil, errorx.New(errno.ErrUserPermissionCode, errorx.KV("msg", "email mismatch"))
 	}
-
-	err = u.DomainSVC.ResetPassword(ctx, req.GetEmail(), req.GetPassword())
-	if err != nil {
+	if err := u.DomainSVC.ResetPasswordByID(ctx, session.UserID, req.GetPassword()); err != nil {
 		return nil, err
 	}
-
-	return &passport.PassportWebEmailPasswordResetGetResponse{
-		Code: 0,
-	}, nil
+	return &passport.PassportWebEmailPasswordResetGetResponse{Code: 0}, nil
 }
 
-func (u *UserApplicationService) PassportAccountInfoV2(ctx context.Context, req *passport.PassportAccountInfoV2Request) (
-	resp *passport.PassportAccountInfoV2Response, err error,
-) {
+func (u *UserApplicationService) PassportAccountInfoV2(ctx context.Context, req *passport.PassportAccountInfoV2Request) (*passport.PassportAccountInfoV2Response, error) {
 	userID := ctxutil.MustGetUIDFromCtx(ctx)
-
 	userInfo, err := u.DomainSVC.GetUserInfo(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
-
 	return &passport.PassportAccountInfoV2Response{
 		Data: userDo2PassportTo(userInfo),
 		Code: 0,
 	}, nil
 }
 
-// UserUpdateAvatar Update user avatar
-func (u *UserApplicationService) UserUpdateAvatar(ctx context.Context, mimeType string, req *passport.UserUpdateAvatarRequest) (
-	resp *passport.UserUpdateAvatarResponse, err error,
-) {
-	// Get file suffix by MIME type
+func (u *UserApplicationService) UserUpdateAvatar(ctx context.Context, mimeType string, req *passport.UserUpdateAvatarRequest) (*passport.UserUpdateAvatarResponse, error) {
 	var ext string
 	switch mimeType {
 	case "image/jpeg", "image/jpg":
@@ -187,72 +99,54 @@ func (u *UserApplicationService) UserUpdateAvatar(ctx context.Context, mimeType 
 	case "image/webp":
 		ext = "webp"
 	default:
-		return nil, errorx.WrapByCode(err, errno.ErrUserInvalidParamCode,
-			errorx.KV("msg", "unsupported image type"))
+		return nil, errorx.New(errno.ErrUserInvalidParamCode, errorx.KV("msg", "unsupported image type"))
 	}
-
 	uid := ctxutil.MustGetUIDFromCtx(ctx)
-
 	url, err := u.DomainSVC.UpdateAvatar(ctx, uid, ext, req.GetAvatar())
 	if err != nil {
 		return nil, err
 	}
-
 	return &passport.UserUpdateAvatarResponse{
-		Data: &passport.UserUpdateAvatarResponseData{
-			WebURI: url,
-		},
+		Data: &passport.UserUpdateAvatarResponseData{WebURI: url},
 		Code: 0,
 	}, nil
 }
 
-// UserUpdateProfile Update user profile
-func (u *UserApplicationService) UserUpdateProfile(ctx context.Context, req *passport.UserUpdateProfileRequest) (
-	resp *passport.UserUpdateProfileResponse, err error,
-) {
+func (u *UserApplicationService) UserUpdateProfile(ctx context.Context, req *passport.UserUpdateProfileRequest) (*passport.UserUpdateProfileResponse, error) {
 	userID := ctxutil.MustGetUIDFromCtx(ctx)
-
-	err = u.DomainSVC.UpdateProfile(ctx, &user.UpdateProfileRequest{
+	if err := u.DomainSVC.UpdateProfile(ctx, &user.UpdateProfileRequest{
 		UserID:      userID,
 		Name:        req.Name,
 		UniqueName:  req.UserUniqueName,
 		Description: req.Description,
 		Locale:      req.Locale,
-	})
-	if err != nil {
+	}); err != nil {
 		return nil, err
 	}
-
-	return &passport.UserUpdateProfileResponse{
-		Code: 0,
-	}, nil
+	return &passport.UserUpdateProfileResponse{Code: 0}, nil
 }
 
-func (u *UserApplicationService) GetSpaceListV2(ctx context.Context, req *playground.GetSpaceListV2Request) (
-	resp *playground.GetSpaceListV2Response, err error,
-) {
+func (u *UserApplicationService) GetSpaceListV2(ctx context.Context, req *playground.GetSpaceListV2Request) (*playground.GetSpaceListV2Response, error) {
 	uid := ctxutil.MustGetUIDFromCtx(ctx)
-
 	spaces, err := u.DomainSVC.GetUserSpaceList(ctx, uid)
 	if err != nil {
 		return nil, err
 	}
-
 	botSpaces := langSlices.Transform(spaces, func(space *entity.Space) *playground.BotSpaceV2 {
 		return &playground.BotSpaceV2{
 			ID:          space.ID,
 			Name:        space.Name,
 			Description: space.Description,
-			SpaceType:   playground.SpaceType(space.SpaceType),
+			SpaceType:   playground.SpaceType_Team,
+			RoleType:    int32(space.RoleType),
 			IconURL:     space.IconURL,
 		}
 	})
-
 	return &playground.GetSpaceListV2Response{
 		Data: &playground.SpaceInfo{
 			BotSpaceList:          botSpaces,
-			HasPersonalSpace:      true,
-			TeamSpaceNum:          0,
+			HasPersonalSpace:      false,
+			TeamSpaceNum:          int32(len(botSpaces)),
 			RecentlyUsedSpaceList: botSpaces,
 			Total:                 ptr.Of(int32(len(botSpaces))),
 			HasMore:               ptr.Of(false),
@@ -261,21 +155,17 @@ func (u *UserApplicationService) GetSpaceListV2(ctx context.Context, req *playgr
 	}, nil
 }
 
-func (u *UserApplicationService) MGetUserBasicInfo(ctx context.Context, req *playground.MGetUserBasicInfoRequest) (
-	resp *playground.MGetUserBasicInfoResponse, err error,
-) {
+func (u *UserApplicationService) MGetUserBasicInfo(ctx context.Context, req *playground.MGetUserBasicInfoRequest) (*playground.MGetUserBasicInfoResponse, error) {
 	userIDs, err := langSlices.TransformWithErrorCheck(req.GetUserIds(), func(s string) (int64, error) {
 		return strconv.ParseInt(s, 10, 64)
 	})
 	if err != nil {
 		return nil, errorx.WrapByCode(err, errno.ErrUserInvalidParamCode, errorx.KV("msg", "invalid user id"))
 	}
-
 	userInfos, err := u.DomainSVC.MGetUserProfiles(ctx, userIDs)
 	if err != nil {
 		return nil, err
 	}
-
 	return &playground.MGetUserBasicInfoResponse{
 		UserBasicInfoMap: langSlices.ToMap(userInfos, func(userInfo *entity.User) (string, *playground.UserBasicInfo) {
 			return strconv.FormatInt(userInfo.UserID, 10), userDo2PlaygroundTo(userInfo)
@@ -284,21 +174,14 @@ func (u *UserApplicationService) MGetUserBasicInfo(ctx context.Context, req *pla
 	}, nil
 }
 
-func (u *UserApplicationService) UpdateUserProfileCheck(ctx context.Context, req *developer_api.UpdateUserProfileCheckRequest) (resp *developer_api.UpdateUserProfileCheckResponse, err error) {
+func (u *UserApplicationService) UpdateUserProfileCheck(ctx context.Context, req *developer_api.UpdateUserProfileCheckRequest) (*developer_api.UpdateUserProfileCheckResponse, error) {
 	if req.GetUserUniqueName() == "" {
-		return &developer_api.UpdateUserProfileCheckResponse{
-			Code: 0,
-			Msg:  "no content to update",
-		}, nil
+		return &developer_api.UpdateUserProfileCheckResponse{Code: 0, Msg: "no content to update"}, nil
 	}
-
-	validateResp, err := u.DomainSVC.ValidateProfileUpdate(ctx, &user.ValidateProfileUpdateRequest{
-		UniqueName: req.UserUniqueName,
-	})
+	validateResp, err := u.DomainSVC.ValidateProfileUpdate(ctx, &user.ValidateProfileUpdateRequest{UniqueName: req.UserUniqueName})
 	if err != nil {
 		return nil, err
 	}
-
 	return &developer_api.UpdateUserProfileCheckResponse{
 		Code: int64(validateResp.Code),
 		Msg:  validateResp.Msg,
@@ -310,11 +193,9 @@ func (u *UserApplicationService) ValidateSession(ctx context.Context, sessionKey
 	if err != nil {
 		return nil, err
 	}
-
 	if !exist {
 		return nil, errorx.New(errno.ErrUserAuthenticationFailed, errorx.KV("reason", "session not exist"))
 	}
-
 	return session, nil
 }
 
@@ -323,7 +204,6 @@ func userDo2PassportTo(userDo *entity.User) *passport.User {
 	if userDo.Locale != "" {
 		locale = ptr.Of(userDo.Locale)
 	}
-
 	return &passport.User{
 		UserIDStr:      userDo.UserID,
 		Name:           userDo.Name,
@@ -335,9 +215,10 @@ func userDo2PassportTo(userDo *entity.User) *passport.User {
 		AppUserInfo: &passport.AppUserInfo{
 			UserUniqueName: userDo.UniqueName,
 		},
-		Locale: locale,
-
+		Locale:         locale,
 		UserCreateTime: userDo.CreatedAt / 1000,
+		IsAdmin:        ptr.Of(userDo.IsAdmin),
+		Status:         ptr.Of(userDo.Status),
 	}
 }
 

@@ -14,15 +14,12 @@
  * limitations under the License.
  */
 
-/**
- * The @file open-source version does not provide permission control functions for the time being. The methods exported in this file are for future expansion.
- */
-
 import { useEffect } from 'react';
 
 import { useShallow } from 'zustand/react/shallow';
-import { SpaceRoleType } from '@newcoze-arch/idl/developer_api';
-import { useSpaceAuthStore } from '@newcoze-common/auth';
+import { useSpaceStore } from '@newcoze-foundation/space-store';
+import { type SpaceRoleType } from '@newcoze-arch/idl/developer_api';
+import { SPACE_ROLE_EDITOR, useSpaceAuthStore } from '@newcoze-common/auth';
 
 export function useInitSpaceRole(spaceId: string) {
   const { setIsReady, setRoles, isReady } = useSpaceAuthStore(
@@ -32,11 +29,26 @@ export function useInitSpaceRole(spaceId: string) {
       isReady: store.isReady[spaceId],
     })),
   );
+  const roleType = useSpaceStore(state => {
+    const matched = state.spaceList.find(s => s.id === spaceId);
+    return (matched as unknown as { role_type?: number })?.role_type;
+  });
 
   useEffect(() => {
-    setRoles(spaceId, [SpaceRoleType.Owner]);
-    setIsReady(spaceId, true);
-  }, [spaceId]);
+    if (!spaceId) {
+      return;
+    }
+    if (roleType === 1 || roleType === 2) {
+      setRoles(spaceId, [roleType as unknown as SpaceRoleType]);
+      setIsReady(spaceId, true);
+    } else {
+      // Fail closed until role_type arrives from GetSpaceListV2.
+      setRoles(spaceId, []);
+      setIsReady(spaceId, roleType !== undefined ? true : false);
+    }
+  }, [spaceId, roleType]);
 
   return isReady;
 }
+
+export { SPACE_ROLE_EDITOR };

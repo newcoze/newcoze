@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,45 +21,41 @@ import (
 	"encoding/json"
 	"strconv"
 
-	"github.com/newcoze/newcoze/backend/api/model/conversation/common"
 	"github.com/newcoze/newcoze/backend/api/model/conversation/message"
 	"github.com/newcoze/newcoze/backend/api/model/conversation/run"
 	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
 	model "github.com/newcoze/newcoze/backend/crossdomain/message/model"
-	singleAgentEntity "github.com/newcoze/newcoze/backend/domain/agent/singleagent/entity"
 	convEntity "github.com/newcoze/newcoze/backend/domain/conversation/conversation/entity"
 	"github.com/newcoze/newcoze/backend/domain/conversation/message/entity"
+	"github.com/newcoze/newcoze/backend/domain/permission"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
-	"github.com/newcoze/newcoze/backend/pkg/lang/conv"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
-	"github.com/newcoze/newcoze/backend/pkg/lang/slices"
-	"github.com/newcoze/newcoze/backend/types/consts"
 	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
 func (c *ConversationApplicationService) GetMessageList(ctx context.Context, mr *message.GetMessageListRequest) (*message.GetMessageListResponse, error) {
-	// Get Conversation ID by agent id & userID & scene
 	userID := ctxutil.GetUIDFromCtx(ctx)
+	if userID == nil {
+		return nil, errorx.New(errno.ErrConversationPermissionCode, errorx.KV("msg", "session required"))
+	}
 
-	agentID, err := strconv.ParseInt(mr.BotID, 10, 64)
+	if mr.ConversationID == "" {
+		return nil, errorx.New(errno.ErrConversationInvalidParamCode, errorx.KV("msg", "conversation_id is required"))
+	}
+	convID, err := strconv.ParseInt(mr.ConversationID, 10, 64)
+	if err != nil || convID <= 0 {
+		return nil, errorx.New(errno.ErrConversationInvalidParamCode, errorx.KV("msg", "invalid conversation_id"))
+	}
+
+	currentConversation, err := c.ConversationDomainSVC.GetByID(ctx, convID)
 	if err != nil {
 		return nil, err
 	}
-
-	currentConversation, isNewCreate, err := c.getCurrentConversation(ctx, *userID, agentID, *mr.Scene, nil)
-	if err != nil {
-		return nil, err
+	if currentConversation == nil {
+		return nil, errorx.New(errno.ErrConversationNotFound)
 	}
-
-	if isNewCreate {
-		return &message.GetMessageListResponse{
-			MessageList:    []*message.ChatMessage{},
-			Cursor:         mr.Cursor,
-			NextCursor:     "0",
-			NextHasMore:    false,
-			ConversationID: strconv.FormatInt(currentConversation.ID, 10),
-			LastSectionID:  ptr.Of(strconv.FormatInt(currentConversation.SectionID, 10)),
-		}, nil
+	if err = permission.RequireSpaceRole(ctx, currentConversation.SpaceID, *userID, permission.ActionRead); err != nil {
+		return nil, errorx.New(errno.ErrConversationPermissionCode, errorx.KV("msg", err.Error()))
 	}
 
 	cursor, err := strconv.ParseInt(mr.Cursor, 10, 64)
@@ -68,8 +64,9 @@ func (c *ConversationApplicationService) GetMessageList(ctx context.Context, mr 
 	}
 
 	mListMessages, err := c.MessageDomainSVC.List(ctx, &entity.ListMeta{
+		SpaceID:        currentConversation.SpaceID,
+		WorkflowID:     currentConversation.WorkflowID,
 		ConversationID: currentConversation.ID,
-		AgentID:        agentID,
 		Limit:          int(mr.Count),
 		Cursor:         cursor,
 		Direction:      loadDirectionToScrollDirection(mr.LoadDirection),
@@ -78,85 +75,9 @@ func (c *ConversationApplicationService) GetMessageList(ctx context.Context, mr 
 		return nil, err
 	}
 
-	// get agent id
-	var agentIDs []int64
-	for _, mOne := range mListMessages.Messages {
-		agentIDs = append(agentIDs, mOne.AgentID)
-	}
-
-	agentInfo, err := c.buildAgentInfo(ctx, agentIDs)
-	if err != nil {
-		return nil, err
-	}
 	resp := c.buildMessageListResponse(ctx, mListMessages, currentConversation)
-
 	resp.ParticipantInfoMap = map[string]*message.MsgParticipantInfo{}
-	for _, aOne := range agentInfo {
-		resp.ParticipantInfoMap[aOne.ID] = aOne
-	}
-	return resp, err
-}
-
-func (c *ConversationApplicationService) buildAgentInfo(ctx context.Context, agentIDs []int64) ([]*message.MsgParticipantInfo, error) {
-	var result []*message.MsgParticipantInfo
-	if len(agentIDs) > 0 {
-		agentInfos, err := c.appContext.SingleAgentDomainSVC.MGetSingleAgentDraft(ctx, agentIDs)
-		if err != nil {
-			return nil, err
-		}
-
-		result = slices.Transform(agentInfos, func(a *singleAgentEntity.SingleAgent) *message.MsgParticipantInfo {
-			return &message.MsgParticipantInfo{
-				ID:        strconv.FormatInt(a.AgentID, 10),
-				Name:      a.Name,
-				UserID:    strconv.FormatInt(a.CreatorID, 10),
-				Desc:      a.Desc,
-				AvatarURL: a.IconURI,
-			}
-		})
-	}
-
-	return result, nil
-}
-
-func (c *ConversationApplicationService) getCurrentConversation(ctx context.Context, userID int64, agentID int64, scene common.Scene, connectorID *int64) (*convEntity.Conversation, bool, error) {
-	var currentConversation *convEntity.Conversation
-	var isNewCreate bool
-
-	if connectorID == nil && scene == common.Scene_Playground {
-		connectorID = ptr.Of(consts.NewcozeConnectorID)
-	}
-
-	currentConversation, err := c.ConversationDomainSVC.GetCurrentConversation(ctx, &convEntity.GetCurrent{
-		UserID:      userID,
-		Scene:       scene,
-		AgentID:     agentID,
-		ConnectorID: ptr.From(connectorID),
-	})
-	if err != nil {
-		return nil, isNewCreate, err
-	}
-
-	if currentConversation == nil { // new conversation
-		// create conversation
-		ccNew, err := c.ConversationDomainSVC.Create(ctx, &convEntity.CreateMeta{
-			AgentID:     agentID,
-			CreatorID:   userID,
-			Scene:       scene,
-			ConnectorID: ptr.From(connectorID),
-		})
-		if err != nil {
-			return nil, isNewCreate, err
-		}
-		if ccNew == nil {
-			return nil, isNewCreate,
-				errorx.New(errno.ErrConversationNotFound)
-		}
-		isNewCreate = true
-		currentConversation = ccNew
-	}
-
-	return currentConversation, isNewCreate, nil
+	return resp, nil
 }
 
 func loadDirectionToScrollDirection(direction *message.LoadDirection) entity.ScrollPageDirection {
@@ -224,13 +145,12 @@ func (c *ConversationApplicationService) buildDomainMsg2VOMessage(ctx context.Co
 
 	if dm.MessageType != model.MessageTypeQuestion {
 		cm.ReplyID = strconv.FormatInt(runToQuestionIDMap[dm.RunID], 10)
-		cm.SenderID = ptr.Of(strconv.FormatInt(dm.AgentID, 10))
+		cm.SenderID = ptr.Of(strconv.FormatInt(dm.WorkflowID, 10))
 	}
 	return cm
 }
 
 func (c *ConversationApplicationService) buildParseMessageURI(ctx context.Context, msgContent string) string {
-
 	if msgContent == "" {
 		return msgContent
 	}
@@ -243,29 +163,22 @@ func (c *ConversationApplicationService) buildParseMessageURI(ctx context.Contex
 	for k, item := range mc.ItemList {
 		switch item.Type {
 		case run.ContentTypeImage:
-
 			url, pErr := c.appContext.ImageX.GetResourceURL(ctx, item.Image.Key)
 			if pErr == nil {
 				mc.ItemList[k].Image.ImageThumb.URL = url.URL
 				mc.ItemList[k].Image.ImageOri.URL = url.URL
 			}
-
 		case run.ContentTypeFile, run.ContentTypeAudio, run.ContentTypeVideo:
 			url, pErr := c.appContext.ImageX.GetResourceURL(ctx, item.File.FileKey)
 			if pErr == nil {
 				mc.ItemList[k].File.FileURL = url.URL
-
 			}
-
-		default:
-
 		}
 	}
 	jsonMsg, err := json.Marshal(mc)
 	if err != nil {
 		return msgContent
 	}
-
 	return string(jsonMsg)
 }
 
@@ -292,6 +205,11 @@ func buildDExt2ApiExt(extra map[string]string) *message.ExtraInfo {
 
 func (c *ConversationApplicationService) DeleteMessage(ctx context.Context, mr *message.DeleteMessageRequest) (*message.DeleteMessageResponse, error) {
 	resp := new(message.DeleteMessageResponse)
+	userID := ctxutil.GetUIDFromCtx(ctx)
+	if userID == nil {
+		return resp, errorx.New(errno.ErrConversationPermissionCode, errorx.KV("msg", "session required"))
+	}
+
 	messageInfo, err := c.MessageDomainSVC.GetByID(ctx, mr.MessageID)
 	if err != nil {
 		return resp, err
@@ -299,29 +217,28 @@ func (c *ConversationApplicationService) DeleteMessage(ctx context.Context, mr *
 	if messageInfo == nil {
 		return resp, errorx.New(errno.ErrConversationMessageNotFound)
 	}
-
-	userID := ctxutil.GetUIDFromCtx(ctx)
-	if messageInfo.UserID != conv.Int64ToStr(*userID) {
-		return resp, errorx.New(errno.ErrConversationPermissionCode, errorx.KV("msg", "permission denied"))
+	if err = permission.RequireSpaceRole(ctx, messageInfo.SpaceID, *userID, permission.ActionWrite); err != nil {
+		return resp, errorx.New(errno.ErrConversationPermissionCode, errorx.KV("msg", err.Error()))
 	}
 
-	err = c.AgentRunDomainSVC.Delete(ctx, []int64{messageInfo.RunID})
-	if err != nil {
+	if err = c.AgentRunDomainSVC.Delete(ctx, []int64{messageInfo.RunID}); err != nil {
 		return resp, err
 	}
-
-	err = c.MessageDomainSVC.Delete(ctx, &entity.DeleteMeta{
+	if err = c.MessageDomainSVC.Delete(ctx, &entity.DeleteMeta{
 		RunIDs: []int64{messageInfo.RunID},
-	})
-	if err != nil {
+	}); err != nil {
 		return resp, nil
 	}
-
 	return resp, nil
 }
 
 func (c *ConversationApplicationService) BreakMessage(ctx context.Context, mr *message.BreakMessageRequest) (*message.BreakMessageResponse, error) {
 	resp := new(message.BreakMessageResponse)
+	userID := ctxutil.GetUIDFromCtx(ctx)
+	if userID == nil {
+		return resp, errorx.New(errno.ErrConversationPermissionCode, errorx.KV("msg", "session required"))
+	}
+
 	messageInfo, err := c.MessageDomainSVC.GetByID(ctx, mr.GetAnswerMessageID())
 	if err != nil {
 		return resp, err
@@ -329,23 +246,18 @@ func (c *ConversationApplicationService) BreakMessage(ctx context.Context, mr *m
 	if messageInfo == nil {
 		return resp, errorx.New(errno.ErrConversationMessageNotFound)
 	}
-
-	userID := ctxutil.GetUIDFromCtx(ctx)
-	if messageInfo.UserID != conv.Int64ToStr(*userID) {
-		return resp, errorx.New(errno.ErrConversationPermissionCode, errorx.KV("msg", "permission denied"))
+	if err = permission.RequireSpaceRole(ctx, messageInfo.SpaceID, *userID, permission.ActionWrite); err != nil {
+		return resp, errorx.New(errno.ErrConversationPermissionCode, errorx.KV("msg", err.Error()))
 	}
-
 	if messageInfo.ConversationID != mr.ConversationID {
 		return resp, errorx.New(errno.ErrConversationPermissionCode, errorx.KV("msg", "conversation not match"))
 	}
 
-	err = c.MessageDomainSVC.Broken(ctx, &entity.BrokenMeta{
+	if err = c.MessageDomainSVC.Broken(ctx, &entity.BrokenMeta{
 		ID:       *mr.AnswerMessageID,
 		Position: mr.BrokenPos,
-	})
-	if err != nil {
+	}); err != nil {
 		return resp, err
 	}
-
 	return resp, nil
 }

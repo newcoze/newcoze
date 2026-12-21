@@ -20,6 +20,7 @@ package newcoze
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/protocol/consts"
@@ -29,6 +30,14 @@ import (
 
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 )
+
+func parseUploadSpaceID(c *app.RequestContext) (int64, error) {
+	raw := c.Query("space_id")
+	if raw == "" {
+		return 0, nil
+	}
+	return strconv.ParseInt(raw, 10, 64)
+}
 
 // CommonUpload .
 // @router /api/common/upload/*tos_uri [POST]
@@ -40,9 +49,14 @@ func CommonUpload(ctx context.Context, c *app.RequestContext) {
 		invalidParamRequestResponse(c, err.Error())
 		return
 	}
+	spaceID, err := parseUploadSpaceID(c)
+	if err != nil {
+		invalidParamRequestResponse(c, "invalid space_id")
+		return
+	}
 	fullUrl := string(c.Request.URI().FullURI())
 
-	resp, err := uploadSVC.SVC.UploadFileCommon(ctx, &req, fullUrl)
+	resp, err := uploadSVC.SVC.UploadFileCommon(ctx, &req, fullUrl, spaceID)
 	if err != nil {
 		internalServerErrorResponse(ctx, c, err)
 		return
@@ -63,7 +77,12 @@ func ApplyUploadAction(ctx context.Context, c *app.RequestContext) {
 	resp := new(upload.ApplyUploadActionResponse)
 	host := c.Request.Host()
 	if ptr.From(req.Action) == "ApplyImageUpload" {
-		resp, err = uploadSVC.SVC.ApplyImageUpload(ctx, &req, string(host))
+		spaceID, err := parseUploadSpaceID(c)
+		if err != nil {
+			invalidParamRequestResponse(c, "invalid space_id")
+			return
+		}
+		resp, err = uploadSVC.SVC.ApplyImageUpload(ctx, &req, string(host), spaceID)
 		if err != nil {
 			internalServerErrorResponse(ctx, c, err)
 			return

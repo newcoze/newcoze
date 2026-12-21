@@ -18,8 +18,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 
 import { pick } from 'lodash-es';
 import classNames from 'classnames';
-import { userStoreService } from '@newcoze/user-store';
-import { type DatabaseInfo as DatabaseInitInfo } from '@newcoze/bot-detail-store';
+import { useSpaceStore } from '@newcoze-foundation/space-store';
 import { type WidgetUIState } from '@newcoze-data/knowledge-stores';
 import { BotE2e } from '@newcoze-data/e2e';
 import { DatabaseTabs } from '@newcoze-data/database-v2-base/types';
@@ -91,7 +90,7 @@ export const DatabaseDetail = ({
   onAfterEditRecords,
   databaseId,
 }: DatabaseDetailProps) => {
-  const userId = userStoreService.useUserInfo()?.user_id_str;
+  const spaceList = useSpaceStore((state: { spaceList: Array<{ id?: string; role_type?: number }> }) => state.spaceList);
 
   const [basicInfoVisible, setBasicInfoVisible] = useState(false);
   const [createTableVisible, setCreateTableVisible] = useState(false);
@@ -130,10 +129,13 @@ export const DatabaseDetail = ({
     }
   };
 
-  // Need a store, follow-up renovation
-  const isReadOnlyMode = databaseInfo.creator_id !== userId || !!version;
+  const matchedSpace = spaceList.find(
+    (s: { id?: string; role_type?: number }) => s.id === databaseInfo.space_id,
+  );
+  const canEditSpace = matchedSpace?.role_type === 1;
+  const isReadOnlyMode = !canEditSpace || !!version;
 
-  const tableInitData: DatabaseInitInfo = useMemo(
+  const tableInitData = useMemo(
     () => ({
       tableId: databaseInfo.id || '',
       name: databaseInfo.table_name || '',
@@ -355,8 +357,7 @@ export const DatabaseDetail = ({
                 databaseId={databaseId}
                 tableType={TableType.DraftTable}
                 tableFields={databaseInfo.field_list || []}
-                // Test data does not require control rights, as long as the data can be seen, it can be modified and deleted
-                isReadonlyMode={false}
+                isReadonlyMode={isReadOnlyMode}
                 enterFrom={enterFrom}
                 onAfterEditRecords={onAfterEditRecords}
               />

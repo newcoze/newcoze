@@ -76,13 +76,15 @@ func setDefaultFS(f *localFS) {
 	defaultMu.Unlock()
 }
 
-type localFS struct {
-	root    string
-	secret  []byte
-	urlBase string
+type LocalFS struct {
+	root             string
+	secret           []byte
+	urlBase          string
+	uploadHTTPScheme string
 }
 
-func New(ctx context.Context, root, secret, urlBase string) (storage.Storage, error) {
+// NewTyped constructs a LocalFS instance with explicit configuration (no hidden env mutation).
+func NewTyped(ctx context.Context, root, secret, urlBase, uploadHTTPScheme string) (*LocalFS, error) {
 	if root == "" {
 		root = os.Getenv(envRoot)
 	}
@@ -117,13 +119,24 @@ func New(ctx context.Context, root, secret, urlBase string) (storage.Storage, er
 	if urlBase == "" {
 		urlBase = DefaultBase
 	}
-	f := &localFS{
-		root:    absRoot,
-		secret:  []byte(secret),
-		urlBase: strings.TrimRight(urlBase, "/"),
+	scheme := strings.ToLower(strings.TrimSpace(uploadHTTPScheme))
+	if scheme == "" {
+		scheme = "http"
+	}
+	f := &LocalFS{
+		root:             absRoot,
+		secret:           []byte(secret),
+		urlBase:          strings.TrimRight(urlBase, "/"),
+		uploadHTTPScheme: scheme,
 	}
 	setDefaultFS(f)
 	return f, nil
+}
+
+type localFS = LocalFS
+
+func New(ctx context.Context, root, secret, urlBase string) (storage.Storage, error) {
+	return NewTyped(ctx, root, secret, urlBase, "")
 }
 
 // resolve maps an object key to a path inside the storage root. It rejects

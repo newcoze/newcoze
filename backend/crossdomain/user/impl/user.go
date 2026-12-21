@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,16 +31,18 @@ type impl struct {
 }
 
 func InitDomainService(u service.User) crossuser.User {
-	defaultSVC = &impl{
-		DomainSVC: u,
-	}
+	defaultSVC = &impl{DomainSVC: u}
 	return defaultSVC
 }
 
-func (u *impl) GetUserSpaceList(ctx context.Context, userID int64) (spaces []*entity.Space, err error) {
+func (u *impl) GetUserSpaceList(ctx context.Context, userID int64) ([]*entity.Space, error) {
 	return u.DomainSVC.GetUserSpaceList(ctx, userID)
 }
 
-func (u *impl) GetUserSpaceBySpaceID(ctx context.Context, spaceID []int64) (space []*entity.Space, err error) {
+func (u *impl) GetUserSpaceBySpaceID(ctx context.Context, spaceID []int64) ([]*entity.Space, error) {
 	return u.DomainSVC.GetUserSpaceBySpaceID(ctx, spaceID)
+}
+
+func (u *impl) GetSpaceUserRole(ctx context.Context, spaceID, userID int64) (entity.SpaceRole, bool, error) {
+	return u.DomainSVC.GetSpaceUserRole(ctx, spaceID, userID)
 }

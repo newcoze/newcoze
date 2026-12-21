@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,19 +23,21 @@ import (
 )
 
 type EntitySpace = entity.Space
+type SpaceRole = entity.SpaceRole
 
-//go:generate mockgen -destination ../../internal/mock/crossdomain/crossuser/crossuser.go --package mockCrossUser -source contract.go
+const (
+	SpaceRoleNone   = entity.SpaceRoleNone
+	SpaceRoleEditor = entity.SpaceRoleEditor
+	SpaceRoleViewer = entity.SpaceRoleViewer
+)
+
 type User interface {
 	GetUserSpaceList(ctx context.Context, userID int64) (spaces []*EntitySpace, err error)
-	GetUserSpaceBySpaceID(ctx context.Context, spaceID []int64) (space []*EntitySpace, err error)
+	GetUserSpaceBySpaceID(ctx context.Context, spaceID []int64) (spaces []*EntitySpace, err error)
+	GetSpaceUserRole(ctx context.Context, spaceID, userID int64) (SpaceRole, bool, error)
 }
 
 var defaultSVC User
 
-func DefaultSVC() User {
-	return defaultSVC
-}
-
-func SetDefaultSVC(u User) {
-	defaultSVC = u
-}
+func DefaultSVC() User { return defaultSVC }
+func SetDefaultSVC(u User) { defaultSVC = u }

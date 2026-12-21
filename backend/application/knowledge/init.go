@@ -21,7 +21,6 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/newcoze/newcoze/backend/application/search"
 	knowledgeImpl "github.com/newcoze/newcoze/backend/domain/knowledge/service"
 	"github.com/newcoze/newcoze/backend/infra/eventbus"
 	"github.com/newcoze/newcoze/backend/types/consts"
@@ -29,7 +28,7 @@ import (
 
 type ServiceComponents = knowledgeImpl.KnowledgeSVCConfig
 
-func InitService(ctx context.Context, c *ServiceComponents, bus search.ResourceEventBus) (*KnowledgeApplicationService, error) {
+func InitService(ctx context.Context, c *ServiceComponents) (*KnowledgeApplicationService, error) {
 	knowledgeDomainSVC, knowledgeEventHandler := knowledgeImpl.NewKnowledgeSVC(c)
 
 	nameServer := os.Getenv(consts.MQServer)
@@ -38,7 +37,6 @@ func InitService(ctx context.Context, c *ServiceComponents, bus search.ResourceE
 	}
 
 	KnowledgeSVC.DomainSVC = knowledgeDomainSVC
-	KnowledgeSVC.eventBus = bus
 	KnowledgeSVC.storage = c.Storage
 	return KnowledgeSVC, nil
 }

@@ -167,7 +167,9 @@ type User struct {
 	AppUserInfo    *AppUserInfo `thrift:"app_user_info,8,optional" form:"app_user_info" json:"app_user_info,omitempty" query:"app_user_info"`
 	Locale         *string      `thrift:"locale,9,optional" form:"locale" json:"locale,omitempty" query:"locale"`
 	// unix timestamp in seconds
-	UserCreateTime int64 `thrift:"user_create_time,10" form:"user_create_time" json:"user_create_time" query:"user_create_time"`
+	UserCreateTime int64  `thrift:"user_create_time,10" form:"user_create_time" json:"user_create_time" query:"user_create_time"`
+	IsAdmin        *bool  `json:"is_admin,omitempty"`
+	Status         *int16 `json:"status,omitempty"`
 }
 
 func NewUser() *User {

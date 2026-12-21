@@ -20,7 +20,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"strconv"
 	"strings"
 	"sync"
 
@@ -46,7 +45,7 @@ func (art *AgentRuntime) ChatflowRun(ctx context.Context, imagex imagex.ImageX) 
 		messageEvent: art.MessageEvent,
 	}
 	resumeInfo := parseResumeInfo(ctx, art.GetHistory())
-	wfID, _ := strconv.ParseInt(art.GetAgentInfo().LayoutInfo.WorkflowId, 10, 64)
+	wfID := art.GetRunMeta().WorkflowID
 
 	if wfID == 0 {
 		mh.handlerErr(ctx, errorx.New(errno.ErrAgentRunWorkflowNotFound))
@@ -54,19 +53,24 @@ func (art *AgentRuntime) ChatflowRun(ctx context.Context, imagex imagex.ImageX) 
 	}
 	var wfStreamer *schema.StreamReader[*crossworkflow.WorkflowMessage]
 
+	mode := crossworkflow.ExecuteModeRelease
+	from := crossworkflow.FromLatestVersion
+	if art.GetRunMeta().IsDraft {
+		mode = crossworkflow.ExecuteModeDebug
+		from = crossworkflow.FromDraft
+	}
 	executeConfig := crossworkflow.ExecuteConfig{
-		ID:           wfID,
-		Operator:     art.GetRunMeta().NewcozeUID,
-		ConnectorID:  art.GetRunMeta().ConnectorID,
-		ConnectorUID: art.GetRunMeta().UserID,
-		AgentID:      ptr.Of(art.GetRunMeta().AgentID),
-		Mode:         crossworkflow.ExecuteModeRelease,
-		BizType:      crossworkflow.BizTypeAgent,
-		SyncPattern:  crossworkflow.SyncPatternStream,
-		From:         crossworkflow.FromLatestVersion,
+		ID:          wfID,
+		SpaceID:     art.GetRunMeta().SpaceID,
+		Operator:    art.GetRunMeta().CreatorID,
+		APIKeyID:    art.GetRunMeta().ApiKeyID,
+		Mode:        mode,
+		BizType:     crossworkflow.BizTypeWorkflow,
+		SyncPattern: crossworkflow.SyncPatternStream,
+		From:        from,
 	}
 
-	if resumeInfo != nil {
+	if resumeInfo != nil && resumeInfo.ChatflowInterrupt != nil && resumeInfo.ChatflowInterrupt.InterruptEvent != nil {
 		wfStreamer, err = crossworkflow.DefaultSVC().StreamResume(ctx, &crossworkflow.ResumeRequest{
 			ResumeData: concatWfInput(art),
 			EventID:    resumeInfo.ChatflowInterrupt.InterruptEvent.ID,
@@ -77,8 +81,10 @@ func (art *AgentRuntime) ChatflowRun(ctx context.Context, imagex imagex.ImageX) 
 		executeConfig.SectionID = &art.GetRunMeta().SectionID
 		executeConfig.InitRoundID = &art.RunRecord.ID
 		executeConfig.RoundID = &art.RunRecord.ID
-		executeConfig.UserMessage = transMessageToSchemaMessage(ctx, []*msgEntity.Message{art.GetInput()}, imagex)[0]
-		executeConfig.MaxHistoryRounds = ptr.Of(getAgentHistoryRounds(art.GetAgentInfo()))
+		if msgs := transMessageToSchemaMessage(ctx, []*msgEntity.Message{art.GetInput()}, imagex); len(msgs) > 0 {
+			executeConfig.UserMessage = msgs[0]
+		}
+		executeConfig.MaxHistoryRounds = ptr.Of(art.historyRounds())
 		chatInput := map[string]any{
 			"USER_INPUT": concatWfInput(art),
 		}

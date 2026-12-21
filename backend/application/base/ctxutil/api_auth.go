@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,17 +26,24 @@ import (
 
 func GetApiAuthFromCtx(ctx context.Context) *entity.ApiKey {
 	data, ok := ctxcache.Get[*entity.ApiKey](ctx, consts.OpenapiAuthKeyInCtx)
-
 	if !ok {
 		return nil
 	}
 	return data
 }
 
-func MustGetUIDFromApiAuthCtx(ctx context.Context) int64 {
-	apiKeyInfo := GetApiAuthFromCtx(ctx)
-	if apiKeyInfo == nil {
-		panic("mustGetUIDFromApiAuthCtx: apiKeyInfo is nil")
+func MustGetApiKeyIDFromCtx(ctx context.Context) int64 {
+	info := GetApiAuthFromCtx(ctx)
+	if info == nil {
+		return 0
 	}
-	return apiKeyInfo.UserID
+	return info.ID
+}
+
+func MustGetSpaceIDFromApiAuthCtx(ctx context.Context) int64 {
+	info := GetApiAuthFromCtx(ctx)
+	if info == nil {
+		panic("MustGetSpaceIDFromApiAuthCtx: apiKeyInfo is nil")
+	}
+	return info.SpaceID
 }

@@ -25,7 +25,7 @@ import {
   MessageOperateType,
   StandardNodeType,
 } from '@newcoze-workflow/base';
-import type { WsMessageProps } from '@newcoze-project-ide/framework/src/types';
+import type { WsMessageProps } from '../typing/ws-message';
 import { getFlags } from '@newcoze-arch/bot-flags';
 
 import {

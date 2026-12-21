@@ -1,0 +1,82 @@
+/*
+ * Copyright 2026 newcoze Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+
+import { Button, Empty } from '@coze-arch/coze-design';
+import { IconCozIllusAdd } from '@coze-arch/coze-design/illustrations';
+import { useUserInfo } from '@newcoze-arch/foundation-sdk';
+import { useSpaceStore } from '@newcoze-foundation/space-store';
+
+export const NoSpacePage = () => {
+  const navigate = useNavigate();
+  const userInfo = useUserInfo() as { is_admin?: boolean } | null;
+  const fetchSpaces = useSpaceStore(state => state.fetchSpaces);
+
+  useEffect(() => {
+    fetchSpaces(true)
+      .then(res => {
+        const firstId = res?.bot_space_list?.[0]?.id;
+        if (firstId) {
+          navigate(`/space/${firstId}/workflows`, { replace: true });
+        }
+      })
+      .catch(() => undefined);
+  }, [fetchSpaces, navigate]);
+
+  return (
+    <div className="h-full w-full flex items-center justify-center p-[24px]">
+      <Empty
+        image={<IconCozIllusAdd width="160" height="160" />}
+        title="未加入空间"
+        description={
+          userInfo?.is_admin
+            ? '管理员不会自动加入所有空间。请前往管理后台创建空间并将自己或成员加入后再开始使用。'
+            : '你当前尚未加入任何工作空间，请联系系统管理员将你添加到目标空间。'
+        }
+      >
+        <div className="flex items-center justify-center gap-[12px] mt-[16px]">
+          <Button
+            color="primary"
+            onClick={() => {
+              fetchSpaces(true)
+                .then(res => {
+                  const firstId = res?.bot_space_list?.[0]?.id;
+                  if (firstId) {
+                    navigate(`/space/${firstId}/workflows`, { replace: true });
+                  }
+                })
+                .catch(() => undefined);
+            }}
+          >
+            刷新空间列表
+          </Button>
+          {userInfo?.is_admin ? (
+            <Button
+              color="hgltplus"
+              onClick={() => navigate('/admin/spaces')}
+            >
+              前往管理后台
+            </Button>
+          ) : null}
+        </div>
+      </Empty>
+    </div>
+  );
+};
+
+export default NoSpacePage;

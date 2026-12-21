@@ -28,6 +28,7 @@ import (
 	"github.com/newcoze/newcoze/backend/api/model/admin/config"
 	"github.com/newcoze/newcoze/backend/pkg/envkey"
 	"github.com/newcoze/newcoze/backend/pkg/kvstore"
+	"github.com/newcoze/newcoze/backend/pkg/secretbox"
 	"github.com/newcoze/newcoze/backend/types/consts"
 )
 
@@ -55,7 +56,86 @@ func (c *KnowledgeConfig) GetKnowledgeConfig(ctx context.Context) (*config.Knowl
 		return nil, err
 	}
 
+	decryptKnowledgeSecrets(conf)
 	return conf, nil
+}
+
+func decryptKnowledgeSecrets(conf *config.KnowledgeConfig) {
+	if conf == nil {
+		return
+	}
+	if conf.EmbeddingConfig != nil && conf.EmbeddingConfig.Connection != nil && conf.EmbeddingConfig.Connection.BaseConnInfo != nil {
+		if v := conf.EmbeddingConfig.Connection.BaseConnInfo.APIKey; v != "" {
+			if dec, err := secretbox.Decrypt(v); err == nil {
+				conf.EmbeddingConfig.Connection.BaseConnInfo.APIKey = dec
+			}
+		}
+	}
+	if conf.RerankConfig != nil && conf.RerankConfig.VikingdbConfig != nil {
+		if v := conf.RerankConfig.VikingdbConfig.Sk; v != "" {
+			if dec, err := secretbox.Decrypt(v); err == nil {
+				conf.RerankConfig.VikingdbConfig.Sk = dec
+			}
+		}
+	}
+	if conf.OcrConfig != nil && conf.OcrConfig.VolcengineSk != "" {
+		if dec, err := secretbox.Decrypt(conf.OcrConfig.VolcengineSk); err == nil {
+			conf.OcrConfig.VolcengineSk = dec
+		}
+	}
+}
+
+func encryptKnowledgeSecrets(conf *config.KnowledgeConfig) (*config.KnowledgeConfig, error) {
+	if conf == nil {
+		return nil, nil
+	}
+	cp := *conf
+	if conf.EmbeddingConfig != nil {
+		ec := *conf.EmbeddingConfig
+		if ec.Connection != nil {
+			conn := *ec.Connection
+			if conn.BaseConnInfo != nil {
+				bc := *conn.BaseConnInfo
+				if bc.APIKey != "" {
+					enc, err := secretbox.Encrypt(bc.APIKey)
+					if err != nil {
+						return nil, err
+					}
+					bc.APIKey = enc
+				}
+				conn.BaseConnInfo = &bc
+			}
+			ec.Connection = &conn
+		}
+		cp.EmbeddingConfig = &ec
+	}
+	if conf.RerankConfig != nil {
+		rc := *conf.RerankConfig
+		if rc.VikingdbConfig != nil {
+			vc := *rc.VikingdbConfig
+			if vc.Sk != "" {
+				enc, err := secretbox.Encrypt(vc.Sk)
+				if err != nil {
+					return nil, err
+				}
+				vc.Sk = enc
+			}
+			rc.VikingdbConfig = &vc
+		}
+		cp.RerankConfig = &rc
+	}
+	if conf.OcrConfig != nil {
+		oc := *conf.OcrConfig
+		if oc.VolcengineSk != "" {
+			enc, err := secretbox.Encrypt(oc.VolcengineSk)
+			if err != nil {
+				return nil, err
+			}
+			oc.VolcengineSk = enc
+		}
+		cp.OcrConfig = &oc
+	}
+	return &cp, nil
 }
 
 func getKnowledgeConfigurationFromOldConfig() *config.KnowledgeConfig {
@@ -134,7 +214,11 @@ func getArkEmbeddingAPIKey() string {
 }
 
 func (c *KnowledgeConfig) SaveKnowledgeConfig(ctx context.Context, v *config.KnowledgeConfig) error {
-	return c.knowledge.Save(ctx, consts.KnowledgeConfigSpace, knowledgeConfigKey, v)
+	enc, err := encryptKnowledgeSecrets(v)
+	if err != nil {
+		return err
+	}
+	return c.knowledge.Save(ctx, consts.KnowledgeConfigSpace, knowledgeConfigKey, enc)
 }
 
 func getEmbeddingType() config.EmbeddingType {

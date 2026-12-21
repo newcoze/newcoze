@@ -40,4 +40,7 @@ type TemplateRepository interface {
 
 	// List lists templates with filters
 	List(ctx context.Context, filter *entity.TemplateFilter, page *entity.Pagination, orderByField string) ([]*model.Template, int64, error)
+
+	// GetByWorkflowID returns the WorkflowTemplateV2 entry for workflowID, or nil if not found.
+	GetByWorkflowID(ctx context.Context, workflowID int64) (*model.Template, error)
 }

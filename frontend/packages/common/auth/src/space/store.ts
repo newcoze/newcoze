@@ -35,7 +35,9 @@ interface SpaceAuthStoreAction {
   // Set whether the data of the space corresponding to the spaceId is ready
   setIsReady: (spaceId: string, isReady: boolean) => void;
   // Recovering spatial data
-  destory: (spaceId) => void;
+  destory: (spaceId: string) => void;
+  // Clear all space role cache on logout
+  reset: () => void;
 }
 /**
  * SpaceAuthStore is designed to support multi-space switching and maintain data in multiple spaces. The location is due to bugs caused by the timing of space switching.
@@ -59,8 +61,9 @@ export const useSpaceAuthStore = create<
       destory: spaceId =>
         set(state => ({
           roles: { ...state.roles, [spaceId]: [] },
-          isReady: { ...state.isReady, [spaceId]: undefined },
+          isReady: { ...state.isReady, [spaceId]: false },
         })),
+      reset: () => set({ roles: {}, isReady: {} }),
     }),
     {
       enabled: IS_DEV_MODE,

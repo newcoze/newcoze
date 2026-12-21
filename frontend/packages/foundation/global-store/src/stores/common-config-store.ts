@@ -24,6 +24,8 @@ import {
 
 interface ICommonConfig {
   botIdeGuideVideoUrl: string;
+  docsUrl: string;
+  defaultLocale: string;
   bannerConfig?: NewcozeBanner;
   homeBannerTask?: Array<HomeBannerDisplay>;
   quickStart?: Array<QuickStartConfig>;
@@ -43,6 +45,8 @@ export interface ICommonConfigStoreAction {
 const DEFAULT_COMMON_CONFIG_STATE: ICommonConfigStoreState = {
   commonConfigs: {
     botIdeGuideVideoUrl: '',
+    docsUrl: '',
+    defaultLocale: 'zh-CN',
     homeBannerTask: [],
     quickStart: [],
     oceanProjectSpaces: [],

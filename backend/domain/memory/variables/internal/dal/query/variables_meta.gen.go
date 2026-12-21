@@ -44,6 +44,7 @@ func newVariablesMeta(db *gorm.DB, opts ...gen.DOOption) variablesMeta {
 	tableName := _variablesMeta.variablesMetaDo.TableName()
 	_variablesMeta.ALL = field.NewAsterisk(tableName)
 	_variablesMeta.ID = field.NewInt64(tableName, "id")
+	_variablesMeta.SpaceID = field.NewInt64(tableName, "space_id")
 	_variablesMeta.CreatorID = field.NewInt64(tableName, "creator_id")
 	_variablesMeta.BizType = field.NewInt32(tableName, "biz_type")
 	_variablesMeta.BizID = field.NewString(tableName, "biz_id")
@@ -63,6 +64,7 @@ type variablesMeta struct {
 
 	ALL          field.Asterisk
 	ID           field.Int64  // id
+	SpaceID      field.Int64  // space id
 	CreatorID    field.Int64  // creator id
 	BizType      field.Int32  // 1 for agent，2 for app
 	BizID        field.String // 1 for agent_id，2 for app_id
@@ -87,6 +89,7 @@ func (v variablesMeta) As(alias string) *variablesMeta {
 func (v *variablesMeta) updateTableName(table string) *variablesMeta {
 	v.ALL = field.NewAsterisk(table)
 	v.ID = field.NewInt64(table, "id")
+	v.SpaceID = field.NewInt64(table, "space_id")
 	v.CreatorID = field.NewInt64(table, "creator_id")
 	v.BizType = field.NewInt32(table, "biz_type")
 	v.BizID = field.NewString(table, "biz_id")
@@ -110,8 +113,9 @@ func (v *variablesMeta) GetFieldByName(fieldName string) (field.OrderExpr, bool)
 }
 
 func (v *variablesMeta) fillFieldMap() {
-	v.fieldMap = make(map[string]field.Expr, 8)
+	v.fieldMap = make(map[string]field.Expr, 9)
 	v.fieldMap["id"] = v.ID
+	v.fieldMap["space_id"] = v.SpaceID
 	v.fieldMap["creator_id"] = v.CreatorID
 	v.fieldMap["biz_type"] = v.BizType
 	v.fieldMap["biz_id"] = v.BizID

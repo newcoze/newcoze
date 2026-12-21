@@ -26,6 +26,7 @@ import (
 	"github.com/newcoze/newcoze/backend/api/model/app/developer_api"
 	"github.com/newcoze/newcoze/backend/bizpkg/config/modelmgr/internal/model"
 	"github.com/newcoze/newcoze/backend/bizpkg/config/modelmgr/internal/query"
+	"github.com/newcoze/newcoze/backend/pkg/secretbox"
 )
 
 func (c *ModelConfig) CreateModel(ctx context.Context, modelClass developer_api.ModelClass, modelShowName string, conn *config.Connection, extra *ModelExtra) (int64, error) {
@@ -149,6 +150,44 @@ func applyExtraMaxTokens(m *model.ModelInstance, mt int64) {
 	})
 }
 
+func (c *ModelConfig) UpdateModel(ctx context.Context, modelID int64, modelShowName string, conn *config.Connection, extra *ModelExtra) error {
+	if modelID <= 0 {
+		return fmt.Errorf("invalid model id")
+	}
+	q := query.ModelInstance.WithContext(ctx)
+	existing, err := q.Where(query.ModelInstance.ID.Eq(modelID), query.ModelInstance.DeletedAt.IsNull()).First()
+	if err != nil {
+		return err
+	}
+	oldConn, err := decryptConn(ctx, existing.Connection)
+	if err != nil {
+		oldConn = existing.Connection
+	}
+	if conn != nil && conn.BaseConnInfo != nil {
+		// Preserve stored API key when UI leaves the masked secret field empty.
+		if conn.BaseConnInfo.APIKey == "" && oldConn != nil && oldConn.BaseConnInfo != nil {
+			conn.BaseConnInfo.APIKey = oldConn.BaseConnInfo.APIKey
+		}
+		encConn, err := encryptConn(ctx, conn)
+		if err != nil {
+			return err
+		}
+		existing.Connection = encConn
+	}
+	if modelShowName != "" && existing.DisplayInfo != nil {
+		existing.DisplayInfo.Name = modelShowName
+	}
+	if extra != nil {
+		if extraBytes, err := json.Marshal(extra); err == nil {
+			existing.Extra = string(extraBytes)
+		}
+		if extra.MaxTokens > 0 {
+			applyExtraMaxTokens(existing, extra.MaxTokens)
+		}
+	}
+	return q.Save(existing)
+}
+
 func (c *ModelConfig) DeleteModel(ctx context.Context, modelID int64) error {
 	q := query.ModelInstance.WithContext(ctx)
 	_, err := q.Where(query.ModelInstance.ID.Eq(modelID)).Delete()
@@ -156,10 +195,36 @@ func (c *ModelConfig) DeleteModel(ctx context.Context, modelID int64) error {
 }
 
 func encryptConn(ctx context.Context, conn *config.Connection) (*config.Connection, error) {
-	// encrypt conn if you need
-	return conn, nil
+	if conn == nil {
+		return nil, nil
+	}
+	// Shallow clone so caller's struct keeps plaintext for immediate live test calls.
+	cp := *conn
+	if conn.BaseConnInfo != nil {
+		bc := *conn.BaseConnInfo
+		enc, err := secretbox.Encrypt(bc.APIKey)
+		if err != nil {
+			return nil, fmt.Errorf("encrypt model api_key: %w", err)
+		}
+		bc.APIKey = enc
+		cp.BaseConnInfo = &bc
+	}
+	return &cp, nil
 }
 
 func decryptConn(ctx context.Context, conn *config.Connection) (*config.Connection, error) {
-	return conn, nil
+	if conn == nil {
+		return nil, nil
+	}
+	cp := *conn
+	if conn.BaseConnInfo != nil {
+		bc := *conn.BaseConnInfo
+		dec, err := secretbox.Decrypt(bc.APIKey)
+		if err != nil {
+			return nil, fmt.Errorf("decrypt model api_key: %w", err)
+		}
+		bc.APIKey = dec
+		cp.BaseConnInfo = &bc
+	}
+	return &cp, nil
 }

@@ -46,20 +46,6 @@ export const useLoginService = ({
     },
   );
 
-  const registerService = useRequest(
-    async () => {
-      const res = (await passport.PassportWebEmailRegisterV2Post({
-        email,
-        password,
-      })) as unknown as { data: UserInfo };
-      return res.data;
-    },
-    {
-      manual: true,
-      onSuccess: setUserInfo,
-    },
-  );
-
   const loginStatus = useLoginStatus();
   const navigate = useNavigate();
 
@@ -71,8 +57,6 @@ export const useLoginService = ({
 
   return {
     login: loginService.run,
-    register: registerService.run,
     loginLoading: loginService.loading,
-    registerLoading: registerService.loading,
   };
 };

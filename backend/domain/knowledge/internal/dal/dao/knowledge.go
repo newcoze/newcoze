@@ -19,6 +19,7 @@ package dao
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"gorm.io/gorm"
@@ -98,7 +99,10 @@ func (dao *KnowledgeDAO) FindKnowledgeByCondition(ctx context.Context, opts *ent
 	k := dao.Query.Knowledge
 	do := k.WithContext(ctx).Debug()
 	if opts == nil {
-		return nil, 0, nil
+		return nil, 0, fmt.Errorf("where knowledge option is required")
+	}
+	if len(opts.KnowledgeIDs) == 0 && ptr.From(opts.SpaceID) <= 0 {
+		return nil, 0, fmt.Errorf("space_id is required when knowledge ids are empty")
 	}
 	if opts.Query != nil && len(*opts.Query) > 0 {
 		do = do.Where(k.Name.Like("%" + *opts.Query + "%"))
@@ -110,14 +114,7 @@ func (dao *KnowledgeDAO) FindKnowledgeByCondition(ctx context.Context, opts *ent
 	if len(opts.KnowledgeIDs) > 0 {
 		do = do.Where(k.ID.In(opts.KnowledgeIDs...))
 	}
-	if ptr.From(opts.AppID) != 0 {
-		do = do.Where(k.AppID.Eq(ptr.From(opts.AppID)))
-	} else {
-		if len(opts.KnowledgeIDs) == 0 {
-			do = do.Where(k.AppID.Eq(0))
-		}
-	}
-	if ptr.From(opts.SpaceID) != 0 {
+	if ptr.From(opts.SpaceID) > 0 {
 		do = do.Where(k.SpaceID.Eq(*opts.SpaceID))
 	}
 	if len(opts.Status) > 0 {

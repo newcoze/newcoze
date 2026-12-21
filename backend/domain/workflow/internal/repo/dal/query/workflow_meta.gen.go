@@ -59,7 +59,6 @@ func newWorkflowMeta(db *gorm.DB, opts ...gen.DOOption) workflowMeta {
 	_workflowMeta.SpaceID = field.NewInt64(tableName, "space_id")
 	_workflowMeta.UpdaterID = field.NewInt64(tableName, "updater_id")
 	_workflowMeta.SourceID = field.NewInt64(tableName, "source_id")
-	_workflowMeta.AppID = field.NewInt64(tableName, "app_id")
 	_workflowMeta.LatestVersion = field.NewString(tableName, "latest_version")
 	_workflowMeta.LatestVersionTs = field.NewInt64(tableName, "latest_version_ts")
 
@@ -89,7 +88,6 @@ type workflowMeta struct {
 	SpaceID         field.Int64  // space id
 	UpdaterID       field.Int64  // User ID for updating metadata
 	SourceID        field.Int64  // Workflow ID of source
-	AppID           field.Int64  // app id
 	LatestVersion   field.String // the version of the most recent publish
 	LatestVersionTs field.Int64  // create time of latest version
 
@@ -124,7 +122,6 @@ func (w *workflowMeta) updateTableName(table string) *workflowMeta {
 	w.SpaceID = field.NewInt64(table, "space_id")
 	w.UpdaterID = field.NewInt64(table, "updater_id")
 	w.SourceID = field.NewInt64(table, "source_id")
-	w.AppID = field.NewInt64(table, "app_id")
 	w.LatestVersion = field.NewString(table, "latest_version")
 	w.LatestVersionTs = field.NewInt64(table, "latest_version_ts")
 
@@ -143,7 +140,7 @@ func (w *workflowMeta) GetFieldByName(fieldName string) (field.OrderExpr, bool) 
 }
 
 func (w *workflowMeta) fillFieldMap() {
-	w.fieldMap = make(map[string]field.Expr, 19)
+	w.fieldMap = make(map[string]field.Expr, 18)
 	w.fieldMap["id"] = w.ID
 	w.fieldMap["name"] = w.Name
 	w.fieldMap["description"] = w.Description
@@ -160,7 +157,6 @@ func (w *workflowMeta) fillFieldMap() {
 	w.fieldMap["space_id"] = w.SpaceID
 	w.fieldMap["updater_id"] = w.UpdaterID
 	w.fieldMap["source_id"] = w.SourceID
-	w.fieldMap["app_id"] = w.AppID
 	w.fieldMap["latest_version"] = w.LatestVersion
 	w.fieldMap["latest_version_ts"] = w.LatestVersionTs
 }

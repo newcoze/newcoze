@@ -672,7 +672,6 @@ func (k *knowledgeSVC) packResults(ctx context.Context, retrieveResult []*schema
 				ID:          slices[i].ID,
 				CreatorID:   slices[i].CreatorID,
 				SpaceID:     doc.SpaceID,
-				AppID:       kn.AppID,
 				CreatedAtMs: slices[i].CreatedAt,
 				UpdatedAtMs: slices[i].UpdatedAt,
 			},

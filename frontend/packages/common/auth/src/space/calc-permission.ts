@@ -14,36 +14,29 @@
  * limitations under the License.
  */
 
-import { SpaceRoleType } from '@newcoze-arch/idl/developer_api';
+import { type SpaceRoleType } from '@newcoze-arch/idl/developer_api';
 
-import { ESpacePermisson } from './constants';
+import {
+  ESpacePermisson,
+  SPACE_ROLE_EDITOR,
+  SPACE_ROLE_VIEWER,
+} from './constants';
 
-const permissionMap = {
-  [SpaceRoleType.Owner]: [
-    ESpacePermisson.UpdateSpace,
-    ESpacePermisson.DeleteSpace,
-    ESpacePermisson.AddBotSpaceMember,
-    ESpacePermisson.RemoveSpaceMember,
-    ESpacePermisson.TransferSpace,
-    ESpacePermisson.UpdateSpaceMember,
-    ESpacePermisson.API,
+const permissionMap: Record<number, ESpacePermisson[]> = {
+  [SPACE_ROLE_EDITOR]: [
+    ESpacePermisson.EditResource,
+    ESpacePermisson.StarResource,
+    ESpacePermisson.DuplicateTemplate,
   ],
-  [SpaceRoleType.Admin]: [
-    ESpacePermisson.AddBotSpaceMember,
-    ESpacePermisson.RemoveSpaceMember,
-    ESpacePermisson.ExitSpace,
-    ESpacePermisson.UpdateSpaceMember,
-  ],
-  [SpaceRoleType.Member]: [ESpacePermisson.ExitSpace],
-  // [SpaceRoleType.Default]: [],
+  [SPACE_ROLE_VIEWER]: [],
 };
 
 export const calcPermission = (
   key: ESpacePermisson,
-  roles: SpaceRoleType[],
+  roles: Array<SpaceRoleType | number>,
 ) => {
   for (const role of roles) {
-    if (permissionMap[role]?.includes(key)) {
+    if (permissionMap[Number(role)]?.includes(key)) {
       return true;
     }
   }

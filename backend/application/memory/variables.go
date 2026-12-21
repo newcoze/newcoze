@@ -26,7 +26,6 @@ import (
 	"github.com/newcoze/newcoze/backend/api/model/data/variable/kvmemory"
 	"github.com/newcoze/newcoze/backend/api/model/data/variable/project_memory"
 	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
-	crosspermission "github.com/newcoze/newcoze/backend/crossdomain/permission"
 	model "github.com/newcoze/newcoze/backend/crossdomain/variables/model"
 	"github.com/newcoze/newcoze/backend/domain/memory/variables/entity"
 	variables "github.com/newcoze/newcoze/backend/domain/memory/variables/service"
@@ -220,22 +219,8 @@ func (v *VariableApplicationService) UpdateProjectVariable(ctx context.Context, 
 		return nil, err
 	}
 
-	checkResult, err := crosspermission.DefaultSVC().CheckAuthz(ctx, &permission.CheckAuthzData{
-		OperatorID: *uid,
-		ResourceIdentifier: []*permission.ResourceIdentifier{
-			{
-				Type:   permission.ResourceTypeApp,
-				ID:     []int64{projectID},
-				Action: permission.ActionRead,
-			},
-		},
-	})
-	if err != nil {
+	if err := v.checkPermission(ctx, uid, true, projectID, permission.ActionWrite); err != nil {
 		return nil, err
-	}
-
-	if checkResult.Decision != permission.Allow {
-		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "no permission"))
 	}
 
 	sysVars := v.DomainSVC.GetSysVariableConf(ctx).ToVariables()
@@ -377,30 +362,9 @@ func (v *VariableApplicationService) GetPlayGroundMemory(ctx context.Context, re
 	}, nil
 }
 
-func (v *VariableApplicationService) checkPermission(ctx context.Context, uid *int64, isProjectKV bool, resourceID int64, action permission.Action) error {
-	checkResult, err := crosspermission.DefaultSVC().CheckAuthz(ctx, &permission.CheckAuthzData{
-		OperatorID: *uid,
-		ResourceIdentifier: []*permission.ResourceIdentifier{
-			{
-				Type: func() permission.ResourceType {
-					if isProjectKV {
-						return permission.ResourceTypeApp
-					}
-					return permission.ResourceTypeAgent
-				}(),
-				ID:     []int64{resourceID},
-				Action: action,
-			},
-		},
-	})
-	if err != nil {
-		return err
-	}
-
-	if checkResult.Decision != permission.Allow {
-		return errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "no permission"))
-	}
-	return nil
+func (v *VariableApplicationService) checkPermission(_ context.Context, _ *int64, _ bool, _ int64, _ permission.Action) error {
+	// Legacy bot/project variable APIs have been removed; fail closed.
+	return errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "forbidden"))
 }
 
 func (v *VariableApplicationService) SetVariableInstance(ctx context.Context, req *kvmemory.SetKvMemoryReq) (*kvmemory.SetKvMemoryResp, error) {

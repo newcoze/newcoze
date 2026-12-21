@@ -29,12 +29,9 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/newcoze/newcoze/backend/api/model/plugin_develop/common"
-	resCommon "github.com/newcoze/newcoze/backend/api/model/resource/common"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/consts"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/convert"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/model"
-	crosssearch "github.com/newcoze/newcoze/backend/crossdomain/search"
-	searchModel "github.com/newcoze/newcoze/backend/crossdomain/search/model"
 	"github.com/newcoze/newcoze/backend/domain/plugin/dto"
 	"github.com/newcoze/newcoze/backend/domain/plugin/entity"
 	"github.com/newcoze/newcoze/backend/domain/plugin/internal/openapi"
@@ -133,64 +130,17 @@ func (p *pluginServiceImpl) MGetDraftPlugins(ctx context.Context, pluginIDs []in
 }
 
 func (p *pluginServiceImpl) ListDraftPlugins(ctx context.Context, req *dto.ListDraftPluginsRequest) (resp *dto.ListDraftPluginsResponse, err error) {
-	if req.PageInfo.Name == nil || *req.PageInfo.Name == "" {
-		res, mErr := p.pluginRepo.ListDraftPlugins(ctx, &repository.ListDraftPluginsRequest{
-			SpaceID:  req.SpaceID,
-			APPID:    req.APPID,
-			PageInfo: req.PageInfo,
-		})
-		if mErr != nil {
-			return nil, errorx.Wrapf(mErr, "ListDraftPlugins failed, spaceID=%d, appID=%d", req.SpaceID, req.APPID)
-		}
-
-		return &dto.ListDraftPluginsResponse{
-			Plugins: res.Plugins,
-			Total:   res.Total,
-		}, nil
-	}
-
-	res, err := crosssearch.DefaultSVC().SearchResources(ctx, &searchModel.SearchResourcesRequest{
+	res, mErr := p.pluginRepo.ListDraftPlugins(ctx, &repository.ListDraftPluginsRequest{
 		SpaceID:  req.SpaceID,
-		APPID:    req.APPID,
-		Name:     *req.PageInfo.Name,
-		OrderAsc: false,
-		ResTypeFilter: []resCommon.ResType{
-			resCommon.ResType_Plugin,
-		},
-		OrderFiledName: func() string {
-			if req.PageInfo.SortBy == nil || *req.PageInfo.SortBy != dto.SortByCreatedAt {
-				return searchModel.FieldOfUpdateTime
-			}
-			return searchModel.FieldOfCreateTime
-		}(),
-		Page:  ptr.Of(int32(req.PageInfo.Page)),
-		Limit: int32(req.PageInfo.Size),
+		PageInfo: req.PageInfo,
 	})
-	if err != nil {
-		return nil, errorx.Wrapf(err, "SearchResources failed, spaceID=%d, appID=%d", req.SpaceID, req.APPID)
-	}
-
-	plugins := make([]*entity.PluginInfo, 0, len(res.Data))
-	for _, pl := range res.Data {
-		draftPlugin, exist, err := p.pluginRepo.GetDraftPlugin(ctx, pl.ResID)
-		if err != nil {
-			return nil, errorx.Wrapf(err, "GetDraftPlugin failed, pluginID=%d", pl.ResID)
-		}
-		if !exist {
-			logs.CtxWarnf(ctx, "draft plugin not exist, pluginID=%d", pl.ResID)
-			continue
-		}
-		plugins = append(plugins, draftPlugin)
-	}
-
-	total := int64(0)
-	if res.TotalHits != nil {
-		total = *res.TotalHits
+	if mErr != nil {
+		return nil, errorx.Wrapf(mErr, "ListDraftPlugins failed, spaceID=%d", req.SpaceID)
 	}
 
 	return &dto.ListDraftPluginsResponse{
-		Plugins: plugins,
-		Total:   total,
+		Plugins: res.Plugins,
+		Total:   res.Total,
 	}, nil
 }
 
@@ -595,6 +545,9 @@ func (p *pluginServiceImpl) UpdateDraftTool(ctx context.Context, req *dto.Update
 	}
 	if !exist {
 		return errorx.New(errno.ErrPluginRecordNotFound)
+	}
+	if draftTool.PluginID != req.PluginID {
+		return errorx.New(errno.ErrPluginPermissionCode, errorx.KV(errno.PluginMsgKey, "tool does not belong to plugin"))
 	}
 
 	if req.SaveExample != nil {

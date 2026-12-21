@@ -18,14 +18,13 @@ package workflow
 
 import (
 	"context"
-	"path/filepath"
-
 	"os"
+	"path/filepath"
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/cloudwego/eino/callbacks"
 	"github.com/cloudwego/eino/compose"
+	"github.com/cloudwego/eino/callbacks"
 	"gorm.io/gorm"
 
 	"github.com/newcoze/newcoze/backend/bizpkg/llm/modelbuilder"
@@ -33,7 +32,6 @@ import (
 	dbservice "github.com/newcoze/newcoze/backend/domain/memory/database/service"
 	variables "github.com/newcoze/newcoze/backend/domain/memory/variables/service"
 	plugin "github.com/newcoze/newcoze/backend/domain/plugin/service"
-	search "github.com/newcoze/newcoze/backend/domain/search/service"
 	"github.com/newcoze/newcoze/backend/domain/workflow"
 	"github.com/newcoze/newcoze/backend/domain/workflow/config"
 	wrapPlugin "github.com/newcoze/newcoze/backend/domain/workflow/plugin"
@@ -53,7 +51,6 @@ type ServiceComponents struct {
 	VariablesDomainSVC       variables.Variables
 	PluginDomainSVC          plugin.PluginService
 	KnowledgeDomainSVC       knowledge.Knowledge
-	DomainNotifier           search.ResourceEventBus
 	Tos                      storage.Storage
 	ImageX                   imagex.ImageX
 	CPStore                  compose.CheckPointStore
@@ -99,8 +96,6 @@ func InitService(_ context.Context, components *ServiceComponents) (*Application
 
 	coderunner.SetCodeRunner(components.CodeRunner)
 	callbacks.AppendGlobalHandlers(service.GetTokenCallbackHandler())
-
-	setEventBus(components.DomainNotifier)
 
 	SVC.DomainSVC = workflowDomainSVC
 	SVC.ImageX = components.ImageX

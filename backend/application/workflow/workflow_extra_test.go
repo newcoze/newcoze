@@ -18,7 +18,6 @@ package workflow
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/bytedance/mockey"
@@ -27,15 +26,11 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
-	"github.com/newcoze/newcoze/backend/api/model/resource/common"
 	"github.com/newcoze/newcoze/backend/api/model/workflow"
 	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
 	"github.com/newcoze/newcoze/backend/bizpkg/debugutil"
-	"github.com/newcoze/newcoze/backend/crossdomain/permission/permissionmock"
 	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
 	authEntity "github.com/newcoze/newcoze/backend/domain/openauth/openapiauth/entity"
-	"github.com/newcoze/newcoze/backend/domain/permission"
-	search "github.com/newcoze/newcoze/backend/domain/search/entity"
 	wfEntity "github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	mockWorkflow "github.com/newcoze/newcoze/backend/internal/mock/domain/workflow"
@@ -43,56 +38,8 @@ import (
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 )
 
-type fakeResourceEventBus struct {
-	events []*search.ResourceDomainEvent
-	err    error
-}
-
-func (f *fakeResourceEventBus) PublishResources(_ context.Context, event *search.ResourceDomainEvent) error {
-	f.events = append(f.events, event)
-	return f.err
-}
-
-func TestPublishWorkflowResource(t *testing.T) {
+func TestOpenAPIChatFlowValidation(t *testing.T) {
 	ctx := context.Background()
-	bus := &fakeResourceEventBus{}
-	prev := eventBus
-	setEventBus(bus)
-	defer setEventBus(prev)
-
-	mode := int32(1)
-	require.NoError(t, PublishWorkflowResource(ctx, 42, &mode, search.Created, nil))
-	require.Len(t, bus.events, 1)
-	assert.Equal(t, common.ResType_Workflow, bus.events[0].Resource.ResType)
-	assert.Equal(t, int64(42), bus.events[0].Resource.ResID)
-	assert.Equal(t, &mode, bus.events[0].Resource.ResSubType)
-
-	doc := &search.ResourceDocument{UpdateTimeMS: ptr.Of(int64(1234))}
-	require.NoError(t, PublishWorkflowResource(ctx, 43, nil, search.Updated, doc))
-	assert.Equal(t, int64(1234), *bus.events[1].Resource.UpdateTimeMS)
-
-	bus.err = errors.New("publish err")
-	assert.ErrorContains(t, PublishWorkflowResource(ctx, 44, nil, search.Deleted, doc), "publish err")
-}
-
-func TestCheckPermissionAndOpenAPIChatFlowValidation(t *testing.T) {
-	ctx := context.Background()
-
-	mockey.PatchConvey("checkPermission allow deny and err", t, func() {
-		ctrl := gomock.NewController(t)
-		defer ctrl.Finish()
-		mockPerm := permissionmock.NewMockPermission(ctrl)
-		mockey.Mock(permission.DefaultSVC).Return(mockPerm).Build()
-
-		mockPerm.EXPECT().CheckAuthz(ctx, gomock.Any()).Return(&permission.CheckAuthzResult{Decision: permission.Allow}, nil)
-		require.NoError(t, checkPermission(ctx, 1, 10, ptr.Of(int64(20)), ptr.Of(int64(30))))
-
-		mockPerm.EXPECT().CheckAuthz(ctx, gomock.Any()).Return(&permission.CheckAuthzResult{Decision: permission.Deny}, nil)
-		assert.Error(t, checkPermission(ctx, 1, 10, nil, nil))
-
-		mockPerm.EXPECT().CheckAuthz(ctx, gomock.Any()).Return(nil, errors.New("authz down"))
-		assert.ErrorContains(t, checkPermission(ctx, 1, 10, nil, nil), "authz down")
-	})
 
 	mockey.PatchConvey("OpenAPIChatFlowRun validation errors", t, func() {
 		svc := &ApplicationService{}
@@ -130,11 +77,10 @@ func TestOpenAPIRunAndStreamRunVersion(t *testing.T) {
 
 		mockWF := mockWorkflow.NewMockService(ctrl)
 		mockey.Mock(GetWorkflowDomainSVC).Return(mockWF).Build()
-		mockey.Mock(checkUserSpace).Return(nil).Build()
 		mockey.Mock(debugutil.GetWorkflowDebugURL).Return("https://example.com/debug").Build()
 		mockey.Mock(ctxutil.GetApiAuthFromCtx).Return(&authEntity.ApiKey{
-			UserID:      9,
-			ConnectorID: 1024,
+			ID:      77,
+			SpaceID: 1,
 		}).Build()
 
 		meta := &wfEntity.Workflow{

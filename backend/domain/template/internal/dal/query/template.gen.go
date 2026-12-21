@@ -44,16 +44,12 @@ func newTemplate(db *gorm.DB, opts ...gen.DOOption) template {
 	tableName := _template.templateDo.TableName()
 	_template.ALL = field.NewAsterisk(tableName)
 	_template.ID = field.NewInt64(tableName, "id")
-	_template.AgentID = field.NewInt64(tableName, "agent_id")
-	_template.SpaceID = field.NewInt64(tableName, "space_id")
+	_template.WorkflowID = field.NewInt64(tableName, "workflow_id")
 	_template.CreatedAt = field.NewInt64(tableName, "created_at")
 	_template.Heat = field.NewInt64(tableName, "heat")
 	_template.ProductEntityType = field.NewInt64(tableName, "product_entity_type")
 	_template.MetaInfo = field.NewField(tableName, "meta_info")
-	_template.PluginExtra = field.NewField(tableName, "plugin_extra")
-	_template.AgentExtra = field.NewField(tableName, "agent_extra")
 	_template.WorkflowExtra = field.NewField(tableName, "workflow_extra")
-	_template.ProjectExtra = field.NewField(tableName, "project_extra")
 
 	_template.fillFieldMap()
 
@@ -66,16 +62,12 @@ type template struct {
 
 	ALL               field.Asterisk
 	ID                field.Int64 // Primary Key ID
-	AgentID           field.Int64 // Agent ID
-	SpaceID           field.Int64 // Space ID
+	WorkflowID        field.Int64 // Workflow ID
 	CreatedAt         field.Int64 // Create Time in Milliseconds
 	Heat              field.Int64 // Heat
 	ProductEntityType field.Int64 // Product Entity Type
 	MetaInfo          field.Field // Meta Info
-	PluginExtra       field.Field // Plugin Extra Info
-	AgentExtra        field.Field // Agent Extra Info
 	WorkflowExtra     field.Field // Workflow Extra Info
-	ProjectExtra      field.Field // Project Extra Info
 
 	fieldMap map[string]field.Expr
 }
@@ -93,16 +85,12 @@ func (t template) As(alias string) *template {
 func (t *template) updateTableName(table string) *template {
 	t.ALL = field.NewAsterisk(table)
 	t.ID = field.NewInt64(table, "id")
-	t.AgentID = field.NewInt64(table, "agent_id")
-	t.SpaceID = field.NewInt64(table, "space_id")
+	t.WorkflowID = field.NewInt64(table, "workflow_id")
 	t.CreatedAt = field.NewInt64(table, "created_at")
 	t.Heat = field.NewInt64(table, "heat")
 	t.ProductEntityType = field.NewInt64(table, "product_entity_type")
 	t.MetaInfo = field.NewField(table, "meta_info")
-	t.PluginExtra = field.NewField(table, "plugin_extra")
-	t.AgentExtra = field.NewField(table, "agent_extra")
 	t.WorkflowExtra = field.NewField(table, "workflow_extra")
-	t.ProjectExtra = field.NewField(table, "project_extra")
 
 	t.fillFieldMap()
 
@@ -119,18 +107,14 @@ func (t *template) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 }
 
 func (t *template) fillFieldMap() {
-	t.fieldMap = make(map[string]field.Expr, 11)
+	t.fieldMap = make(map[string]field.Expr, 7)
 	t.fieldMap["id"] = t.ID
-	t.fieldMap["agent_id"] = t.AgentID
-	t.fieldMap["space_id"] = t.SpaceID
+	t.fieldMap["workflow_id"] = t.WorkflowID
 	t.fieldMap["created_at"] = t.CreatedAt
 	t.fieldMap["heat"] = t.Heat
 	t.fieldMap["product_entity_type"] = t.ProductEntityType
 	t.fieldMap["meta_info"] = t.MetaInfo
-	t.fieldMap["plugin_extra"] = t.PluginExtra
-	t.fieldMap["agent_extra"] = t.AgentExtra
 	t.fieldMap["workflow_extra"] = t.WorkflowExtra
-	t.fieldMap["project_extra"] = t.ProjectExtra
 }
 
 func (t template) clone(db *gorm.DB) template {

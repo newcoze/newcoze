@@ -83,7 +83,6 @@ import (
 	"github.com/newcoze/newcoze/backend/domain/plugin/dto"
 	entity3 "github.com/newcoze/newcoze/backend/domain/plugin/entity"
 	entity5 "github.com/newcoze/newcoze/backend/domain/plugin/entity"
-	search "github.com/newcoze/newcoze/backend/domain/search/entity"
 	userentity "github.com/newcoze/newcoze/backend/domain/user/entity"
 	workflow2 "github.com/newcoze/newcoze/backend/domain/workflow"
 	"github.com/newcoze/newcoze/backend/domain/workflow/config"

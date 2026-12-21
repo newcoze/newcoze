@@ -31,7 +31,7 @@ import {
   type NodeTemplate as ServerNodeTemplate,
 } from '@newcoze-workflow/base/api';
 import { type ResponseFormat } from '@newcoze-workflow/base';
-import type { WsMessageProps } from '@newcoze-project-ide/framework/src/types';
+import type { WsMessageProps } from './ws-message';
 import type {
   User,
   IntelligenceBasicInfo,

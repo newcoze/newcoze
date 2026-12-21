@@ -49,8 +49,7 @@ func newWorkflowExecution(db *gorm.DB, opts ...gen.DOOption) workflowExecution {
 	_workflowExecution.SpaceID = field.NewInt64(tableName, "space_id")
 	_workflowExecution.Mode = field.NewInt32(tableName, "mode")
 	_workflowExecution.OperatorID = field.NewInt64(tableName, "operator_id")
-	_workflowExecution.ConnectorID = field.NewInt64(tableName, "connector_id")
-	_workflowExecution.ConnectorUID = field.NewString(tableName, "connector_uid")
+	_workflowExecution.ApiKeyID = field.NewInt64(tableName, "api_key_id")
 	_workflowExecution.CreatedAt = field.NewInt64(tableName, "created_at")
 	_workflowExecution.LogID = field.NewString(tableName, "log_id")
 	_workflowExecution.Status = field.NewInt32(tableName, "status")
@@ -64,10 +63,8 @@ func newWorkflowExecution(db *gorm.DB, opts ...gen.DOOption) workflowExecution {
 	_workflowExecution.UpdatedAt = field.NewInt64(tableName, "updated_at")
 	_workflowExecution.RootExecutionID = field.NewInt64(tableName, "root_execution_id")
 	_workflowExecution.ParentNodeID = field.NewString(tableName, "parent_node_id")
-	_workflowExecution.AppID = field.NewInt64(tableName, "app_id")
 	_workflowExecution.NodeCount = field.NewInt32(tableName, "node_count")
 	_workflowExecution.ResumeEventID = field.NewInt64(tableName, "resume_event_id")
-	_workflowExecution.AgentID = field.NewInt64(tableName, "agent_id")
 	_workflowExecution.SyncPattern = field.NewInt32(tableName, "sync_pattern")
 	_workflowExecution.CommitID = field.NewString(tableName, "commit_id")
 
@@ -87,8 +84,7 @@ type workflowExecution struct {
 	SpaceID         field.Int64  // the space id the workflow belongs to
 	Mode            field.Int32  // the execution mode: 1. debug run 2. release run 3. node debug
 	OperatorID      field.Int64  // the user id that runs this workflow
-	ConnectorID     field.Int64  // the connector on which this execution happened
-	ConnectorUID    field.String // user id of the connector
+	ApiKeyID        field.Int64  // api key id for OpenAPI runs
 	CreatedAt       field.Int64  // create time in millisecond
 	LogID           field.String // log id
 	Status          field.Int32  // 1=running 2=success 3=fail 4=interrupted
@@ -102,10 +98,8 @@ type workflowExecution struct {
 	UpdatedAt       field.Int64  // update time in millisecond
 	RootExecutionID field.Int64  // the top level execution id. Null if this is the root
 	ParentNodeID    field.String // the node key for the sub_workflow node that executes this workflow
-	AppID           field.Int64  // app id this workflow execution belongs to
 	NodeCount       field.Int32  // the total node count of the workflow
 	ResumeEventID   field.Int64  // the current event ID which is resuming
-	AgentID         field.Int64  // the agent that this execution binds to
 	SyncPattern     field.Int32  // the sync pattern 1. sync 2. async 3. stream
 	CommitID        field.String // draft commit id this execution belongs to
 
@@ -130,8 +124,7 @@ func (w *workflowExecution) updateTableName(table string) *workflowExecution {
 	w.SpaceID = field.NewInt64(table, "space_id")
 	w.Mode = field.NewInt32(table, "mode")
 	w.OperatorID = field.NewInt64(table, "operator_id")
-	w.ConnectorID = field.NewInt64(table, "connector_id")
-	w.ConnectorUID = field.NewString(table, "connector_uid")
+	w.ApiKeyID = field.NewInt64(table, "api_key_id")
 	w.CreatedAt = field.NewInt64(table, "created_at")
 	w.LogID = field.NewString(table, "log_id")
 	w.Status = field.NewInt32(table, "status")
@@ -145,10 +138,8 @@ func (w *workflowExecution) updateTableName(table string) *workflowExecution {
 	w.UpdatedAt = field.NewInt64(table, "updated_at")
 	w.RootExecutionID = field.NewInt64(table, "root_execution_id")
 	w.ParentNodeID = field.NewString(table, "parent_node_id")
-	w.AppID = field.NewInt64(table, "app_id")
 	w.NodeCount = field.NewInt32(table, "node_count")
 	w.ResumeEventID = field.NewInt64(table, "resume_event_id")
-	w.AgentID = field.NewInt64(table, "agent_id")
 	w.SyncPattern = field.NewInt32(table, "sync_pattern")
 	w.CommitID = field.NewString(table, "commit_id")
 
@@ -167,15 +158,14 @@ func (w *workflowExecution) GetFieldByName(fieldName string) (field.OrderExpr, b
 }
 
 func (w *workflowExecution) fillFieldMap() {
-	w.fieldMap = make(map[string]field.Expr, 27)
+	w.fieldMap = make(map[string]field.Expr, 24)
 	w.fieldMap["id"] = w.ID
 	w.fieldMap["workflow_id"] = w.WorkflowID
 	w.fieldMap["version"] = w.Version
 	w.fieldMap["space_id"] = w.SpaceID
 	w.fieldMap["mode"] = w.Mode
 	w.fieldMap["operator_id"] = w.OperatorID
-	w.fieldMap["connector_id"] = w.ConnectorID
-	w.fieldMap["connector_uid"] = w.ConnectorUID
+	w.fieldMap["api_key_id"] = w.ApiKeyID
 	w.fieldMap["created_at"] = w.CreatedAt
 	w.fieldMap["log_id"] = w.LogID
 	w.fieldMap["status"] = w.Status
@@ -189,10 +179,8 @@ func (w *workflowExecution) fillFieldMap() {
 	w.fieldMap["updated_at"] = w.UpdatedAt
 	w.fieldMap["root_execution_id"] = w.RootExecutionID
 	w.fieldMap["parent_node_id"] = w.ParentNodeID
-	w.fieldMap["app_id"] = w.AppID
 	w.fieldMap["node_count"] = w.NodeCount
 	w.fieldMap["resume_event_id"] = w.ResumeEventID
-	w.fieldMap["agent_id"] = w.AgentID
 	w.fieldMap["sync_pattern"] = w.SyncPattern
 	w.fieldMap["commit_id"] = w.CommitID
 }

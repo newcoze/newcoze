@@ -7,8 +7,9 @@ This file provides guidance to AI coding assistants when working with code in th
 Newcoze (纽扣) is an open-source, enterprise-focused AI application building and orchestration platform (a modified Apache-2.0 fork of Coze Studio) with a React + TypeScript frontend monorepo (Rush.js, 135+ packages) and a Go backend.
 
 Core product positioning:
-- **Product teams** iterate on prompts, LLM providers/parameters, RAG knowledge bases, plugins, and visual workflows inside the low-code Studio.
-- **Engineering teams** integrate published agents and workflows into enterprise products via OpenAPI (`/v1/*`, `/v3/*`, `/open_api/*`) and Chat SDK.
+- **Product teams** iterate on **Workflows**, **Chatflows**, **Knowledge Bases**, **Plugins**, **Prompts**, and **Databases** inside strict space-isolated lists with space-shared stars.
+- **Engineering teams** integrate published workflows and chatflows via OpenAPI (`/v1/*`, `/open_api/*`) authenticated exclusively by **space-bound API keys** (managed in `/admin/api-keys`).
+- **Admin Console (`/admin/*`)**: Unified React + Semi Design (`#2B5CFF`) console for Users (no self-registration; initial admin `admin@newcoze.local` / `newcoze`), Spaces & Members (`editor=1`, `viewer=2`; admins are not auto-added to spaces), Space API Keys, Models (encrypted API keys), Knowledge Embedding, Object Storage (`localfs` ↔ `s3` hot-reload with risk warning modal, no auto-migration), Code Sandbox, SaaS Plugin Market, and System/SSRF settings.
 - **Minimal infrastructure**: Only **PostgreSQL 18** (`pgvector` + `pg_trgm`) and **Redis 7.4** are required external services.
 
 ## Development Commands
@@ -94,16 +95,15 @@ cd backend && PG_TEST_DSN="postgres://newcoze:newcoze123@127.0.0.1:5432/newcoze?
 
 ### Required Services
 - **PostgreSQL 18 (`pgvector/pgvector:pg18`)**:
-  - Business OLTP tables (`docker/volumes/postgres/schema.sql`)
+  - Business OLTP tables (`docker/volumes/postgres/schema.sql`), direct PG resource queries with `pg_trgm` GIN indexes + `space_resource_star`
   - Vector & hybrid RAG retrieval (`pgvector` + `pg_trgm` on `sys_knowledge_chunks`)
-  - Workspace/resource search (`pg_trgm` on `project_draft`, `newcoze_resource` + periodic reconcile)
   - Async task / event queue (`sys_event_queue` with `FOR UPDATE SKIP LOCKED`, sharding-key ordering, and `LISTEN`/`NOTIFY`)
   - Distributed Leaf-style ID generator (`sys_id_segment`)
 - **Redis 7.4 (`redis:7.4-alpine`)**:
-  - Runtime cache, workflow checkpoints, and cancel/interrupt signals (startup fails fast if `REDIS_ADDR` is unreachable)
+  - Multi-device user sessions (`ncz:session:<sha256>`), runtime cache, config reload pub/sub (`newcoze:config:reload`), workflow checkpoints, and cancel/interrupt signals (startup fails fast if `REDIS_ADDR` is unreachable)
 - **Object Storage**:
-  - Default `STORAGE_TYPE=localfs` (HMAC-signed `/api/static/*` served from shared volume `/data/newcoze-files`, with automatic startup seeding from `backend/conf/static_assets/`).
-  - Optional S3 / OSS / MinIO / TOS for multi-node production deployments.
+  - Default `localfs` (HMAC-signed `/api/storage/files/*` served from shared volume `/data/newcoze-files`, with automatic startup seeding from `backend/conf/static_assets/`).
+  - Hot-switchable to S3-compatible storage visually in `/admin/storage` (no automatic historical file migration).
 - **Document Preview**:
   - `.docx` files are rendered purely in the browser via `docx-preview` (legacy binary `.doc` degrades gracefully to the unavailable placeholder); no Gotenberg/LibreOffice container is used.
   - `pdfjs-dist` worker and `cmaps` assets are self-hosted locally under `/static/pdfjs-react/` and `/static/pdfjs-shadow/` via Rsbuild `output.copy` (zero external CDN requests).

@@ -127,8 +127,8 @@ func (k *knowledgeSVC) CreateKnowledge(ctx context.Context, request *CreateKnowl
 	if len(request.Name) == 0 {
 		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "knowledge name is empty"))
 	}
-	if request.CreatorID == 0 {
-		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "knowledge creator id is empty"))
+	if request.CreatorID < 0 {
+		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "knowledge creator id is invalid"))
 	}
 	if request.SpaceID == 0 {
 		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "knowledge space id is empty"))
@@ -142,7 +142,6 @@ func (k *knowledgeSVC) CreateKnowledge(ctx context.Context, request *CreateKnowl
 		ID:          id,
 		Name:        request.Name,
 		CreatorID:   request.CreatorID,
-		AppID:       request.AppID,
 		SpaceID:     request.SpaceID,
 		CreatedAt:   now,
 		UpdatedAt:   now,
@@ -257,12 +256,11 @@ func (k *knowledgeSVC) DeleteKnowledge(ctx context.Context, request *DeleteKnowl
 }
 
 func (k *knowledgeSVC) ListKnowledge(ctx context.Context, request *ListKnowledgeRequest) (response *ListKnowledgeResponse, err error) {
-	if len(request.IDs) == 0 && request.AppID == nil && request.SpaceID == nil {
-		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "knowledge ids, project id, space id and query can not be all empty"))
+	if len(request.IDs) == 0 && ptr.From(request.SpaceID) <= 0 {
+		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "space_id is required when knowledge ids are empty"))
 	}
 	opts := &entity.WhereKnowledgeOption{
 		KnowledgeIDs: request.IDs,
-		AppID:        request.AppID,
 		SpaceID:      request.SpaceID,
 		Name:         request.Name,
 		Status:       request.Status,
@@ -1219,7 +1217,6 @@ func (k *knowledgeSVC) fromModelKnowledge(ctx context.Context, knowledge *model.
 			SpaceID:     knowledge.SpaceID,
 			CreatedAtMs: knowledge.CreatedAt,
 			UpdatedAtMs: knowledge.UpdatedAt,
-			AppID:       knowledge.AppID,
 		},
 		SliceHit: sliceHit,
 		Type:     knowledgeModel.DocumentType(knowledge.FormatType),

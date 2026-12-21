@@ -23,20 +23,21 @@ import { BaseEnum } from '@newcoze-arch/web-context';
 import { Layout } from '../layout';
 import {
   LoginPage,
+  NoSpacePage,
   SpaceLayout,
   SpaceIdLayout,
-  Develop,
-  AgentIDELayout,
-  AgentIDE,
-  AgentPublishPage,
+  WorkflowsPage,
+  ChatflowsPage,
+  KnowledgePage,
+  PluginsPage,
+  PromptsPage,
+  DatabasesPage,
   Redirect,
   spaceSubMenu,
   exploreSubMenu,
+  adminSubMenu,
   WorkflowPage,
   SearchPage,
-  ProjectIDE,
-  ProjectIDEPublish,
-  Library,
   PluginLayout,
   PluginToolPage,
   PluginPage,
@@ -46,6 +47,16 @@ import {
   ExplorePluginPage,
   ExploreTemplatePage,
   OAuthConsentConfirmPage,
+  AdminLayout,
+  AdminUsersPage,
+  AdminSpacesPage,
+  AdminApiKeysPage,
+  AdminModelsPage,
+  AdminKnowledgePage,
+  AdminStoragePage,
+  AdminSandboxPage,
+  AdminPluginsConfigPage,
+  AdminSystemPage,
 } from './async-components';
 
 export const router: ReturnType<typeof createBrowserRouter> =
@@ -85,7 +96,7 @@ export const router: ReturnType<typeof createBrowserRouter> =
           index: true,
           element: <Navigate to="/space" replace />,
         },
-        // login page routing
+        // login page routing (self-registration removed)
         {
           path: 'sign',
           Component: LoginPage,
@@ -95,7 +106,16 @@ export const router: ReturnType<typeof createBrowserRouter> =
             requireAuth: false,
           }),
         },
-
+        // empty state when user belongs to zero spaces
+        {
+          path: 'no-space',
+          Component: NoSpacePage,
+          errorElement: <GlobalError />,
+          loader: () => ({
+            hasSider: true,
+            requireAuth: true,
+          }),
+        },
         // OAuth consent confirm page
         {
           path: 'oauth/confirm',
@@ -106,8 +126,29 @@ export const router: ReturnType<typeof createBrowserRouter> =
             requireAuth: false,
           }),
         },
-
-        // Workspace Routing
+        // React Admin Panel (admin-only guard inside AdminLayout)
+        {
+          path: 'admin',
+          Component: AdminLayout,
+          loader: () => ({
+            hasSider: true,
+            requireAuth: true,
+            subMenu: adminSubMenu,
+          }),
+          children: [
+            { index: true, element: <Navigate to="users" replace /> },
+            { path: 'users', Component: AdminUsersPage },
+            { path: 'spaces', Component: AdminSpacesPage },
+            { path: 'api-keys', Component: AdminApiKeysPage },
+            { path: 'models', Component: AdminModelsPage },
+            { path: 'knowledge', Component: AdminKnowledgePage },
+            { path: 'storage', Component: AdminStoragePage },
+            { path: 'sandbox', Component: AdminSandboxPage },
+            { path: 'plugins', Component: AdminPluginsConfigPage },
+            { path: 'system', Component: AdminSystemPage },
+          ],
+        },
+        // Workspace Routing (strictly separated resource lists)
         {
           path: 'space',
           Component: SpaceLayout,
@@ -124,79 +165,32 @@ export const router: ReturnType<typeof createBrowserRouter> =
               children: [
                 {
                   index: true,
-                  element: <Navigate to="develop" replace />,
-                },
-
-                // Project Development
-                {
-                  path: 'develop',
-                  Component: Develop,
-                  loader: () => ({
-                    subMenuKey: SpaceSubModuleEnum.DEVELOP,
-                  }),
-                },
-
-                // Agent IDE
-                {
-                  path: 'bot/:bot_id',
-                  Component: AgentIDELayout,
-                  children: [
-                    {
-                      index: true,
-                      Component: AgentIDE,
-                    },
-                    {
-                      path: 'publish',
-                      children: [
-                        {
-                          index: true,
-                          Component: AgentPublishPage,
-                          loader: () => ({
-                            hasSider: false,
-                            requireBotEditorInit: false,
-                            pageName: 'publish',
-                          }),
-                        },
-                      ],
-                    },
-                  ],
-                  loader: () => ({
-                    hasSider: false,
-                    showMobileTips: true,
-                    requireBotEditorInit: true,
-                    pageName: 'bot',
-                  }),
-                },
-
-                // Project IDE
-                {
-                  path: 'project-ide/:project_id/publish',
-                  loader: () => ({
-                    hasSider: false,
-                  }),
-                  Component: ProjectIDEPublish,
+                  element: <Navigate to="workflows" replace />,
                 },
                 {
-                  path: 'project-ide/:project_id/*',
-                  Component: ProjectIDE,
+                  path: 'workflows',
+                  Component: WorkflowsPage,
                   loader: () => ({
-                    hasSider: false,
+                    subMenuKey: SpaceSubModuleEnum.WORKFLOWS,
                   }),
                 },
-
-                // resource library
                 {
-                  path: 'library',
-                  Component: Library,
+                  path: 'chatflows',
+                  Component: ChatflowsPage,
                   loader: () => ({
-                    subMenuKey: SpaceSubModuleEnum.LIBRARY,
+                    subMenuKey: SpaceSubModuleEnum.CHATFLOWS,
                   }),
                 },
-
-                // Knowledge Base Resources
                 {
                   path: 'knowledge',
                   children: [
+                    {
+                      index: true,
+                      Component: KnowledgePage,
+                      loader: () => ({
+                        subMenuKey: SpaceSubModuleEnum.KNOWLEDGE,
+                      }),
+                    },
                     {
                       path: ':dataset_id',
                       element: <KnowledgePreview />,
@@ -208,10 +202,31 @@ export const router: ReturnType<typeof createBrowserRouter> =
                   ],
                   loader: () => ({
                     pageModeByQuery: true,
+                    subMenuKey: SpaceSubModuleEnum.KNOWLEDGE,
                   }),
                 },
-
-                // database resources
+                {
+                  path: 'plugins',
+                  Component: PluginsPage,
+                  loader: () => ({
+                    subMenuKey: SpaceSubModuleEnum.PLUGINS,
+                  }),
+                },
+                {
+                  path: 'prompts',
+                  Component: PromptsPage,
+                  loader: () => ({
+                    subMenuKey: SpaceSubModuleEnum.PROMPTS,
+                  }),
+                },
+                {
+                  path: 'databases',
+                  Component: DatabasesPage,
+                  loader: () => ({
+                    subMenuKey: SpaceSubModuleEnum.DATABASES,
+                  }),
+                },
+                // database detail route
                 {
                   path: 'database',
                   children: [
@@ -223,10 +238,10 @@ export const router: ReturnType<typeof createBrowserRouter> =
                   loader: () => ({
                     showMobileTips: true,
                     pageModeByQuery: true,
+                    subMenuKey: SpaceSubModuleEnum.DATABASES,
                   }),
                 },
-
-                // plugin resources
+                // plugin detail route
                 {
                   path: 'plugin/:plugin_id',
                   Component: PluginLayout,
@@ -245,12 +260,14 @@ export const router: ReturnType<typeof createBrowserRouter> =
                       ],
                     },
                   ],
+                  loader: () => ({
+                    subMenuKey: SpaceSubModuleEnum.PLUGINS,
+                  }),
                 },
               ],
             },
           ],
         },
-
         // workflow routing
         {
           path: 'work_flow',
@@ -260,7 +277,6 @@ export const router: ReturnType<typeof createBrowserRouter> =
             requireAuth: true,
           }),
         },
-
         // search
         {
           path: 'search/:word',
@@ -270,8 +286,7 @@ export const router: ReturnType<typeof createBrowserRouter> =
             requireAuth: true,
           }),
         },
-
-        // explore
+        // explore (Plugins & Workflow/Chatflow templates only)
         {
           path: 'explore',
           Component: null,
@@ -286,7 +301,6 @@ export const router: ReturnType<typeof createBrowserRouter> =
               index: true,
               element: <Navigate to="plugin" replace />,
             },
-            // plugin store
             {
               path: 'plugin',
               element: <ExplorePluginPage />,
@@ -294,7 +308,6 @@ export const router: ReturnType<typeof createBrowserRouter> =
                 type: 'plugin',
               }),
             },
-            // template
             {
               path: 'template',
               element: <ExploreTemplatePage />,

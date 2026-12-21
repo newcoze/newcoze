@@ -21,8 +21,7 @@ import (
 	"fmt"
 
 	"github.com/newcoze/newcoze/backend/api/model/data/database/table"
-	"github.com/newcoze/newcoze/backend/crossdomain/agent"
-	"github.com/newcoze/newcoze/backend/crossdomain/app"
+	"github.com/newcoze/newcoze/backend/application/base/appinfra"
 	"github.com/newcoze/newcoze/backend/crossdomain/database"
 	"github.com/newcoze/newcoze/backend/crossdomain/knowledge"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin"
@@ -34,40 +33,33 @@ import (
 	knowledgeModel "github.com/newcoze/newcoze/backend/crossdomain/knowledge/model"
 )
 
-type AgentResourceQueryer struct {
-	agentService agent.SingleAgent
-}
+type PromptResourceQueryer struct{}
 
-func NewAgentResourceQueryer() *AgentResourceQueryer {
-	return &AgentResourceQueryer{
-		agentService: agent.DefaultSVC(),
+func NewPromptResourceQueryer() *PromptResourceQueryer { return &PromptResourceQueryer{} }
+
+func (q *PromptResourceQueryer) QueryResourceInfo(ctx context.Context, resourceIDs []int64, _ *bool) ([]*ResourceInfo, error) {
+	deps := appinfra.ActiveDeps()
+	if deps == nil || deps.DB == nil {
+		return nil, fmt.Errorf("db not initialized")
 	}
-}
-
-func (q *AgentResourceQueryer) QueryResourceInfo(ctx context.Context, resourceIDs []int64, isDraft *bool) ([]*ResourceInfo, error) {
-	var result []*ResourceInfo
-
-	for _, id := range resourceIDs {
-		agentInfo, err := q.agentService.GetSingleAgentDraft(ctx, id)
-		if err != nil {
-			return nil, fmt.Errorf("failed to query bot %d: %w", id, err)
-		}
-
-		if agentInfo != nil {
-			result = append(result, &ResourceInfo{
-				ID:        id,
-				CreatorID: agentInfo.CreatorID,
-				SpaceID:   &agentInfo.SpaceID,
-			})
-		}
+	type row struct {
+		ID        int64 `gorm:"column:id"`
+		SpaceID   int64 `gorm:"column:space_id"`
+		CreatorID int64 `gorm:"column:creator_id"`
 	}
-
-	return result, nil
+	var rows []row
+	if err := deps.DB.WithContext(ctx).Raw("SELECT id, space_id, creator_id FROM prompt_resource WHERE id IN ?", resourceIDs).Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	res := make([]*ResourceInfo, 0, len(rows))
+	for _, r := range rows {
+		sid := r.SpaceID
+		res = append(res, &ResourceInfo{ID: r.ID, CreatorID: r.CreatorID, SpaceID: &sid})
+	}
+	return res, nil
 }
 
-func (q *AgentResourceQueryer) GetResourceType() ResourceType {
-	return ResourceTypeAgent
-}
+func (q *PromptResourceQueryer) GetResourceType() ResourceType { return ResourceTypePrompt }
 
 type PluginResourceQueryer struct {
 	pluginService plugin.PluginService
@@ -225,40 +217,7 @@ func (q *DatabaseResourceQueryer) GetResourceType() ResourceType {
 	return ResourceTypeDatabase
 }
 
-type AppResourceQueryer struct {
-	appService app.AppService
-}
 
-func NewAppResourceQueryer() *AppResourceQueryer {
-	return &AppResourceQueryer{
-		appService: app.DefaultSVC(),
-	}
-}
-
-func (q *AppResourceQueryer) QueryResourceInfo(ctx context.Context, resourceIDs []int64, isDraft *bool) ([]*ResourceInfo, error) {
-	var result []*ResourceInfo
-
-	for _, id := range resourceIDs {
-		appInfo, err := q.appService.GetDraftAPP(ctx, id)
-		if err != nil {
-			return nil, fmt.Errorf("failed to query app %d: %w", id, err)
-		}
-
-		if appInfo != nil {
-			result = append(result, &ResourceInfo{
-				ID:        id,
-				CreatorID: appInfo.OwnerID,
-				SpaceID:   &appInfo.SpaceID,
-			})
-		}
-	}
-
-	return result, nil
-}
-
-func (q *AppResourceQueryer) GetResourceType() ResourceType {
-	return ResourceTypeApp
-}
 
 type KnowledgeSliceResourceQueryer struct {
 	knowledgeService knowledge.Knowledge
@@ -355,7 +314,7 @@ func (q *WorkspaceResourceQueryer) QueryResourceInfo(ctx context.Context, resour
 		if space != nil {
 			result = append(result, &ResourceInfo{
 				ID:        space.ID,
-				CreatorID: space.CreatorID,
+				CreatorID: space.CreatedBy,
 				SpaceID:   &space.ID,
 			})
 		}

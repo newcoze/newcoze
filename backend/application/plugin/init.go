@@ -26,7 +26,6 @@ import (
 	"github.com/newcoze/newcoze/backend/domain/plugin/conf"
 	"github.com/newcoze/newcoze/backend/domain/plugin/repository"
 	"github.com/newcoze/newcoze/backend/domain/plugin/service"
-	search "github.com/newcoze/newcoze/backend/domain/search/service"
 	user "github.com/newcoze/newcoze/backend/domain/user/service"
 	"github.com/newcoze/newcoze/backend/infra/cache"
 	"github.com/newcoze/newcoze/backend/infra/idgen"
@@ -41,7 +40,6 @@ type ServiceComponents struct {
 	DB       *gorm.DB
 	OSS      storage.Storage
 	CacheCli cache.Cmdable
-	EventBus search.ResourceEventBus
 	UserSVC  user.User
 }
 
@@ -82,7 +80,6 @@ func InitService(ctx context.Context, components *ServiceComponents) (*PluginApp
 	}
 
 	PluginApplicationSVC.DomainSVC = pluginSVC
-	PluginApplicationSVC.eventbus = components.EventBus
 	PluginApplicationSVC.oss = components.OSS
 	PluginApplicationSVC.userSVC = components.UserSVC
 	PluginApplicationSVC.pluginRepo = pluginRepo

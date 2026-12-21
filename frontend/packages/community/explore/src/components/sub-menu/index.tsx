@@ -16,6 +16,7 @@
 
 import { useNavigate } from 'react-router-dom';
 
+import { SpaceSwitcher } from '@newcoze-foundation/space-ui-adapter';
 import { SubMenuItem } from '@newcoze-community/components';
 import { I18n } from '@newcoze-arch/i18n';
 import {
@@ -52,9 +53,13 @@ export const ExploreSubMenu = () => {
   const { type } = useExploreRoute();
   const menuConfig = getMenuConfig();
   return (
-    <Space spacing={4} vertical>
+    <Space spacing={4} vertical className="w-full">
+      <div className="w-full mb-[8px]">
+        <SpaceSwitcher stayOnCurrentRoute />
+      </div>
       {menuConfig.map(item => (
         <SubMenuItem
+          key={item.type}
           {...item}
           isActive={item.type === type}
           onClick={() => {

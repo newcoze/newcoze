@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,7 +21,6 @@ import (
 
 	"github.com/newcoze/newcoze/backend/api/model/conversation/common"
 	message2 "github.com/newcoze/newcoze/backend/api/model/conversation/message"
-	singleagent "github.com/newcoze/newcoze/backend/crossdomain/agent/model"
 	agentrun "github.com/newcoze/newcoze/backend/crossdomain/agentrun/model"
 	message "github.com/newcoze/newcoze/backend/crossdomain/message/model"
 	"github.com/newcoze/newcoze/backend/domain/conversation/agentrun/internal/dal/model"
@@ -31,9 +30,12 @@ type RunRecord = model.RunRecord
 
 type RunRecordMeta struct {
 	ID             int64           `json:"id"`
+	SpaceID        int64           `json:"space_id"`
+	WorkflowID     int64           `json:"workflow_id"`
 	ConversationID int64           `json:"conversation_id"`
 	SectionID      int64           `json:"section_id"`
-	AgentID        int64           `json:"agent_id"`
+	ApiKeyID       int64           `json:"api_key_id"`
+	CreatorID      int64           `json:"creator_id"`
 	Status         RunStatus       `json:"status"`
 	Error          *RunError       `json:"error"`
 	Usage          *agentrun.Usage `json:"usage"`
@@ -43,17 +45,17 @@ type RunRecordMeta struct {
 	ChatRequest    *string         `json:"chat_message"`
 	CompletedAt    int64           `json:"completed_at"`
 	FailedAt       int64           `json:"failed_at"`
-	CreatorID      int64           `json:"creator_id"`
 }
 
 type ChunkRunItem = RunRecordMeta
 
 type ChunkMessageItem struct {
 	ID               int64                    `json:"id"`
+	SpaceID          int64                    `json:"space_id"`
+	WorkflowID       int64                    `json:"workflow_id"`
 	ConversationID   int64                    `json:"conversation_id"`
 	SectionID        int64                    `json:"section_id"`
 	RunID            int64                    `json:"run_id"`
-	AgentID          int64                    `json:"agent_id"`
 	Role             RoleType                 `json:"role"`
 	Type             message.MessageType      `json:"type"`
 	Content          string                   `json:"content"`
@@ -75,19 +77,6 @@ type RunError struct {
 	Msg  string `json:"msg"`
 }
 
-type CustomerConfig struct {
-	ModelConfig *ModelConfig `json:"model_config"`
-	AgentConfig *AgentConfig `json:"agent_config"`
-}
-
-type ModelConfig struct {
-	ModelId *int64 `json:"model_id,omitempty"`
-}
-
-type AgentConfig struct {
-	Prompt *string `json:"prompt"`
-}
-
 type Tool = agentrun.Tool
 
 type AnswerFinshContent struct {
@@ -95,6 +84,7 @@ type AnswerFinshContent struct {
 	Data     string         `json:"data"`
 	FromUnit string         `json:"from_unit"`
 }
+
 type Data struct {
 	FinishReason int32  `json:"finish_reason"`
 	FinData      string `json:"fin_data"`
@@ -105,27 +95,30 @@ type MetaInfo struct {
 	Info string   `json:"info"`
 }
 
+type InterruptInfo struct {
+	InterruptType     EventType `json:"interrupt_type"`
+	InterruptID       string    `json:"interrupt_id"`
+	ToolCallID        string    `json:"tool_call_id,omitempty"`
+	ChatflowInterrupt any       `json:"chatflow_interrupt,omitempty"`
+}
+
 type AgentRunMeta struct {
-	ConversationID     int64                    `json:"conversation_id"`
-	ConnectorID        int64                    `json:"connector_id"`
 	SpaceID            int64                    `json:"space_id"`
-	Scene              common.Scene             `json:"scene"`
+	WorkflowID         int64                    `json:"workflow_id"`
+	ConversationID     int64                    `json:"conversation_id"`
 	SectionID          int64                    `json:"section_id"`
+	CreatorID          int64                    `json:"creator_id"`
+	ApiKeyID           int64                    `json:"api_key_id"`
+	Scene              common.Scene             `json:"scene"`
 	Name               string                   `json:"name"`
-	UserID             string                   `json:"user_id"`
-	NewcozeUID            int64                    `json:"newcoze_uid"`
-	AgentID            int64                    `json:"agent_id"`
 	ContentType        message.ContentType      `json:"content_type"`
 	Content            []*message.InputMetaData `json:"content"`
-	PreRetrieveTools   []*Tool                  `json:"tools"`
-	IsDraft            bool                     `json:"is_draft"`
-	CustomerConfig     *CustomerConfig          `json:"customer_config"`
 	DisplayContent     string                   `json:"display_content"`
-	CustomVariables    map[string]string        `json:"custom_variables"`
-	Version            string                   `json:"version"`
 	Ext                map[string]string        `json:"ext"`
 	AdditionalMessages []*AdditionalMessage     `json:"additional_messages"`
 	ChatflowParameters map[string]any           `json:"chatflow_parameters"`
+	HistoryRounds      int32                    `json:"history_rounds,omitempty"`
+	IsDraft            bool                     `json:"is_draft"`
 }
 
 type AdditionalMessage struct {
@@ -154,30 +147,23 @@ type AgentRunResponse struct {
 }
 
 type AgentRespEvent struct {
-	EventType message.MessageType `json:"event_type"`
-
-	ToolMidAnswer *schema.StreamReader[*schema.Message]
-	ToolAsAnswer  *schema.StreamReader[*schema.Message]
-	ModelAnswer   *schema.StreamReader[*schema.Message]
-	ToolsMessage  []*schema.Message
-	FuncCall      *schema.Message
-	Suggest       *schema.Message
-	Knowledge     []*schema.Document
-	Interrupt     *singleagent.InterruptInfo
-	Err           error
-}
-
-type ModelAnswerEvent struct {
-	Message *schema.Message
-	Err     error
+	EventType    message.MessageType
+	ModelAnswer  *schema.StreamReader[*schema.Message]
+	ToolsMessage []*schema.Message
+	FuncCall     *schema.Message
+	Suggest      *schema.Message
+	Knowledge    []*schema.Document
+	Interrupt    *InterruptInfo
+	Err          error
 }
 
 type ListRunRecordMeta struct {
+	SpaceID        int64  `json:"space_id"`
+	WorkflowID     int64  `json:"workflow_id"`
 	ConversationID int64  `json:"conversation_id"`
-	AgentID        int64  `json:"agent_id"`
 	SectionID      int64  `json:"section_id"`
 	Limit          int32  `json:"limit"`
-	OrderBy        string `json:"order_by"` //desc asc
+	OrderBy        string `json:"order_by"` // desc asc
 	BeforeID       int64  `json:"before_id"`
 	AfterID        int64  `json:"after_id"`
 }

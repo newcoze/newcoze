@@ -83,7 +83,7 @@ func ClearConversationCtx(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 
-	newSectionID, err := application.ConversationSVC.CreateSection(ctx, req.ConversationID)
+	newSectionID, err := application.ConversationSVC.CreateSection(ctx, req.ConversationID, false)
 	if err != nil {
 		internalServerErrorResponse(ctx, c, err)
 		return
@@ -138,7 +138,7 @@ func ClearConversationApi(ctx context.Context, c *app.RequestContext) {
 
 	resp := new(conversation.ClearConversationApiResponse)
 
-	sectionID, err := application.ConversationSVC.CreateSection(ctx, req.ConversationID)
+	sectionID, err := application.ConversationSVC.CreateSection(ctx, req.ConversationID, true)
 	if err != nil {
 		internalServerErrorResponse(ctx, c, err)
 		return

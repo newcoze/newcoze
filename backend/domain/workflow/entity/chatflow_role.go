@@ -20,8 +20,8 @@ import "time"
 
 type ChatFlowRole struct {
 	ID                  int64
+	SpaceID             int64
 	WorkflowID          int64
-	ConnectorID         int64
 	Name                string
 	Description         string
 	Version             string

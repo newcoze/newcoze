@@ -12,6 +12,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * This file has been modified by newcoze Authors ("newcoze Modifications").
+ * All newcoze Modifications are Copyright 2026 newcoze Authors.
  */
 
 package s3
@@ -22,53 +25,38 @@ import (
 
 	"github.com/newcoze/newcoze/backend/infra/imagex"
 	"github.com/newcoze/newcoze/backend/pkg/ctxcache"
-	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/types/consts"
-	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
-func NewStorageImagex(ctx context.Context, ak, sk, bucketName, endpoint, region string) (imagex.ImageX, error) {
-	t, err := getS3Client(ctx, ak, sk, bucketName, endpoint, region)
-	if err != nil {
-		return nil, err
-	}
-	return t, nil
-}
-
-func (t *s3Client) GetUploadAuth(ctx context.Context, opt ...imagex.UploadAuthOpt) (*imagex.SecurityToken, error) {
+func (t *Client) GetUploadAuth(ctx context.Context, opt ...imagex.UploadAuthOpt) (*imagex.SecurityToken, error) {
 	scheme, ok := ctxcache.Get[string](ctx, consts.RequestSchemeKeyInCtx)
-	if !ok {
-		return nil, errorx.New(errno.ErrUploadHostSchemaNotExistCode)
+	if !ok || scheme == "" {
+		scheme = t.uploadHTTPScheme
 	}
 	return &imagex.SecurityToken{
-		AccessKeyID:     "",
-		SecretAccessKey: "",
-		SessionToken:    "",
-		ExpiredTime:     time.Now().Add(time.Hour).Format("2006-01-02 15:04:05"),
-		CurrentTime:     time.Now().Format("2006-01-02 15:04:05"),
-		HostScheme:      scheme,
+		ExpiredTime: time.Now().Add(time.Hour).Format("2006-01-02 15:04:05"),
+		CurrentTime: time.Now().Format("2006-01-02 15:04:05"),
+		HostScheme:  scheme,
 	}, nil
 }
 
-func (t *s3Client) GetResourceURL(ctx context.Context, uri string, opts ...imagex.GetResourceOpt) (*imagex.ResourceURL, error) {
+func (t *Client) GetResourceURL(ctx context.Context, uri string, opts ...imagex.GetResourceOpt) (*imagex.ResourceURL, error) {
 	url, err := t.GetObjectUrl(ctx, uri)
 	if err != nil {
 		return nil, err
 	}
-	return &imagex.ResourceURL{
-		URL: url,
-	}, nil
+	return &imagex.ResourceURL{URL: url}, nil
 }
 
-func (t *s3Client) Upload(ctx context.Context, data []byte, opts ...imagex.UploadAuthOpt) (*imagex.UploadResult, error) {
+func (t *Client) Upload(ctx context.Context, data []byte, opts ...imagex.UploadAuthOpt) (*imagex.UploadResult, error) {
 	return nil, nil
 }
 
-func (t *s3Client) GetUploadAuthWithExpire(ctx context.Context, expire time.Duration, opt ...imagex.UploadAuthOpt) (*imagex.SecurityToken, error) {
+func (t *Client) GetUploadAuthWithExpire(ctx context.Context, expire time.Duration, opt ...imagex.UploadAuthOpt) (*imagex.SecurityToken, error) {
 	return nil, nil
 }
 
-func (i *s3Client) GetUploadHost(ctx context.Context) string {
+func (t *Client) GetUploadHost(ctx context.Context) string {
 	currentHost, ok := ctxcache.Get[string](ctx, consts.HostKeyInCtx)
 	if !ok {
 		return ""
@@ -76,6 +64,4 @@ func (i *s3Client) GetUploadHost(ctx context.Context) string {
 	return currentHost + consts.ApplyUploadActionURI
 }
 
-func (t *s3Client) GetServerID() string {
-	return ""
-}
+func (t *Client) GetServerID() string { return "" }

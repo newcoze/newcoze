@@ -44,14 +44,15 @@ func newVariableInstance(db *gorm.DB, opts ...gen.DOOption) variableInstance {
 	tableName := _variableInstance.variableInstanceDo.TableName()
 	_variableInstance.ALL = field.NewAsterisk(tableName)
 	_variableInstance.ID = field.NewInt64(tableName, "id")
+	_variableInstance.SpaceID = field.NewInt64(tableName, "space_id")
 	_variableInstance.BizType = field.NewInt32(tableName, "biz_type")
 	_variableInstance.BizID = field.NewString(tableName, "biz_id")
 	_variableInstance.Version = field.NewString(tableName, "version")
 	_variableInstance.Keyword = field.NewString(tableName, "keyword")
 	_variableInstance.Type = field.NewInt32(tableName, "type")
 	_variableInstance.Content = field.NewString(tableName, "content")
-	_variableInstance.ConnectorUID = field.NewString(tableName, "connector_uid")
-	_variableInstance.ConnectorID = field.NewInt64(tableName, "connector_id")
+	_variableInstance.ApiKeyID = field.NewInt64(tableName, "api_key_id")
+	_variableInstance.CreatorID = field.NewInt64(tableName, "creator_id")
 	_variableInstance.CreatedAt = field.NewInt64(tableName, "created_at")
 	_variableInstance.UpdatedAt = field.NewInt64(tableName, "updated_at")
 
@@ -64,18 +65,19 @@ func newVariableInstance(db *gorm.DB, opts ...gen.DOOption) variableInstance {
 type variableInstance struct {
 	variableInstanceDo
 
-	ALL          field.Asterisk
-	ID           field.Int64  // id
-	BizType      field.Int32  // 1 for agent，2 for app
-	BizID        field.String // 1 for agent_id，2 for app_id
-	Version      field.String // agent or project version empty represents draft status
-	Keyword      field.String // Keyword to Memory
-	Type         field.Int32  // Memory type 1 KV 2 list
-	Content      field.String // content
-	ConnectorUID field.String // connector_uid
-	ConnectorID  field.Int64  // connector_id, e.g. newcoze = 10000010
-	CreatedAt    field.Int64  // Create Time in Milliseconds
-	UpdatedAt    field.Int64  // Update Time in Milliseconds
+	ALL       field.Asterisk
+	ID        field.Int64  // id
+	SpaceID   field.Int64  // space id
+	BizType   field.Int32  // 1 for agent，2 for app
+	BizID     field.String // 1 for agent_id，2 for app_id
+	Version   field.String // agent or project version empty represents draft status
+	Keyword   field.String // Keyword to Memory
+	Type      field.Int32  // Memory type 1 KV 2 list
+	Content   field.String // content
+	ApiKeyID  field.Int64  // api key id
+	CreatorID field.Int64  // creator id
+	CreatedAt field.Int64  // Create Time in Milliseconds
+	UpdatedAt field.Int64  // Update Time in Milliseconds
 
 	fieldMap map[string]field.Expr
 }
@@ -93,14 +95,15 @@ func (v variableInstance) As(alias string) *variableInstance {
 func (v *variableInstance) updateTableName(table string) *variableInstance {
 	v.ALL = field.NewAsterisk(table)
 	v.ID = field.NewInt64(table, "id")
+	v.SpaceID = field.NewInt64(table, "space_id")
 	v.BizType = field.NewInt32(table, "biz_type")
 	v.BizID = field.NewString(table, "biz_id")
 	v.Version = field.NewString(table, "version")
 	v.Keyword = field.NewString(table, "keyword")
 	v.Type = field.NewInt32(table, "type")
 	v.Content = field.NewString(table, "content")
-	v.ConnectorUID = field.NewString(table, "connector_uid")
-	v.ConnectorID = field.NewInt64(table, "connector_id")
+	v.ApiKeyID = field.NewInt64(table, "api_key_id")
+	v.CreatorID = field.NewInt64(table, "creator_id")
 	v.CreatedAt = field.NewInt64(table, "created_at")
 	v.UpdatedAt = field.NewInt64(table, "updated_at")
 
@@ -119,16 +122,17 @@ func (v *variableInstance) GetFieldByName(fieldName string) (field.OrderExpr, bo
 }
 
 func (v *variableInstance) fillFieldMap() {
-	v.fieldMap = make(map[string]field.Expr, 11)
+	v.fieldMap = make(map[string]field.Expr, 12)
 	v.fieldMap["id"] = v.ID
+	v.fieldMap["space_id"] = v.SpaceID
 	v.fieldMap["biz_type"] = v.BizType
 	v.fieldMap["biz_id"] = v.BizID
 	v.fieldMap["version"] = v.Version
 	v.fieldMap["keyword"] = v.Keyword
 	v.fieldMap["type"] = v.Type
 	v.fieldMap["content"] = v.Content
-	v.fieldMap["connector_uid"] = v.ConnectorUID
-	v.fieldMap["connector_id"] = v.ConnectorID
+	v.fieldMap["api_key_id"] = v.ApiKeyID
+	v.fieldMap["creator_id"] = v.CreatorID
 	v.fieldMap["created_at"] = v.CreatedAt
 	v.fieldMap["updated_at"] = v.UpdatedAt
 }

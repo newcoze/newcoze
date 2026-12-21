@@ -28,6 +28,7 @@ import (
 
 	"github.com/newcoze/newcoze/backend/api/model/app/bot_common"
 	pluginCommon "github.com/newcoze/newcoze/backend/api/model/plugin_develop/common"
+	"github.com/newcoze/newcoze/backend/bizpkg/config"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/consts"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/convert/api"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/model"
@@ -591,7 +592,7 @@ func convertNewcozePluginToEntity(newcozePlugin *dto.SaasPluginToolsList) *entit
 		DeveloperID: 0,
 		APPID:       nil,
 		IconURL:     &newcozePlugin.IconURL,
-		ServerURL:   ptr.Of("https://api.newcoze.com"),
+		ServerURL:   ptr.Of(config.System().GetCachedSettings().SaasPluginAPIBaseURL),
 		CreatedAt:   newcozePlugin.CreatedAt,
 		UpdatedAt:   newcozePlugin.UpdatedAt,
 		Manifest:    manifest,

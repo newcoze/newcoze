@@ -19,12 +19,15 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/newcoze/newcoze/backend/api/model/app/bot_common"
 
 	pluginCommon "github.com/newcoze/newcoze/backend/api/model/plugin_develop/common"
+	"github.com/newcoze/newcoze/backend/bizpkg/config"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/consts"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/model"
 	"github.com/newcoze/newcoze/backend/domain/plugin/dto"
@@ -187,7 +190,7 @@ func convertNewcozePluginToEntity(newcozePlugin *dto.SaasPluginToolsList) *entit
 		DeveloperID: 0,
 		APPID:       nil,
 		IconURL:     &newcozePlugin.IconURL,
-		ServerURL:   ptr.Of("https://api.newcoze.com"),
+		ServerURL:   ptr.Of(config.System().GetCachedSettings().SaasPluginAPIBaseURL),
 		CreatedAt:   newcozePlugin.CreatedAt,
 		UpdatedAt:   newcozePlugin.UpdatedAt,
 		Manifest:    manifest,
@@ -197,8 +200,30 @@ func convertNewcozePluginToEntity(newcozePlugin *dto.SaasPluginToolsList) *entit
 	return entity.NewPluginInfo(pluginInfo)
 }
 
+func newSaasAPIClient(ctx context.Context) (*saasapi.NewcozeAPIClient, error) {
+	cfg, err := config.System().GetSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	token, err := config.System().GetSaasPluginAPIToken(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &saasapi.NewcozeAPIClient{
+		BaseURL: cfg.SaasPluginAPIBaseURL,
+		APIKey:  token,
+		HTTPClient: &http.Client{
+			Timeout: 30 * time.Second,
+		},
+		MaxRetries: 1,
+	}, nil
+}
+
 func (p *pluginServiceImpl) GetSaasPluginInfo(ctx context.Context, pluginIDs []int64) (plugin []*entity.PluginInfo, err error) {
-	client := saasapi.NewNewcozeAPIClient()
+	client, err := newSaasAPIClient(ctx)
+	if err != nil {
+		return nil, errorx.WrapByCode(err, errno.ErrPluginCallNewcozeAPIFailed)
+	}
 
 	var idStrings []string
 	for _, id := range pluginIDs {
@@ -231,7 +256,10 @@ func (p *pluginServiceImpl) GetSaasPluginInfo(ctx context.Context, pluginIDs []i
 }
 
 func (p *pluginServiceImpl) searchSaasPlugin(ctx context.Context, req *domainDto.SearchSaasPluginRequest) (resp *domainDto.SearchSaasPluginResponse, err error) {
-	client := saasapi.NewNewcozeAPIClient()
+	client, err := newSaasAPIClient(ctx)
+	if err != nil {
+		return nil, errorx.WrapByCode(err, errno.ErrPluginCallNewcozeSearchAPIFailed)
+	}
 
 	// 构建查询参数
 	queryParams := make(map[string]any)
@@ -272,7 +300,10 @@ func (p *pluginServiceImpl) searchSaasPlugin(ctx context.Context, req *domainDto
 }
 
 func (p *pluginServiceImpl) ListSaasPluginCategories(ctx context.Context, req *domainDto.ListPluginCategoriesRequest) (resp *domainDto.ListPluginCategoriesResponse, err error) {
-	client := saasapi.NewNewcozeAPIClient()
+	client, err := newSaasAPIClient(ctx)
+	if err != nil {
+		return nil, errorx.WrapByCode(err, errno.ErrPluginCallNewcozeCategoriesAPIFailed)
+	}
 
 	queryParams := make(map[string]any)
 	if req.PageNum != nil {

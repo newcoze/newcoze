@@ -55,7 +55,8 @@ export const KnowledgePreviewPage = () => {
     create: searchParams.get('create') ?? '',
   };
   const navigate = useNavigate();
-  const spaceID = useSpaceStore(store => store.space.id);
+  const storeSpaceID = useSpaceStore(store => store.space.id);
+  const spaceID = space_id || storeSpaceID || '';
   return (
     <KnowledgeParamsStoreProvider
       params={{ ...params, spaceID }}

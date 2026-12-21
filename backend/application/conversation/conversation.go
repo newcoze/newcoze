@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,12 +28,11 @@ import (
 	"github.com/newcoze/newcoze/backend/domain/conversation/conversation/entity"
 	conversationService "github.com/newcoze/newcoze/backend/domain/conversation/conversation/service"
 	message "github.com/newcoze/newcoze/backend/domain/conversation/message/service"
-	"github.com/newcoze/newcoze/backend/domain/shortcutcmd/service"
+	"github.com/newcoze/newcoze/backend/domain/permission"
 	uploadService "github.com/newcoze/newcoze/backend/domain/upload/service"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 	"github.com/newcoze/newcoze/backend/pkg/lang/slices"
-	"github.com/newcoze/newcoze/backend/types/consts"
 	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
@@ -43,49 +42,58 @@ type ConversationApplicationService struct {
 	AgentRunDomainSVC     agentrun.Run
 	ConversationDomainSVC conversationService.Conversation
 	MessageDomainSVC      message.Message
-
-	ShortcutDomainSVC service.ShortcutCmd
 }
 
 var ConversationSVC = new(ConversationApplicationService)
 
 type OpenapiAgentRunApplication struct {
-	ShortcutDomainSVC service.ShortcutCmd
-	UploaodDomainSVC  uploadService.UploadService
+	UploaodDomainSVC uploadService.UploadService
 }
 
 var ConversationOpenAPISVC = new(OpenapiAgentRunApplication)
 
+func requireOpenAPISpaceAndKey(ctx context.Context) (spaceID, apiKeyID int64, err error) {
+	if ctxutil.GetApiAuthFromCtx(ctx) == nil {
+		return 0, 0, errorx.New(errno.ErrConversationPermissionCode, errorx.KV("msg", "api key auth required"))
+	}
+	spaceID = ctxutil.MustGetSpaceIDFromApiAuthCtx(ctx)
+	apiKeyID = ctxutil.MustGetApiKeyIDFromCtx(ctx)
+	if spaceID <= 0 || apiKeyID <= 0 {
+		return 0, 0, errorx.New(errno.ErrConversationPermissionCode, errorx.KV("msg", "invalid api key context"))
+	}
+	return spaceID, apiKeyID, nil
+}
+
 func (c *ConversationApplicationService) ClearHistory(ctx context.Context, req *conversation.ClearConversationHistoryRequest) (*conversation.ClearConversationHistoryResponse, error) {
 	resp := new(conversation.ClearConversationHistoryResponse)
 
-	conversationID := req.ConversationID
+	uid := ctxutil.GetUIDFromCtx(ctx)
+	if uid == nil {
+		return resp, errorx.New(errno.ErrConversationPermissionCode, errorx.KV("msg", "session required"))
+	}
 
-	// get conversation
-	currentRes, err := c.ConversationDomainSVC.GetByID(ctx, conversationID)
+	currentRes, err := c.ConversationDomainSVC.GetByID(ctx, req.ConversationID)
 	if err != nil {
 		return resp, err
 	}
 	if currentRes == nil {
 		return resp, errorx.New(errno.ErrConversationNotFound)
 	}
-	// check user
-	userID := ctxutil.GetUIDFromCtx(ctx)
-	if userID == nil || *userID != currentRes.CreatorID {
-		return resp, errorx.New(errno.ErrConversationNotFound, errorx.KV("msg", "user not match"))
+	if err = permission.RequireSpaceRole(ctx, currentRes.SpaceID, *uid, permission.ActionWrite); err != nil {
+		return resp, errorx.New(errno.ErrConversationPermissionCode, errorx.KV("msg", err.Error()))
 	}
 
-	// delete conversation
-	err = c.ConversationDomainSVC.Delete(ctx, conversationID)
-	if err != nil {
+	if err = c.ConversationDomainSVC.Delete(ctx, req.ConversationID); err != nil {
 		return resp, err
 	}
-	// create new conversation
 	convRes, err := c.ConversationDomainSVC.Create(ctx, &entity.CreateMeta{
-		AgentID:     currentRes.AgentID,
-		CreatorID:   currentRes.CreatorID,
-		Scene:       currentRes.Scene,
-		ConnectorID: consts.NewcozeConnectorID,
+		SpaceID:    currentRes.SpaceID,
+		WorkflowID: currentRes.WorkflowID,
+		TemplateID: currentRes.TemplateID,
+		Env:        currentRes.Env,
+		Name:       currentRes.Name,
+		CreatorID:  *uid,
+		Scene:      currentRes.Scene,
 	})
 	if err != nil {
 		return resp, err
@@ -94,24 +102,31 @@ func (c *ConversationApplicationService) ClearHistory(ctx context.Context, req *
 	return resp, nil
 }
 
-func (c *ConversationApplicationService) CreateSection(ctx context.Context, conversationID int64) (int64, error) {
+func (c *ConversationApplicationService) CreateSection(ctx context.Context, conversationID int64, fromOpenAPI bool) (int64, error) {
 	currentRes, err := c.ConversationDomainSVC.GetByID(ctx, conversationID)
 	if err != nil {
 		return 0, err
 	}
-
 	if currentRes == nil {
 		return 0, errorx.New(errno.ErrConversationNotFound, errorx.KV("msg", "conversation not found"))
 	}
-	var userID int64
-	if currentRes.ConnectorID == consts.NewcozeConnectorID {
-		userID = ctxutil.MustGetUIDFromCtx(ctx)
-	} else {
-		userID = ctxutil.MustGetUIDFromApiAuthCtx(ctx)
-	}
 
-	if userID != currentRes.CreatorID {
-		return 0, errorx.New(errno.ErrConversationNotFound, errorx.KV("msg", "user not match"))
+	if fromOpenAPI {
+		spaceID, _, aErr := requireOpenAPISpaceAndKey(ctx)
+		if aErr != nil {
+			return 0, aErr
+		}
+		if err = permission.AssertResourceInSpace(currentRes.SpaceID, spaceID); err != nil {
+			return 0, errorx.New(errno.ErrConversationPermissionCode, errorx.KV("msg", err.Error()))
+		}
+	} else {
+		uid := ctxutil.GetUIDFromCtx(ctx)
+		if uid == nil {
+			return 0, errorx.New(errno.ErrConversationPermissionCode, errorx.KV("msg", "session required"))
+		}
+		if err = permission.RequireSpaceRole(ctx, currentRes.SpaceID, *uid, permission.ActionWrite); err != nil {
+			return 0, errorx.New(errno.ErrConversationPermissionCode, errorx.KV("msg", err.Error()))
+		}
 	}
 
 	convRes, err := c.ConversationDomainSVC.NewConversationCtx(ctx, &entity.NewConversationCtxRequest{
@@ -125,21 +140,19 @@ func (c *ConversationApplicationService) CreateSection(ctx context.Context, conv
 
 func (c *ConversationApplicationService) CreateConversation(ctx context.Context, req *conversation.CreateConversationRequest) (*conversation.CreateConversationResponse, error) {
 	resp := new(conversation.CreateConversationResponse)
-	apiKeyInfo := ctxutil.GetApiAuthFromCtx(ctx)
-	creatorID := apiKeyInfo.UserID
-	connectorID := req.GetConnectorId()
-	agentID := req.GetBotId()
-	if connectorID != consts.WebSDKConnectorID {
-		connectorID = apiKeyInfo.ConnectorID
+	spaceID, apiKeyID, err := requireOpenAPISpaceAndKey(ctx)
+	if err != nil {
+		return nil, err
 	}
 
 	conversationData, err := c.ConversationDomainSVC.Create(ctx, &entity.CreateMeta{
-		AgentID:     agentID,
-		UserID:      req.UserID,
-		CreatorID:   creatorID,
-		ConnectorID: connectorID,
-		Scene:       common.Scene_SceneOpenApi,
-		Ext:         parseMetaData(req.MetaData),
+		SpaceID:    spaceID,
+		WorkflowID: req.GetBotId(),
+		Env:        "online",
+		CreatorID:  0,
+		ApiKeyID:   apiKeyID,
+		Scene:      common.Scene_SceneOpenApi,
+		Ext:        parseMetaData(req.MetaData),
 	})
 	if err != nil {
 		return nil, err
@@ -147,10 +160,8 @@ func (c *ConversationApplicationService) CreateConversation(ctx context.Context,
 	resp.ConversationData = &conversation.ConversationData{
 		Id:            conversationData.ID,
 		LastSectionID: &conversationData.SectionID,
-		ConnectorID:   &conversationData.ConnectorID,
 		CreatedAt:     conversationData.CreatedAt / 1000,
 		MetaData:      parseExt(conversationData.Ext),
-		UserID:        conversationData.UserID,
 	}
 	return resp, nil
 }
@@ -177,35 +188,27 @@ func parseExt(ext string) map[string]string {
 	}
 	return metaData
 }
+
 func (c *ConversationApplicationService) ListConversation(ctx context.Context, req *conversation.ListConversationsApiRequest) (*conversation.ListConversationsApiResponse, error) {
-
 	resp := new(conversation.ListConversationsApiResponse)
-
-	apiKeyInfo := ctxutil.GetApiAuthFromCtx(ctx)
-	userID := apiKeyInfo.UserID
-	connectorID := apiKeyInfo.ConnectorID
-
-	if userID == 0 {
-		return resp, errorx.New(errno.ErrConversationNotFound)
-	}
-	if ptr.From(req.ConnectorID) == consts.WebSDKConnectorID {
-		connectorID = ptr.From(req.ConnectorID)
+	spaceID, _, err := requireOpenAPISpaceAndKey(ctx)
+	if err != nil {
+		return resp, err
 	}
 
 	conversationDOList, hasMore, err := c.ConversationDomainSVC.List(ctx, &entity.ListMeta{
-		CreatorID:   userID,
-		AgentID:     req.GetBotID(),
-		ConnectorID: connectorID,
-		Scene:       common.Scene_SceneOpenApi,
-		Page:        int(req.GetPageNum()),
-		Limit:       int(req.GetPageSize()),
+		SpaceID:    spaceID,
+		WorkflowID: req.GetBotID(),
+		Env:        "online",
+		Scene:      common.Scene_SceneOpenApi,
+		Page:       int(req.GetPageNum()),
+		Limit:      int(req.GetPageSize()),
 		OrderBy: func() *string {
 			if strings.ToLower(req.GetSortOrder()) == "asc" {
 				return ptr.Of("asc")
 			}
 			return nil
 		}(),
-		UserID: req.UserID,
 	})
 	if err != nil {
 		return resp, err
@@ -214,11 +217,9 @@ func (c *ConversationApplicationService) ListConversation(ctx context.Context, r
 		return &conversation.ConversationData{
 			Id:            conv.ID,
 			LastSectionID: &conv.SectionID,
-			ConnectorID:   &conv.ConnectorID,
 			CreatedAt:     conv.CreatedAt / 1000,
 			Name:          ptr.Of(conv.Name),
 			MetaData:      parseExt(conv.Ext),
-			UserID:        conv.UserID,
 		}
 	})
 
@@ -233,11 +234,9 @@ func (c *ConversationApplicationService) DeleteConversation(ctx context.Context,
 	resp := new(conversation.DeleteConversationApiResponse)
 	convID := req.GetConversationID()
 
-	apiKeyInfo := ctxutil.GetApiAuthFromCtx(ctx)
-	userID := apiKeyInfo.UserID
-
-	if userID == 0 {
-		return resp, errorx.New(errno.ErrConversationPermissionCode, errorx.KV("msg", "permission check failed"))
+	spaceID, _, err := requireOpenAPISpaceAndKey(ctx)
+	if err != nil {
+		return resp, err
 	}
 
 	conversationDO, err := c.ConversationDomainSVC.GetByID(ctx, convID)
@@ -247,11 +246,10 @@ func (c *ConversationApplicationService) DeleteConversation(ctx context.Context,
 	if conversationDO == nil {
 		return resp, errorx.New(errno.ErrConversationNotFound)
 	}
-	if conversationDO.CreatorID != userID {
-		return resp, errorx.New(errno.ErrConversationNotFound, errorx.KV("msg", "user not match"))
+	if err = permission.AssertResourceInSpace(conversationDO.SpaceID, spaceID); err != nil {
+		return resp, errorx.New(errno.ErrConversationPermissionCode, errorx.KV("msg", err.Error()))
 	}
-	err = c.ConversationDomainSVC.Delete(ctx, convID)
-	if err != nil {
+	if err = c.ConversationDomainSVC.Delete(ctx, convID); err != nil {
 		return resp, err
 	}
 	return resp, nil
@@ -261,11 +259,9 @@ func (c *ConversationApplicationService) UpdateConversation(ctx context.Context,
 	resp := new(conversation.UpdateConversationApiResponse)
 	convID := req.GetConversationID()
 
-	apiKeyInfo := ctxutil.GetApiAuthFromCtx(ctx)
-	userID := apiKeyInfo.UserID
-
-	if userID == 0 {
-		return resp, errorx.New(errno.ErrConversationPermissionCode, errorx.KV("msg", "permission check failed"))
+	spaceID, _, err := requireOpenAPISpaceAndKey(ctx)
+	if err != nil {
+		return resp, err
 	}
 
 	conversationDO, err := c.ConversationDomainSVC.GetByID(ctx, convID)
@@ -275,8 +271,8 @@ func (c *ConversationApplicationService) UpdateConversation(ctx context.Context,
 	if conversationDO == nil {
 		return resp, errorx.New(errno.ErrConversationNotFound)
 	}
-	if conversationDO.CreatorID != userID {
-		return resp, errorx.New(errno.ErrConversationPermissionCode, errorx.KV("msg", "user not match"))
+	if err = permission.AssertResourceInSpace(conversationDO.SpaceID, spaceID); err != nil {
+		return resp, errorx.New(errno.ErrConversationPermissionCode, errorx.KV("msg", err.Error()))
 	}
 
 	updateResult, err := c.ConversationDomainSVC.Update(ctx, &entity.UpdateMeta{
@@ -289,7 +285,6 @@ func (c *ConversationApplicationService) UpdateConversation(ctx context.Context,
 	resp.ConversationData = &conversation.ConversationData{
 		Id:            updateResult.ID,
 		LastSectionID: &updateResult.SectionID,
-		ConnectorID:   &updateResult.ConnectorID,
 		CreatedAt:     updateResult.CreatedAt / 1000,
 		Name:          ptr.Of(updateResult.Name),
 	}
@@ -300,11 +295,9 @@ func (c *ConversationApplicationService) RetrieveConversation(ctx context.Contex
 	resp := new(conversation.RetrieveConversationApiResponse)
 	convID := req.GetConversationID()
 
-	apiKeyInfo := ctxutil.GetApiAuthFromCtx(ctx)
-	userID := apiKeyInfo.UserID
-
-	if userID == 0 {
-		return resp, errorx.New(errno.ErrConversationPermissionCode, errorx.KV("msg", "permission check failed"))
+	spaceID, _, err := requireOpenAPISpaceAndKey(ctx)
+	if err != nil {
+		return resp, err
 	}
 
 	conversationDO, err := c.ConversationDomainSVC.GetByID(ctx, convID)
@@ -314,17 +307,15 @@ func (c *ConversationApplicationService) RetrieveConversation(ctx context.Contex
 	if conversationDO == nil {
 		return resp, errorx.New(errno.ErrConversationNotFound)
 	}
-	if conversationDO.CreatorID != userID {
-		return resp, errorx.New(errno.ErrConversationNotFound, errorx.KV("msg", "user not match"))
+	if err = permission.AssertResourceInSpace(conversationDO.SpaceID, spaceID); err != nil {
+		return resp, errorx.New(errno.ErrConversationPermissionCode, errorx.KV("msg", err.Error()))
 	}
 
 	resp.ConversationData = &conversation.ConversationData{
 		Id:            conversationDO.ID,
 		LastSectionID: &conversationDO.SectionID,
-		ConnectorID:   &conversationDO.ConnectorID,
 		CreatedAt:     conversationDO.CreatedAt / 1000,
 		Name:          ptr.Of(conversationDO.Name),
-		CreatorID:     &conversationDO.CreatorID,
 		MetaData:      parseExt(conversationDO.Ext),
 	}
 	return resp, nil

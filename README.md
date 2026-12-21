@@ -34,8 +34,8 @@
 - 研发团队擅长业务系统架构、权限安全、稳定性保障与工程集成，但不应把大量精力消耗在反复修改提示词、调参和手工测模型效果等低工程价值工作上。
 
 **Newcoze 的核心理念是让产品团队与研发团队各司其职**：
-- **产品团队在低代码 Studio 专注 AI 效果优化**：可视化编排智能体、提示词、RAG 知识库、插件与多分支工作流，随时调试、评测与发布新版本；
-- **研发团队通过 OpenAPI 与 Chat SDK 专注产品集成**：以稳定契约（PAT / OAuth 鉴权、SSE 流式对话 API、工作流调用 API、嵌入式 Chat SDK）将 AI 能力无缝接入企业内部系统与外部产品。
+- **产品团队在低代码 Studio 专注 AI 编排与调试**：围绕**工作流、对话流、知识库**三大核心能力及插件、提示词、数据库资源，按空间严格隔离管理并支持空间内共享星标置顶；
+- **研发团队通过 OpenAPI 与空间级 API Key 专注产品集成**：由管理员在管理后台统一生成绑定空间的 API Key，以稳定契约调用已发布的工作流/对话流 API，空间成员仅在界面编排调试、无法获取 API Key。
 
 ## 架构简化
 
@@ -45,23 +45,21 @@
 | --- | --- | --- |
 | 业务数据库 | MySQL 8.4 | **PostgreSQL 18** |
 | 向量检索（RAG） | Milvus | **PostgreSQL (`pgvector` HNSW)** |
-| 全文与工作区检索 | Elasticsearch + SmartCN | **PostgreSQL (`pg_trgm` GIN + 对账任务)** |
+| 全文检索 | Elasticsearch + SmartCN | **PostgreSQL (`pg_trgm` GIN 直查业务主表，零冗余索引表)** |
 | 异步事件队列 | NSQ / RocketMQ / Kafka / Pulsar / NATS | **PostgreSQL (`sys_event_queue` `SKIP LOCKED` + `LISTEN/NOTIFY`)** |
 | 分布式 ID | Redis | **PostgreSQL Leaf 号段表 (`sys_id_segment`)** |
 | 缓存与工作流断点 | Redis | **Redis 7.4**（唯一另一必需外部依赖） |
-| 文件与图标存储 | MinIO / S3 / TOS | 内置 HMAC 签名 **localfs**（开箱即用，启动自动注入默认图标）；生产集群可选 S3 / OSS / TOS |
+| 文件与图标存储 | MinIO / S3 / TOS | 可视化热切换 **localfs**（内置 HMAC 签名，开箱即用）或 **S3 兼容存储**（切换不自动迁移历史文件） |
 | Office 文档预览 | 商业服务 | 前端纯浏览器渲染 `.docx`（`docx-preview`）+ `pdfjs` 静态资源本地化（零额外容器与外网 CDN） |
 
 ## 功能清单
 
 | **功能模块** | **功能点** |
 | --- | --- |
-| 模型服务 | 统一管理模型列表，支持接入 OpenAI、Claude、Gemini、DeepSeek、Qwen、火山方舟、Ollama 等在线或私有化模型 |
-| 智能体编排 | 可视化配置人设提示词、模型参数、记忆变量、知识库、插件与工作流，支持调试与版本发布 |
-| 工作流引擎 | 拖拽式 DAG 编排（LLM、条件分支、循环、批处理、代码节点、HTTP、数据库、意图识别等） |
-| 知识库与数据 | 支持文档/表格/图片知识库，基于 `pgvector` + `pg_trgm` 实现语义、关键词与 RRF 混合检索 |
-| 插件与资源 | 统一管理自定义 OpenAPI 插件、提示词模板与结构化数据表 |
-| API 与 Chat SDK | 提供对话（`/v3/chat`）、工作流（`/v1/workflow/run`、`/v1/workflow/stream_run`）与知识库 OpenAPI，以及前端 Chat SDK |
+| 工作流与对话流 | 拖拽式 DAG 编排（LLM、条件分支、循环、批处理、代码节点、HTTP、数据库等），支持只读成员试运行/调试 |
+| 知识库与数据 | 文档/表格/图片知识库（`pgvector` + `pg_trgm` 混合检索）、自定义插件、提示词与结构化数据库，6 类资源独立列表管理 + 空间共享星标 |
+| 管理后台 (`/admin`) | 统一 React + Semi 设计风格：用户管理（关闭自主注册）、空间与成员（编辑/只读，管理员不自动加入所有空间）、空间 API Key、模型管理、知识库配置、对象存储、代码沙箱、插件市场配置、系统与 SSRF 安全 |
+| OpenAPI | 提供工作流/对话流执行（`/v1/workflow/run`、`/v1/workflow/stream_run` 等），仅允许空间级 API Key 调用且审计只记录 `api_key_id` |
 
 ## 快速开始
 
@@ -88,13 +86,14 @@
    docker compose -f ./docker/docker-compose-postgres.yml up -d --build
    ```
 
-3. 注册与配置模型：
-   - 访问 `http://localhost:8888/sign` 注册账号；
-   - 访问 `http://localhost:8888/admin/#model-management` 添加大模型配置；
-   - 访问 `http://localhost:8888/` 开始使用 Newcoze。
+3. 登录管理后台并初始化空间：
+   - 首次空库自动创建默认管理员：邮箱 `admin@newcoze.local`，固定初始密码 `newcoze`（可通过 `INIT_ADMIN_EMAIL` / `INIT_ADMIN_PASSWORD` 覆盖）；
+   - 访问 `http://localhost:8888/sign` 登录（已移除用户自主注册）；
+   - 从左下角「管理后台」（仅管理员可见）进入 `/admin`，创建用户、空间、分配成员角色（编辑/只读）、生成空间 API Key 并配置模型/知识库/对象存储；
+   - 访问 `http://localhost:8888/` 开始使用 Newcoze（未加入空间的用户会进入「未加入空间」提示页）。
 
 > [!WARNING]
-> **企业生产部署安全建议**：部署到公网或企业内网前，请务必修改 `docker/.env` 中的 `LOCALFS_URL_SECRET` 与数据库默认密码，通过 `CORS_ALLOW_ORIGINS` 限制跨域白名单，配置 `ADMIN_EMAILS` 管理员邮箱列表，评估工作流代码节点执行隔离与外部 HTTP 插件的 SSRF 防护策略，并优先使用托管的高可用 PostgreSQL + Redis 与 HTTPS 反向代理。
+> **企业生产部署安全建议**：部署到公网或企业内网前，请务必修改 `docker/.env` 中的 `CONFIG_ENCRYPT_KEY`（32 字节随机主密钥）、`INIT_ADMIN_PASSWORD`、`LOCALFS_URL_SECRET` 与数据库默认密码，通过 `CORS_ALLOW_ORIGINS` 限制跨域白名单，在 `/admin/system` 审查 SSRF 策略，并优先使用托管的高可用 PostgreSQL + Redis 与 HTTPS 反向代理。
 
 ## 开发指南
 

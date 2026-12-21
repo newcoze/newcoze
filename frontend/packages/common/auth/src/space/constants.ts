@@ -18,41 +18,25 @@
  * Spatially dependent permission spot enumeration
  */
 export enum ESpacePermisson {
-  /**
-   * update space
-   */
+  /** Create, edit, delete, publish or enable/disable resources in the space */
+  EditResource,
+  /** Star or unstar resources in the space */
+  StarResource,
+  /** Duplicate templates from Explore into the space */
+  DuplicateTemplate,
+  // Legacy keys kept temporarily so existing imports typecheck; always false for non-admins.
   UpdateSpace,
-  /**
-   * delete space
-   */
   DeleteSpace,
-  /**
-   * Add member
-   */
   AddBotSpaceMember,
-  /**
-   * Remove space member
-   */
   RemoveSpaceMember,
-  /**
-   * exit space
-   */
   ExitSpace,
-  /**
-   * Transfer owner permissions
-   */
   TransferSpace,
-  /**
-   * update member
-   */
   UpdateSpaceMember,
-  /**
-   * Manage API-KEY
-   */
   API,
 }
 
-/**
- * Spatial Role Enumeration
- */
+/** Strict space member roles matching PostgreSQL space_user.role_type CHECK (1, 2). */
+export const SPACE_ROLE_EDITOR = 1;
+export const SPACE_ROLE_VIEWER = 2;
+
 export { SpaceRoleType } from '@newcoze-arch/idl/developer_api';

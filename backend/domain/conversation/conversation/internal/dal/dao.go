@@ -122,15 +122,24 @@ func (dao *ConversationDAO) Update(ctx context.Context, req *entity.UpdateMeta) 
 	return dao.GetByID(ctx, req.ID)
 }
 
-func (dao *ConversationDAO) Get(ctx context.Context, userID int64, agentID int64, scene int32, connectorID int64) (*entity.Conversation, error) {
-	po, err := dao.query.Conversation.WithContext(ctx).Debug().
-		Where(dao.query.Conversation.CreatorID.Eq(userID)).
-		Where(dao.query.Conversation.AgentID.Eq(agentID)).
+func (dao *ConversationDAO) Get(ctx context.Context, spaceID, workflowID, creatorID, apiKeyID int64, env string, scene int32) (*entity.Conversation, error) {
+	if spaceID <= 0 {
+		return nil, nil
+	}
+	do := dao.query.Conversation.WithContext(ctx).
+		Where(dao.query.Conversation.SpaceID.Eq(spaceID)).
+		Where(dao.query.Conversation.WorkflowID.Eq(workflowID)).
 		Where(dao.query.Conversation.Scene.Eq(scene)).
-		Where(dao.query.Conversation.ConnectorID.Eq(connectorID)).
-		Where(dao.query.Conversation.Status.Eq(int32(conversation.ConversationStatusNormal))).
-		Order(dao.query.Conversation.CreatedAt.Desc()).
-		First()
+		Where(dao.query.Conversation.Status.Eq(int32(conversation.ConversationStatusNormal)))
+	if env != "" {
+		do = do.Where(dao.query.Conversation.Env.Eq(env))
+	}
+	if apiKeyID > 0 {
+		do = do.Where(dao.query.Conversation.ApiKeyID.Eq(apiKeyID))
+	} else {
+		do = do.Where(dao.query.Conversation.CreatorID.Eq(creatorID))
+	}
+	po, err := do.Order(dao.query.Conversation.CreatedAt.Desc()).First()
 
 	if err != nil && errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
@@ -143,19 +152,33 @@ func (dao *ConversationDAO) Get(ctx context.Context, userID int64, agentID int64
 
 func (dao *ConversationDAO) List(ctx context.Context, listMeta *entity.ListMeta) ([]*entity.Conversation, bool, error) {
 	var hasMore bool
-
-	do := dao.query.Conversation.WithContext(ctx).Debug()
-	do = do.Where(dao.query.Conversation.CreatorID.Eq(listMeta.CreatorID)).
-		Where(dao.query.Conversation.AgentID.Eq(listMeta.AgentID)).
-		Where(dao.query.Conversation.Scene.Eq(int32(listMeta.Scene))).
-		Where(dao.query.Conversation.ConnectorID.Eq(listMeta.ConnectorID)).
-		Where(dao.query.Conversation.Status.Eq(int32(conversation.ConversationStatusNormal)))
-
-	if listMeta.UserID != nil {
-		do = do.Where(dao.query.Conversation.UserID.Eq(ptr.From(listMeta.UserID)))
+	if listMeta == nil || listMeta.SpaceID <= 0 {
+		return nil, false, nil
 	}
 
-	do = do.Offset((listMeta.Page - 1) * listMeta.Limit)
+	do := dao.query.Conversation.WithContext(ctx).
+		Where(dao.query.Conversation.SpaceID.Eq(listMeta.SpaceID)).
+		Where(dao.query.Conversation.Status.Eq(int32(conversation.ConversationStatusNormal)))
+	if listMeta.WorkflowID > 0 {
+		do = do.Where(dao.query.Conversation.WorkflowID.Eq(listMeta.WorkflowID))
+	}
+	if listMeta.Env != "" {
+		do = do.Where(dao.query.Conversation.Env.Eq(listMeta.Env))
+	}
+	if listMeta.Scene != 0 {
+		do = do.Where(dao.query.Conversation.Scene.Eq(int32(listMeta.Scene)))
+	}
+	if listMeta.ApiKeyID > 0 {
+		do = do.Where(dao.query.Conversation.ApiKeyID.Eq(listMeta.ApiKeyID))
+	} else if listMeta.CreatorID > 0 {
+		do = do.Where(dao.query.Conversation.CreatorID.Eq(listMeta.CreatorID))
+	}
+
+	page := listMeta.Page
+	if page < 1 {
+		page = 1
+	}
+	do = do.Offset((page - 1) * listMeta.Limit)
 
 	if listMeta.Limit > 0 {
 		do = do.Limit(int(listMeta.Limit) + 1)
@@ -178,63 +201,57 @@ func (dao *ConversationDAO) List(ctx context.Context, listMeta *entity.ListMeta)
 	if len(poList) == 0 {
 		return nil, hasMore, nil
 	}
-	if len(poList) > listMeta.Limit {
+	if listMeta.Limit > 0 && len(poList) > listMeta.Limit {
 		hasMore = true
 		return dao.conversationBatchPO2DO(ctx, poList[:(len(poList)-1)]), hasMore, nil
-
 	}
 	return dao.conversationBatchPO2DO(ctx, poList), hasMore, nil
 }
 
-func (dao *ConversationDAO) conversationDO2PO(ctx context.Context, conversation *entity.Conversation) *model.Conversation {
+func (dao *ConversationDAO) conversationDO2PO(ctx context.Context, conv *entity.Conversation) *model.Conversation {
+	env := conv.Env
+	if env == "" {
+		env = "draft"
+	}
 	return &model.Conversation{
-		ID:          conversation.ID,
-		SectionID:   conversation.SectionID,
-		ConnectorID: conversation.ConnectorID,
-		AgentID:     conversation.AgentID,
-		UserID:      ptr.From(conversation.UserID),
-		CreatorID:   conversation.CreatorID,
-		Scene:       int32(conversation.Scene),
-		Status:      int32(conversation.Status),
-		Ext:         conversation.Ext,
-		CreatedAt:   time.Now().UnixMilli(),
-		UpdatedAt:   time.Now().UnixMilli(),
-		Name:        conversation.Name,
+		ID:         conv.ID,
+		SpaceID:    conv.SpaceID,
+		WorkflowID: conv.WorkflowID,
+		TemplateID: conv.TemplateID,
+		Env:        env,
+		Name:       conv.Name,
+		Scene:      int32(conv.Scene),
+		SectionID:  conv.SectionID,
+		CreatorID:  conv.CreatorID,
+		ApiKeyID:   conv.ApiKeyID,
+		Ext:        conv.Ext,
+		Status:     int32(conv.Status),
+		CreatedAt:  time.Now().UnixMilli(),
+		UpdatedAt:  time.Now().UnixMilli(),
 	}
 }
 
 func (dao *ConversationDAO) conversationPO2DO(ctx context.Context, c *model.Conversation) *entity.Conversation {
 	return &entity.Conversation{
-		ID:          c.ID,
-		SectionID:   c.SectionID,
-		ConnectorID: c.ConnectorID,
-		AgentID:     c.AgentID,
-		CreatorID:   c.CreatorID,
-		Scene:       common.Scene(c.Scene),
-		Status:      conversation.ConversationStatus(c.Status),
-		Ext:         c.Ext,
-		CreatedAt:   c.CreatedAt,
-		UpdatedAt:   c.UpdatedAt,
-		Name:        c.Name,
-		UserID:      ptr.Of(c.UserID),
+		ID:         c.ID,
+		SpaceID:    c.SpaceID,
+		WorkflowID: c.WorkflowID,
+		TemplateID: c.TemplateID,
+		Env:        c.Env,
+		Name:       c.Name,
+		SectionID:  c.SectionID,
+		CreatorID:  c.CreatorID,
+		ApiKeyID:   c.ApiKeyID,
+		Scene:      common.Scene(c.Scene),
+		Status:     conversation.ConversationStatus(c.Status),
+		Ext:        c.Ext,
+		CreatedAt:  c.CreatedAt,
+		UpdatedAt:  c.UpdatedAt,
 	}
 }
 
 func (dao *ConversationDAO) conversationBatchPO2DO(ctx context.Context, conversations []*model.Conversation) []*entity.Conversation {
 	return slices.Transform(conversations, func(c *model.Conversation) *entity.Conversation {
-		return &entity.Conversation{
-			ID:          c.ID,
-			SectionID:   c.SectionID,
-			ConnectorID: c.ConnectorID,
-			AgentID:     c.AgentID,
-			CreatorID:   c.CreatorID,
-			Scene:       common.Scene(c.Scene),
-			Status:      conversation.ConversationStatus(c.Status),
-			Ext:         c.Ext,
-			CreatedAt:   c.CreatedAt,
-			UpdatedAt:   c.UpdatedAt,
-			Name:        c.Name,
-			UserID:      ptr.Of(c.UserID),
-		}
+		return dao.conversationPO2DO(ctx, c)
 	})
 }

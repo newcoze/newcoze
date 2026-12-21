@@ -44,10 +44,11 @@ func newMessage(db *gorm.DB, opts ...gen.DOOption) message {
 	tableName := _message.messageDo.TableName()
 	_message.ALL = field.NewAsterisk(tableName)
 	_message.ID = field.NewInt64(tableName, "id")
+	_message.SpaceID = field.NewInt64(tableName, "space_id")
+	_message.WorkflowID = field.NewInt64(tableName, "workflow_id")
 	_message.RunID = field.NewInt64(tableName, "run_id")
 	_message.ConversationID = field.NewInt64(tableName, "conversation_id")
-	_message.UserID = field.NewString(tableName, "user_id")
-	_message.AgentID = field.NewInt64(tableName, "agent_id")
+	_message.ApiKeyID = field.NewInt64(tableName, "api_key_id")
 	_message.Role = field.NewString(tableName, "role")
 	_message.ContentType = field.NewString(tableName, "content_type")
 	_message.Content = field.NewString(tableName, "content")
@@ -74,10 +75,11 @@ type message struct {
 
 	ALL              field.Asterisk
 	ID               field.Int64  // id
+	SpaceID          field.Int64  // space_id
+	WorkflowID       field.Int64  // workflow_id
 	RunID            field.Int64  // run_id
 	ConversationID   field.Int64  // conversation id
-	UserID           field.String // user id
-	AgentID          field.Int64  // agent_id
+	ApiKeyID         field.Int64  // api_key_id
 	Role             field.String // role: user、assistant、system
 	ContentType      field.String // content type 1 text
 	Content          field.String // content
@@ -109,10 +111,11 @@ func (m message) As(alias string) *message {
 func (m *message) updateTableName(table string) *message {
 	m.ALL = field.NewAsterisk(table)
 	m.ID = field.NewInt64(table, "id")
+	m.SpaceID = field.NewInt64(table, "space_id")
+	m.WorkflowID = field.NewInt64(table, "workflow_id")
 	m.RunID = field.NewInt64(table, "run_id")
 	m.ConversationID = field.NewInt64(table, "conversation_id")
-	m.UserID = field.NewString(table, "user_id")
-	m.AgentID = field.NewInt64(table, "agent_id")
+	m.ApiKeyID = field.NewInt64(table, "api_key_id")
 	m.Role = field.NewString(table, "role")
 	m.ContentType = field.NewString(table, "content_type")
 	m.Content = field.NewString(table, "content")
@@ -143,12 +146,13 @@ func (m *message) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 }
 
 func (m *message) fillFieldMap() {
-	m.fieldMap = make(map[string]field.Expr, 19)
+	m.fieldMap = make(map[string]field.Expr, 20)
 	m.fieldMap["id"] = m.ID
+	m.fieldMap["space_id"] = m.SpaceID
+	m.fieldMap["workflow_id"] = m.WorkflowID
 	m.fieldMap["run_id"] = m.RunID
 	m.fieldMap["conversation_id"] = m.ConversationID
-	m.fieldMap["user_id"] = m.UserID
-	m.fieldMap["agent_id"] = m.AgentID
+	m.fieldMap["api_key_id"] = m.ApiKeyID
 	m.fieldMap["role"] = m.Role
 	m.fieldMap["content_type"] = m.ContentType
 	m.fieldMap["content"] = m.Content

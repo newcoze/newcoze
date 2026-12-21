@@ -365,11 +365,15 @@ func (c *conversationImpl) GetOrCreateConversation(ctx context.Context, env vo.E
 	}
 
 	conversationIDGenerator := workflow.ConversationIDGenerator(func(ctx context.Context, bizID int64, userID, connectorID int64) (*conventity.Conversation, error) {
+		var spaceID int64
+		if t != nil {
+			spaceID = t.SpaceID
+		}
 		return crossconversation.DefaultSVC().CreateConversation(ctx, &conventity.CreateMeta{
-			AgentID:     bizID,
-			CreatorID:   userID,
-			ConnectorID: connectorID,
-			Scene:       common.Scene_SceneWorkflow,
+			SpaceID:    spaceID,
+			WorkflowID: bizID,
+			CreatorID:  userID,
+			Scene:      common.Scene_SceneWorkflow,
 		})
 	})
 
@@ -411,10 +415,10 @@ func (c *conversationImpl) UpdateConversation(ctx context.Context, env vo.Env, a
 
 	if existed {
 		conv, err := crossconversation.DefaultSVC().CreateConversation(ctx, &conventity.CreateMeta{
-			AgentID:     appID,
-			CreatorID:   userID,
-			ConnectorID: connectorID,
-			Scene:       common.Scene_SceneWorkflow,
+			SpaceID:    t.SpaceID,
+			WorkflowID: appID,
+			CreatorID:  userID,
+			Scene:      common.Scene_SceneWorkflow,
 		})
 		if err != nil {
 			return 0, err
@@ -439,10 +443,9 @@ func (c *conversationImpl) UpdateConversation(ctx context.Context, env vo.Env, a
 	}
 
 	conv, err := crossconversation.DefaultSVC().CreateConversation(ctx, &conventity.CreateMeta{
-		AgentID:     appID,
-		CreatorID:   userID,
-		ConnectorID: connectorID,
-		Scene:       common.Scene_SceneWorkflow,
+		WorkflowID: appID,
+		CreatorID:  userID,
+		Scene:      common.Scene_SceneWorkflow,
 	})
 	if err != nil {
 		return 0, err

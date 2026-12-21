@@ -44,13 +44,14 @@ func newRunRecord(db *gorm.DB, opts ...gen.DOOption) runRecord {
 	tableName := _runRecord.runRecordDo.TableName()
 	_runRecord.ALL = field.NewAsterisk(tableName)
 	_runRecord.ID = field.NewInt64(tableName, "id")
+	_runRecord.SpaceID = field.NewInt64(tableName, "space_id")
+	_runRecord.WorkflowID = field.NewInt64(tableName, "workflow_id")
 	_runRecord.ConversationID = field.NewInt64(tableName, "conversation_id")
 	_runRecord.SectionID = field.NewInt64(tableName, "section_id")
-	_runRecord.AgentID = field.NewInt64(tableName, "agent_id")
-	_runRecord.UserID = field.NewString(tableName, "user_id")
+	_runRecord.ApiKeyID = field.NewInt64(tableName, "api_key_id")
+	_runRecord.CreatorID = field.NewInt64(tableName, "creator_id")
 	_runRecord.Source = field.NewInt32(tableName, "source")
 	_runRecord.Status = field.NewString(tableName, "status")
-	_runRecord.CreatorID = field.NewInt64(tableName, "creator_id")
 	_runRecord.CreatedAt = field.NewInt64(tableName, "created_at")
 	_runRecord.UpdatedAt = field.NewInt64(tableName, "updated_at")
 	_runRecord.FailedAt = field.NewInt64(tableName, "failed_at")
@@ -71,13 +72,14 @@ type runRecord struct {
 
 	ALL            field.Asterisk
 	ID             field.Int64  // id
+	SpaceID        field.Int64  // space_id
+	WorkflowID     field.Int64  // workflow_id
 	ConversationID field.Int64  // conversation id
 	SectionID      field.Int64  // section ID
-	AgentID        field.Int64  // agent_id
-	UserID         field.String // user id
+	ApiKeyID       field.Int64  // api_key_id
+	CreatorID      field.Int64  // creator id
 	Source         field.Int32  // Execute source 0 API
 	Status         field.String // status,0 Unknown, 1-Created,2-InProgress,3-Completed,4-Failed,5-Expired,6-Cancelled,7-RequiresAction
-	CreatorID      field.Int64  // creator id
 	CreatedAt      field.Int64  // Create Time in Milliseconds
 	UpdatedAt      field.Int64  // Update Time in Milliseconds
 	FailedAt       field.Int64  // Fail Time in Milliseconds
@@ -103,13 +105,14 @@ func (r runRecord) As(alias string) *runRecord {
 func (r *runRecord) updateTableName(table string) *runRecord {
 	r.ALL = field.NewAsterisk(table)
 	r.ID = field.NewInt64(table, "id")
+	r.SpaceID = field.NewInt64(table, "space_id")
+	r.WorkflowID = field.NewInt64(table, "workflow_id")
 	r.ConversationID = field.NewInt64(table, "conversation_id")
 	r.SectionID = field.NewInt64(table, "section_id")
-	r.AgentID = field.NewInt64(table, "agent_id")
-	r.UserID = field.NewString(table, "user_id")
+	r.ApiKeyID = field.NewInt64(table, "api_key_id")
+	r.CreatorID = field.NewInt64(table, "creator_id")
 	r.Source = field.NewInt32(table, "source")
 	r.Status = field.NewString(table, "status")
-	r.CreatorID = field.NewInt64(table, "creator_id")
 	r.CreatedAt = field.NewInt64(table, "created_at")
 	r.UpdatedAt = field.NewInt64(table, "updated_at")
 	r.FailedAt = field.NewInt64(table, "failed_at")
@@ -134,15 +137,16 @@ func (r *runRecord) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 }
 
 func (r *runRecord) fillFieldMap() {
-	r.fieldMap = make(map[string]field.Expr, 16)
+	r.fieldMap = make(map[string]field.Expr, 17)
 	r.fieldMap["id"] = r.ID
+	r.fieldMap["space_id"] = r.SpaceID
+	r.fieldMap["workflow_id"] = r.WorkflowID
 	r.fieldMap["conversation_id"] = r.ConversationID
 	r.fieldMap["section_id"] = r.SectionID
-	r.fieldMap["agent_id"] = r.AgentID
-	r.fieldMap["user_id"] = r.UserID
+	r.fieldMap["api_key_id"] = r.ApiKeyID
+	r.fieldMap["creator_id"] = r.CreatorID
 	r.fieldMap["source"] = r.Source
 	r.fieldMap["status"] = r.Status
-	r.fieldMap["creator_id"] = r.CreatorID
 	r.fieldMap["created_at"] = r.CreatedAt
 	r.fieldMap["updated_at"] = r.UpdatedAt
 	r.fieldMap["failed_at"] = r.FailedAt

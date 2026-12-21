@@ -50,10 +50,9 @@ func AccessLogMW() app.HandlerFunc {
 			handleName = handlerPkgPath[len(handlerPkgPath)-1]
 		}
 
-		requestType := ctx.GetInt32(RequestAuthTypeStr)
-		baseLog := fmt.Sprintf("| %s | %s | %d | %v | %s | %s | %v | %s | %d | %s",
+		baseLog := fmt.Sprintf("| %s | %s | %d | %v | %s | %s | %v | %s | %s",
 			string(ctx.GetRequest().Scheme()), ctx.Host(), status,
-			latency, clientIP, method, path, handleName, requestType, i18n.GetLocale(c))
+			latency, clientIP, method, path, handleName, i18n.GetLocale(c))
 
 		switch {
 		case status >= http.StatusInternalServerError:
@@ -61,25 +60,32 @@ func AccessLogMW() app.HandlerFunc {
 		case status >= http.StatusBadRequest:
 			logs.CtxWarnf(c, "%s", baseLog)
 		default:
-			urlQuery := ctx.Request.URI().QueryString()
-			reqBody := bytesToString(ctx.Request.Body())
-			respBody := bytesToString(ctx.Response.Body())
-			maxPrintLen := 3 * 1024
-			if len(respBody) > maxPrintLen {
-				respBody = respBody[:maxPrintLen]
-			}
-			if len(reqBody) > maxPrintLen {
-				reqBody = reqBody[:maxPrintLen]
-			}
-
-			requestAuthType := ctx.GetInt32(RequestAuthTypeStr)
-			if requestAuthType != int32(RequestAuthTypeStaticFile) && filepath.Ext(path) == "" {
-				logs.CtxInfof(c, "%s ", baseLog)
-				logs.CtxDebugf(c, "query : %s \nreq : %s \nresp: %s",
-					urlQuery, reqBody, respBody)
+			if filepath.Ext(path) == "" && !strings.HasPrefix(path, "/api/storage/files/") {
+				logs.CtxInfof(c, "%s", baseLog)
+				if !isSensitiveLogPath(path) {
+					urlQuery := ctx.Request.URI().QueryString()
+					reqBody := bytesToString(ctx.Request.Body())
+					respBody := bytesToString(ctx.Response.Body())
+					maxPrintLen := 3 * 1024
+					if len(respBody) > maxPrintLen {
+						respBody = respBody[:maxPrintLen]
+					}
+					if len(reqBody) > maxPrintLen {
+						reqBody = reqBody[:maxPrintLen]
+					}
+					logs.CtxDebugf(c, "query : %s \nreq : %s \nresp: %s",
+						urlQuery, reqBody, respBody)
+				}
 			}
 		}
 	}
+}
+
+func isSensitiveLogPath(path string) bool {
+	return strings.HasPrefix(path, "/api/passport/") ||
+		strings.HasPrefix(path, "/api/admin/api_keys") ||
+		strings.HasPrefix(path, "/api/admin/users") ||
+		strings.HasPrefix(path, "/api/admin/config/")
 }
 
 func SetLogIDMW() app.HandlerFunc {

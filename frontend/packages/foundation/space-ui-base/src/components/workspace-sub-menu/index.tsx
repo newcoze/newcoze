@@ -22,19 +22,25 @@ import { useSpaceStore } from '@newcoze-foundation/space-store';
 
 import { type IWorkspaceListItem } from './components/workspace-list-item';
 import { WorkspaceList } from './components/workspace-list';
-import { FavoritesList } from './components/favorites-list';
 
 import './components/list.css';
 
+export interface IWorkspaceMenuGroup {
+  label?: string;
+  menus: Array<IWorkspaceListItem>;
+}
+
 interface IWorkspaceSubMenuProps {
   header: ReactNode;
-  menus: Array<IWorkspaceListItem>;
+  menus?: Array<IWorkspaceListItem>;
+  groups?: Array<IWorkspaceMenuGroup>;
   currentSubMenu?: string;
 }
 
 export const WorkspaceSubMenu = ({
   header,
   menus,
+  groups,
   currentSubMenu,
 }: IWorkspaceSubMenuProps) => {
   const { spaceList, loading } = useSpaceStore(
@@ -52,14 +58,25 @@ export const WorkspaceSubMenu = ({
       <Space spacing={4} vertical className="w-full h-full">
         <div className="flex-none w-full">{header}</div>
         {hasSpace ? (
-          <>
-            <div className="flex-none w-full">
+          <div className="flex-grow max-h-full overflow-y-auto w-full mt-[8px]">
+            {groups && groups.length > 0 ? (
+              groups.map((g, idx) => (
+                <div key={g.label || idx} className="mb-[12px]">
+                  {g.label ? (
+                    <div className="px-[10px] pb-[4px] text-[11px] font-medium coz-fg-dim">
+                      {g.label}
+                    </div>
+                  ) : null}
+                  <WorkspaceList
+                    menus={g.menus}
+                    currentSubMenu={currentSubMenu}
+                  />
+                </div>
+              ))
+            ) : menus ? (
               <WorkspaceList menus={menus} currentSubMenu={currentSubMenu} />
-            </div>
-            <div className="flex-grow max-h-full overflow-y-auto w-full mt-[24px]">
-              <FavoritesList />
-            </div>
-          </>
+            ) : null}
+          </div>
         ) : null}
       </Space>
     </Skeleton>

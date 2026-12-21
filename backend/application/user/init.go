@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@ package user
 import (
 	"context"
 
+	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 
 	"github.com/newcoze/newcoze/backend/domain/user/repository"
@@ -27,14 +28,14 @@ import (
 	"github.com/newcoze/newcoze/backend/infra/storage"
 )
 
-func InitService(ctx context.Context, db *gorm.DB, oss storage.Storage, idgen idgen.IDGenerator) *UserApplicationService {
+func InitService(ctx context.Context, db *gorm.DB, oss storage.Storage, idgen idgen.IDGenerator, rdb *redis.Client) *UserApplicationService {
 	UserApplicationSVC.DomainSVC = service.NewUserDomain(ctx, &service.Components{
-		IconOSS:   oss,
-		IDGen:     idgen,
-		UserRepo:  repository.NewUserRepo(db),
-		SpaceRepo: repository.NewSpaceRepo(db),
+		IconOSS:      oss,
+		IDGen:        idgen,
+		UserRepo:     repository.NewUserRepo(db),
+		SpaceRepo:    repository.NewSpaceRepo(db),
+		SessionStore: service.NewSessionStore(rdb),
 	})
 	UserApplicationSVC.oss = oss
-
 	return UserApplicationSVC
 }

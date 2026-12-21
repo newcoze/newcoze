@@ -76,12 +76,8 @@ func (t *TemplateImpl) List(ctx context.Context, filter *entity.TemplateFilter, 
 
 	// Add filter conditions
 	if filter != nil {
-		if filter.AgentID != nil {
-			q = q.Where(res.AgentID.Eq(*filter.AgentID))
-		}
-
-		if filter.SpaceID != nil {
-			q = q.Where(res.SpaceID.Eq(*filter.SpaceID))
+		if filter.WorkflowID != nil {
+			q = q.Where(res.WorkflowID.Eq(*filter.WorkflowID))
 		}
 
 		if filter.ProductEntityType != nil {
@@ -126,4 +122,19 @@ func (t *TemplateImpl) List(ctx context.Context, filter *entity.TemplateFilter, 
 	}
 
 	return records, count, nil
+}
+
+// GetByWorkflowID fetches a WorkflowTemplateV2 record by workflow_id.
+func (t *TemplateImpl) GetByWorkflowID(ctx context.Context, workflowID int64) (*model.Template, error) {
+	res := t.query.Template
+	rec, err := res.WithContext(ctx).
+		Where(res.WorkflowID.Eq(workflowID), res.ProductEntityType.Eq(entity.ProductEntityTypeWorkflowTemplateV2)).
+		First()
+	if err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return rec, nil
 }

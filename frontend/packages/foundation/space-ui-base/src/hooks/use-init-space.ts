@@ -21,7 +21,6 @@ import { useShallow } from 'zustand/react/shallow';
 import { REPORT_EVENTS as ReportEventNames } from '@newcoze-arch/report-events';
 import { useErrorHandler, reporter } from '@newcoze-arch/logger';
 import { I18n } from '@newcoze-arch/i18n';
-import { Toast } from '@coze-arch/coze-design';
 import { CustomError } from '@newcoze-arch/bot-error';
 import { localStorageService } from '@newcoze-foundation/local-storage';
 import { useSpaceStore } from '@newcoze-foundation/space-store';
@@ -42,8 +41,17 @@ const getFallbackWorkspaceURL = async (
     return `/space/${targetSpaceId}/${targetSpaceSubMenu}`;
   }
 
-  return `/space/${fallbackSpaceID}/${targetSpaceSubMenu}`;
+  return `/space/${fallbackSpaceID}/${fallbackSpaceMenu}`;
 };
+
+const ALLOWED_SUB_MENUS = new Set([
+  'workflows',
+  'chatflows',
+  'knowledge',
+  'plugins',
+  'prompts',
+  'databases',
+]);
 
 export const useInitSpace = ({
   spaceId,
@@ -70,45 +78,57 @@ export const useInitSpace = ({
   );
 
   useEffect(() => {
-    // eslint-disable-next-line @typescript-eslint/no-shadow
-    (async (spaceId?: string) => {
+    let cancelled = false;
+    setIsError(false);
+
+    (async () => {
       try {
         if (!isReady) {
           return;
         }
 
-        // If spaceId is not specified, jump to the project development subroute under the space of the backseat
         if (!spaceId) {
-          // Pull space list
           await useSpaceStore.getState().fetchSpaces(true);
-          // Get Personal Space Id
-          const personalSpaceID = useSpaceStore.getState().getPersonalSpaceID();
-          // The first space in the space list
-          const firstSpaceID = useSpaceStore.getState().spaceList[0]?.id;
-          // SpaceId not specified
-          const fallbackSpaceID = personalSpaceID ?? firstSpaceID ?? '';
-          // Checks if the specified spaceId is accessible
+          if (cancelled) {
+            return;
+          }
+          const list = useSpaceStore.getState().spaceList;
+          const firstSpaceID = list[0]?.id ?? '';
           const { checkSpaceID } = useSpaceStore.getState();
 
-          // No workspace, prompt to create
-          if (!fallbackSpaceID) {
-            Toast.warning(I18n.t('enterprise_workspace_default_tips2_toast'));
-          } else {
-            // Get the jump URL of the back cover.
-            const targetURL = await getFallbackWorkspaceURL(
-              fallbackSpaceID,
-              'develop',
-              checkSpaceID,
-            );
-            // jump
-            navigate(targetURL);
+          if (!firstSpaceID) {
+            navigate('/no-space', { replace: true });
+            return;
+          }
+          const cachedSub =
+            (await localStorageService.getValueSync('workspace-subMenu')) ??
+            'workflows';
+          if (cancelled) {
+            return;
+          }
+          const safeSub = ALLOWED_SUB_MENUS.has(cachedSub)
+            ? cachedSub
+            : 'workflows';
+          const targetURL = await getFallbackWorkspaceURL(
+            firstSpaceID,
+            safeSub,
+            checkSpaceID,
+          );
+          if (!cancelled) {
+            navigate(targetURL, { replace: true });
           }
         } else {
-          // Pull space list
           await fetchSpacesWithSpaceId?.(spaceId);
-
+          if (cancelled) {
+            return;
+          }
+          const list = useSpaceStore.getState().spaceList;
+          if (list.length === 0) {
+            navigate('/no-space', { replace: true });
+            return;
+          }
           if (!useSpaceStore.getState().checkSpaceID(spaceId)) {
-            // Throws an error when the space id cannot be found in the space list
+            setIsError(true);
             capture(
               new CustomError(ReportEventNames.errorPath, 'space id error', {
                 customGlobalErrorConfig: {
@@ -119,11 +139,14 @@ export const useInitSpace = ({
               }),
             );
           } else {
-            // Update space store spaceId
             useSpaceStore.getState().setSpace(spaceId);
+            localStorageService.setValue('workspace-spaceId', spaceId);
           }
         }
       } catch (e) {
+        if (cancelled) {
+          return;
+        }
         reporter.error({
           message: 'init_space_error',
           error: e as Error,
@@ -138,7 +161,11 @@ export const useInitSpace = ({
           }),
         );
       }
-    })(spaceId);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [spaceId, isReady]);
 
   return { loading: !space.id, isError, spaceListLoading, spaceList };

@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,126 +18,157 @@ package dal
 
 import (
 	"context"
-	"crypto/md5"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"time"
 
 	"gorm.io/gorm"
 
 	"github.com/newcoze/newcoze/backend/domain/openauth/openapiauth/entity"
 	"github.com/newcoze/newcoze/backend/domain/openauth/openapiauth/internal/dal/model"
-	"github.com/newcoze/newcoze/backend/domain/openauth/openapiauth/internal/dal/query"
 	"github.com/newcoze/newcoze/backend/infra/idgen"
 )
 
+const TokenPrefix = "ncz_"
+
 type ApiKeyDAO struct {
-	IDGen   idgen.IDGenerator
-	dbQuery *query.Query
+	IDGen idgen.IDGenerator
+	db    *gorm.DB
 }
 
 func NewApiKeyDAO(idGen idgen.IDGenerator, db *gorm.DB) *ApiKeyDAO {
-	return &ApiKeyDAO{
-		IDGen:   idGen,
-		dbQuery: query.Use(db),
+	return &ApiKeyDAO{IDGen: idGen, db: db}
+}
+
+func HashToken(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
+func generateToken() (plain, prefix, hash string, err error) {
+	buf := make([]byte, 32)
+	if _, err = rand.Read(buf); err != nil {
+		return "", "", "", err
 	}
+	plain = TokenPrefix + hex.EncodeToString(buf)
+	prefix = plain[:12]
+	hash = HashToken(plain)
+	return plain, prefix, hash, nil
 }
 
 func (a *ApiKeyDAO) Create(ctx context.Context, do *entity.CreateApiKey) (*entity.ApiKey, error) {
-
-	poData, err := a.doToPo(ctx, do)
-	if err != nil {
-		return nil, err
+	if do.SpaceID <= 0 {
+		return nil, errors.New("space_id is required")
 	}
-	originApiKey, md5Key := a.getAPIKey(poData.ID)
-	poData.APIKey = md5Key
-	err = a.dbQuery.APIKey.WithContext(ctx).Create(poData)
-	if err != nil {
-		return nil, err
-	}
-	doData := a.poToDo(poData)
-	doData.ApiKey = originApiKey
-	return doData, nil
-}
-
-func (a *ApiKeyDAO) doToPo(ctx context.Context, do *entity.CreateApiKey) (*model.APIKey, error) {
 	id, err := a.IDGen.GenID(ctx)
 	if err != nil {
 		return nil, errors.New("gen id failed")
 	}
+	plain, prefix, hash, err := generateToken()
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().UnixMilli()
 	po := &model.APIKey{
-		ID:        id,
-		Name:      do.Name,
-		ExpiredAt: do.Expire,
-		UserID:    do.UserID,
-		AkType:    int32(do.AkType),
-		CreatedAt: time.Now().Unix(),
+		ID:          id,
+		SpaceID:     do.SpaceID,
+		Name:        do.Name,
+		KeyPrefix:   prefix,
+		KeyHash:     hash,
+		Status:      entity.ApiKeyStatusActive,
+		ExpiredAtMs: do.ExpiredAtMs,
+		CreatedBy:   do.CreatedBy,
+		CreatedAtMs: now,
+		UpdatedAtMs: now,
 	}
-	return po, nil
-}
-func (a *ApiKeyDAO) poToDo(po *model.APIKey) *entity.ApiKey {
-	do := &entity.ApiKey{
-		ID:        po.ID,
-		Name:      po.Name,
-		ExpiredAt: po.ExpiredAt,
-		UserID:    po.UserID,
-		CreatedAt: po.CreatedAt,
+	if err := a.db.WithContext(ctx).Create(po).Error; err != nil {
+		return nil, err
 	}
-	return do
+	out := poToDo(po)
+	out.PlainKey = plain
+	return out, nil
 }
 
-func (a *ApiKeyDAO) getAPIKey(id int64) (string, string) {
-	hash := sha256.Sum256([]byte(fmt.Sprintf("%d", id)))
-	apiKey := "pat_" + hex.EncodeToString(hash[:])
-
-	md5Hash := md5.Sum([]byte(apiKey))
-	md5Key := hex.EncodeToString(md5Hash[:])
-	return apiKey, md5Key
-}
-
-func (a *ApiKeyDAO) Delete(ctx context.Context, id int64, userID int64) error {
-	_, err := a.dbQuery.APIKey.WithContext(ctx).Where(a.dbQuery.APIKey.ID.Eq(id)).Where(a.dbQuery.APIKey.UserID.Eq(userID)).Delete()
-	return err
-}
-
-func (a *ApiKeyDAO) Get(ctx context.Context, id int64) (*model.APIKey, error) {
-	apikey, err := a.dbQuery.APIKey.WithContext(ctx).Debug().Where(a.dbQuery.APIKey.ID.Eq(id)).First()
-
+func (a *ApiKeyDAO) FindByHash(ctx context.Context, hash string) (*model.APIKey, error) {
+	var po model.APIKey
+	err := a.db.WithContext(ctx).Where("key_hash = ?", hash).First(&po).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	return apikey, nil
+	return &po, nil
 }
 
-func (a *ApiKeyDAO) FindByKey(ctx context.Context, key string) (*model.APIKey, error) {
-	return a.dbQuery.APIKey.WithContext(ctx).Where(a.dbQuery.APIKey.APIKey.Eq(key)).First()
-}
-
-func (a *ApiKeyDAO) List(ctx context.Context, userID int64, limit int, page int) ([]*model.APIKey, bool, error) {
-	do := a.dbQuery.APIKey.WithContext(ctx).Where(a.dbQuery.APIKey.UserID.Eq(userID))
-	do = do.Where(a.dbQuery.APIKey.AkType.Eq(int32(entity.AkTypeCustomer)))
-	do = do.Offset((page - 1) * limit).Limit(limit + 1)
-
-	list, err := do.Order(a.dbQuery.APIKey.CreatedAt.Desc()).Find()
+func (a *ApiKeyDAO) GetByID(ctx context.Context, id int64) (*model.APIKey, error) {
+	var po model.APIKey
+	err := a.db.WithContext(ctx).Where("id = ?", id).First(&po).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
-	if len(list) > limit {
-		return list[:limit], true, nil
-	}
-
-	return list, false, nil
+	return &po, nil
 }
 
-func (a *ApiKeyDAO) Update(ctx context.Context, id int64, userID int64, columnData map[string]any) error {
-	_, err := a.dbQuery.APIKey.WithContext(ctx).Where(a.dbQuery.APIKey.ID.Eq(id)).Where(a.dbQuery.APIKey.UserID.Eq(userID)).UpdateColumns(columnData)
-	if err != nil {
-		return err
+func (a *ApiKeyDAO) List(ctx context.Context, spaceID int64, page, pageSize int) ([]*model.APIKey, int64, error) {
+	q := a.db.WithContext(ctx).Model(&model.APIKey{}).Where("status <> ?", entity.ApiKeyStatusRevoked)
+	if spaceID > 0 {
+		q = q.Where("space_id = ?", spaceID)
 	}
-	return nil
+	var total int64
+	if err := q.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 || pageSize > 200 {
+		pageSize = 20
+	}
+	var list []*model.APIKey
+	err := q.Order("created_at_ms DESC, id DESC").
+		Limit(pageSize).
+		Offset((page - 1) * pageSize).
+		Find(&list).Error
+	return list, total, err
+}
+
+func (a *ApiKeyDAO) SetStatus(ctx context.Context, id int64, status int16) error {
+	return a.db.WithContext(ctx).
+		Model(&model.APIKey{}).
+		Where("id = ?", id).
+		Updates(map[string]any{
+			"status":        status,
+			"updated_at_ms": time.Now().UnixMilli(),
+		}).Error
+}
+
+func (a *ApiKeyDAO) UpdateLastUsedAt(ctx context.Context, id int64, nowMs int64) error {
+	return a.db.WithContext(ctx).
+		Model(&model.APIKey{}).
+		Where("id = ?", id).
+		UpdateColumn("last_used_at_ms", nowMs).Error
+}
+
+func poToDo(po *model.APIKey) *entity.ApiKey {
+	if po == nil {
+		return nil
+	}
+	return &entity.ApiKey{
+		ID:           po.ID,
+		SpaceID:      po.SpaceID,
+		Name:         po.Name,
+		KeyPrefix:    po.KeyPrefix,
+		Status:       po.Status,
+		ExpiredAtMs:  po.ExpiredAtMs,
+		LastUsedAtMs: po.LastUsedAtMs,
+		CreatedBy:    po.CreatedBy,
+		CreatedAtMs:  po.CreatedAtMs,
+		UpdatedAtMs:  po.UpdatedAtMs,
+	}
 }

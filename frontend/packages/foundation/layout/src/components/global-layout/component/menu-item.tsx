@@ -36,6 +36,7 @@ export const GLobalLayoutMenuItem: FC<LayoutMenuItem> = ({
   activeIcon,
   path,
   dataTestId,
+  activeMatch,
 }) => {
   const location = useLocation();
 
@@ -43,10 +44,14 @@ export const GLobalLayoutMenuItem: FC<LayoutMenuItem> = ({
   let newPath = '';
   // If path is an array, take the first matching path
   if (Array.isArray(path)) {
-    isActive = path.some(p => location.pathname.startsWith(p));
+    isActive = activeMatch
+      ? location.pathname.includes(activeMatch)
+      : path.some(p => location.pathname.startsWith(p));
     newPath = path.find(p => location.pathname.startsWith(p)) || path[0];
   } else {
-    isActive = location.pathname.startsWith(path);
+    isActive = activeMatch
+      ? location.pathname.includes(activeMatch)
+      : location.pathname.startsWith(path);
     newPath = path;
   }
 

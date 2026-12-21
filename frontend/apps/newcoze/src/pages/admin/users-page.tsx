@@ -1,0 +1,341 @@
+/*
+ * Copyright 2026 newcoze Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { useCallback, useEffect, useState } from 'react';
+
+import {
+  Button,
+  Input,
+  Modal,
+  Select,
+  Switch,
+  Table,
+  Tag,
+  Toast,
+} from '@coze-arch/coze-design';
+
+import { adminFetch, type AdminUser, formatTimestamp } from './api';
+
+export const AdminUsersPage = () => {
+  const [list, setList] = useState<AdminUser[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [keyword, setKeyword] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [form, setForm] = useState({
+    email: '',
+    password: '',
+    name: '',
+    locale: 'zh-CN',
+    is_admin: false,
+  });
+
+  const [resetTarget, setResetTarget] = useState<AdminUser | null>(null);
+  const [newPassword, setNewPassword] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const qs = new URLSearchParams({
+        page: String(page),
+        page_size: '20',
+        ...(keyword.trim() ? { keyword: keyword.trim() } : {}),
+      });
+      const data = await adminFetch<{ list: AdminUser[]; total: number }>(
+        `/api/admin/users?${qs.toString()}`,
+      );
+      setList(data.list || []);
+      setTotal(data.total || 0);
+    } catch (e) {
+      Toast.error((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  }, [page, keyword]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const handleCreate = async () => {
+    try {
+      await adminFetch('/api/admin/users', {
+        method: 'POST',
+        body: JSON.stringify(form),
+      });
+      Toast.success('用户已创建');
+      setCreateOpen(false);
+      setForm({
+        email: '',
+        password: '',
+        name: '',
+        locale: 'zh-CN',
+        is_admin: false,
+      });
+      load();
+    } catch (e) {
+      Toast.error((e as Error).message);
+    }
+  };
+
+  const toggleAdmin = async (u: AdminUser, next: boolean) => {
+    try {
+      await adminFetch(`/api/admin/users/${u.user_id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ is_admin: next }),
+      });
+      Toast.success('权限已更新');
+      load();
+    } catch (e) {
+      Toast.error((e as Error).message);
+    }
+  };
+
+  const toggleStatus = async (u: AdminUser) => {
+    const next = u.status === 1 ? 0 : 1;
+    try {
+      await adminFetch(`/api/admin/users/${u.user_id}/status`, {
+        method: 'POST',
+        body: JSON.stringify({ status: next }),
+      });
+      Toast.success(next === 1 ? '已启用用户' : '已禁用用户');
+      load();
+    } catch (e) {
+      Toast.error((e as Error).message);
+    }
+  };
+
+  const handleResetPassword = async () => {
+    if (!resetTarget) {
+      return;
+    }
+    try {
+      await adminFetch(`/api/admin/users/${resetTarget.user_id}/reset_password`, {
+        method: 'POST',
+        body: JSON.stringify({ password: newPassword }),
+      });
+      Toast.success('密码已重置');
+      setResetTarget(null);
+      setNewPassword('');
+    } catch (e) {
+      Toast.error((e as Error).message);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-[16px]">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-[20px] font-semibold m-0">用户管理</h2>
+          <p className="text-[13px] coz-fg-secondary mt-[4px] mb-0">
+            系统已关闭自主注册，所有账号由管理员创建并分配至对应空间。
+          </p>
+        </div>
+        <Button
+          color="hgltplus"
+          className="!bg-[#2B5CFF]"
+          onClick={() => setCreateOpen(true)}
+        >
+          新建用户
+        </Button>
+      </div>
+
+      <div className="flex items-center gap-[8px]">
+        <Input
+          placeholder="搜索邮箱或昵称"
+          value={keyword}
+          onChange={v => {
+            setKeyword(v);
+            setPage(1);
+          }}
+          className="w-[280px]"
+          showClear
+        />
+        <Button onClick={load}>刷新</Button>
+      </div>
+
+      <div className="coz-bg-max rounded-[12px] border border-solid coz-stroke-primary p-[12px]">
+        <Table
+          tableProps={{
+            loading,
+            dataSource: list,
+            rowKey: 'user_id',
+            pagination: {
+              currentPage: page,
+              pageSize: 20,
+              total,
+              onPageChange: setPage,
+            },
+            columns: [
+              {
+                title: '用户',
+                render: (_: any, r: AdminUser) => (
+                  <div>
+                    <div className="font-medium">{r.name || r.email}</div>
+                    <div className="text-[12px] coz-fg-dim">{r.email}</div>
+                  </div>
+                ),
+              },
+              {
+                title: '语言',
+                dataIndex: 'locale',
+                width: 90,
+              },
+              {
+                title: '管理员',
+                width: 90,
+                render: (_: any, r: AdminUser) => (
+                  <Switch
+                    size="small"
+                    checked={r.is_admin}
+                    onChange={v => toggleAdmin(r, v)}
+                  />
+                ),
+              },
+              {
+                title: '所属空间',
+                render: (_: any, r: AdminUser) =>
+                  r.spaces?.length ? (
+                    <div className="flex flex-wrap gap-[4px]">
+                      {r.spaces.map(sp => (
+                        <Tag key={sp.space_id} color="blue" size="small">
+                          {sp.name} ({sp.role_type === 1 ? '编辑' : '只读'})
+                        </Tag>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="coz-fg-dim text-[12px]">未加入空间</span>
+                  ),
+              },
+              {
+                title: '状态',
+                width: 80,
+                render: (_: any, r: AdminUser) => (
+                  <Tag color={r.status === 1 ? 'green' : 'red'} size="small">
+                    {r.status === 1 ? '正常' : '禁用'}
+                  </Tag>
+                ),
+              },
+              {
+                title: '创建时间',
+                width: 170,
+                render: (_: any, r: AdminUser) => formatTimestamp(r.created_at),
+              },
+              {
+                title: '操作',
+                width: 180,
+                render: (_: any, r: AdminUser) => (
+                  <div className="flex items-center gap-[8px]">
+                    <Button
+                      size="small"
+                      onClick={() => {
+                        setResetTarget(r);
+                        setNewPassword('');
+                      }}
+                    >
+                      重置密码
+                    </Button>
+                    <Button
+                      size="small"
+                      color={r.status === 1 ? 'red' : 'green'}
+                      onClick={() => toggleStatus(r)}
+                    >
+                      {r.status === 1 ? '禁用' : '启用'}
+                    </Button>
+                  </div>
+                ),
+              },
+            ],
+          }}
+        />
+      </div>
+
+      <Modal
+        title="新建用户"
+        visible={createOpen}
+        onCancel={() => setCreateOpen(false)}
+        onOk={handleCreate}
+        okText="创建"
+      >
+        <div className="flex flex-col gap-[12px]">
+          <div>
+            <div className="text-[13px] mb-[4px]">邮箱 *</div>
+            <Input
+              value={form.email}
+              onChange={v => setForm(f => ({ ...f, email: v }))}
+              placeholder="user@example.com"
+            />
+          </div>
+          <div>
+            <div className="text-[13px] mb-[4px]">初始密码 *</div>
+            <Input
+              mode="password"
+              value={form.password}
+              onChange={v => setForm(f => ({ ...f, password: v }))}
+              placeholder="至少 4 位字符"
+            />
+          </div>
+          <div>
+            <div className="text-[13px] mb-[4px]">昵称</div>
+            <Input
+              value={form.name}
+              onChange={v => setForm(f => ({ ...f, name: v }))}
+              placeholder="显示名称"
+            />
+          </div>
+          <div className="flex items-center gap-[16px]">
+            <div>
+              <div className="text-[13px] mb-[4px]">默认语言</div>
+              <Select
+                value={form.locale}
+                onChange={v => setForm(f => ({ ...f, locale: String(v) }))}
+                optionList={[
+                  { label: '中文 (zh-CN)', value: 'zh-CN' },
+                  { label: 'English (en-US)', value: 'en-US' },
+                ]}
+                className="w-[180px]"
+              />
+            </div>
+            <div className="flex items-center gap-[8px] pt-[18px]">
+              <Switch
+                checked={form.is_admin}
+                onChange={v => setForm(f => ({ ...f, is_admin: v }))}
+              />
+              <span className="text-[13px]">设为系统管理员</span>
+            </div>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        title={`重置密码：${resetTarget?.email ?? ''}`}
+        visible={Boolean(resetTarget)}
+        onCancel={() => setResetTarget(null)}
+        onOk={handleResetPassword}
+        okText="确认重置"
+      >
+        <Input
+          mode="password"
+          value={newPassword}
+          onChange={setNewPassword}
+          placeholder="输入新密码（至少 4 位）"
+        />
+      </Modal>
+    </div>
+  );
+};

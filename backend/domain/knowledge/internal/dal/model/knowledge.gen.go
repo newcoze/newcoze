@@ -14,7 +14,6 @@ const TableNameKnowledge = "knowledge"
 type Knowledge struct {
 	ID          int64          `gorm:"column:id;primaryKey;comment:id" json:"id"`                                                       // id
 	Name        string         `gorm:"column:name;not null;comment:knowledge's name" json:"name"`                                       // knowledge's name
-	AppID       int64          `gorm:"column:app_id;not null;comment:app id" json:"app_id"`                                             // app id
 	CreatorID   int64          `gorm:"column:creator_id;not null;comment:creator id" json:"creator_id"`                                 // creator id
 	SpaceID     int64          `gorm:"column:space_id;not null;comment:space id" json:"space_id"`                                       // space id
 	CreatedAt   int64          `gorm:"column:created_at;not null;comment:Create Time in Milliseconds" json:"created_at"`                // Create Time in Milliseconds

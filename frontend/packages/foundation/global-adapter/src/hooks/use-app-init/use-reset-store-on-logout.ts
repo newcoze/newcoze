@@ -17,8 +17,8 @@
 import { useEffect } from 'react';
 
 import { userStoreService } from '@newcoze/user-store';
-import { useBotListFilterStore } from '@newcoze-agent-ide/space-bot/store';
 import { useSpaceStore } from '@newcoze-arch/bot-studio-store';
+import { useSpaceAuthStore } from '@newcoze-common/auth';
 
 export const useResetStoreOnLogout = () => {
   const isSettled = userStoreService.useIsSettled();
@@ -26,7 +26,16 @@ export const useResetStoreOnLogout = () => {
   useEffect(() => {
     if (isSettled && !isLogined) {
       useSpaceStore.getState().reset();
-      useBotListFilterStore.getState().reset();
+      useSpaceAuthStore.getState().reset?.();
+      try {
+        Object.keys(localStorage).forEach(k => {
+          if (k.startsWith('workspace-resource-filters:')) {
+            localStorage.removeItem(k);
+          }
+        });
+      } catch {
+        // ignore storage access errors
+      }
     }
   }, [isLogined, isSettled]);
 };

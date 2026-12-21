@@ -33,10 +33,13 @@ const (
 
 type ExecuteConfig struct {
 	ID                                int64
+	SpaceID                           int64
 	From                              Locator
 	Version                           string
 	CommitID                          string
 	Operator                          int64
+	APIKeyID                          int64
+	IsReadOnlyViewer                  bool
 	Mode                              ExecuteMode
 	AppID                             *int64
 	AgentID                           *int64

@@ -26,6 +26,7 @@ var (
 	AppStaticConversationOnline   *appStaticConversationOnline
 	ChatFlowRoleConfig            *chatFlowRoleConfig
 	NodeExecution                 *nodeExecution
+	WorkflowConversationTemplate  *workflowConversationTemplate
 	WorkflowDraft                 *workflowDraft
 	WorkflowExecution             *workflowExecution
 	WorkflowMeta                  *workflowMeta
@@ -45,6 +46,7 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	AppStaticConversationOnline = &Q.AppStaticConversationOnline
 	ChatFlowRoleConfig = &Q.ChatFlowRoleConfig
 	NodeExecution = &Q.NodeExecution
+	WorkflowConversationTemplate = &Q.WorkflowConversationTemplate
 	WorkflowDraft = &Q.WorkflowDraft
 	WorkflowExecution = &Q.WorkflowExecution
 	WorkflowMeta = &Q.WorkflowMeta
@@ -65,6 +67,7 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		AppStaticConversationOnline:   newAppStaticConversationOnline(db, opts...),
 		ChatFlowRoleConfig:            newChatFlowRoleConfig(db, opts...),
 		NodeExecution:                 newNodeExecution(db, opts...),
+		WorkflowConversationTemplate:  newWorkflowConversationTemplate(db, opts...),
 		WorkflowDraft:                 newWorkflowDraft(db, opts...),
 		WorkflowExecution:             newWorkflowExecution(db, opts...),
 		WorkflowMeta:                  newWorkflowMeta(db, opts...),
@@ -86,6 +89,7 @@ type Query struct {
 	AppStaticConversationOnline   appStaticConversationOnline
 	ChatFlowRoleConfig            chatFlowRoleConfig
 	NodeExecution                 nodeExecution
+	WorkflowConversationTemplate  workflowConversationTemplate
 	WorkflowDraft                 workflowDraft
 	WorkflowExecution             workflowExecution
 	WorkflowMeta                  workflowMeta
@@ -108,6 +112,7 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		AppStaticConversationOnline:   q.AppStaticConversationOnline.clone(db),
 		ChatFlowRoleConfig:            q.ChatFlowRoleConfig.clone(db),
 		NodeExecution:                 q.NodeExecution.clone(db),
+		WorkflowConversationTemplate:  q.WorkflowConversationTemplate.clone(db),
 		WorkflowDraft:                 q.WorkflowDraft.clone(db),
 		WorkflowExecution:             q.WorkflowExecution.clone(db),
 		WorkflowMeta:                  q.WorkflowMeta.clone(db),
@@ -137,6 +142,7 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		AppStaticConversationOnline:   q.AppStaticConversationOnline.replaceDB(db),
 		ChatFlowRoleConfig:            q.ChatFlowRoleConfig.replaceDB(db),
 		NodeExecution:                 q.NodeExecution.replaceDB(db),
+		WorkflowConversationTemplate:  q.WorkflowConversationTemplate.replaceDB(db),
 		WorkflowDraft:                 q.WorkflowDraft.replaceDB(db),
 		WorkflowExecution:             q.WorkflowExecution.replaceDB(db),
 		WorkflowMeta:                  q.WorkflowMeta.replaceDB(db),
@@ -156,6 +162,7 @@ type queryCtx struct {
 	AppStaticConversationOnline   IAppStaticConversationOnlineDo
 	ChatFlowRoleConfig            IChatFlowRoleConfigDo
 	NodeExecution                 INodeExecutionDo
+	WorkflowConversationTemplate  IWorkflowConversationTemplateDo
 	WorkflowDraft                 IWorkflowDraftDo
 	WorkflowExecution             IWorkflowExecutionDo
 	WorkflowMeta                  IWorkflowMetaDo
@@ -175,6 +182,7 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		AppStaticConversationOnline:   q.AppStaticConversationOnline.WithContext(ctx),
 		ChatFlowRoleConfig:            q.ChatFlowRoleConfig.WithContext(ctx),
 		NodeExecution:                 q.NodeExecution.WithContext(ctx),
+		WorkflowConversationTemplate:  q.WorkflowConversationTemplate.WithContext(ctx),
 		WorkflowDraft:                 q.WorkflowDraft.WithContext(ctx),
 		WorkflowExecution:             q.WorkflowExecution.WithContext(ctx),
 		WorkflowMeta:                  q.WorkflowMeta.WithContext(ctx),

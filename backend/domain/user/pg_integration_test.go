@@ -67,7 +67,7 @@ func TestUserSpaceCRUDWithPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatalf("query user: %v", err)
 	}
-	if got.Email != email || got.UserVerified {
+	if got.Email != email || got.IsAdmin {
 		t.Fatalf("unexpected user: %+v", got)
 	}
 
@@ -105,10 +105,9 @@ func TestUserSpaceCRUDWithPostgres(t *testing.T) {
 	// space CRUD
 	s := &model.Space{
 		ID:          time.Now().UnixNano()/1000 + 2000000,
-		OwnerID:     u.ID,
 		Name:        "pg-it-space",
 		Description: "desc",
-		CreatorID:   u.ID,
+		CreatedBy:   u.ID,
 	}
 	if err := q.Space.WithContext(ctx).Create(s); err != nil {
 		t.Fatalf("create space: %v", err)

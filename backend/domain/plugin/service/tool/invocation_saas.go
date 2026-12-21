@@ -26,10 +26,10 @@ import (
 
 	"github.com/bytedance/sonic"
 
+	"github.com/newcoze/newcoze/backend/bizpkg/config"
 	"github.com/newcoze/newcoze/backend/domain/plugin/internal/encoder"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
-	"github.com/newcoze/newcoze/backend/pkg/saasapi"
 	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
@@ -112,12 +112,14 @@ func (s *saasCallImpl) Do(ctx context.Context, args *InvocationArgs) (request st
 }
 
 func (s *saasCallImpl) injectAuthInfo(ctx context.Context, httpReq *http.Request, args *InvocationArgs) (err error) {
-
-	saasapiClient := saasapi.NewNewcozeAPIClient()
-	if saasapiClient.APIKey == "" {
+	apiKey, err := config.System().GetSaasPluginAPIToken(ctx)
+	if err != nil {
+		return fmt.Errorf("load newcoze saas api token failed: %w", err)
+	}
+	if apiKey == "" {
 		return fmt.Errorf("newcoze saas api token is empty")
 	}
-	httpReq.Header.Set("Authorization", "Bearer "+saasapiClient.APIKey)
+	httpReq.Header.Set("Authorization", "Bearer "+apiKey)
 	return nil
 }
 func (s *saasCallImpl) injectUserAgentHeader(ctx context.Context, httpReq *http.Request) {

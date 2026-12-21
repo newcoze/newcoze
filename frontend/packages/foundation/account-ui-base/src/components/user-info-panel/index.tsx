@@ -150,9 +150,7 @@ export const UserInfoPanel = () => {
 
   const [userNameErrorInfo, setUsernameErrorInfo] = useState('');
 
-  const [lang, setLang] = useState(
-    userInfo?.locale ?? navigator.language ?? 'en-US',
-  );
+  const [lang, setLang] = useState(userInfo?.locale || 'zh-CN');
 
   const [password, setPassword] = useState('');
 
@@ -211,7 +209,7 @@ export const UserInfoPanel = () => {
       await passportApi.updateUserProfile({
         locale: newLang,
       });
-      localStorage.setItem('i18next', newLang === 'en-US' ? 'en' : newLang);
+      localStorage.setItem('i18next', newLang);
       updateProfileEvent.success();
       // Updating the language settings requires a page refresh to take effect
       setTimeout(() => {

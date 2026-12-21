@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,8 +22,6 @@ import (
 
 	"github.com/cloudwego/eino/schema"
 
-	"github.com/newcoze/newcoze/backend/api/model/app/bot_common"
-	singleagent "github.com/newcoze/newcoze/backend/crossdomain/agent/model"
 	agentrun "github.com/newcoze/newcoze/backend/crossdomain/agentrun/model"
 	crossmessage "github.com/newcoze/newcoze/backend/crossdomain/message"
 	"github.com/newcoze/newcoze/backend/domain/conversation/agentrun/entity"
@@ -34,9 +32,10 @@ import (
 	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
+const defaultChatflowHistoryRounds int32 = 3
+
 type AgentRuntime struct {
 	RunRecord     *entity.RunRecordMeta
-	AgentInfo     *singleagent.SingleAgent
 	QuestionMsgID int64
 	RunMeta       *entity.AgentRunMeta
 	StartTime     time.Time
@@ -62,6 +61,7 @@ func (rd *AgentRuntime) GetRunRecord() *entity.RunRecordMeta {
 func (rd *AgentRuntime) SetUsage(usage *agentrun.Usage) {
 	rd.Usage = usage
 }
+
 func (rd *AgentRuntime) GetUsage() *agentrun.Usage {
 	return rd.Usage
 }
@@ -69,55 +69,55 @@ func (rd *AgentRuntime) GetUsage() *agentrun.Usage {
 func (rd *AgentRuntime) SetRunMeta(arm *entity.AgentRunMeta) {
 	rd.RunMeta = arm
 }
+
 func (rd *AgentRuntime) GetRunMeta() *entity.AgentRunMeta {
 	return rd.RunMeta
 }
-func (rd *AgentRuntime) SetAgentInfo(agentInfo *singleagent.SingleAgent) {
-	rd.AgentInfo = agentInfo
-}
-func (rd *AgentRuntime) GetAgentInfo() *singleagent.SingleAgent {
-	return rd.AgentInfo
-}
+
 func (rd *AgentRuntime) SetQuestionMsgID(msgID int64) {
 	rd.QuestionMsgID = msgID
 }
+
 func (rd *AgentRuntime) GetQuestionMsgID() int64 {
 	return rd.QuestionMsgID
 }
+
 func (rd *AgentRuntime) SetStartTime(t time.Time) {
 	rd.StartTime = t
 }
+
 func (rd *AgentRuntime) GetStartTime() time.Time {
 	return rd.StartTime
 }
+
 func (rd *AgentRuntime) SetInput(input *msgEntity.Message) {
 	rd.Input = input
 }
+
 func (rd *AgentRuntime) GetInput() *msgEntity.Message {
 	return rd.Input
 }
 
-func (rd *AgentRuntime) SetHistoryMsg(histroyMsg []*msgEntity.Message) {
-	rd.HistoryMsg = histroyMsg
+func (rd *AgentRuntime) SetHistoryMsg(historyMsg []*msgEntity.Message) {
+	rd.HistoryMsg = historyMsg
 }
 
 func (rd *AgentRuntime) GetHistory() []*msgEntity.Message {
 	return rd.HistoryMsg
 }
 
-func (art *AgentRuntime) Run(ctx context.Context) (err error) {
+func (art *AgentRuntime) historyRounds() int32 {
+	if art.RunMeta != nil && art.RunMeta.HistoryRounds > 0 {
+		return art.RunMeta.HistoryRounds
+	}
+	return defaultChatflowHistoryRounds
+}
 
+func (art *AgentRuntime) Run(ctx context.Context) (err error) {
 	mh := &MessageEventHandler{
 		messageEvent: art.MessageEvent,
 		sw:           art.SW,
 	}
-
-	agentInfo, err := getAgentInfo(ctx, art.GetRunMeta().AgentID, art.GetRunMeta().IsDraft, art.GetRunMeta().ConnectorID)
-	if err != nil {
-		return
-	}
-
-	art.SetAgentInfo(agentInfo)
 
 	if len(art.GetRunMeta().AdditionalMessages) > 0 {
 		var additionalRunRecord *entity.RunRecordMeta
@@ -137,7 +137,6 @@ func (art *AgentRuntime) Run(ctx context.Context) (err error) {
 	}
 
 	runRecord, err := art.createRunRecord(ctx)
-
 	if err != nil {
 		return
 	}
@@ -163,40 +162,28 @@ func (art *AgentRuntime) Run(ctx context.Context) (err error) {
 		return
 	}
 	art.SetInput(input)
-
 	art.SetQuestionMsgID(input.ID)
 
-	if art.GetAgentInfo().BotMode == bot_common.BotMode_WorkflowMode {
-		err = art.ChatflowRun(ctx, art.ImagexClient)
-	} else {
-		err = art.AgentStreamExecute(ctx, art.ImagexClient)
-	}
+	err = art.ChatflowRun(ctx, art.ImagexClient)
 	return
 }
 
 func (art *AgentRuntime) getHistory(ctx context.Context) ([]*msgEntity.Message, error) {
-
-	conversationTurns := getAgentHistoryRounds(art.GetAgentInfo())
-
 	runRecordList, err := art.RunRecordRepo.List(ctx, &entity.ListRunRecordMeta{
+		SpaceID:        art.GetRunMeta().SpaceID,
+		WorkflowID:     art.GetRunMeta().WorkflowID,
 		ConversationID: art.GetRunMeta().ConversationID,
 		SectionID:      art.GetRunMeta().SectionID,
-		Limit:          conversationTurns,
+		Limit:          art.historyRounds(),
 	})
 	if err != nil {
 		return nil, err
 	}
-
 	if len(runRecordList) == 0 {
 		return nil, nil
 	}
-	runIDS := concactRunID(runRecordList)
-	history, err := crossmessage.DefaultSVC().GetByRunIDs(ctx, art.GetRunMeta().ConversationID, runIDS)
-	if err != nil {
-		return nil, err
-	}
-
-	return history, nil
+	runIDs := concactRunID(runRecordList)
+	return crossmessage.DefaultSVC().GetByRunIDs(ctx, art.GetRunMeta().ConversationID, runIDs)
 }
 
 func concactRunID(rr []*entity.RunRecordMeta) []int64 {
@@ -204,7 +191,6 @@ func concactRunID(rr []*entity.RunRecordMeta) []int64 {
 	for _, c := range rr {
 		ids = append(ids, c.ID)
 	}
-
 	return ids
 }
 
@@ -216,11 +202,9 @@ func (art *AgentRuntime) createRunRecord(ctx context.Context) (*entity.RunRecord
 	}
 
 	srRecord := buildSendRunRecord(ctx, runPoData, entity.RunStatusCreated)
-
 	art.RunProcess.StepToCreate(ctx, srRecord, art.SW)
 
-	err = art.RunProcess.StepToInProgress(ctx, srRecord, art.SW)
-	if err != nil {
+	if err = art.RunProcess.StepToInProgress(ctx, srRecord, art.SW); err != nil {
 		logs.CtxErrorf(ctx, "runProcess.StepToInProgress error: %v", err)
 		return nil, err
 	}

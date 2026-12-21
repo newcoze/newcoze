@@ -24,7 +24,6 @@ import (
 	"github.com/newcoze/newcoze/backend/domain/template/repository"
 	"github.com/newcoze/newcoze/backend/infra/storage"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
-	"github.com/newcoze/newcoze/backend/types/consts"
 )
 
 type ApplicationService struct {
@@ -44,7 +43,9 @@ func (t *ApplicationService) PublicGetProductList(ctx context.Context, req *prod
 		Offset: int(req.PageNum) * pageSize,
 	}
 
-	listResp, allNum, err := t.templateRepo.List(ctx, &entity.TemplateFilter{SpaceID: ptr.Of(int64(consts.TemplateSpaceID))}, pagination, "")
+	listResp, allNum, err := t.templateRepo.List(ctx, &entity.TemplateFilter{
+		ProductEntityType: ptr.Of(entity.ProductEntityTypeWorkflowTemplateV2),
+	}, pagination, "")
 	if err != nil {
 		return nil, err
 	}
@@ -71,9 +72,7 @@ func (t *ApplicationService) PublicGetProductList(ctx context.Context, req *prod
 
 		products = append(products, &productAPI.ProductInfo{
 			MetaInfo:      item.MetaInfo,
-			BotExtra:      item.AgentExtra,
 			WorkflowExtra: item.WorkflowExtra,
-			ProjectExtra:  item.ProjectExtra,
 		})
 	}
 	hasMore := false
@@ -89,4 +88,44 @@ func (t *ApplicationService) PublicGetProductList(ctx context.Context, req *prod
 	}
 
 	return resp, nil
+}
+
+// IsWorkflowTemplate checks whether workflowID is explicitly registered in the template table.
+func (t *ApplicationService) IsWorkflowTemplate(ctx context.Context, workflowID int64) (bool, error) {
+	if t == nil || t.templateRepo == nil || workflowID <= 0 {
+		return false, nil
+	}
+	rec, err := t.templateRepo.GetByWorkflowID(ctx, workflowID)
+	if err != nil {
+		return false, err
+	}
+	return rec != nil, nil
+}
+
+// ListWorkflowTemplates returns all registered WorkflowTemplateV2 entries.
+func (t *ApplicationService) ListWorkflowTemplates(ctx context.Context, page, size int) ([]int64, error) {
+	if t == nil || t.templateRepo == nil {
+		return nil, nil
+	}
+	limit := size
+	if limit <= 0 {
+		limit = 50
+	}
+	offset := 0
+	if page > 1 {
+		offset = (page - 1) * limit
+	}
+	listResp, _, err := t.templateRepo.List(ctx, &entity.TemplateFilter{
+		ProductEntityType: ptr.Of(entity.ProductEntityTypeWorkflowTemplateV2),
+	}, &entity.Pagination{Limit: limit, Offset: offset}, "created_at")
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]int64, 0, len(listResp))
+	for _, item := range listResp {
+		if item.WorkflowID > 0 {
+			ids = append(ids, item.WorkflowID)
+		}
+	}
+	return ids, nil
 }

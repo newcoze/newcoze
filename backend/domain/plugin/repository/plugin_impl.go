@@ -117,7 +117,7 @@ func (p *pluginRepoImpl) GetAPPAllDraftPlugins(ctx context.Context, appID int64,
 }
 
 func (p *pluginRepoImpl) ListDraftPlugins(ctx context.Context, req *ListDraftPluginsRequest) (resp *ListDraftPluginsResponse, err error) {
-	plugins, total, err := p.pluginDraftDAO.List(ctx, req.SpaceID, req.APPID, req.PageInfo)
+	plugins, total, err := p.pluginDraftDAO.List(ctx, req.SpaceID, req.PageInfo)
 	if err != nil {
 		return nil, err
 	}

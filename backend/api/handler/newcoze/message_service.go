@@ -54,9 +54,9 @@ func GetMessageList(ctx context.Context, c *app.RequestContext) {
 	c.JSON(consts.StatusOK, resp)
 }
 
-func checkMLParams(ctx context.Context, req *message.GetMessageListRequest) error {
-	if req.BotID == "" {
-		return errorx.New(errno.ErrConversationInvalidParamCode, errorx.KV("msg", "agent id is required"))
+func checkMLParams(_ context.Context, req *message.GetMessageListRequest) error {
+	if req.ConversationID == "" {
+		return errorx.New(errno.ErrConversationInvalidParamCode, errorx.KV("msg", "conversation_id is required"))
 	}
 
 	return nil
@@ -141,26 +141,6 @@ func GetApiMessageList(ctx context.Context, c *app.RequestContext) {
 	}
 
 	resp, err := application.OpenapiMessageSVC.GetApiMessageList(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-
-	c.JSON(consts.StatusOK, resp)
-}
-
-// ListChatMessageApi .
-// @router /v3/chat/message/list [GET]
-func ListChatMessageApi(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req message.ListChatMessageApiRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-
-	resp, err := application.ConversationOpenAPISVC.ListChatMessageApi(ctx, &req)
 	if err != nil {
 		internalServerErrorResponse(ctx, c, err)
 		return

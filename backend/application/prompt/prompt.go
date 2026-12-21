@@ -20,22 +20,19 @@ import (
 	"context"
 
 	"github.com/newcoze/newcoze/backend/api/model/playground"
-	"github.com/newcoze/newcoze/backend/api/model/resource/common"
 	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
-	"github.com/newcoze/newcoze/backend/application/search"
+	"github.com/newcoze/newcoze/backend/domain/permission"
 	"github.com/newcoze/newcoze/backend/domain/prompt/entity"
 	prompt "github.com/newcoze/newcoze/backend/domain/prompt/service"
-	searchEntity "github.com/newcoze/newcoze/backend/domain/search/entity"
+	"github.com/newcoze/newcoze/backend/domain/star"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 	"github.com/newcoze/newcoze/backend/pkg/lang/slices"
-	"github.com/newcoze/newcoze/backend/pkg/logs"
 	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
 type PromptApplicationService struct {
 	DomainSVC prompt.Prompt
-	eventbus  search.ResourceEventBus
 }
 
 var PromptSVC = &PromptApplicationService{}
@@ -46,58 +43,24 @@ func (p *PromptApplicationService) UpsertPromptResource(ctx context.Context, req
 		return nil, errorx.New(errno.ErrPromptPermissionCode, errorx.KV("msg", "no session data provided"))
 	}
 
+	if req.Prompt == nil {
+		return nil, errorx.New(errno.ErrPromptPermissionCode, errorx.KV("msg", "prompt is nil"))
+	}
+
 	promptID := req.Prompt.GetID()
 	if promptID == 0 {
-		// create a new prompt resource
-		resp, err = p.createPromptResource(ctx, req)
-		if err != nil {
-			return nil, err
+		if err := permission.RequireSpaceRole(ctx, req.Prompt.GetSpaceID(), session.UserID, permission.ActionWrite); err != nil {
+			return nil, errorx.New(errno.ErrPromptPermissionCode, errorx.KV("msg", err.Error()))
 		}
-
-		pErr := p.eventbus.PublishResources(ctx, &searchEntity.ResourceDomainEvent{
-			OpType: searchEntity.Created,
-			Resource: &searchEntity.ResourceDocument{
-				ResType:       common.ResType_Prompt,
-				ResID:         resp.Data.ID,
-				Name:          req.Prompt.Name,
-				SpaceID:       req.Prompt.SpaceID,
-				OwnerID:       &session.UserID,
-				PublishStatus: ptr.Of(common.PublishStatus_Published),
-			},
-		})
-		if pErr != nil {
-			logs.CtxErrorf(ctx, "publish resource event failed: %v", pErr)
-		}
-
-		return resp, nil
+		return p.createPromptResource(ctx, req)
 	}
 
-	// update an existing prompt resource
-	resp, err = p.updatePromptResource(ctx, req)
-	if err != nil {
-		return nil, err
-	}
-
-	pErr := p.eventbus.PublishResources(ctx, &searchEntity.ResourceDomainEvent{
-		OpType: searchEntity.Updated,
-		Resource: &searchEntity.ResourceDocument{
-			ResType: common.ResType_Prompt,
-			ResID:   resp.Data.ID,
-			Name:    req.Prompt.Name,
-			SpaceID: req.Prompt.SpaceID,
-		},
-	})
-	if pErr != nil {
-		logs.CtxErrorf(ctx, "publish resource event failed: %v", pErr)
-	}
-
-	return resp, nil
+	return p.updatePromptResource(ctx, req)
 }
 
 func (p *PromptApplicationService) GetPromptResourceInfo(ctx context.Context, req *playground.GetPromptResourceInfoRequest) (
 	resp *playground.GetPromptResourceInfoResponse, err error,
 ) {
-
 	uid := ctxutil.GetUIDFromCtx(ctx)
 	if uid == nil {
 		return nil, errorx.New(errno.ErrPromptPermissionCode, errorx.KV("msg", "no session data provided"))
@@ -107,8 +70,8 @@ func (p *PromptApplicationService) GetPromptResourceInfo(ctx context.Context, re
 	if err != nil {
 		return nil, err
 	}
-	if promptInfo.CreatorID != *uid {
-		return nil, errorx.New(errno.ErrPromptPermissionCode, errorx.KV("msg", "no permission"))
+	if err := permission.RequireSpaceRole(ctx, promptInfo.SpaceID, *uid, permission.ActionRead); err != nil {
+		return nil, errorx.New(errno.ErrPromptPermissionCode, errorx.KV("msg", err.Error()))
 	}
 
 	return &playground.GetPromptResourceInfoResponse{
@@ -149,8 +112,8 @@ func (p *PromptApplicationService) DeletePromptResource(ctx context.Context, req
 		return nil, err
 	}
 
-	if promptInfo.CreatorID != *uid {
-		return nil, errorx.New(errno.ErrPromptPermissionCode, errorx.KV("msg", "no permission"))
+	if err := permission.RequireSpaceRole(ctx, promptInfo.SpaceID, *uid, permission.ActionWrite); err != nil {
+		return nil, errorx.New(errno.ErrPromptPermissionCode, errorx.KV("msg", err.Error()))
 	}
 
 	err = p.DomainSVC.DeletePromptResource(ctx, req.GetPromptResourceID())
@@ -158,15 +121,8 @@ func (p *PromptApplicationService) DeletePromptResource(ctx context.Context, req
 		return nil, err
 	}
 
-	pErr := p.eventbus.PublishResources(ctx, &searchEntity.ResourceDomainEvent{
-		OpType: searchEntity.Deleted,
-		Resource: &searchEntity.ResourceDocument{
-			ResType: common.ResType_Prompt,
-			ResID:   req.GetPromptResourceID(),
-		},
-	})
-	if pErr != nil {
-		logs.CtxErrorf(ctx, "publish resource event failed: %v", pErr)
+	if starRepo := star.Default(); starRepo != nil {
+		_ = starRepo.Delete(ctx, promptInfo.SpaceID, star.ResTypePrompt, req.GetPromptResourceID())
 	}
 
 	return &playground.DeletePromptResourceResponse{
@@ -201,13 +157,21 @@ func (p *PromptApplicationService) updatePromptResource(ctx context.Context, req
 		return nil, err
 	}
 
-	logs.CtxInfof(ctx, "promptResource.SpaceID: %v , promptResource.CreatorID : %v", promptResource.SpaceID, promptResource.CreatorID)
 	uid := ctxutil.GetUIDFromCtx(ctx)
-
-	if promptResource.CreatorID != *uid {
-		return nil, errorx.New(errno.ErrPromptPermissionCode, errorx.KV("msg", "no permission"))
+	if uid == nil {
+		return nil, errorx.New(errno.ErrPromptPermissionCode, errorx.KV("msg", "no session data provided"))
 	}
 
+	if req.Prompt.GetSpaceID() > 0 {
+		if err := permission.AssertResourceInSpace(promptResource.SpaceID, req.Prompt.GetSpaceID()); err != nil {
+			return nil, errorx.New(errno.ErrPromptPermissionCode, errorx.KV("msg", err.Error()))
+		}
+	}
+	if err := permission.RequireSpaceRole(ctx, promptResource.SpaceID, *uid, permission.ActionWrite); err != nil {
+		return nil, errorx.New(errno.ErrPromptPermissionCode, errorx.KV("msg", err.Error()))
+	}
+
+	// Never overwrite space_id on update.
 	err = p.DomainSVC.UpdatePromptResource(ctx, promptID, req.Prompt.Name, req.Prompt.Description, req.Prompt.PromptText)
 	if err != nil {
 		return nil, err

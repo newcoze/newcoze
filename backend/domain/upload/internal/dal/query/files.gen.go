@@ -44,6 +44,8 @@ func newFiles(db *gorm.DB, opts ...gen.DOOption) files {
 	tableName := _files.filesDo.TableName()
 	_files.ALL = field.NewAsterisk(tableName)
 	_files.ID = field.NewInt64(tableName, "id")
+	_files.SpaceID = field.NewInt64(tableName, "space_id")
+	_files.ApiKeyID = field.NewInt64(tableName, "api_key_id")
 	_files.Name = field.NewString(tableName, "name")
 	_files.FileSize = field.NewInt64(tableName, "file_size")
 	_files.TosURI = field.NewString(tableName, "tos_uri")
@@ -52,7 +54,6 @@ func newFiles(db *gorm.DB, opts ...gen.DOOption) files {
 	_files.Source = field.NewInt32(tableName, "source")
 	_files.CreatorID = field.NewString(tableName, "creator_id")
 	_files.ContentType = field.NewString(tableName, "content_type")
-	_files.NewcozeAccountID = field.NewInt64(tableName, "newcoze_account_id")
 	_files.CreatedAt = field.NewInt64(tableName, "created_at")
 	_files.UpdatedAt = field.NewInt64(tableName, "updated_at")
 	_files.DeletedAt = field.NewField(tableName, "deleted_at")
@@ -66,20 +67,21 @@ func newFiles(db *gorm.DB, opts ...gen.DOOption) files {
 type files struct {
 	filesDo
 
-	ALL           field.Asterisk
-	ID            field.Int64  // id
-	Name          field.String // file name
-	FileSize      field.Int64  // file size
-	TosURI        field.String // TOS URI
-	Status        field.Int32  // status，0invalid，1valid
-	Comment       field.String // file comment
-	Source        field.Int32  // source：1 from API,
-	CreatorID     field.String // creator id
-	ContentType   field.String // content type
-	NewcozeAccountID field.Int64  // newcoze account id
-	CreatedAt     field.Int64  // Create Time in Milliseconds
-	UpdatedAt     field.Int64  // Update Time in Milliseconds
-	DeletedAt     field.Field  // Delete Time
+	ALL         field.Asterisk
+	ID          field.Int64  // id
+	SpaceID     field.Int64  // space id
+	ApiKeyID    field.Int64  // api key id
+	Name        field.String // file name
+	FileSize    field.Int64  // file size
+	TosURI      field.String // TOS URI
+	Status      field.Int32  // status，0invalid，1valid
+	Comment     field.String // file comment
+	Source      field.Int32  // source：1 from API,
+	CreatorID   field.String // creator id
+	ContentType field.String // content type
+	CreatedAt   field.Int64  // Create Time in Milliseconds
+	UpdatedAt   field.Int64  // Update Time in Milliseconds
+	DeletedAt   field.Field  // Delete Time
 
 	fieldMap map[string]field.Expr
 }
@@ -97,6 +99,8 @@ func (f files) As(alias string) *files {
 func (f *files) updateTableName(table string) *files {
 	f.ALL = field.NewAsterisk(table)
 	f.ID = field.NewInt64(table, "id")
+	f.SpaceID = field.NewInt64(table, "space_id")
+	f.ApiKeyID = field.NewInt64(table, "api_key_id")
 	f.Name = field.NewString(table, "name")
 	f.FileSize = field.NewInt64(table, "file_size")
 	f.TosURI = field.NewString(table, "tos_uri")
@@ -105,7 +109,6 @@ func (f *files) updateTableName(table string) *files {
 	f.Source = field.NewInt32(table, "source")
 	f.CreatorID = field.NewString(table, "creator_id")
 	f.ContentType = field.NewString(table, "content_type")
-	f.NewcozeAccountID = field.NewInt64(table, "newcoze_account_id")
 	f.CreatedAt = field.NewInt64(table, "created_at")
 	f.UpdatedAt = field.NewInt64(table, "updated_at")
 	f.DeletedAt = field.NewField(table, "deleted_at")
@@ -125,8 +128,10 @@ func (f *files) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 }
 
 func (f *files) fillFieldMap() {
-	f.fieldMap = make(map[string]field.Expr, 13)
+	f.fieldMap = make(map[string]field.Expr, 14)
 	f.fieldMap["id"] = f.ID
+	f.fieldMap["space_id"] = f.SpaceID
+	f.fieldMap["api_key_id"] = f.ApiKeyID
 	f.fieldMap["name"] = f.Name
 	f.fieldMap["file_size"] = f.FileSize
 	f.fieldMap["tos_uri"] = f.TosURI
@@ -135,7 +140,6 @@ func (f *files) fillFieldMap() {
 	f.fieldMap["source"] = f.Source
 	f.fieldMap["creator_id"] = f.CreatorID
 	f.fieldMap["content_type"] = f.ContentType
-	f.fieldMap["newcoze_account_id"] = f.NewcozeAccountID
 	f.fieldMap["created_at"] = f.CreatedAt
 	f.fieldMap["updated_at"] = f.UpdatedAt
 	f.fieldMap["deleted_at"] = f.DeletedAt

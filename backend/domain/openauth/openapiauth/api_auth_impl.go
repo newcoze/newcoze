@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,124 +18,116 @@ package openapiauth
 
 import (
 	"context"
+	"crypto/subtle"
 	"time"
 
 	"gorm.io/gorm"
 
 	"github.com/newcoze/newcoze/backend/domain/openauth/openapiauth/entity"
 	"github.com/newcoze/newcoze/backend/domain/openauth/openapiauth/internal/dal"
-	"github.com/newcoze/newcoze/backend/domain/openauth/openapiauth/internal/dal/model"
 	"github.com/newcoze/newcoze/backend/infra/idgen"
-	"github.com/newcoze/newcoze/backend/pkg/lang/slices"
-	"github.com/newcoze/newcoze/backend/pkg/logs"
 )
-
-type apiAuthImpl struct {
-	IDGen idgen.IDGenerator
-	DB    *gorm.DB
-	dao   *dal.ApiKeyDAO
-}
 
 type Components struct {
 	IDGen idgen.IDGenerator
 	DB    *gorm.DB
 }
 
+type apiAuthImpl struct {
+	dao *dal.ApiKeyDAO
+}
+
 func NewService(c *Components) APIAuth {
-	return &apiAuthImpl{
-		IDGen: c.IDGen,
-		DB:    c.DB,
-		dao:   dal.NewApiKeyDAO(c.IDGen, c.DB),
-	}
+	return &apiAuthImpl{dao: dal.NewApiKeyDAO(c.IDGen, c.DB)}
 }
 
 func (a *apiAuthImpl) Create(ctx context.Context, req *entity.CreateApiKey) (*entity.ApiKey, error) {
-	apiKeyData, err := a.dao.Create(ctx, req)
-	if err != nil {
+	return a.dao.Create(ctx, req)
+}
+
+func (a *apiAuthImpl) Get(ctx context.Context, id int64) (*entity.ApiKey, error) {
+	po, err := a.dao.GetByID(ctx, id)
+	if err != nil || po == nil {
 		return nil, err
 	}
-	return apiKeyData, nil
-}
-
-func (a *apiAuthImpl) Delete(ctx context.Context, req *entity.DeleteApiKey) error {
-
-	return a.dao.Delete(ctx, req.ID, req.UserID)
-
-}
-func (a *apiAuthImpl) Get(ctx context.Context, req *entity.GetApiKey) (*entity.ApiKey, error) {
-
-	apiKey, err := a.dao.Get(ctx, req.ID)
-	logs.CtxInfof(ctx, "apiKey=%v, err:%v", apiKey, err)
-	if err != nil {
-		return nil, err
-	}
-	if apiKey == nil {
-		return nil, nil
-	}
-	return a.buildPoData2ApiKey([]*model.APIKey{apiKey})[0], nil
-}
-
-func (a *apiAuthImpl) buildPoData2ApiKey(apiKey []*model.APIKey) []*entity.ApiKey {
-
-	apiKeyData := slices.Transform(apiKey, func(a *model.APIKey) *entity.ApiKey {
-		return &entity.ApiKey{
-			ID:         a.ID,
-			Name:       a.Name,
-			ApiKey:     a.APIKey,
-			UserID:     a.UserID,
-			ExpiredAt:  a.ExpiredAt,
-			CreatedAt:  a.CreatedAt,
-			LastUsedAt: a.LastUsedAt,
-		}
-	})
-
-	return apiKeyData
+	return &entity.ApiKey{
+		ID:           po.ID,
+		SpaceID:      po.SpaceID,
+		Name:         po.Name,
+		KeyPrefix:    po.KeyPrefix,
+		Status:       po.Status,
+		ExpiredAtMs:  po.ExpiredAtMs,
+		LastUsedAtMs: po.LastUsedAtMs,
+		CreatedBy:    po.CreatedBy,
+		CreatedAtMs:  po.CreatedAtMs,
+		UpdatedAtMs:  po.UpdatedAtMs,
+	}, nil
 }
 
 func (a *apiAuthImpl) List(ctx context.Context, req *entity.ListApiKey) (*entity.ListApiKeyResp, error) {
-	resp := &entity.ListApiKeyResp{
-		ApiKeys: make([]*entity.ApiKey, 0),
-		HasMore: false,
-	}
-	apiKey, hasMore, err := a.dao.List(ctx, req.UserID, int(req.Limit), int(req.Page))
+	list, total, err := a.dao.List(ctx, req.SpaceID, req.Page, req.PageSize)
 	if err != nil {
 		return nil, err
 	}
-	resp.ApiKeys = a.buildPoData2ApiKey(apiKey)
-	resp.HasMore = hasMore
-
-	return resp, nil
+	items := make([]*entity.ApiKey, 0, len(list))
+	for _, po := range list {
+		items = append(items, &entity.ApiKey{
+			ID:           po.ID,
+			SpaceID:      po.SpaceID,
+			Name:         po.Name,
+			KeyPrefix:    po.KeyPrefix,
+			Status:       po.Status,
+			ExpiredAtMs:  po.ExpiredAtMs,
+			LastUsedAtMs: po.LastUsedAtMs,
+			CreatedBy:    po.CreatedBy,
+			CreatedAtMs:  po.CreatedAtMs,
+			UpdatedAtMs:  po.UpdatedAtMs,
+		})
+	}
+	return &entity.ListApiKeyResp{ApiKeys: items, Total: total}, nil
 }
-func (a *apiAuthImpl) CheckPermission(ctx context.Context, req *entity.CheckPermission) (*entity.ApiKey, error) {
 
-	apiKey, err := a.dao.FindByKey(ctx, req.ApiKey)
-	if err != nil {
-		return nil, err
-	}
-	if apiKey.APIKey != req.ApiKey {
+func (a *apiAuthImpl) SetStatus(ctx context.Context, id int64, status int16) error {
+	return a.dao.SetStatus(ctx, id, status)
+}
+
+func (a *apiAuthImpl) Revoke(ctx context.Context, id int64) error {
+	return a.dao.SetStatus(ctx, id, entity.ApiKeyStatusRevoked)
+}
+
+// Authenticate validates the bearer token's SHA-256 digest, active status, and expiration.
+func (a *apiAuthImpl) Authenticate(ctx context.Context, plainToken string) (*entity.ApiKey, error) {
+	if plainToken == "" {
 		return nil, nil
 	}
-	apiKeyDo := &entity.ApiKey{
-		ID:        apiKey.ID,
-		Name:      apiKey.Name,
-		UserID:    apiKey.UserID,
-		ExpiredAt: apiKey.ExpiredAt,
-		CreatedAt: apiKey.CreatedAt,
+	hash := dal.HashToken(plainToken)
+	po, err := a.dao.FindByHash(ctx, hash)
+	if err != nil || po == nil {
+		return nil, err
 	}
-	return apiKeyDo, nil
+	if subtle.ConstantTimeCompare([]byte(po.KeyHash), []byte(hash)) != 1 {
+		return nil, nil
+	}
+	if po.Status != entity.ApiKeyStatusActive {
+		return nil, nil
+	}
+	if po.ExpiredAtMs > 0 && time.Now().UnixMilli() > po.ExpiredAtMs {
+		return nil, nil
+	}
+	return &entity.ApiKey{
+		ID:           po.ID,
+		SpaceID:      po.SpaceID,
+		Name:         po.Name,
+		KeyPrefix:    po.KeyPrefix,
+		Status:       po.Status,
+		ExpiredAtMs:  po.ExpiredAtMs,
+		LastUsedAtMs: po.LastUsedAtMs,
+		CreatedBy:    po.CreatedBy,
+		CreatedAtMs:  po.CreatedAtMs,
+		UpdatedAtMs:  po.UpdatedAtMs,
+	}, nil
 }
 
-func (a *apiAuthImpl) Save(ctx context.Context, sm *entity.SaveMeta) error {
-
-	updateColumn := make(map[string]any)
-	if sm.Name != nil {
-		updateColumn["name"] = sm.Name
-	}
-	if sm.LastUsedAt != nil {
-		updateColumn["last_used_at"] = sm.LastUsedAt
-	}
-	updateColumn["updated_at"] = time.Now().Unix()
-	err := a.dao.Update(ctx, sm.ID, sm.UserID, updateColumn)
-
-	return err
+func (a *apiAuthImpl) TouchLastUsed(ctx context.Context, id int64) error {
+	return a.dao.UpdateLastUsedAt(ctx, id, time.Now().UnixMilli())
 }

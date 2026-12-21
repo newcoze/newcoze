@@ -26,7 +26,7 @@ import {
 import { I18n } from '@newcoze-arch/i18n';
 import { type FormState } from '@newcoze-arch/bot-semi/Form';
 import { Form as BotSemiForm, Typography } from '@newcoze-arch/bot-semi';
-import { InputSlider } from '@newcoze-agent-ide/space-bot/input-slider';
+import { InputSlider } from './input-slider';
 
 import { LabelWithTooltip } from '@/form-extensions/components/label-with-tooltip';
 

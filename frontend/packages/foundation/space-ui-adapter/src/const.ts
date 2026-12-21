@@ -15,6 +15,10 @@
  */
 
 export enum SpaceSubModuleEnum {
-  DEVELOP = 'develop',
-  LIBRARY = 'library',
+  WORKFLOWS = 'workflows',
+  CHATFLOWS = 'chatflows',
+  KNOWLEDGE = 'knowledge',
+  PLUGINS = 'plugins',
+  PROMPTS = 'prompts',
+  DATABASES = 'databases',
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,10 +24,9 @@ import (
 	"github.com/newcoze/newcoze/backend/api/model/conversation/message"
 	"github.com/newcoze/newcoze/backend/api/model/conversation/run"
 	"github.com/newcoze/newcoze/backend/crossdomain/message/model"
-
-	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
 	convEntity "github.com/newcoze/newcoze/backend/domain/conversation/conversation/entity"
 	"github.com/newcoze/newcoze/backend/domain/conversation/message/entity"
+	"github.com/newcoze/newcoze/backend/domain/permission"
 	uploadService "github.com/newcoze/newcoze/backend/domain/upload/service"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
@@ -42,20 +41,20 @@ type OpenapiMessageApplication struct {
 var OpenapiMessageSVC = new(OpenapiMessageApplication)
 
 func (m *OpenapiMessageApplication) GetApiMessageList(ctx context.Context, mr *message.ListMessageApiRequest) (*message.ListMessageApiResponse, error) {
-	// Get Conversation ID by agent id & userID & scene
-	userID := ctxutil.MustGetUIDFromApiAuthCtx(ctx)
+	spaceID, _, err := requireOpenAPISpaceAndKey(ctx)
+	if err != nil {
+		return nil, err
+	}
 
 	currentConversation, err := getConversation(ctx, mr.ConversationID)
 	if err != nil {
 		return nil, err
 	}
-
 	if currentConversation == nil {
 		return nil, errorx.New(errno.ErrConversationNotFound)
 	}
-
-	if currentConversation.CreatorID != userID {
-		return nil, errorx.New(errno.ErrConversationPermissionCode, errorx.KV("msg", "permission denied"))
+	if err = permission.AssertResourceInSpace(currentConversation.SpaceID, spaceID); err != nil {
+		return nil, errorx.New(errno.ErrConversationPermissionCode, errorx.KV("msg", err.Error()))
 	}
 
 	if mr.Limit == nil {
@@ -63,10 +62,10 @@ func (m *OpenapiMessageApplication) GetApiMessageList(ctx context.Context, mr *m
 	}
 
 	msgListMeta := &entity.ListMeta{
+		SpaceID:        currentConversation.SpaceID,
+		WorkflowID:     currentConversation.WorkflowID,
 		ConversationID: currentConversation.ID,
-		AgentID:        currentConversation.AgentID,
 		Limit:          int(ptr.From(mr.Limit)),
-
 		MessageType: []*model.MessageType{
 			ptr.Of(model.MessageTypeQuestion),
 			ptr.Of(model.MessageTypeAnswer),
@@ -94,31 +93,22 @@ func (m *OpenapiMessageApplication) GetApiMessageList(ctx context.Context, mr *m
 		return nil, err
 	}
 
-	resp := m.buildMessageListResponse(ctx, mListMessages, currentConversation)
-
-	return resp, nil
+	return m.buildMessageListResponse(ctx, mListMessages, currentConversation), nil
 }
 
 func getConversation(ctx context.Context, conversationID int64) (*convEntity.Conversation, error) {
-	conversationInfo, err := ConversationSVC.ConversationDomainSVC.GetByID(ctx, conversationID)
-	if err != nil {
-		return nil, err
-	}
-	return conversationInfo, nil
+	return ConversationSVC.ConversationDomainSVC.GetByID(ctx, conversationID)
 }
 
-func (m *OpenapiMessageApplication) buildMessageListResponse(ctx context.Context, mListMessages *entity.ListResult, currentConversation *convEntity.Conversation) *message.ListMessageApiResponse {
+func (m *OpenapiMessageApplication) buildMessageListResponse(ctx context.Context, mListMessages *entity.ListResult, _ *convEntity.Conversation) *message.ListMessageApiResponse {
 	messagesVO := slices.Transform(mListMessages.Messages, func(dm *entity.Message) *message.OpenMessageApi {
-
-		content := dm.Content
-
 		msg := &message.OpenMessageApi{
 			ID:               dm.ID,
 			ConversationID:   dm.ConversationID,
-			BotID:            dm.AgentID,
+			BotID:            dm.WorkflowID,
 			Role:             string(dm.Role),
 			Type:             string(dm.MessageType),
-			Content:          content,
+			Content:          dm.Content,
 			ContentType:      string(dm.ContentType),
 			SectionID:        strconv.FormatInt(dm.SectionID, 10),
 			CreatedAt:        dm.CreatedAt / 1000,
@@ -136,21 +126,17 @@ func (m *OpenapiMessageApplication) buildMessageListResponse(ctx context.Context
 		return msg
 	})
 
-	resp := &message.ListMessageApiResponse{
+	return &message.ListMessageApiResponse{
 		Messages: messagesVO,
 		HasMore:  ptr.Of(mListMessages.HasMore),
 		FirstID:  ptr.Of(mListMessages.PrevCursor),
 		LastID:   ptr.Of(mListMessages.NextCursor),
 	}
-
-	return resp
 }
 
 func (m *OpenapiMessageApplication) parseDisplayContent(ctx context.Context, dm *entity.Message) string {
-
 	var inputs []*run.AdditionalContent
 	err := json.Unmarshal([]byte(dm.DisplayContent), &inputs)
-
 	if err != nil {
 		return dm.DisplayContent
 	}

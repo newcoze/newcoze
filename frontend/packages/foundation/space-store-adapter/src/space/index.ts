@@ -30,8 +30,6 @@ import {
 import { type BotSpace, SpaceType } from '@newcoze-arch/bot-api/developer_api';
 import { PlaygroundApi } from '@newcoze-arch/bot-api';
 
-import { polling, reportSpaceListPollingRes } from './utils';
-
 interface SpaceStoreState {
   /** @deprecated try useSpace instead */
   space: BotSpace;
@@ -140,14 +138,8 @@ export const useSpaceStore = create<SpaceStoreState & SpaceStoreAction>()(
         }
       },
 
-      createSpace: async payload => {
-        const res = await PlaygroundApi.SaveSpaceV2(payload);
-
-        if (res.code === 0) {
-          return res.data;
-        } else {
-          throw Error(`create error: ${res.msg}`);
-        }
+      createSpace: async () => {
+        throw Error('Spaces are managed exclusively in Admin Console');
       },
 
       exitSpace: _ => Promise.resolve(undefined),
@@ -178,26 +170,11 @@ export const useSpaceStore = create<SpaceStoreState & SpaceStoreAction>()(
           return prePromise;
         }
 
-        let res = await currentPromise;
-
-        if (!res?.has_personal_space) {
-          await get().createSpace({
-            name: 'Personal',
-            description: 'Personal Space',
-            icon_uri: '',
-            space_type: SpaceType.Personal,
-          });
-          const pollingRes = await polling({
-            request,
-            isValid: data => (data?.bot_space_list?.length ?? 0) > 0,
-          });
-          reportSpaceListPollingRes(pollingRes);
-          res = pollingRes.data;
-        }
+        const res = await currentPromise;
 
         const spaceInfo: SpaceStoreState['spaces'] = {
           bot_space_list: res?.bot_space_list ?? [],
-          has_personal_space: res?.has_personal_space ?? true,
+          has_personal_space: false,
           team_space_num: res?.team_space_num ?? 0,
           max_team_space_num: res?.max_team_space_num ?? DEFAULT_MAXIMUM_SPACE,
         };

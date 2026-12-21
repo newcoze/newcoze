@@ -45,7 +45,6 @@ func newKnowledge(db *gorm.DB, opts ...gen.DOOption) knowledge {
 	_knowledge.ALL = field.NewAsterisk(tableName)
 	_knowledge.ID = field.NewInt64(tableName, "id")
 	_knowledge.Name = field.NewString(tableName, "name")
-	_knowledge.AppID = field.NewInt64(tableName, "app_id")
 	_knowledge.CreatorID = field.NewInt64(tableName, "creator_id")
 	_knowledge.SpaceID = field.NewInt64(tableName, "space_id")
 	_knowledge.CreatedAt = field.NewInt64(tableName, "created_at")
@@ -68,7 +67,6 @@ type knowledge struct {
 	ALL         field.Asterisk
 	ID          field.Int64  // id
 	Name        field.String // knowledge's name
-	AppID       field.Int64  // app id
 	CreatorID   field.Int64  // creator id
 	SpaceID     field.Int64  // space id
 	CreatedAt   field.Int64  // Create Time in Milliseconds
@@ -96,7 +94,6 @@ func (k *knowledge) updateTableName(table string) *knowledge {
 	k.ALL = field.NewAsterisk(table)
 	k.ID = field.NewInt64(table, "id")
 	k.Name = field.NewString(table, "name")
-	k.AppID = field.NewInt64(table, "app_id")
 	k.CreatorID = field.NewInt64(table, "creator_id")
 	k.SpaceID = field.NewInt64(table, "space_id")
 	k.CreatedAt = field.NewInt64(table, "created_at")
@@ -122,10 +119,9 @@ func (k *knowledge) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 }
 
 func (k *knowledge) fillFieldMap() {
-	k.fieldMap = make(map[string]field.Expr, 12)
+	k.fieldMap = make(map[string]field.Expr, 11)
 	k.fieldMap["id"] = k.ID
 	k.fieldMap["name"] = k.Name
-	k.fieldMap["app_id"] = k.AppID
 	k.fieldMap["creator_id"] = k.CreatorID
 	k.fieldMap["space_id"] = k.SpaceID
 	k.fieldMap["created_at"] = k.CreatedAt

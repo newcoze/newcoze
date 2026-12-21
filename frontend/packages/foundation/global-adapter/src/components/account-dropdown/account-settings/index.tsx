@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-import { PatBody } from '@newcoze/open-auth';
 import {
   useAccountSettings as useBaseAccountSettings,
   UserInfoPanel,
@@ -27,11 +26,6 @@ export const useAccountSettings = () => {
       id: 'account',
       tabName: I18n.t('menu_profile_account'),
       content: () => <UserInfoPanel />,
-    },
-    {
-      id: 'api-auth',
-      tabName: I18n.t('settings_api_authorization'),
-      content: () => <PatBody size="small" type="primary" />,
     },
   ];
 

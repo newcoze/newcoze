@@ -29,7 +29,7 @@ export const LoginPage: FC = () => {
   const [password, setPassword] = useState('');
   const [hasError, setHasError] = useState(false);
 
-  const { login, register, loginLoading, registerLoading } = useLoginService({
+  const { login, loginLoading } = useLoginService({
     email,
     password,
   });
@@ -88,22 +88,12 @@ export const LoginPage: FC = () => {
             <Button
               data-testid="login.button.login"
               className="mt-[12px]"
-              disabled={submitDisabled || registerLoading}
+              disabled={submitDisabled}
               onClick={login}
               loading={loginLoading}
               color="hgltplus"
             >
               {I18n.t('login_button_text')}
-            </Button>
-            <Button
-              data-testid="login.button.signup"
-              className="mt-[20px]"
-              disabled={submitDisabled || loginLoading}
-              onClick={register}
-              loading={registerLoading}
-              color="primary"
-            >
-              {I18n.t('register')}
             </Button>
             <div className="mt-[12px] flex justify-center">
               <a

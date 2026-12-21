@@ -22,27 +22,24 @@ import (
 	"fmt"
 	"sort"
 	"strconv"
-	"time"
 
 	"github.com/bytedance/sonic"
 
 	dataset "github.com/newcoze/newcoze/backend/api/model/data/knowledge"
 	document "github.com/newcoze/newcoze/backend/api/model/data/knowledge"
 	modelCommon "github.com/newcoze/newcoze/backend/api/model/data/knowledge"
-	resource "github.com/newcoze/newcoze/backend/api/model/resource/common"
 	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
-	"github.com/newcoze/newcoze/backend/application/search"
 
 	model "github.com/newcoze/newcoze/backend/crossdomain/knowledge/model"
+	crossuser "github.com/newcoze/newcoze/backend/crossdomain/user"
 	"github.com/newcoze/newcoze/backend/domain/knowledge/entity"
 	"github.com/newcoze/newcoze/backend/domain/knowledge/service"
 	"github.com/newcoze/newcoze/backend/domain/permission"
-	resourceEntity "github.com/newcoze/newcoze/backend/domain/search/entity"
+	"github.com/newcoze/newcoze/backend/domain/star"
 	cd "github.com/newcoze/newcoze/backend/infra/document"
 	"github.com/newcoze/newcoze/backend/infra/document/parser"
 	"github.com/newcoze/newcoze/backend/infra/storage"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
-	"github.com/newcoze/newcoze/backend/pkg/lang/conv"
 	"github.com/newcoze/newcoze/backend/pkg/lang/maps"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 	"github.com/newcoze/newcoze/backend/pkg/lang/slices"
@@ -52,11 +49,125 @@ import (
 
 type KnowledgeApplicationService struct {
 	DomainSVC service.Knowledge
-	eventBus  search.ResourceEventBus
 	storage   storage.Storage
 }
 
 var KnowledgeSVC = &KnowledgeApplicationService{}
+
+func (k *KnowledgeApplicationService) requireWebSpaceRole(ctx context.Context, spaceID int64, action permission.Action) (int64, error) {
+	uid := ctxutil.GetUIDFromCtx(ctx)
+	if uid == nil {
+		return 0, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
+	}
+	if err := permission.RequireSpaceRole(ctx, spaceID, *uid, action); err != nil {
+		return 0, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", err.Error()))
+	}
+	return *uid, nil
+}
+
+func (k *KnowledgeApplicationService) isWebSpaceEditor(ctx context.Context, spaceID, uid int64) (bool, error) {
+	role, ok, err := crossuser.DefaultSVC().GetSpaceUserRole(ctx, spaceID, uid)
+	if err != nil {
+		return false, err
+	}
+	return ok && role == crossuser.SpaceRoleEditor, nil
+}
+
+func (k *KnowledgeApplicationService) requireOpenAPISpace(ctx context.Context, reqSpaceID int64) (int64, error) {
+	apiSpaceID := ctxutil.MustGetSpaceIDFromApiAuthCtx(ctx)
+	if apiSpaceID <= 0 {
+		return 0, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "api key space_id is invalid"))
+	}
+	if reqSpaceID > 0 && reqSpaceID != apiSpaceID {
+		return 0, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", permission.ErrSpaceMismatch.Error()))
+	}
+	return apiSpaceID, nil
+}
+
+func (k *KnowledgeApplicationService) checkKnowledgeAccess(ctx context.Context, knowledgeID int64, fromOpenAPI bool, action permission.Action) (*model.Knowledge, int64, error) {
+	if knowledgeID <= 0 {
+		return nil, 0, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "knowledge id is required"))
+	}
+	getResp, err := k.DomainSVC.GetKnowledgeByID(ctx, &service.GetKnowledgeByIDRequest{KnowledgeID: knowledgeID})
+	if err != nil {
+		return nil, 0, err
+	}
+	if getResp == nil || getResp.Knowledge == nil {
+		return nil, 0, errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", "knowledge not found"))
+	}
+	kn := getResp.Knowledge
+	if fromOpenAPI {
+		spaceID, err := k.requireOpenAPISpace(ctx, 0)
+		if err != nil {
+			return nil, 0, err
+		}
+		if err := permission.AssertResourceInSpace(kn.SpaceID, spaceID); err != nil {
+			return nil, 0, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", err.Error()))
+		}
+		return kn, 0, nil
+	}
+	uid, err := k.requireWebSpaceRole(ctx, kn.SpaceID, action)
+	if err != nil {
+		return nil, 0, err
+	}
+	return kn, uid, nil
+}
+
+func (k *KnowledgeApplicationService) checkDocumentAccess(ctx context.Context, docIDs []int64, fromOpenAPI bool, action permission.Action) (int64, error) {
+	if len(docIDs) == 0 {
+		return 0, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "document ids is empty"))
+	}
+	listResp, err := k.DomainSVC.ListDocument(ctx, &service.ListDocumentRequest{
+		DocumentIDs: docIDs,
+		SelectAll:   true,
+	})
+	if err != nil {
+		return 0, err
+	}
+	if len(listResp.Documents) != len(docIDs) {
+		return 0, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "document not found or permission denied"))
+	}
+	var uid int64
+	var apiSpaceID int64
+	if fromOpenAPI {
+		apiSpaceID, err = k.requireOpenAPISpace(ctx, 0)
+		if err != nil {
+			return 0, err
+		}
+	}
+	for _, doc := range listResp.Documents {
+		if fromOpenAPI {
+			if err := permission.AssertResourceInSpace(doc.SpaceID, apiSpaceID); err != nil {
+				return 0, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", err.Error()))
+			}
+		} else {
+			uid, err = k.requireWebSpaceRole(ctx, doc.SpaceID, action)
+			if err != nil {
+				return 0, err
+			}
+		}
+	}
+	return uid, nil
+}
+
+func (k *KnowledgeApplicationService) checkSliceAccess(ctx context.Context, sliceIDs []int64, action permission.Action) (int64, error) {
+	if len(sliceIDs) == 0 {
+		return 0, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "slice ids is empty"))
+	}
+	docIDs := make([]int64, 0, len(sliceIDs))
+	seen := make(map[int64]struct{}, len(sliceIDs))
+	for _, sid := range sliceIDs {
+		getSliceResp, err := k.DomainSVC.GetSlice(ctx, &service.GetSliceRequest{SliceID: sid})
+		if err != nil || getSliceResp == nil || getSliceResp.Slice == nil {
+			return 0, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "slice not found"))
+		}
+		if _, ok := seen[getSliceResp.Slice.DocumentID]; !ok {
+			seen[getSliceResp.Slice.DocumentID] = struct{}{}
+			docIDs = append(docIDs, getSliceResp.Slice.DocumentID)
+		}
+	}
+	return k.checkDocumentAccess(ctx, docIDs, false, action)
+}
 
 func (k *KnowledgeApplicationService) deleteKnowledgeInternal(ctx context.Context, knowledgeID int64) error {
 	err := k.DomainSVC.DeleteKnowledge(ctx, &service.DeleteKnowledgeRequest{
@@ -64,21 +175,6 @@ func (k *KnowledgeApplicationService) deleteKnowledgeInternal(ctx context.Contex
 	})
 	if err != nil {
 		logs.CtxErrorf(ctx, "delete knowledge failed, err: %v", err)
-		return err
-	}
-	return nil
-}
-
-func (k *KnowledgeApplicationService) publishDeleteKnowledgeEvent(ctx context.Context, knowledgeID int64) error {
-	err := k.eventBus.PublishResources(ctx, &resourceEntity.ResourceDomainEvent{
-		OpType: resourceEntity.Deleted,
-		Resource: &resourceEntity.ResourceDocument{
-			ResID:   knowledgeID,
-			ResType: resource.ResType_Knowledge,
-		},
-	})
-	if err != nil {
-		logs.CtxErrorf(ctx, "publish resource event failed, err: %v", err)
 		return err
 	}
 	return nil
@@ -111,24 +207,10 @@ func (k *KnowledgeApplicationService) updateKnowledgeInternal(ctx context.Contex
 	return nil
 }
 
-func (k *KnowledgeApplicationService) publishUpdateKnowledgeEvent(ctx context.Context, knowledgeID int64, name *string, updateTimeMs int64) error {
-	err := k.eventBus.PublishResources(ctx, &resourceEntity.ResourceDomainEvent{
-		OpType: resourceEntity.Updated,
-		Resource: &resourceEntity.ResourceDocument{
-			ResType:      resource.ResType_Knowledge,
-			ResID:        knowledgeID,
-			Name:         name,
-			UpdateTimeMS: ptr.Of(updateTimeMs),
-		},
-	})
-	if err != nil {
-		logs.CtxErrorf(ctx, "publish resource event failed, err: %v", err)
-		return err
+func (k *KnowledgeApplicationService) buildListKnowledgeRequest(ctx context.Context, spaceID int64, name *string, formatType *dataset.FormatType, page, pageSize int) (*service.ListKnowledgeRequest, error) {
+	if spaceID <= 0 {
+		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "space_id is required"))
 	}
-	return nil
-}
-
-func (k *KnowledgeApplicationService) buildListKnowledgeRequest(ctx context.Context, spaceID int64, name *string, formatType *dataset.FormatType, page, pageSize int, projectIDStr string) (*service.ListKnowledgeRequest, error) {
 	request := service.ListKnowledgeRequest{}
 
 	if page > 0 {
@@ -136,14 +218,6 @@ func (k *KnowledgeApplicationService) buildListKnowledgeRequest(ctx context.Cont
 	}
 	if pageSize > 0 {
 		request.PageSize = &pageSize
-	}
-
-	if projectIDStr != "" && projectIDStr != "0" {
-		projectID, err := conv.StrToInt64(projectIDStr)
-		if err != nil {
-			return nil, err
-		}
-		request.AppID = ptr.Of(projectID)
 	}
 
 	orderBy := model.OrderUpdatedAt
@@ -158,14 +232,12 @@ func (k *KnowledgeApplicationService) buildListKnowledgeRequest(ctx context.Cont
 		request.FormatType = ptr.Of(convertFormatType2Entity(*formatType))
 	}
 
-	if spaceID != 0 {
-		request.SpaceID = &spaceID
-	}
+	request.SpaceID = &spaceID
 
 	return &request, nil
 }
 
-func (k *KnowledgeApplicationService) createKnowledgeInternal(ctx context.Context, name, description string, spaceID, creatorID, projectID int64, formatType dataset.FormatType, iconURI string) (*service.CreateKnowledgeResponse, error) {
+func (k *KnowledgeApplicationService) createKnowledgeInternal(ctx context.Context, name, description string, spaceID, creatorID int64, formatType dataset.FormatType, iconURI string) (*service.CreateKnowledgeResponse, error) {
 	documentType := convertDocumentTypeDataset2Entity(formatType)
 	if documentType == model.DocumentTypeUnknown {
 		return nil, errors.New("unknown document type")
@@ -176,7 +248,6 @@ func (k *KnowledgeApplicationService) createKnowledgeInternal(ctx context.Contex
 		Description: description,
 		CreatorID:   creatorID,
 		SpaceID:     spaceID,
-		AppID:       projectID,
 		FormatType:  documentType,
 		IconUri:     iconURI,
 	}
@@ -193,56 +264,17 @@ func (k *KnowledgeApplicationService) createKnowledgeInternal(ctx context.Contex
 	return domainResp, nil
 }
 
-func (k *KnowledgeApplicationService) publishKnowledgeEvent(ctx context.Context, knowledgeID int64, name string, formatType dataset.FormatType, spaceID, projectID, creatorID int64, createdAtMs int64) error {
-	var ptrAppID *int64
-	if projectID != 0 {
-		ptrAppID = ptr.Of(projectID)
-	}
-
-	err := k.eventBus.PublishResources(ctx, &resourceEntity.ResourceDomainEvent{
-		OpType: resourceEntity.Created,
-		Resource: &resourceEntity.ResourceDocument{
-			ResType:       resource.ResType_Knowledge,
-			ResID:         knowledgeID,
-			Name:          ptr.Of(name),
-			ResSubType:    ptr.Of(int32(formatType)),
-			SpaceID:       ptr.Of(spaceID),
-			APPID:         ptrAppID,
-			OwnerID:       ptr.Of(creatorID),
-			PublishStatus: ptr.Of(resource.PublishStatus_Published),
-			PublishTimeMS: ptr.Of(createdAtMs),
-			CreateTimeMS:  ptr.Of(createdAtMs),
-			UpdateTimeMS:  ptr.Of(createdAtMs),
-		},
-	})
-	if err != nil {
-		logs.CtxErrorf(ctx, "publish resource event failed, err: %v", err)
-		return err
-	}
-	return nil
-}
-
 func (k *KnowledgeApplicationService) CreateKnowledge(ctx context.Context, req *dataset.CreateDatasetRequest) (*dataset.CreateDatasetResponse, error) {
 	documentType := convertDocumentTypeDataset2Entity(req.FormatType)
 	if documentType == model.DocumentTypeUnknown {
 		return dataset.NewCreateDatasetResponse(), errors.New("unknown document type")
 	}
-	uid := ctxutil.GetUIDFromCtx(ctx)
-	if uid == nil {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
-	}
-
-	err := k.checkPermission(ctx, uid, ptr.Of(req.SpaceID), nil, nil, nil)
+	uid, err := k.requireWebSpaceRole(ctx, req.SpaceID, permission.ActionWrite)
 	if err != nil {
 		return dataset.NewCreateDatasetResponse(), err
 	}
 
-	domainResp, err := k.createKnowledgeInternal(ctx, req.Name, req.Description, req.SpaceID, ptr.From(uid), req.GetProjectID(), req.FormatType, req.IconURI)
-	if err != nil {
-		return dataset.NewCreateDatasetResponse(), err
-	}
-
-	err = k.publishKnowledgeEvent(ctx, domainResp.KnowledgeID, req.Name, req.FormatType, req.SpaceID, req.GetProjectID(), ptr.From(uid), domainResp.CreatedAtMs)
+	domainResp, err := k.createKnowledgeInternal(ctx, req.Name, req.Description, req.SpaceID, uid, req.FormatType, req.IconURI)
 	if err != nil {
 		return dataset.NewCreateDatasetResponse(), err
 	}
@@ -256,12 +288,7 @@ func (k *KnowledgeApplicationService) DatasetDetail(ctx context.Context, req *da
 	var err error
 	var datasetIDs []int64
 
-	uid := ctxutil.GetUIDFromCtx(ctx)
-	if uid == nil {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
-	}
-
-	err = k.checkPermission(ctx, uid, ptr.Of(req.SpaceID), nil, nil, nil)
+	uid, err := k.requireWebSpaceRole(ctx, req.SpaceID, permission.ActionRead)
 	if err != nil {
 		return dataset.NewDatasetDetailResponse(), err
 	}
@@ -278,13 +305,21 @@ func (k *KnowledgeApplicationService) DatasetDetail(ctx context.Context, req *da
 	domainResp, err := k.DomainSVC.ListKnowledge(ctx, &service.ListKnowledgeRequest{
 		IDs:     datasetIDs,
 		SpaceID: &req.SpaceID,
-		AppID:   &req.ProjectID,
 	})
 	if err != nil {
 		logs.CtxErrorf(ctx, "get knowledge failed, err: %v", err)
 		return dataset.NewDatasetDetailResponse(), err
 	}
-	knowledgeMap, err := batchConvertKnowledgeEntity2Model(ctx, domainResp.KnowledgeList)
+	for _, kn := range domainResp.KnowledgeList {
+		if err = permission.AssertResourceInSpace(kn.SpaceID, req.SpaceID); err != nil {
+			return dataset.NewDatasetDetailResponse(), errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", err.Error()))
+		}
+	}
+	canEdit, err := k.isWebSpaceEditor(ctx, req.SpaceID, uid)
+	if err != nil {
+		return dataset.NewDatasetDetailResponse(), err
+	}
+	knowledgeMap, err := batchConvertKnowledgeEntity2Model(ctx, domainResp.KnowledgeList, canEdit)
 	if err != nil {
 		logs.CtxErrorf(ctx, "batch convert knowledge entity failed, err: %v", err)
 		return dataset.NewDatasetDetailResponse(), err
@@ -297,9 +332,9 @@ func (k *KnowledgeApplicationService) DatasetDetail(ctx context.Context, req *da
 }
 
 func (k *KnowledgeApplicationService) ListKnowledge(ctx context.Context, req *dataset.ListDatasetRequest) (*dataset.ListDatasetResponse, error) {
-	uid := ctxutil.GetUIDFromCtx(ctx)
-	if uid == nil {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
+	uid, err := k.requireWebSpaceRole(ctx, req.GetSpaceID(), permission.ActionRead)
+	if err != nil {
+		return dataset.NewListDatasetResponse(), err
 	}
 
 	var name *string
@@ -323,17 +358,10 @@ func (k *KnowledgeApplicationService) ListKnowledge(ctx context.Context, req *da
 		pageSize = int(*req.Size)
 	}
 
-	request, err := k.buildListKnowledgeRequest(ctx, req.GetSpaceID(), name, formatType, page, pageSize, req.GetProjectID())
+	request, err := k.buildListKnowledgeRequest(ctx, req.GetSpaceID(), name, formatType, page, pageSize)
 	if err != nil {
 		logs.CtxErrorf(ctx, "build list knowledge request failed, err: %v", err)
 		return dataset.NewListDatasetResponse(), err
-	}
-
-	if req.GetSpaceID() != 0 {
-		err = k.checkPermission(ctx, uid, ptr.Of(req.SpaceID), nil, nil, nil)
-		if err != nil {
-			return dataset.NewListDatasetResponse(), err
-		}
 	}
 
 	if req.Filter != nil && len(req.GetFilter().DatasetIds) > 0 {
@@ -360,9 +388,13 @@ func (k *KnowledgeApplicationService) ListKnowledge(ctx context.Context, req *da
 		return dataset.NewListDatasetResponse(), err
 	}
 
+	canEdit, err := k.isWebSpaceEditor(ctx, req.GetSpaceID(), uid)
+	if err != nil {
+		return dataset.NewListDatasetResponse(), err
+	}
 	resp := dataset.ListDatasetResponse{}
 	resp.Total = int32(domainResp.Total)
-	knowledgeMap, err := batchConvertKnowledgeEntity2Model(ctx, domainResp.KnowledgeList)
+	knowledgeMap, err := batchConvertKnowledgeEntity2Model(ctx, domainResp.KnowledgeList, canEdit)
 	if err != nil {
 		logs.CtxErrorf(ctx, "batch convert knowledge entity failed, err: %v", err)
 		return dataset.NewListDatasetResponse(), err
@@ -375,12 +407,7 @@ func (k *KnowledgeApplicationService) ListKnowledge(ctx context.Context, req *da
 }
 
 func (k *KnowledgeApplicationService) DeleteKnowledge(ctx context.Context, req *dataset.DeleteDatasetRequest) (*dataset.DeleteDatasetResponse, error) {
-	uid := ctxutil.GetUIDFromCtx(ctx)
-	if uid == nil {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
-	}
-
-	err := k.checkPermission(ctx, uid, nil, nil, ptr.Of(req.GetDatasetID()), nil)
+	kn, _, err := k.checkKnowledgeAccess(ctx, req.GetDatasetID(), false, permission.ActionWrite)
 	if err != nil {
 		return nil, err
 	}
@@ -390,32 +417,18 @@ func (k *KnowledgeApplicationService) DeleteKnowledge(ctx context.Context, req *
 		return dataset.NewDeleteDatasetResponse(), err
 	}
 
-	err = k.publishDeleteKnowledgeEvent(ctx, req.GetDatasetID())
-	if err != nil {
-		return dataset.NewDeleteDatasetResponse(), err
-	}
+	_ = star.Default().Delete(ctx, kn.SpaceID, star.ResTypeKnowledge, req.GetDatasetID())
 
 	return &dataset.DeleteDatasetResponse{}, nil
 }
 
 func (k *KnowledgeApplicationService) UpdateKnowledge(ctx context.Context, req *dataset.UpdateDatasetRequest) (*dataset.UpdateDatasetResponse, error) {
-	uid := ctxutil.GetUIDFromCtx(ctx)
-	if uid == nil {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
-	}
-
-	err := k.checkPermission(ctx, uid, nil, nil, ptr.Of(req.GetDatasetID()), nil)
+	_, _, err := k.checkKnowledgeAccess(ctx, req.GetDatasetID(), false, permission.ActionWrite)
 	if err != nil {
 		return nil, err
 	}
 
-	now := time.Now().UnixMilli()
 	err = k.updateKnowledgeInternal(ctx, req.GetDatasetID(), &req.Name, &req.Description, &req.IconURI, req.Status)
-	if err != nil {
-		return dataset.NewUpdateDatasetResponse(), err
-	}
-
-	err = k.publishUpdateKnowledgeEvent(ctx, req.GetDatasetID(), &req.Name, now)
 	if err != nil {
 		return dataset.NewUpdateDatasetResponse(), err
 	}
@@ -424,23 +437,9 @@ func (k *KnowledgeApplicationService) UpdateKnowledge(ctx context.Context, req *
 }
 
 func (k *KnowledgeApplicationService) CreateDocument(ctx context.Context, req *dataset.CreateDocumentRequest, fromOpenAPI bool) (*dataset.CreateDocumentResponse, error) {
-
-	uid, err := getUID(ctx, fromOpenAPI)
+	knowledgeInfo, uid, err := k.checkKnowledgeAccess(ctx, req.GetDatasetID(), fromOpenAPI, permission.ActionWrite)
 	if err != nil {
-		return nil, err
-	}
-	listResp, err := k.DomainSVC.ListKnowledge(ctx, &service.ListKnowledgeRequest{IDs: []int64{req.GetDatasetID()}})
-	if err != nil {
-		logs.CtxErrorf(ctx, "mget knowledge failed, err: %v", err)
 		return dataset.NewCreateDocumentResponse(), err
-	}
-	if len(listResp.KnowledgeList) == 0 {
-		return dataset.NewCreateDocumentResponse(), errors.New("knowledge not found")
-	}
-	knowledgeInfo := listResp.KnowledgeList[0]
-
-	if knowledgeInfo.CreatorID != *uid {
-		return dataset.NewCreateDocumentResponse(), errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "permission denied"))
 	}
 
 	documents := []*entity.Document{}
@@ -465,9 +464,8 @@ func (k *KnowledgeApplicationService) CreateDocument(ctx context.Context, req *d
 		document := entity.Document{
 			Info: model.Info{
 				Name:      req.GetDocumentBases()[i].GetName(),
-				CreatorID: *uid,
+				CreatorID: uid,
 				SpaceID:   knowledgeInfo.SpaceID,
-				AppID:     knowledgeInfo.AppID,
 			},
 			KnowledgeID:      req.GetDatasetID(),
 			Type:             convertDocumentTypeDataset2Entity(req.GetFormatType()),
@@ -499,24 +497,11 @@ func (k *KnowledgeApplicationService) CreateDocument(ctx context.Context, req *d
 	return resp, nil
 }
 
-func getUID(ctx context.Context, fromOpenAPI bool) (*int64, error) {
-	if fromOpenAPI {
-		return ptr.Of(ctxutil.MustGetUIDFromApiAuthCtx(ctx)), nil
-	}
-	uid := ctxutil.GetUIDFromCtx(ctx)
-	if uid == nil {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
-	}
-	return uid, nil
-}
-
 func (k *KnowledgeApplicationService) ListDocument(ctx context.Context, req *dataset.ListDocumentRequest, fromOpenAPI bool) (*dataset.ListDocumentResponse, error) {
-
-	var err error
-	uid, err := getUID(ctx, fromOpenAPI)
-	if err != nil {
-		return nil, err
+	if _, _, err := k.checkKnowledgeAccess(ctx, req.GetDatasetID(), fromOpenAPI, permission.ActionRead); err != nil {
+		return dataset.NewListDocumentResponse(), err
 	}
+	var err error
 	var limit int = int(req.GetSize())
 	var offset int = int(req.GetPage() * req.GetSize())
 
@@ -531,10 +516,8 @@ func (k *KnowledgeApplicationService) ListDocument(ctx context.Context, req *dat
 			return dataset.NewListDocumentResponse(), err
 		}
 	}
-	//keyword := req.GetKeyword()
 	listResp, err := k.DomainSVC.ListDocument(ctx, &service.ListDocumentRequest{
 		KnowledgeID: req.GetDatasetID(),
-		//Keyword:     &keyword,
 		DocumentIDs: docIDs,
 		Limit:       &limit,
 		Offset:      &offset,
@@ -548,24 +531,14 @@ func (k *KnowledgeApplicationService) ListDocument(ctx context.Context, req *dat
 	resp.Total = int32(listResp.Total)
 	resp.DocumentInfos = make([]*dataset.DocumentInfo, 0)
 	for i := range documents {
-		if documents[i].CreatorID != *uid {
-			return dataset.NewListDocumentResponse(), errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "permission denied"))
-		}
 		resp.DocumentInfos = append(resp.DocumentInfos, convertDocument2Model(documents[i]))
 	}
 	return resp, nil
 }
 
 func (k *KnowledgeApplicationService) DeleteDocument(ctx context.Context, req *dataset.DeleteDocumentRequest, fromOpenAPI bool) (*dataset.DeleteDocumentResponse, error) {
-
 	if len(req.GetDocumentIds()) == 0 {
 		return dataset.NewDeleteDocumentResponse(), errors.New("document ids is empty")
-	}
-
-	uid, err := getUID(ctx, fromOpenAPI)
-
-	if uid == nil {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
 	}
 
 	transformedIDs, err := slices.TransformWithErrorCheck(req.GetDocumentIds(), func(s string) (int64, error) {
@@ -577,17 +550,11 @@ func (k *KnowledgeApplicationService) DeleteDocument(ctx context.Context, req *d
 		return dataset.NewDeleteDocumentResponse(), err
 	}
 
-	err = k.checkPermission(ctx, uid, nil, transformedIDs, nil, nil)
-	if err != nil {
+	if _, err = k.checkDocumentAccess(ctx, transformedIDs, fromOpenAPI, permission.ActionWrite); err != nil {
 		return dataset.NewDeleteDocumentResponse(), err
 	}
 
-	for i := range req.GetDocumentIds() {
-		docID, err := strconv.ParseInt(req.GetDocumentIds()[i], 10, 64)
-		if err != nil {
-			logs.CtxErrorf(ctx, "parse int failed, err: %v", err)
-			return dataset.NewDeleteDocumentResponse(), err
-		}
+	for _, docID := range transformedIDs {
 		err = k.DomainSVC.DeleteDocument(ctx, &service.DeleteDocumentRequest{
 			DocumentID: docID,
 		})
@@ -600,18 +567,11 @@ func (k *KnowledgeApplicationService) DeleteDocument(ctx context.Context, req *d
 }
 
 func (k *KnowledgeApplicationService) UpdateDocument(ctx context.Context, req *dataset.UpdateDocumentRequest, fromOpenAPI bool) (*dataset.UpdateDocumentResponse, error) {
-
-	uid, err := getUID(ctx, fromOpenAPI)
-	if err != nil {
-		return nil, err
-	}
-
-	err = k.checkPermission(ctx, uid, nil, []int64{req.GetDocumentID()}, nil, nil)
-	if err != nil {
+	if _, err := k.checkDocumentAccess(ctx, []int64{req.GetDocumentID()}, fromOpenAPI, permission.ActionWrite); err != nil {
 		return dataset.NewUpdateDocumentResponse(), err
 	}
 
-	err = k.DomainSVC.UpdateDocument(ctx, &service.UpdateDocumentRequest{
+	err := k.DomainSVC.UpdateDocument(ctx, &service.UpdateDocumentRequest{
 		DocumentID:   req.GetDocumentID(),
 		DocumentName: req.DocumentName,
 		TableInfo: &entity.TableInfo{
@@ -625,66 +585,7 @@ func (k *KnowledgeApplicationService) UpdateDocument(ctx context.Context, req *d
 	return &dataset.UpdateDocumentResponse{}, nil
 }
 
-func (k *KnowledgeApplicationService) checkPermission(ctx context.Context, uid *int64, spaceID *int64, documentIDs []int64, knowledgeID *int64, sliceIDs []int64) error {
-
-	rd := []*permission.ResourceIdentifier{}
-
-	if spaceID != nil {
-		rd = append(rd, &permission.ResourceIdentifier{
-			Type:   permission.ResourceTypeWorkspace,
-			ID:     []int64{*spaceID},
-			Action: permission.ActionRead,
-		})
-	}
-
-	if documentIDs != nil {
-		rd = append(rd, &permission.ResourceIdentifier{
-			Type:   permission.ResourceTypeKnowledgeDocument,
-			ID:     documentIDs,
-			Action: permission.ActionRead,
-		})
-	}
-	if sliceIDs != nil {
-		rd = append(rd, &permission.ResourceIdentifier{
-			Type:   permission.ResourceTypeKnowledgeSlice,
-			ID:     sliceIDs,
-			Action: permission.ActionRead,
-		})
-	}
-
-	if knowledgeID != nil {
-		rd = append(rd, &permission.ResourceIdentifier{
-			Type:   permission.ResourceTypeKnowledge,
-			ID:     []int64{*knowledgeID},
-			Action: permission.ActionRead,
-		})
-	}
-
-	if len(rd) == 0 {
-		return nil
-	}
-
-	checkResult, err := permission.DefaultSVC().CheckAuthz(ctx, &permission.CheckAuthzData{
-		ResourceIdentifier: rd,
-		OperatorID:         *uid,
-	})
-	if err != nil {
-		logs.CtxErrorf(ctx, "check authz failed, err: %v", err)
-		return err
-	}
-	if checkResult.Decision != permission.Allow {
-		return errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "permission denied"))
-	}
-
-	return nil
-}
-
 func (k *KnowledgeApplicationService) GetDocumentProgress(ctx context.Context, req *dataset.GetDocumentProgressRequest) (*dataset.GetDocumentProgressResponse, error) {
-
-	uid := ctxutil.GetUIDFromCtx(ctx)
-	if uid == nil {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
-	}
 	docIDs, err := slices.TransformWithErrorCheck(req.GetDocumentIds(), func(s string) (int64, error) {
 		id, err := strconv.ParseInt(s, 10, 64)
 		return id, err
@@ -693,8 +594,7 @@ func (k *KnowledgeApplicationService) GetDocumentProgress(ctx context.Context, r
 		logs.CtxErrorf(ctx, "convert string ids failed, err: %v", err)
 		return dataset.NewGetDocumentProgressResponse(), err
 	}
-	err = k.checkPermission(ctx, uid, nil, docIDs, nil, nil)
-	if err != nil {
+	if _, err = k.checkDocumentAccess(ctx, docIDs, false, permission.ActionRead); err != nil {
 		return dataset.NewGetDocumentProgressResponse(), err
 	}
 
@@ -724,18 +624,19 @@ func (k *KnowledgeApplicationService) GetDocumentProgress(ctx context.Context, r
 }
 
 func (k *KnowledgeApplicationService) Resegment(ctx context.Context, req *dataset.ResegmentRequest) (*dataset.ResegmentResponse, error) {
-	uid := ctxutil.GetUIDFromCtx(ctx)
-	if uid == nil {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
+	docIDs, err := slices.TransformWithErrorCheck(req.GetDocumentIds(), func(s string) (int64, error) {
+		return strconv.ParseInt(s, 10, 64)
+	})
+	if err != nil {
+		logs.CtxErrorf(ctx, "parse int failed, err: %v", err)
+		return dataset.NewResegmentResponse(), err
+	}
+	if _, err = k.checkDocumentAccess(ctx, docIDs, false, permission.ActionWrite); err != nil {
+		return dataset.NewResegmentResponse(), err
 	}
 	resp := dataset.NewResegmentResponse()
 	resp.DocumentInfos = make([]*dataset.DocumentInfo, 0)
-	for i := range req.GetDocumentIds() {
-		docID, err := strconv.ParseInt(req.GetDocumentIds()[i], 10, 64)
-		if err != nil {
-			logs.CtxErrorf(ctx, "parse int failed, err: %v", err)
-			return dataset.NewResegmentResponse(), err
-		}
+	for _, docID := range docIDs {
 		var captionType *dataset.CaptionType
 		if req.GetChunkStrategy() != nil {
 			captionType = req.GetChunkStrategy().CaptionType
@@ -749,9 +650,6 @@ func (k *KnowledgeApplicationService) Resegment(ctx context.Context, req *datase
 			logs.CtxErrorf(ctx, "resegment document failed, err: %v", err)
 			return dataset.NewResegmentResponse(), err
 		}
-		if resegmentResp.Document.Info.CreatorID != *uid {
-			return dataset.NewResegmentResponse(), errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "permission denied"))
-		}
 
 		resp.DocumentInfos = append(resp.DocumentInfos, &dataset.DocumentInfo{
 			Name:       resegmentResp.Document.Name,
@@ -762,9 +660,9 @@ func (k *KnowledgeApplicationService) Resegment(ctx context.Context, req *datase
 }
 
 func (k *KnowledgeApplicationService) CreateSlice(ctx context.Context, req *dataset.CreateSliceRequest) (*dataset.CreateSliceResponse, error) {
-	uid := ctxutil.GetUIDFromCtx(ctx)
-	if uid == nil {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
+	uid, err := k.checkDocumentAccess(ctx, []int64{req.GetDocumentID()}, false, permission.ActionWrite)
+	if err != nil {
+		return dataset.NewCreateSliceResponse(), err
 	}
 	listResp, err := k.DomainSVC.ListDocument(ctx, &service.ListDocumentRequest{
 		DocumentIDs: []int64{req.GetDocumentID()},
@@ -776,12 +674,9 @@ func (k *KnowledgeApplicationService) CreateSlice(ctx context.Context, req *data
 	if len(listResp.Documents) != 1 {
 		return dataset.NewCreateSliceResponse(), errors.New("document not found")
 	}
-	if listResp.Documents[0].CreatorID != *uid {
-		return dataset.NewCreateSliceResponse(), errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "permission denied"))
-	}
 	sliceEntity := &model.Slice{
 		Info: model.Info{
-			CreatorID: *uid,
+			CreatorID: uid,
 		},
 		DocumentID: req.GetDocumentID(),
 		Sequence:   req.GetSequence(),
@@ -802,7 +697,7 @@ func (k *KnowledgeApplicationService) CreateSlice(ctx context.Context, req *data
 	}
 	createResp, err := k.DomainSVC.CreateSlice(ctx, &service.CreateSliceRequest{
 		DocumentID: req.GetDocumentID(),
-		CreatorID:  ptr.From(uid),
+		CreatorID:  uid,
 		Position:   req.GetSequence(),
 		RawContent: sliceEntity.RawContent,
 	})
@@ -816,11 +711,6 @@ func (k *KnowledgeApplicationService) CreateSlice(ctx context.Context, req *data
 }
 
 func (k *KnowledgeApplicationService) DeleteSlice(ctx context.Context, req *dataset.DeleteSliceRequest) (*dataset.DeleteSliceResponse, error) {
-	uid := ctxutil.GetUIDFromCtx(ctx)
-	if uid == nil {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
-	}
-
 	sliceIDs := make([]int64, 0, len(req.GetSliceIds()))
 	for i := range req.GetSliceIds() {
 		sliceID, err := strconv.ParseInt(req.GetSliceIds()[i], 10, 64)
@@ -831,14 +721,11 @@ func (k *KnowledgeApplicationService) DeleteSlice(ctx context.Context, req *data
 		sliceIDs = append(sliceIDs, sliceID)
 	}
 
-	err := k.checkPermission(ctx, uid, nil, nil, nil, sliceIDs)
-	if err != nil {
-		logs.CtxErrorf(ctx, "check permission failed, err: %v", err)
+	if _, err := k.checkSliceAccess(ctx, sliceIDs, permission.ActionWrite); err != nil {
 		return dataset.NewDeleteSliceResponse(), err
 	}
-	for i := range sliceIDs {
-		sliceID := sliceIDs[i]
-		err = k.DomainSVC.DeleteSlice(ctx, &service.DeleteSliceRequest{
+	for _, sliceID := range sliceIDs {
+		err := k.DomainSVC.DeleteSlice(ctx, &service.DeleteSliceRequest{
 			SliceID: sliceID,
 		})
 		if err != nil {
@@ -850,19 +737,15 @@ func (k *KnowledgeApplicationService) DeleteSlice(ctx context.Context, req *data
 }
 
 func (k *KnowledgeApplicationService) UpdateSlice(ctx context.Context, req *dataset.UpdateSliceRequest) (*dataset.UpdateSliceResponse, error) {
-	uid := ctxutil.GetUIDFromCtx(ctx)
-	if uid == nil {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
+	uid, err := k.checkSliceAccess(ctx, []int64{req.GetSliceID()}, permission.ActionWrite)
+	if err != nil {
+		return nil, err
 	}
 	getSliceResp, err := k.DomainSVC.GetSlice(ctx, &service.GetSliceRequest{
 		SliceID: req.GetSliceID(),
 	})
 	if err != nil {
 		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "slice not found"))
-	}
-
-	if getSliceResp.Slice != nil && getSliceResp.Slice.Info.CreatorID != *uid {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "permission denied"))
 	}
 	docID := getSliceResp.Slice.DocumentID
 
@@ -879,7 +762,7 @@ func (k *KnowledgeApplicationService) UpdateSlice(ctx context.Context, req *data
 	sliceEntity := &model.Slice{
 		Info: model.Info{
 			ID:        req.GetSliceID(),
-			CreatorID: *uid,
+			CreatorID: uid,
 		},
 		DocumentID: docID,
 	}
@@ -900,7 +783,7 @@ func (k *KnowledgeApplicationService) UpdateSlice(ctx context.Context, req *data
 	err = k.DomainSVC.UpdateSlice(ctx, &service.UpdateSliceRequest{
 		SliceID:    req.GetSliceID(),
 		DocumentID: docID,
-		CreatorID:  ptr.From(uid),
+		CreatorID:  uid,
 		RawContent: sliceEntity.RawContent,
 	})
 	if err != nil {
@@ -951,17 +834,16 @@ func packTableSliceColumnData(ctx context.Context, slice *model.Slice, text stri
 }
 
 func (k *KnowledgeApplicationService) ListSlice(ctx context.Context, req *dataset.ListSliceRequest) (*dataset.ListSliceResponse, error) {
-
-	uid := ctxutil.GetUIDFromCtx(ctx)
-	if uid == nil {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
-	}
-
-	if req.DatasetID != nil {
-		err := k.checkPermission(ctx, uid, nil, nil, ptr.Of(*req.DatasetID), nil)
-		if err != nil {
+	if req.DatasetID != nil && *req.DatasetID > 0 {
+		if _, _, err := k.checkKnowledgeAccess(ctx, *req.DatasetID, false, permission.ActionRead); err != nil {
 			return nil, err
 		}
+	} else if req.DocumentID != nil && *req.DocumentID > 0 {
+		if _, err := k.checkDocumentAccess(ctx, []int64{*req.DocumentID}, false, permission.ActionRead); err != nil {
+			return nil, err
+		}
+	} else {
+		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "dataset_id or document_id is required"))
 	}
 
 	listResp, err := k.DomainSVC.ListSlice(ctx, &service.ListSliceRequest{
@@ -1008,8 +890,7 @@ func (k *KnowledgeApplicationService) GetTableSchema(ctx context.Context, req *d
 	}
 
 	if req.GetDocumentID() > 0 {
-		err = k.checkPermission(ctx, uid, nil, []int64{req.GetDocumentID()}, nil, nil)
-		if err != nil {
+		if _, err = k.checkDocumentAccess(ctx, []int64{req.GetDocumentID()}, false, permission.ActionRead); err != nil {
 			return nil, err
 		}
 	}
@@ -1086,8 +967,7 @@ func (k *KnowledgeApplicationService) ValidateTableSchema(ctx context.Context, r
 		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
 	}
 	if req.GetDocumentID() > 0 {
-		err = k.checkPermission(ctx, uid, nil, []int64{req.GetDocumentID()}, nil, nil)
-		if err != nil {
+		if _, err = k.checkDocumentAccess(ctx, []int64{req.GetDocumentID()}, false, permission.ActionRead); err != nil {
 			return nil, err
 		}
 	}
@@ -1120,8 +1000,7 @@ func (k *KnowledgeApplicationService) GetDocumentTableInfo(ctx context.Context, 
 		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
 	}
 	if req.GetDocumentID() > 0 {
-		err := k.checkPermission(ctx, uid, nil, []int64{req.GetDocumentID()}, nil, nil)
-		if err != nil {
+		if _, err := k.checkDocumentAccess(ctx, []int64{req.GetDocumentID()}, false, permission.ActionRead); err != nil {
 			return nil, err
 		}
 	}
@@ -1153,15 +1032,8 @@ func (k *KnowledgeApplicationService) GetDocumentTableInfo(ctx context.Context, 
 }
 
 func (k *KnowledgeApplicationService) CreateDocumentReview(ctx context.Context, req *dataset.CreateDocumentReviewRequest) (*dataset.CreateDocumentReviewResponse, error) {
-	uid := ctxutil.GetUIDFromCtx(ctx)
-	if uid == nil {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
-	}
-	if req.GetDatasetID() > 0 {
-		err := k.checkPermission(ctx, uid, nil, nil, ptr.Of(req.GetDatasetID()), nil)
-		if err != nil {
-			return nil, err
-		}
+	if _, _, err := k.checkKnowledgeAccess(ctx, req.GetDatasetID(), false, permission.ActionWrite); err != nil {
+		return nil, err
 	}
 
 	createResp, err := k.DomainSVC.CreateDocumentReview(ctx, convertCreateDocReviewReq(req))
@@ -1186,10 +1058,6 @@ func (k *KnowledgeApplicationService) CreateDocumentReview(ctx context.Context, 
 }
 
 func (k *KnowledgeApplicationService) MGetDocumentReview(ctx context.Context, req *dataset.MGetDocumentReviewRequest) (*dataset.MGetDocumentReviewResponse, error) {
-	uid := ctxutil.GetUIDFromCtx(ctx)
-	if uid == nil {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
-	}
 	reviewIDs, err := slices.TransformWithErrorCheck(req.GetReviewIds(), func(s string) (int64, error) {
 		id, err := strconv.ParseInt(s, 10, 64)
 		return id, err
@@ -1199,8 +1067,7 @@ func (k *KnowledgeApplicationService) MGetDocumentReview(ctx context.Context, re
 		return dataset.NewMGetDocumentReviewResponse(), err
 	}
 
-	err = k.checkPermission(ctx, uid, nil, nil, ptr.Of(req.GetDatasetID()), nil)
-	if err != nil {
+	if _, _, err = k.checkKnowledgeAccess(ctx, req.GetDatasetID(), false, permission.ActionRead); err != nil {
 		return nil, err
 	}
 
@@ -1229,16 +1096,11 @@ func (k *KnowledgeApplicationService) MGetDocumentReview(ctx context.Context, re
 }
 
 func (k *KnowledgeApplicationService) SaveDocumentReview(ctx context.Context, req *dataset.SaveDocumentReviewRequest) (*dataset.SaveDocumentReviewResponse, error) {
-	uid := ctxutil.GetUIDFromCtx(ctx)
-	if uid == nil {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
-	}
-	err := k.checkPermission(ctx, uid, nil, nil, ptr.Of(req.GetDatasetID()), nil)
-	if err != nil {
+	if _, _, err := k.checkKnowledgeAccess(ctx, req.GetDatasetID(), false, permission.ActionWrite); err != nil {
 		return nil, err
 	}
 
-	err = k.DomainSVC.SaveDocumentReview(ctx, &service.SaveDocumentReviewRequest{
+	err := k.DomainSVC.SaveDocumentReview(ctx, &service.SaveDocumentReviewRequest{
 		KnowledgeID: req.GetDatasetID(),
 		DocTreeJson: req.GetDocTreeJSON(),
 		ReviewID:    req.GetReviewID(),
@@ -1251,81 +1113,11 @@ func (k *KnowledgeApplicationService) SaveDocumentReview(ctx context.Context, re
 }
 
 func (k *KnowledgeApplicationService) DeleteAppKnowledge(ctx context.Context, req *DeleteAppKnowledgeRequest) error {
-	listResp, err := k.DomainSVC.ListKnowledge(ctx, &model.ListKnowledgeRequest{
-		AppID: &req.AppID,
-	})
-	if err != nil {
-		return err
-	}
-	if len(listResp.KnowledgeList) == 0 {
-		return nil
-	}
-	for i := range listResp.KnowledgeList {
-		err := k.eventBus.PublishResources(ctx, &resourceEntity.ResourceDomainEvent{
-			OpType: resourceEntity.Deleted,
-			Resource: &resourceEntity.ResourceDocument{
-				ResID:   listResp.KnowledgeList[i].ID,
-				ResType: resource.ResType_Knowledge,
-			},
-		})
-		if err != nil {
-			logs.CtxErrorf(ctx, "publish resources failed, err: %v", err)
-			return err
-		}
-		err = k.DomainSVC.DeleteKnowledge(ctx, &model.DeleteKnowledgeRequest{
-			KnowledgeID: listResp.KnowledgeList[i].ID,
-		})
-		if err != nil {
-			return err
-		}
-	}
 	return nil
 }
 
-func (k *KnowledgeApplicationService) CopyKnowledge(ctx context.Context, req *model.CopyKnowledgeRequest) (*model.CopyKnowledgeResponse, error) {
-	resp, err := k.DomainSVC.CopyKnowledge(ctx, req)
-	if err != nil {
-		return nil, err
-	}
-	getResp, err := k.DomainSVC.GetKnowledgeByID(ctx, &model.GetKnowledgeByIDRequest{
-		KnowledgeID: resp.TargetKnowledgeID,
-	})
-	if err != nil {
-		return nil, err
-	}
-	var appIDPtr *int64
-	if req.TargetAppID != 0 {
-		appIDPtr = &req.TargetAppID
-	}
-	if resp.CopyStatus == model.CopyStatus_Successful {
-		err = k.eventBus.PublishResources(ctx, &resourceEntity.ResourceDomainEvent{
-			OpType: resourceEntity.Created,
-			Resource: &resourceEntity.ResourceDocument{
-				ResID:         resp.TargetKnowledgeID,
-				ResType:       resource.ResType_Knowledge,
-				ResSubType:    ptr.Of(int32(getResp.Knowledge.Type)),
-				Name:          ptr.Of(getResp.Knowledge.Name),
-				OwnerID:       ptr.Of(getResp.Knowledge.CreatorID),
-				SpaceID:       ptr.Of(getResp.Knowledge.SpaceID),
-				APPID:         appIDPtr,
-				PublishStatus: ptr.Of(resource.PublishStatus_Published),
-				CreateTimeMS:  ptr.Of(getResp.Knowledge.CreatedAtMs),
-				UpdateTimeMS:  ptr.Of(getResp.Knowledge.CreatedAtMs),
-			},
-		})
-		if err != nil {
-			return nil, err
-		}
-	}
-	return resp, nil
-}
 func (k *KnowledgeApplicationService) UpdatePhotoCaption(ctx context.Context, req *dataset.UpdatePhotoCaptionRequest) (*dataset.UpdatePhotoCaptionResponse, error) {
-	uid := ctxutil.GetUIDFromCtx(ctx)
-	if uid == nil {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
-	}
-
-	err := k.checkPermission(ctx, uid, nil, []int64{req.DocumentID}, nil, nil)
+	uid, err := k.checkDocumentAccess(ctx, []int64{req.DocumentID}, false, permission.ActionWrite)
 	if err != nil {
 		return nil, err
 	}
@@ -1342,7 +1134,7 @@ func (k *KnowledgeApplicationService) UpdatePhotoCaption(ctx context.Context, re
 	err = k.DomainSVC.UpdateSlice(ctx, &service.UpdateSliceRequest{
 		SliceID:    listResp.Slices[0].ID,
 		DocumentID: req.DocumentID,
-		CreatorID:  ptr.From(uid),
+		CreatorID:  uid,
 		RawContent: []*model.SliceContent{{
 			Type: model.SliceContentTypeText,
 			Text: ptr.Of(req.Caption),
@@ -1355,34 +1147,8 @@ func (k *KnowledgeApplicationService) UpdatePhotoCaption(ctx context.Context, re
 	return resp, nil
 }
 
-func (k *KnowledgeApplicationService) MoveKnowledgeToLibrary(ctx context.Context, req *model.MoveKnowledgeToLibraryRequest) error {
-	err := k.DomainSVC.MoveKnowledgeToLibrary(ctx, req)
-	if err != nil {
-		return err
-	}
-	err = k.eventBus.PublishResources(ctx, &resourceEntity.ResourceDomainEvent{
-		OpType: resourceEntity.Updated,
-		Resource: &resourceEntity.ResourceDocument{
-			ResID:        req.KnowledgeID,
-			ResType:      resource.ResType_Knowledge,
-			APPID:        ptr.Of(int64(0)),
-			UpdateTimeMS: ptr.Of(time.Now().UnixMilli()),
-		},
-	})
-	if err != nil {
-		logs.CtxErrorf(ctx, "publish resources failed, err: %v", err)
-		return err
-	}
-	return nil
-}
 func (k *KnowledgeApplicationService) ListPhoto(ctx context.Context, req *dataset.ListPhotoRequest) (*dataset.ListPhotoResponse, error) {
-	uid := ctxutil.GetUIDFromCtx(ctx)
-	if uid == nil {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
-	}
-
-	err := k.checkPermission(ctx, uid, nil, nil, ptr.Of(req.GetDatasetID()), nil)
-	if err != nil {
+	if _, _, err := k.checkKnowledgeAccess(ctx, req.GetDatasetID(), false, permission.ActionRead); err != nil {
 		return nil, err
 	}
 
@@ -1458,13 +1224,7 @@ func (k *KnowledgeApplicationService) PhotoDetail(ctx context.Context, req *data
 		return resp, nil
 	}
 
-	uid := ctxutil.GetUIDFromCtx(ctx)
-	if uid == nil {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
-	}
-
-	err := k.checkPermission(ctx, uid, nil, nil, ptr.Of(req.GetDatasetID()), nil)
-	if err != nil {
+	if _, _, err := k.checkKnowledgeAccess(ctx, req.GetDatasetID(), false, permission.ActionRead); err != nil {
 		return nil, err
 	}
 
@@ -1504,13 +1264,7 @@ func (k *KnowledgeApplicationService) ExtractPhotoCaption(ctx context.Context, r
 		resp.Msg = "document id is empty"
 		return resp, nil
 	}
-	uid := ctxutil.GetUIDFromCtx(ctx)
-	if uid == nil {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
-	}
-
-	err := k.checkPermission(ctx, uid, nil, []int64{req.GetDocumentID()}, nil, nil)
-	if err != nil {
+	if _, err := k.checkDocumentAccess(ctx, []int64{req.GetDocumentID()}, false, permission.ActionRead); err != nil {
 		return nil, err
 	}
 
@@ -1523,9 +1277,9 @@ func (k *KnowledgeApplicationService) ExtractPhotoCaption(ctx context.Context, r
 }
 
 func (k *KnowledgeApplicationService) ListKnowledgeAPI(ctx context.Context, req *dataset.ListDatasetOpenApiRequest) (*dataset.ListDatasetOpenApiResponse, error) {
-	uid := ctxutil.MustGetUIDFromApiAuthCtx(ctx)
-	if uid == 0 {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", " apiKeyInfo is nil"))
+	spaceID, err := k.requireOpenAPISpace(ctx, req.GetSpaceID())
+	if err != nil {
+		return dataset.NewListDatasetOpenApiResponse(), err
 	}
 
 	var page, pageSize int
@@ -1536,14 +1290,9 @@ func (k *KnowledgeApplicationService) ListKnowledgeAPI(ctx context.Context, req 
 		pageSize = int(*req.PageSize)
 	}
 
-	request, err := k.buildListKnowledgeRequest(ctx, req.GetSpaceID(), req.Name, req.FormatType, page, pageSize, req.GetProjectID())
+	request, err := k.buildListKnowledgeRequest(ctx, spaceID, req.Name, req.FormatType, page, pageSize)
 	if err != nil {
 		logs.CtxErrorf(ctx, "build list knowledge request failed, err: %v", err)
-		return dataset.NewListDatasetOpenApiResponse(), err
-	}
-
-	err = k.checkPermission(ctx, &uid, ptr.Of(req.SpaceID), nil, nil, nil)
-	if err != nil {
 		return dataset.NewListDatasetOpenApiResponse(), err
 	}
 
@@ -1553,7 +1302,7 @@ func (k *KnowledgeApplicationService) ListKnowledgeAPI(ctx context.Context, req 
 		return dataset.NewListDatasetOpenApiResponse(), err
 	}
 
-	knowledgeMap, err := batchConvertKnowledgeEntity2Model(ctx, domainResp.KnowledgeList)
+	knowledgeMap, err := batchConvertKnowledgeEntity2Model(ctx, domainResp.KnowledgeList, true)
 	if err != nil {
 		logs.CtxErrorf(ctx, "batch convert knowledge entity failed, err: %v", err)
 		return dataset.NewListDatasetOpenApiResponse(), err
@@ -1577,23 +1326,11 @@ func (k *KnowledgeApplicationService) ListKnowledgeAPI(ctx context.Context, req 
 }
 
 func (k *KnowledgeApplicationService) UpdateKnowledgeAPI(ctx context.Context, req *dataset.UpdateDatasetOpenApiRequest) (*dataset.UpdateDatasetOpenApiResponse, error) {
-	uid := ctxutil.MustGetUIDFromApiAuthCtx(ctx)
-	if uid == 0 {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", " apiKeyInfo is nil"))
-	}
-
-	err := k.checkPermission(ctx, &uid, nil, nil, ptr.Of(req.GetDatasetID()), nil)
-	if err != nil {
+	if _, _, err := k.checkKnowledgeAccess(ctx, req.GetDatasetID(), true, permission.ActionWrite); err != nil {
 		return nil, err
 	}
 
-	now := time.Now().UnixMilli()
-	err = k.updateKnowledgeInternal(ctx, req.GetDatasetID(), &req.Name, &req.Description, nil, nil)
-	if err != nil {
-		return dataset.NewUpdateDatasetOpenApiResponse(), err
-	}
-
-	err = k.publishUpdateKnowledgeEvent(ctx, req.GetDatasetID(), &req.Name, now)
+	err := k.updateKnowledgeInternal(ctx, req.GetDatasetID(), &req.Name, &req.Description, nil, nil)
 	if err != nil {
 		return dataset.NewUpdateDatasetOpenApiResponse(), err
 	}
@@ -1607,12 +1344,7 @@ func (k *KnowledgeApplicationService) UpdateKnowledgeAPI(ctx context.Context, re
 }
 
 func (k *KnowledgeApplicationService) DeleteKnowledgeAPI(ctx context.Context, req *dataset.DeleteDatasetOpenApiRequest) (*dataset.DeleteDatasetOpenApiResponse, error) {
-	uid := ctxutil.MustGetUIDFromApiAuthCtx(ctx)
-	if uid == 0 {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", " apiKeyInfo is nil"))
-	}
-
-	err := k.checkPermission(ctx, &uid, nil, nil, ptr.Of(req.GetDatasetID()), nil)
+	kn, _, err := k.checkKnowledgeAccess(ctx, req.GetDatasetID(), true, permission.ActionWrite)
 	if err != nil {
 		return nil, err
 	}
@@ -1622,10 +1354,7 @@ func (k *KnowledgeApplicationService) DeleteKnowledgeAPI(ctx context.Context, re
 		return dataset.NewDeleteDatasetOpenApiResponse(), err
 	}
 
-	err = k.publishDeleteKnowledgeEvent(ctx, req.GetDatasetID())
-	if err != nil {
-		return dataset.NewDeleteDatasetOpenApiResponse(), err
-	}
+	_ = star.Default().Delete(ctx, kn.SpaceID, star.ResTypeKnowledge, req.GetDatasetID())
 
 	code := int64(0)
 	msg := "success"
@@ -1636,13 +1365,7 @@ func (k *KnowledgeApplicationService) DeleteKnowledgeAPI(ctx context.Context, re
 }
 
 func (k *KnowledgeApplicationService) GetDocumentProgressAPI(ctx context.Context, req *dataset.GetDocumentProgressOpenApiRequest) (*dataset.GetDocumentProgressOpenApiResponse, error) {
-	uid := ctxutil.MustGetUIDFromApiAuthCtx(ctx)
-	if uid == 0 {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", " apiKeyInfo is nil"))
-	}
-
-	err := k.checkPermission(ctx, &uid, nil, req.GetDocumentIds(), nil, nil)
-	if err != nil {
+	if _, err := k.checkDocumentAccess(ctx, req.GetDocumentIds(), true, permission.ActionRead); err != nil {
 		return dataset.NewGetDocumentProgressOpenApiResponse(), err
 	}
 
@@ -1679,13 +1402,7 @@ func (k *KnowledgeApplicationService) GetDocumentProgressAPI(ctx context.Context
 }
 
 func (k *KnowledgeApplicationService) ListPhotoAPI(ctx context.Context, req *dataset.ListPhotoOpenApiRequest) (*dataset.ListPhotoOpenApiResponse, error) {
-	uid := ctxutil.MustGetUIDFromApiAuthCtx(ctx)
-	if uid == 0 {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", " apiKeyInfo is nil"))
-	}
-
-	err := k.checkPermission(ctx, &uid, nil, nil, ptr.Of(req.GetDatasetID()), nil)
-	if err != nil {
+	if _, _, err := k.checkKnowledgeAccess(ctx, req.GetDatasetID(), true, permission.ActionRead); err != nil {
 		return nil, err
 	}
 
@@ -1748,22 +1465,12 @@ func (k *KnowledgeApplicationService) CreateKnowledgeAPI(ctx context.Context, re
 		return dataset.NewCreateDatasetOpenApiResponse(), errors.New("unknown document type")
 	}
 
-	uid := ctxutil.MustGetUIDFromApiAuthCtx(ctx)
-	if uid == 0 {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", " apiKeyInfo is nil"))
-	}
-
-	err := k.checkPermission(ctx, &uid, ptr.Of(req.GetSpaceID()), nil, nil, nil)
+	spaceID, err := k.requireOpenAPISpace(ctx, req.GetSpaceID())
 	if err != nil {
 		return dataset.NewCreateDatasetOpenApiResponse(), err
 	}
 
-	domainResp, err := k.createKnowledgeInternal(ctx, req.GetName(), req.GetDescription(), req.GetSpaceID(), uid, req.GetProjectID(), req.GetFormatType(), "")
-	if err != nil {
-		return dataset.NewCreateDatasetOpenApiResponse(), err
-	}
-
-	err = k.publishKnowledgeEvent(ctx, domainResp.KnowledgeID, req.GetName(), req.GetFormatType(), req.GetSpaceID(), req.GetProjectID(), uid, domainResp.CreatedAtMs)
+	domainResp, err := k.createKnowledgeInternal(ctx, req.GetName(), req.GetDescription(), spaceID, 0, req.GetFormatType(), "")
 	if err != nil {
 		return dataset.NewCreateDatasetOpenApiResponse(), err
 	}

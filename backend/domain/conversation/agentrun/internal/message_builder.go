@@ -25,8 +25,6 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	messageModel "github.com/newcoze/newcoze/backend/api/model/conversation/message"
-	crossagent "github.com/newcoze/newcoze/backend/crossdomain/agent"
-	singleagent "github.com/newcoze/newcoze/backend/crossdomain/agent/model"
 	message "github.com/newcoze/newcoze/backend/crossdomain/message/model"
 	"github.com/newcoze/newcoze/backend/infra/imagex"
 
@@ -40,6 +38,12 @@ import (
 	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
+type chatflowResumeInfo struct {
+	InterruptType     entity.EventType            `json:"interrupt_type"`
+	InterruptID       string                      `json:"interrupt_id"`
+	ChatflowInterrupt *crossworkflow.StateMessage `json:"chatflow_interrupt,omitempty"`
+}
+
 func buildSendMsg(_ context.Context, msg *msgEntity.Message, isFinish bool, rtDependence *AgentRuntime) *entity.ChunkMessageItem {
 
 	copyMap := make(map[string]string)
@@ -49,9 +53,10 @@ func buildSendMsg(_ context.Context, msg *msgEntity.Message, isFinish bool, rtDe
 
 	return &entity.ChunkMessageItem{
 		ID:               msg.ID,
+		SpaceID:          msg.SpaceID,
+		WorkflowID:       msg.WorkflowID,
 		ConversationID:   msg.ConversationID,
 		SectionID:        msg.SectionID,
-		AgentID:          msg.AgentID,
 		Content:          msg.Content,
 		Role:             entity.RoleTypeAssistant,
 		ContentType:      msg.ContentType,
@@ -103,15 +108,13 @@ func buildKnowledge(_ context.Context, chunk *entity.AgentRespEvent) *msgEntity.
 }
 
 func buildBotStateExt(arm *entity.AgentRunMeta) *msgEntity.BotStateExt {
-	agentID := strconv.FormatInt(arm.AgentID, 10)
-	botStateExt := &msgEntity.BotStateExt{
-		AgentID:   agentID,
+	wfID := strconv.FormatInt(arm.WorkflowID, 10)
+	return &msgEntity.BotStateExt{
+		AgentID:   wfID,
 		AgentName: arm.Name,
-		Awaiting:  agentID,
-		BotID:     agentID,
+		Awaiting:  wfID,
+		BotID:     wfID,
 	}
-
-	return botStateExt
 }
 
 type irMsg struct {
@@ -119,34 +122,6 @@ type irMsg struct {
 	ContentType string `json:"content_type"`
 	Content     any    `json:"content"` // either optionContent or string
 	ID          string `json:"id,omitempty"`
-}
-
-func parseInterruptData(_ context.Context, interruptData *singleagent.InterruptInfo) (string, message.ContentType, error) {
-
-	defaultContentType := message.ContentTypeText
-	switch interruptData.InterruptType {
-	case singleagent.InterruptEventType_OauthPlugin:
-		data := interruptData.AllToolInterruptData[interruptData.ToolCallID].ToolNeedOAuth.Message
-		return data, defaultContentType, nil
-	case singleagent.InterruptEventType_Question:
-		data := interruptData.AllWfInterruptData[interruptData.ToolCallID].InterruptData
-		return processQuestionInterruptData(data)
-	case singleagent.InterruptEventType_InputNode:
-		data := interruptData.AllWfInterruptData[interruptData.ToolCallID].InterruptData
-		return processInputNodeInterruptData(data)
-	case singleagent.InterruptEventType_WorkflowLLM:
-		toolInterruptEvent := interruptData.AllWfInterruptData[interruptData.ToolCallID].ToolInterruptEvent
-		data := toolInterruptEvent.InterruptData
-		if singleagent.InterruptEventType(toolInterruptEvent.EventType) == singleagent.InterruptEventType_InputNode {
-			return processInputNodeInterruptData(data)
-		}
-		if singleagent.InterruptEventType(toolInterruptEvent.EventType) == singleagent.InterruptEventType_Question {
-			return processQuestionInterruptData(data)
-		}
-		return "", defaultContentType, errorx.New(errno.ErrUnknowInterruptType)
-
-	}
-	return "", defaultContentType, errorx.New(errno.ErrUnknowInterruptType)
 }
 
 func processQuestionInterruptData(data string) (string, message.ContentType, error) {
@@ -192,11 +167,12 @@ func handlerUsage(meta *schema.ResponseMeta) *msgEntity.UsageExt {
 func preCreateAnswer(ctx context.Context, rtDependence *AgentRuntime) (*msgEntity.Message, error) {
 	arm := rtDependence.RunMeta
 	msgMeta := &msgEntity.Message{
+		SpaceID:        arm.SpaceID,
+		WorkflowID:     arm.WorkflowID,
 		ConversationID: arm.ConversationID,
 		RunID:          rtDependence.RunRecord.ID,
-		AgentID:        arm.AgentID,
+		ApiKeyID:       arm.ApiKeyID,
 		SectionID:      arm.SectionID,
-		UserID:         arm.UserID,
 		Role:           schema.Assistant,
 		MessageType:    message.MessageTypeAnswer,
 		ContentType:    message.ContentTypeText,
@@ -221,14 +197,14 @@ func preCreateAnswer(ctx context.Context, rtDependence *AgentRuntime) (*msgEntit
 	return crossmessage.DefaultSVC().PreCreate(ctx, msgMeta)
 }
 
-func buildAdditionalMessage2Create(ctx context.Context, runRecord *entity.RunRecordMeta, additionalMessage *entity.AdditionalMessage, userID string) *message.Message {
-
+func buildAdditionalMessage2Create(ctx context.Context, runRecord *entity.RunRecordMeta, additionalMessage *entity.AdditionalMessage) *message.Message {
 	msg := &msgEntity.Message{
+		SpaceID:        runRecord.SpaceID,
+		WorkflowID:     runRecord.WorkflowID,
 		ConversationID: runRecord.ConversationID,
 		RunID:          runRecord.ID,
-		AgentID:        runRecord.AgentID,
+		ApiKeyID:       runRecord.ApiKeyID,
 		SectionID:      runRecord.SectionID,
-		UserID:         userID,
 		MessageType:    additionalMessage.Type,
 	}
 
@@ -269,11 +245,12 @@ func buildAdditionalMessage2Create(ctx context.Context, runRecord *entity.RunRec
 func buildAgentMessage2Create(ctx context.Context, chunk *entity.AgentRespEvent, messageType message.MessageType, rtDependence *AgentRuntime) *message.Message {
 	arm := rtDependence.GetRunMeta()
 	msg := &msgEntity.Message{
+		SpaceID:        arm.SpaceID,
+		WorkflowID:     arm.WorkflowID,
 		ConversationID: arm.ConversationID,
 		RunID:          rtDependence.RunRecord.ID,
-		AgentID:        arm.AgentID,
+		ApiKeyID:       arm.ApiKeyID,
 		SectionID:      arm.SectionID,
-		UserID:         arm.UserID,
 		MessageType:    messageType,
 	}
 	buildExt := map[string]string{}
@@ -412,22 +389,22 @@ func buildAgentMessage2Create(ctx context.Context, chunk *entity.AgentRespEvent,
 
 func handlerWfInterruptEvent(_ context.Context, interruptEventData *crossworkflow.InterruptEvent) (string, message.ContentType, error) {
 	defaultContentType := message.ContentTypeText
-	switch singleagent.InterruptEventType(interruptEventData.EventType) {
-	case singleagent.InterruptEventType_OauthPlugin:
-
-	case singleagent.InterruptEventType_Question:
+	switch entity.EventType(interruptEventData.EventType) {
+	case entity.EventType_Question:
 		data := interruptEventData.InterruptData
 		return processQuestionInterruptData(data)
-	case singleagent.InterruptEventType_InputNode:
+	case entity.EventType_InputNode:
 		data := interruptEventData.InterruptData
 		return processInputNodeInterruptData(data)
-	case singleagent.InterruptEventType_WorkflowLLM:
-		data := interruptEventData.ToolInterruptEvent.InterruptData
-		if singleagent.InterruptEventType(interruptEventData.EventType) == singleagent.InterruptEventType_InputNode {
-			return processInputNodeInterruptData(data)
-		}
-		if singleagent.InterruptEventType(interruptEventData.EventType) == singleagent.InterruptEventType_Question {
-			return processQuestionInterruptData(data)
+	case entity.EventType_WorkflowLLM:
+		if interruptEventData.ToolInterruptEvent != nil {
+			data := interruptEventData.ToolInterruptEvent.InterruptData
+			switch entity.EventType(interruptEventData.ToolInterruptEvent.EventType) {
+			case entity.EventType_InputNode:
+				return processInputNodeInterruptData(data)
+			case entity.EventType_Question:
+				return processQuestionInterruptData(data)
+			}
 		}
 		return "", defaultContentType, errorx.New(errno.ErrUnknowInterruptType)
 	}
@@ -566,9 +543,8 @@ func parseMessageURI(ctx context.Context, mcMsg *schema.Message, imagexClient im
 	return mcMsg
 }
 
-func parseResumeInfo(_ context.Context, historyMsg []*message.Message) *crossagent.ResumeInfo {
-
-	var resumeInfo *crossagent.ResumeInfo
+func parseResumeInfo(_ context.Context, historyMsg []*message.Message) *chatflowResumeInfo {
+	var resumeInfo *chatflowResumeInfo
 	for i := len(historyMsg) - 1; i >= 0; i-- {
 		if historyMsg[i].MessageType == message.MessageTypeQuestion {
 			break
@@ -588,8 +564,9 @@ func parseResumeInfo(_ context.Context, historyMsg []*message.Message) *crossage
 func buildSendRunRecord(_ context.Context, runRecord *entity.RunRecordMeta, runStatus entity.RunStatus) *entity.ChunkRunItem {
 	return &entity.ChunkRunItem{
 		ID:             runRecord.ID,
+		SpaceID:        runRecord.SpaceID,
+		WorkflowID:     runRecord.WorkflowID,
 		ConversationID: runRecord.ConversationID,
-		AgentID:        runRecord.AgentID,
 		SectionID:      runRecord.SectionID,
 		Status:         runStatus,
 		CreatedAt:      runRecord.CreatedAt,

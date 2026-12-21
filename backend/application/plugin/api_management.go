@@ -22,7 +22,6 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
-	"time"
 
 	"github.com/bytedance/sonic"
 	"github.com/getkin/kin-openapi/openapi3"
@@ -30,16 +29,15 @@ import (
 
 	pluginAPI "github.com/newcoze/newcoze/backend/api/model/plugin_develop"
 	common "github.com/newcoze/newcoze/backend/api/model/plugin_develop/common"
-	resCommon "github.com/newcoze/newcoze/backend/api/model/resource/common"
 	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/consts"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/convert"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/convert/api"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/model"
+	"github.com/newcoze/newcoze/backend/domain/permission"
 	"github.com/newcoze/newcoze/backend/domain/plugin/dto"
 	"github.com/newcoze/newcoze/backend/domain/plugin/entity"
 	"github.com/newcoze/newcoze/backend/domain/plugin/repository"
-	searchEntity "github.com/newcoze/newcoze/backend/domain/search/entity"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/pkg/lang/conv"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
@@ -49,7 +47,7 @@ import (
 )
 
 func (p *PluginApplicationService) GetPluginAPIs(ctx context.Context, req *pluginAPI.GetPluginAPIsRequest) (resp *pluginAPI.GetPluginAPIsResponse, err error) {
-	pl, err := p.validateDraftPluginAccess(ctx, req.PluginID)
+	pl, err := p.validateDraftPluginAccess(ctx, req.PluginID, permission.ActionRead, 0)
 	if err != nil {
 		return nil, errorx.Wrapf(err, "validateGetPluginAPIsRequest failed")
 	}
@@ -71,6 +69,11 @@ func (p *PluginApplicationService) GetPluginAPIs(ctx context.Context, req *plugi
 		draftTools, err = p.toolRepo.MGetDraftTools(ctx, toolIDs)
 		if err != nil {
 			return nil, errorx.Wrapf(err, "MGetDraftTools failed, toolIDs=%v", toolIDs)
+		}
+		for _, tool := range draftTools {
+			if tool.PluginID != req.PluginID {
+				return nil, errorx.New(errno.ErrPluginPermissionCode, errorx.KV(errno.PluginMsgKey, "tool does not belong to plugin"))
+			}
 		}
 
 		total = int64(len(draftTools))
@@ -166,7 +169,7 @@ func (p *PluginApplicationService) GetPluginAPIs(ctx context.Context, req *plugi
 }
 
 func (p *PluginApplicationService) CreateAPI(ctx context.Context, req *pluginAPI.CreateAPIRequest) (resp *pluginAPI.CreateAPIResponse, err error) {
-	_, err = p.validateDraftPluginAccess(ctx, req.PluginID)
+	_, err = p.validateDraftPluginAccess(ctx, req.PluginID, permission.ActionWrite, 0)
 	if err != nil {
 		return nil, errorx.Wrapf(err, "validateCreateAPIRequest failed")
 	}
@@ -202,7 +205,7 @@ func (p *PluginApplicationService) CreateAPI(ctx context.Context, req *pluginAPI
 }
 
 func (p *PluginApplicationService) UpdateAPI(ctx context.Context, req *pluginAPI.UpdateAPIRequest) (resp *pluginAPI.UpdateAPIResponse, err error) {
-	_, err = p.validateDraftPluginAccess(ctx, req.PluginID)
+	_, err = p.validateDraftPluginAccess(ctx, req.PluginID, permission.ActionWrite, 0)
 	if err != nil {
 		return nil, errorx.Wrapf(err, "validateUpdateAPIRequest failed")
 	}
@@ -237,27 +240,26 @@ func (p *PluginApplicationService) UpdateAPI(ctx context.Context, req *pluginAPI
 		return nil, errorx.Wrapf(err, "UpdateDraftTool failed, pluginID=%d, toolID=%d", updateReq.PluginID, updateReq.ToolID)
 	}
 
-	err = p.eventbus.PublishResources(ctx, &searchEntity.ResourceDomainEvent{
-		OpType: searchEntity.Updated,
-		Resource: &searchEntity.ResourceDocument{
-			ResType:      resCommon.ResType_Plugin,
-			ResID:        req.PluginID,
-			UpdateTimeMS: ptr.Of(time.Now().UnixMilli()),
-		},
-	})
-	if err != nil {
-		logs.CtxErrorf(ctx, "publish resource '%d' failed, err=%v", req.PluginID, err)
-	}
-
 	resp = &pluginAPI.UpdateAPIResponse{}
 
 	return resp, nil
 }
 
 func (p *PluginApplicationService) DeleteAPI(ctx context.Context, req *pluginAPI.DeleteAPIRequest) (resp *pluginAPI.DeleteAPIResponse, err error) {
-	_, err = p.validateDraftPluginAccess(ctx, req.PluginID)
+	_, err = p.validateDraftPluginAccess(ctx, req.PluginID, permission.ActionWrite, 0)
 	if err != nil {
 		return nil, errorx.Wrapf(err, "validateDeleteAPIRequest failed")
+	}
+
+	tool, exist, err := p.toolRepo.GetDraftTool(ctx, req.APIID)
+	if err != nil {
+		return nil, errorx.Wrapf(err, "GetDraftTool failed, toolID=%d", req.APIID)
+	}
+	if !exist {
+		return nil, errorx.New(errno.ErrPluginRecordNotFound)
+	}
+	if tool.PluginID != req.PluginID {
+		return nil, errorx.New(errno.ErrPluginPermissionCode, errorx.KV(errno.PluginMsgKey, "tool does not belong to plugin"))
 	}
 
 	err = p.toolRepo.DeleteDraftTool(ctx, req.APIID)
@@ -271,7 +273,7 @@ func (p *PluginApplicationService) DeleteAPI(ctx context.Context, req *pluginAPI
 }
 
 func (p *PluginApplicationService) BatchCreateAPI(ctx context.Context, req *pluginAPI.BatchCreateAPIRequest) (resp *pluginAPI.BatchCreateAPIResponse, err error) {
-	_, err = p.validateDraftPluginAccess(ctx, req.PluginID)
+	_, err = p.validateDraftPluginAccess(ctx, req.PluginID, permission.ActionWrite, req.SpaceID)
 	if err != nil {
 		return nil, errorx.Wrapf(err, "validateBatchCreateAPIRequest failed")
 	}
@@ -311,7 +313,7 @@ func (p *PluginApplicationService) BatchCreateAPI(ctx context.Context, req *plug
 }
 
 func (p *PluginApplicationService) GetUpdatedAPIs(ctx context.Context, req *pluginAPI.GetUpdatedAPIsRequest) (resp *pluginAPI.GetUpdatedAPIsResponse, err error) {
-	_, err = p.validateDraftPluginAccess(ctx, req.PluginID)
+	_, err = p.validateDraftPluginAccess(ctx, req.PluginID, permission.ActionRead, 0)
 	if err != nil {
 		return nil, errorx.Wrapf(err, "validateGetUpdatedAPIsRequest failed")
 	}
@@ -384,9 +386,20 @@ func (p *PluginApplicationService) GetUpdatedAPIs(ctx context.Context, req *plug
 }
 
 func (p *PluginApplicationService) DebugAPI(ctx context.Context, req *pluginAPI.DebugAPIRequest) (resp *pluginAPI.DebugAPIResponse, err error) {
-	_, err = p.validateDraftPluginAccess(ctx, req.PluginID)
+	_, err = p.validateDraftPluginAccess(ctx, req.PluginID, permission.ActionRead, 0)
 	if err != nil {
 		return nil, errorx.Wrapf(err, "validateDebugAPIRequest failed")
+	}
+
+	tool, exist, err := p.toolRepo.GetDraftTool(ctx, req.APIID)
+	if err != nil {
+		return nil, errorx.Wrapf(err, "GetDraftTool failed, toolID=%d", req.APIID)
+	}
+	if !exist {
+		return nil, errorx.New(errno.ErrPluginRecordNotFound)
+	}
+	if tool.PluginID != req.PluginID {
+		return nil, errorx.New(errno.ErrPluginPermissionCode, errorx.KV(errno.PluginMsgKey, "tool does not belong to plugin"))
 	}
 
 	const defaultErrReason = "internal server error"

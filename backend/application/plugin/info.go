@@ -20,7 +20,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/bytedance/sonic"
 	"github.com/getkin/kin-openapi/openapi3"
@@ -28,15 +27,14 @@ import (
 
 	pluginAPI "github.com/newcoze/newcoze/backend/api/model/plugin_develop"
 	common "github.com/newcoze/newcoze/backend/api/model/plugin_develop/common"
-	resCommon "github.com/newcoze/newcoze/backend/api/model/resource/common"
 	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/consts"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/convert"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/model"
+	"github.com/newcoze/newcoze/backend/domain/permission"
 	"github.com/newcoze/newcoze/backend/domain/plugin/dto"
 	"github.com/newcoze/newcoze/backend/domain/plugin/entity"
 	"github.com/newcoze/newcoze/backend/domain/plugin/repository"
-	searchEntity "github.com/newcoze/newcoze/backend/domain/search/entity"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
@@ -44,7 +42,7 @@ import (
 )
 
 func (p *PluginApplicationService) GetPluginInfo(ctx context.Context, req *pluginAPI.GetPluginInfoRequest) (resp *pluginAPI.GetPluginInfoResponse, err error) {
-	draftPlugin, err := p.validateDraftPluginAccess(ctx, req.PluginID)
+	draftPlugin, err := p.validateDraftPluginAccess(ctx, req.PluginID, permission.ActionRead, 0)
 	if err != nil {
 		return nil, errorx.Wrapf(err, "validateGetPluginInfoRequest failed")
 	}
@@ -199,7 +197,7 @@ func (p *PluginApplicationService) fillAuthInfoInMetaInfo(ctx context.Context, d
 }
 
 func (p *PluginApplicationService) UpdatePlugin(ctx context.Context, req *pluginAPI.UpdatePluginRequest) (resp *pluginAPI.UpdatePluginResponse, err error) {
-	_, err = p.validateDraftPluginAccess(ctx, req.PluginID)
+	_, err = p.validateDraftPluginAccess(ctx, req.PluginID, permission.ActionWrite, 0)
 	if err != nil {
 		return nil, errorx.Wrapf(err, "validateUpdatePluginRequest failed")
 	}
@@ -230,19 +228,6 @@ func (p *PluginApplicationService) UpdatePlugin(ctx context.Context, req *plugin
 		return nil, errorx.Wrapf(err, "UpdateDraftPluginWithCode failed, pluginID=%d", req.PluginID)
 	}
 
-	err = p.eventbus.PublishResources(ctx, &searchEntity.ResourceDomainEvent{
-		OpType: searchEntity.Updated,
-		Resource: &searchEntity.ResourceDocument{
-			ResType:      resCommon.ResType_Plugin,
-			ResID:        req.PluginID,
-			Name:         &manifest.NameForHuman,
-			UpdateTimeMS: ptr.Of(time.Now().UnixMilli()),
-		},
-	})
-	if err != nil {
-		logs.CtxErrorf(ctx, "publish resource '%d' failed, err=%v", req.PluginID, err)
-	}
-
 	resp = &pluginAPI.UpdatePluginResponse{
 		Data: &common.UpdatePluginData{
 			Res: true,
@@ -253,7 +238,7 @@ func (p *PluginApplicationService) UpdatePlugin(ctx context.Context, req *plugin
 }
 
 func (p *PluginApplicationService) UpdatePluginMeta(ctx context.Context, req *pluginAPI.UpdatePluginMetaRequest) (resp *pluginAPI.UpdatePluginMetaResponse, err error) {
-	_, err = p.validateDraftPluginAccess(ctx, req.PluginID)
+	_, err = p.validateDraftPluginAccess(ctx, req.PluginID, permission.ActionWrite, 0)
 	if err != nil {
 		return nil, errorx.Wrapf(err, "validateUpdatePluginMetaRequest failed")
 	}
@@ -275,19 +260,6 @@ func (p *PluginApplicationService) UpdatePluginMeta(ctx context.Context, req *pl
 	err = p.DomainSVC.UpdateDraftPlugin(ctx, updateReq)
 	if err != nil {
 		return nil, errorx.Wrapf(err, "UpdateDraftPlugin failed, pluginID=%d", req.PluginID)
-	}
-
-	err = p.eventbus.PublishResources(ctx, &searchEntity.ResourceDomainEvent{
-		OpType: searchEntity.Updated,
-		Resource: &searchEntity.ResourceDocument{
-			ResType:      resCommon.ResType_Plugin,
-			ResID:        req.PluginID,
-			Name:         req.Name,
-			UpdateTimeMS: ptr.Of(time.Now().UnixMilli()),
-		},
-	})
-	if err != nil {
-		logs.CtxErrorf(ctx, "publish resource '%d' failed, err=%v", req.PluginID, err)
 	}
 
 	resp = &pluginAPI.UpdatePluginMetaResponse{}

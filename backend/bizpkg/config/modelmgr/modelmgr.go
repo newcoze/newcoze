@@ -81,3 +81,10 @@ func Init(ctx context.Context, db *gorm.DB, oss storage.Storage) (*ModelConfig, 
 
 	return c, nil
 }
+
+// SetOSS updates the storage client used to sign model provider icon URLs.
+func (c *ModelConfig) SetOSS(oss storage.Storage) {
+	if c != nil && oss != nil {
+		c.oss = oss
+	}
+}

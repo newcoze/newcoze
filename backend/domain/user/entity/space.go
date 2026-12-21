@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,14 +23,33 @@ const (
 	SpaceTypeTeam     SpaceType = 2
 )
 
+type SpaceRole int16
+
+const (
+	SpaceRoleNone   SpaceRole = 0
+	SpaceRoleEditor SpaceRole = 1
+	SpaceRoleViewer SpaceRole = 2
+)
+
 type Space struct {
 	ID          int64
 	Name        string
 	Description string
 	IconURL     string
 	SpaceType   SpaceType
-	OwnerID     int64
-	CreatorID   int64
+	RoleType    SpaceRole
+	CreatedBy   int64
 	CreatedAt   int64
 	UpdatedAt   int64
+}
+
+type SpaceMember struct {
+	UserID    int64
+	RoleType  SpaceRole
+	Name      string
+	Email     string
+	IconURL   string
+	Status    int16
+	CreatedAt int64
+	UpdatedAt int64
 }

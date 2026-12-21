@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,52 +16,41 @@
 
 package entity
 
+const (
+	ApiKeyStatusDisabled int16 = 0
+	ApiKeyStatusActive   int16 = 1
+	ApiKeyStatusRevoked  int16 = 2
+)
+
+// ApiKey is strictly bound to a single Space (never to a User).
 type ApiKey struct {
-	ID          int64  `json:"id"`
-	Name        string `json:"name"`
-	ApiKey      string `json:"api_key"`
-	ConnectorID int64  `json:"connector"`
-	UserID      int64  `json:"user_id"`
-	LastUsedAt  int64  `json:"last_used_at"`
-	ExpiredAt   int64  `json:"expired_at"`
-	CreatedAt   int64  `json:"created_at"`
-	UpdatedAt   int64  `json:"updated_at"`
+	ID           int64  `json:"id,string"`
+	SpaceID      int64  `json:"space_id,string"`
+	Name         string `json:"name"`
+	KeyPrefix    string `json:"key_prefix"`
+	PlainKey     string `json:"api_key,omitempty"` // populated strictly once on creation
+	Status       int16  `json:"status"`
+	ExpiredAtMs  int64  `json:"expired_at_ms"`
+	LastUsedAtMs int64  `json:"last_used_at_ms"`
+	CreatedBy    int64  `json:"created_by,string"`
+	CreatedAtMs  int64  `json:"created_at_ms"`
+	UpdatedAtMs  int64  `json:"updated_at_ms"`
 }
 
 type CreateApiKey struct {
-	Name   string `json:"name"`
-	Expire int64  `json:"expire"`
-	UserID int64  `json:"user_id"`
-	AkType AkType `json:"ak_type"`
-}
-
-type DeleteApiKey struct {
-	ID     int64 `json:"id"`
-	UserID int64 `json:"user_id"`
-}
-
-type GetApiKey struct {
-	ID int64 `json:"id"`
+	SpaceID     int64
+	Name        string
+	ExpiredAtMs int64 // 0 = never expires
+	CreatedBy   int64
 }
 
 type ListApiKey struct {
-	UserID int64 `json:"user_id"`
-	Limit  int64 `json:"limit"`
-	Page   int64 `json:"page"`
+	SpaceID  int64 // 0 = all spaces (admin listing)
+	Page     int
+	PageSize int
 }
 
 type ListApiKeyResp struct {
-	ApiKeys []*ApiKey `json:"api_keys"`
-	HasMore bool      `json:"has_more"`
-}
-
-type SaveMeta struct {
-	ID         int64   `json:"id"`
-	Name       *string `json:"name"`
-	UserID     int64   `json:"user_id"`
-	LastUsedAt *int64  `json:"last_used_at"`
-}
-type CheckPermission struct {
-	ApiKey string `json:"api_key"`
-	UserID int64  `json:"user_id"`
+	ApiKeys []*ApiKey
+	Total   int64
 }

@@ -24,8 +24,6 @@ export {
 } from './infinite-list/type';
 export { ConnectorList } from './connector-list';
 
-export { FavoriteBtn } from './favorite-button';
-export { FavoriteIconBtn, type FavoriteIconBtnRef } from './favorite-icon-btn';
 export { SubMenuItem } from './sub-menu-item';
 export {
   TemplateCard,

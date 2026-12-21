@@ -117,7 +117,7 @@ func TestRepositoryLifecycleWithPGAndRedis(t *testing.T) {
 		db.Exec(`DELETE FROM "workflow_version" WHERE "workflow_id" = ?`, wfID)
 		db.Exec(`DELETE FROM "workflow_snapshot" WHERE "workflow_id" = ?`, wfID)
 		db.Exec(`DELETE FROM "workflow_reference" WHERE "referring_id" = ? OR "referred_id" = ?`, wfID, wfID)
-		db.Exec(`DELETE FROM "connector_workflow_version" WHERE "workflow_id" = ?`, wfID)
+		db.Exec(`DELETE FROM "workflow_version" WHERE "workflow_id" = ?`, wfID)
 		db.Exec(`DELETE FROM "chat_flow_role_config" WHERE "workflow_id" = ?`, wfID)
 		db.Exec(`DELETE FROM "workflow_draft" WHERE "id" = ?`, wfID)
 		db.Exec(`DELETE FROM "workflow_meta" WHERE "id" = ?`, wfID)
@@ -271,10 +271,8 @@ func TestRepositoryLifecycleWithPGAndRedis(t *testing.T) {
 	})
 	require.NoError(t, err)
 	t.Cleanup(func() {
-		db.Exec(`DELETE FROM "app_static_conversation_draft" WHERE "template_id" = ?`, tmplID)
-		db.Exec(`DELETE FROM "app_static_conversation_online" WHERE "template_id" = ?`, tmplID)
-		db.Exec(`DELETE FROM "app_conversation_template_draft" WHERE "template_id" = ?`, tmplID)
-		db.Exec(`DELETE FROM "app_conversation_template_online" WHERE "template_id" = ?`, tmplID)
+		db.Exec(`DELETE FROM "conversation" WHERE "template_id" = ?`, tmplID)
+		db.Exec(`DELETE FROM "workflow_conversation_template" WHERE "id" = ?`, tmplID)
 	})
 
 	tmpl, existed, err := repoImpl.GetConversationTemplate(ctx, vo.Draft, vo.GetConversationTemplatePolicy{AppID: ptr.Of(appID), Name: ptr.Of("Default")})

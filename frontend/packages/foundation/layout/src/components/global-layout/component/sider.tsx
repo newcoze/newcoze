@@ -65,15 +65,22 @@ export const GlobalLayoutSider: FC<Omit<LayoutProps, 'hasSider'>> = ({
             onClick={onClickLogo}
             className="cursor-pointer w-[40px] h-[40px]"
           />
-          <div className="mt-[16px]">
-            {actions?.map((action, index) => (
-              <GlobalLayoutActionBtn {...action} key={index} />
-            ))}
-          </div>
+          {actions && actions.length > 0 ? (
+            <div className="mt-[16px]">
+              {actions.map((action, index) => (
+                <GlobalLayoutActionBtn {...action} key={index} />
+              ))}
+            </div>
+          ) : null}
           <Divider className="my-12px w-[24px]" />
           <Space spacing={4} vertical className="flex-1 overflow-auto">
             {menus?.map((menu, index) => (
-              <GLobalLayoutMenuItem {...menu} key={index} />
+              <div key={menu.dataTestId || index} className="flex flex-col items-center">
+                {menu.dividerBefore ? (
+                  <Divider className="my-8px w-[24px]" />
+                ) : null}
+                <GLobalLayoutMenuItem {...menu} />
+              </div>
             ))}
           </Space>
           <Space spacing={4} vertical className="mt-[12px]">

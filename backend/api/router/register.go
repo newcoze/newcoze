@@ -34,7 +34,7 @@ import (
 
 	newcoze "github.com/newcoze/newcoze/backend/api/router/newcoze"
 	"github.com/newcoze/newcoze/backend/application/base/appinfra"
-	"github.com/newcoze/newcoze/backend/infra/storage/impl/localfs"
+	storageimpl "github.com/newcoze/newcoze/backend/infra/storage/impl"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
 )
 
@@ -74,14 +74,11 @@ func staticFileRegister(r *server.Hertz) {
 		ctx.JSON(http.StatusOK, map[string]any{"status": "ready"})
 	})
 
-	// Signed object download route used by STORAGE_TYPE=localfs (NFS/shared
-	// volume). Requests without a valid HMAC signature and expiry are rejected.
-	r.GET("/api/static/*filepath", localfs.ServeSignedFile)
-	r.HEAD("/api/static/*filepath", localfs.ServeSignedFile)
+	// Signed object download route used by STORAGE_TYPE=localfs (hot-reloadable via DynamicStorage).
+	r.GET("/api/static/*filepath", storageimpl.ServeSignedFile)
+	r.HEAD("/api/static/*filepath", storageimpl.ServeSignedFile)
 
-	// Read-only public route for built-in default icons (workflow node icons, etc.)
-	// with directory listing disabled so assets never depend on external CDNs or
-	// expiring signed URLs.
+	// Read-only public route for built-in default icons with directory listing disabled.
 	if defaultIconRoot := resolveDefaultIconRoot(cwd); defaultIconRoot != "" {
 		r.StaticFS("/api/default_icon", &app.FS{
 			Root:               defaultIconRoot,
@@ -89,15 +86,6 @@ func staticFileRegister(r *server.Hertz) {
 			GenerateIndexPages: false,
 		})
 	}
-
-	// Scope /admin strictly to resources/conf/admin with directory listing disabled
-	// so model/plugin configuration files under resources/conf are never exposed.
-	r.StaticFS("/admin", &app.FS{
-		Root:               path.Join(cwd, "/resources/conf/admin"),
-		PathRewrite:        app.NewPathSlashesStripper(1),
-		GenerateIndexPages: false,
-		IndexNames:         []string{"index.html"},
-	})
 
 	type data struct {
 		Code int32  `json:"code"`
@@ -108,9 +96,7 @@ func staticFileRegister(r *server.Hertz) {
 		reqPath := string(ctx.GetRequest().URI().Path())
 		if strings.HasPrefix(reqPath, "/api/") ||
 			strings.HasPrefix(reqPath, "/open_api/") ||
-			strings.HasPrefix(reqPath, "/v1/") ||
-			strings.HasPrefix(reqPath, "/v2/") ||
-			strings.HasPrefix(reqPath, "/v3/") {
+			strings.HasPrefix(reqPath, "/v1/") {
 			ctx.JSON(404, data{
 				Code: 404,
 				Msg:  "not found",
@@ -118,7 +104,7 @@ func staticFileRegister(r *server.Hertz) {
 			return
 		}
 
-		// index page will show 404 error
+		// SPA fallback (serves /space/*, /explore/*, /admin/*, /no-space, /work_flow, etc.).
 		ctx.File(staticFile)
 	})
 

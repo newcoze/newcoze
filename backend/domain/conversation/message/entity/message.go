@@ -23,10 +23,11 @@ import (
 type Message = model.Message
 
 type ListMeta struct {
+	SpaceID        int64                `json:"space_id"`
+	WorkflowID     int64                `json:"workflow_id"`
 	ConversationID int64                `json:"conversation_id"`
 	RunID          []*int64             `json:"run_id"`
-	UserID         string               `json:"user_id"`
-	AgentID        int64                `json:"agent_id"`
+	ApiKeyID       int64                `json:"api_key_id"`
 	OrderBy        *string              `json:"order_by"`
 	Limit          int                  `json:"limit"`
 	Cursor         int64                `json:"cursor"`    // message id

@@ -14,66 +14,87 @@
  * limitations under the License.
  */
 
-import { WorkspaceSubMenu as BaseWorkspaceSubMenu } from '@newcoze-foundation/space-ui-base';
-import { useSpaceStore } from '@newcoze-foundation/space-store';
-import { I18n } from '@newcoze-arch/i18n';
+import {
+  WorkspaceSubMenu as BaseWorkspaceSubMenu,
+  type IWorkspaceMenuGroup,
+} from '@newcoze-foundation/space-ui-base';
 import { useRouteConfig } from '@newcoze-arch/bot-hooks';
 import {
-  IconCozBot,
-  IconCozBotFill,
+  IconCozChat,
+  IconCozDatabase,
   IconCozKnowledge,
   IconCozKnowledgeFill,
+  IconCozLightbulb,
+  IconCozPlugin,
+  IconCozPluginFill,
+  IconCozWorkflow,
 } from '@coze-arch/coze-design/icons';
-import { Space, Avatar, Typography } from '@coze-arch/coze-design';
 
+import { SpaceSwitcher } from '../space-switcher';
 import { SpaceSubModuleEnum } from '@/const';
 
 export const WorkspaceSubMenu = () => {
   const { subMenuKey } = useRouteConfig();
 
-  const currentSpace = useSpaceStore(state => state.space);
-
-  const subMenu = [
+  const groups: IWorkspaceMenuGroup[] = [
     {
-      icon: <IconCozBot />,
-      activeIcon: <IconCozBotFill />,
-      title: () => I18n.t('navigation_workspace_develop', {}, 'Develop'),
-      path: SpaceSubModuleEnum.DEVELOP,
-      dataTestId: 'navigation_workspace_develop',
+      label: '核心功能',
+      menus: [
+        {
+          icon: <IconCozWorkflow />,
+          activeIcon: <IconCozWorkflow className="text-[#2B5CFF]" />,
+          title: () => '工作流',
+          path: SpaceSubModuleEnum.WORKFLOWS,
+          dataTestId: 'navigation_workspace_workflows',
+        },
+        {
+          icon: <IconCozChat />,
+          activeIcon: <IconCozChat className="text-[#2B5CFF]" />,
+          title: () => '对话流',
+          path: SpaceSubModuleEnum.CHATFLOWS,
+          dataTestId: 'navigation_workspace_chatflows',
+        },
+        {
+          icon: <IconCozKnowledge />,
+          activeIcon: <IconCozKnowledgeFill className="text-[#2B5CFF]" />,
+          title: () => '知识库',
+          path: SpaceSubModuleEnum.KNOWLEDGE,
+          dataTestId: 'navigation_workspace_knowledge',
+        },
+      ],
     },
     {
-      icon: <IconCozKnowledge />,
-      activeIcon: <IconCozKnowledgeFill />,
-      title: () => I18n.t('navigation_workspace_library', {}, 'Library'),
-      path: SpaceSubModuleEnum.LIBRARY,
-      dataTestId: 'navigation_workspace_library',
+      label: '资源管理',
+      menus: [
+        {
+          icon: <IconCozPlugin />,
+          activeIcon: <IconCozPluginFill className="text-[#2B5CFF]" />,
+          title: () => '插件',
+          path: SpaceSubModuleEnum.PLUGINS,
+          dataTestId: 'navigation_workspace_plugins',
+        },
+        {
+          icon: <IconCozLightbulb />,
+          activeIcon: <IconCozLightbulb className="text-[#2B5CFF]" />,
+          title: () => '提示词',
+          path: SpaceSubModuleEnum.PROMPTS,
+          dataTestId: 'navigation_workspace_prompts',
+        },
+        {
+          icon: <IconCozDatabase />,
+          activeIcon: <IconCozDatabase className="text-[#2B5CFF]" />,
+          title: () => '数据库',
+          path: SpaceSubModuleEnum.DATABASES,
+          dataTestId: 'navigation_workspace_databases',
+        },
+      ],
     },
   ];
 
-  const headerNode = (
-    <div className="cursor-pointer w-full">
-      <Space
-        className="h-[48px] px-[8px] w-full hover:coz-mg-secondary-hovered rounded-[8px]"
-        spacing={8}
-      >
-        <Avatar
-          className="w-[24px] h-[24px] rounded-[6px] shrink-0"
-          src={currentSpace?.icon_url}
-        />
-        <Typography.Text
-          ellipsis={{ showTooltip: true, rows: 1 }}
-          className="flex-1 coz-fg-primary text-[14px] font-[500]"
-        >
-          {currentSpace?.name || ''}
-        </Typography.Text>
-      </Space>
-    </div>
-  );
-
   return (
     <BaseWorkspaceSubMenu
-      header={headerNode}
-      menus={subMenu}
+      header={<SpaceSwitcher />}
+      groups={groups}
       currentSubMenu={subMenuKey}
     />
   );

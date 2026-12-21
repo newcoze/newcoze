@@ -24,27 +24,20 @@ import (
 	"github.com/newcoze/newcoze/backend/api/model/data/database/table"
 	"github.com/newcoze/newcoze/backend/api/model/data/knowledge"
 	document "github.com/newcoze/newcoze/backend/api/model/data/knowledge"
-	resCommon "github.com/newcoze/newcoze/backend/api/model/resource/common"
 	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
-	"github.com/newcoze/newcoze/backend/application/search"
 	model "github.com/newcoze/newcoze/backend/crossdomain/database/model"
-	crossuser "github.com/newcoze/newcoze/backend/crossdomain/user"
 	"github.com/newcoze/newcoze/backend/domain/memory/database/entity"
 	databaseEntity "github.com/newcoze/newcoze/backend/domain/memory/database/entity"
 	database "github.com/newcoze/newcoze/backend/domain/memory/database/service"
-	searchEntity "github.com/newcoze/newcoze/backend/domain/search/entity"
+	"github.com/newcoze/newcoze/backend/domain/permission"
+	"github.com/newcoze/newcoze/backend/domain/star"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
-	"github.com/newcoze/newcoze/backend/pkg/lang/conv"
-	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
-	"github.com/newcoze/newcoze/backend/pkg/lang/slices"
-	"github.com/newcoze/newcoze/backend/pkg/logs"
 	"github.com/newcoze/newcoze/backend/types/consts"
 	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
 type DatabaseApplicationService struct {
 	DomainSVC database.Database
-	eventbus  search.ResourceEventBus
 }
 
 var DatabaseApplicationSVC = DatabaseApplicationService{}
@@ -68,16 +61,12 @@ func (d *DatabaseApplicationService) ListDatabase(ctx context.Context, req *tabl
 		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "session required"))
 	}
 
-	if req.SpaceID == nil {
+	if req.SpaceID == nil || *req.SpaceID <= 0 {
 		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "space id is required"))
 	}
 
-	spaces, err := crossuser.DefaultSVC().GetUserSpaceList(ctx, *uid)
-	if err != nil {
-		return nil, err
-	}
-	if len(spaces) == 0 || spaces[0].ID != *req.SpaceID {
-		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "space id is invalid"))
+	if err := permission.RequireSpaceRole(ctx, *req.SpaceID, *uid, permission.ActionRead); err != nil {
+		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", err.Error()))
 	}
 
 	res, err := d.DomainSVC.ListDatabase(ctx, convertListDatabase(req))
@@ -85,21 +74,7 @@ func (d *DatabaseApplicationService) ListDatabase(ctx context.Context, req *tabl
 		return nil, err
 	}
 
-	bindDatabases := make([]*databaseEntity.Database, 0)
-	if req.GetBotID() != 0 {
-		resp, err := d.DomainSVC.MGetDatabaseByAgentID(ctx, &database.MGetDatabaseByAgentIDRequest{
-			AgentID:       req.GetBotID(),
-			TableType:     req.GetTableType(),
-			NeedSysFields: false,
-		})
-		if err != nil {
-			return nil, err
-		}
-
-		bindDatabases = resp.Databases
-	}
-
-	return convertListDatabaseRes(res, bindDatabases), nil
+	return convertListDatabaseRes(res, nil), nil
 }
 
 func (d *DatabaseApplicationService) GetDatabaseByID(ctx context.Context, req *table.SingleDatabaseRequest) (*table.SingleDatabaseResponse, error) {
@@ -132,11 +107,12 @@ func (d *DatabaseApplicationService) GetDatabaseByID(ctx context.Context, req *t
 		return nil, fmt.Errorf("database %d not found", req.GetID())
 	}
 
-	if res.Databases[0].CreatorID != *uid {
-		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "creator id is invalid"))
+	db := res.Databases[0]
+	if err := permission.RequireSpaceRole(ctx, db.SpaceID, *uid, permission.ActionRead); err != nil {
+		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", err.Error()))
 	}
 
-	return ConvertDatabaseRes(res.Databases[0]), nil
+	return ConvertDatabaseRes(db), nil
 }
 
 func (d *DatabaseApplicationService) AddDatabase(ctx context.Context, req *table.AddDatabaseRequest) (*table.SingleDatabaseResponse, error) {
@@ -144,83 +120,44 @@ func (d *DatabaseApplicationService) AddDatabase(ctx context.Context, req *table
 	if uid == nil {
 		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "session required"))
 	}
-	if *uid != req.CreatorID {
-		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "creator id is invalid"))
-	}
 
 	if req.GetTableName() == "database" {
 		return nil, errorx.New(errno.ErrMemoryDatabaseNameInvalid)
 	}
 
-	spaces, err := crossuser.DefaultSVC().GetUserSpaceList(ctx, *uid)
-	if err != nil {
-		return nil, err
+	if err := permission.RequireSpaceRole(ctx, req.SpaceID, *uid, permission.ActionWrite); err != nil {
+		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", err.Error()))
 	}
-	if len(spaces) == 0 || spaces[0].ID != req.SpaceID {
-		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "space id is invalid"))
-	}
+
+	req.CreatorID = *uid
 
 	res, err := d.DomainSVC.CreateDatabase(ctx, convertAddDatabase(req))
 	if err != nil {
 		return nil, err
 	}
 
-	databaseRes := res.Database
-	var ptrAppID *int64
-	if databaseRes.AppID != 0 {
-		ptrAppID = ptr.Of(databaseRes.AppID)
-	}
-	err = d.eventbus.PublishResources(ctx, &searchEntity.ResourceDomainEvent{
-		OpType: searchEntity.Created,
-		Resource: &searchEntity.ResourceDocument{
-			ResType:       resCommon.ResType_Database,
-			ResID:         databaseRes.ID,
-			Name:          &databaseRes.TableName,
-			APPID:         ptrAppID,
-			SpaceID:       &databaseRes.SpaceID,
-			OwnerID:       &databaseRes.CreatorID,
-			PublishStatus: ptr.Of(resCommon.PublishStatus_Published),
-			CreateTimeMS:  ptr.Of(databaseRes.CreatedAtMs),
-			UpdateTimeMS:  ptr.Of(databaseRes.UpdatedAtMs),
-		},
-	})
-	if err != nil {
-		return nil, fmt.Errorf("publish resource failed, err=%w", err)
-	}
-
-	return ConvertDatabaseRes(databaseRes), nil
+	return ConvertDatabaseRes(res.Database), nil
 }
 
 func (d *DatabaseApplicationService) UpdateDatabase(ctx context.Context, req *table.UpdateDatabaseRequest) (*table.SingleDatabaseResponse, error) {
-	err := d.ValidateAccess(ctx, req.ID, table.TableType_OnlineTable)
+	dbSpaceID, err := d.validateAccess(ctx, req.ID, table.TableType_OnlineTable, permission.ActionWrite)
 	if err != nil {
 		return nil, err
 	}
 
-	res, err := d.DomainSVC.UpdateDatabase(ctx, ConvertUpdateDatabase(req))
+	updateReq := ConvertUpdateDatabase(req)
+	updateReq.Database.SpaceID = dbSpaceID
+
+	res, err := d.DomainSVC.UpdateDatabase(ctx, updateReq)
 	if err != nil {
 		return nil, err
-	}
-
-	databaseRes := res.Database
-	err = d.eventbus.PublishResources(ctx, &searchEntity.ResourceDomainEvent{
-		OpType: searchEntity.Updated,
-		Resource: &searchEntity.ResourceDocument{
-			ResType:      resCommon.ResType_Database,
-			ResID:        databaseRes.ID,
-			Name:         &databaseRes.TableName,
-			UpdateTimeMS: ptr.Of(databaseRes.UpdatedAtMs),
-		},
-	})
-	if err != nil {
-		return nil, fmt.Errorf("publish resource failed, err=%w", err)
 	}
 
 	return convertUpdateDatabaseResult(res), nil
 }
 
 func (d *DatabaseApplicationService) DeleteDatabase(ctx context.Context, req *table.DeleteDatabaseRequest) (*table.DeleteDatabaseResponse, error) {
-	err := d.ValidateAccess(ctx, req.ID, table.TableType_OnlineTable)
+	spaceID, err := d.validateAccess(ctx, req.ID, table.TableType_OnlineTable, permission.ActionWrite)
 	if err != nil {
 		return nil, err
 	}
@@ -232,15 +169,8 @@ func (d *DatabaseApplicationService) DeleteDatabase(ctx context.Context, req *ta
 		return nil, err
 	}
 
-	err = d.eventbus.PublishResources(ctx, &searchEntity.ResourceDomainEvent{
-		OpType: searchEntity.Deleted,
-		Resource: &searchEntity.ResourceDocument{
-			ResType: resCommon.ResType_Database,
-			ResID:   req.ID,
-		},
-	})
-	if err != nil {
-		return nil, err
+	if starRepo := star.Default(); starRepo != nil {
+		_ = starRepo.Delete(ctx, spaceID, star.ResTypeDatabase, req.ID)
 	}
 
 	return &table.DeleteDatabaseResponse{
@@ -252,20 +182,13 @@ func (d *DatabaseApplicationService) DeleteDatabase(ctx context.Context, req *ta
 
 func (d *DatabaseApplicationService) ListDatabaseRecords(ctx context.Context, req *table.ListDatabaseRecordsRequest) (*table.ListDatabaseRecordsResponse, error) {
 	tableType := table.TableType_OnlineTable
-	if req.GetBotID() > 0 {
-		tableType = table.TableType_DraftTable
-	}
-	err := d.ValidateAccess(ctx, req.DatabaseID, tableType)
-	if err != nil {
+	if _, err := d.validateAccess(ctx, req.DatabaseID, tableType, permission.ActionRead); err != nil {
 		return nil, err
 	}
 
-	databaseID := req.DatabaseID
-	if req.GetBotID() == 0 {
-		databaseID, err = getDatabaseID(ctx, req.TableType, req.DatabaseID)
-		if err != nil {
-			return nil, err
-		}
+	databaseID, err := getDatabaseID(ctx, req.TableType, req.DatabaseID)
+	if err != nil {
+		return nil, err
 	}
 
 	uid := ctxutil.GetUIDFromCtx(ctx)
@@ -280,7 +203,6 @@ func (d *DatabaseApplicationService) ListDatabaseRecords(ctx context.Context, re
 		Offset:     int(req.Offset),
 		UserID:     *uid,
 	}
-	// FilterCriterion, NotFilterByUserID, OrderByList not use
 
 	res, err := d.DomainSVC.ListDatabaseRecord(ctx, domainReq)
 	if err != nil {
@@ -296,8 +218,7 @@ func (d *DatabaseApplicationService) UpdateDatabaseRecords(ctx context.Context, 
 		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "session required"))
 	}
 
-	err := d.ValidateAccess(ctx, req.DatabaseID, table.TableType_OnlineTable)
-	if err != nil {
+	if _, err := d.validateAccess(ctx, req.DatabaseID, table.TableType_OnlineTable, permission.ActionWrite); err != nil {
 		return nil, err
 	}
 
@@ -384,8 +305,8 @@ func (d *DatabaseApplicationService) GetOnlineDatabaseId(ctx context.Context, re
 		return nil, fmt.Errorf("database %d not found", req.ID)
 	}
 
-	if res.Databases[0].CreatorID != *uid {
-		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "creator id is invalid"))
+	if err := permission.RequireSpaceRole(ctx, res.Databases[0].SpaceID, *uid, permission.ActionRead); err != nil {
+		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", err.Error()))
 	}
 
 	return &table.GetOnlineDatabaseIdResponse{
@@ -396,76 +317,17 @@ func (d *DatabaseApplicationService) GetOnlineDatabaseId(ctx context.Context, re
 	}, nil
 }
 
-func (d *DatabaseApplicationService) ResetBotTable(ctx context.Context, req *table.ResetBotTableRequest) (*table.ResetBotTableResponse, error) {
-	uid := ctxutil.GetUIDFromCtx(ctx)
-	if uid == nil {
-		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "session required"))
-	}
-
-	tableType := table.TableType_OnlineTable
-	if req.GetBotID() > 0 {
-		tableType = table.TableType_DraftTable
-	}
-	err := d.ValidateAccess(ctx, req.GetDatabaseInfoID(), tableType)
-	if err != nil {
-		return nil, err
-	}
-
-	databaseID := req.GetDatabaseInfoID()
-	if req.GetBotID() == 0 {
-		databaseID, err = getDatabaseID(ctx, req.TableType, req.GetDatabaseInfoID())
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	executeDeleteReq := &database.ExecuteSQLRequest{
-		DatabaseID:  databaseID,
-		TableType:   req.GetTableType(),
-		OperateType: model.OperateType_Delete,
-		UserID:      conv.Int64ToStr(*uid),
-		Condition: &model.ComplexCondition{
-			Conditions: []*model.Condition{
-				{
-					Left:      model.DefaultIDColName,
-					Operation: model.Operation_GREATER_THAN,
-					Right:     "?",
-				},
-			},
-			Logic: model.Logic_And,
-		},
-		SQLParams: []*model.SQLParamVal{
-			{
-				ValueType: table.FieldItemType_Number,
-				Value:     ptr.Of("0"),
-			},
-		},
-	}
-
-	_, err = d.DomainSVC.ExecuteSQL(ctx, executeDeleteReq)
-	if err != nil {
-		return nil, err
-	}
-
-	return &table.ResetBotTableResponse{
-		Code:     ptr.Of(int64(0)),
-		Msg:      ptr.Of("success"),
-		BaseResp: base.NewBaseResp(),
-	}, nil
-}
-
 func (d *DatabaseApplicationService) GetDatabaseTemplate(ctx context.Context, req *table.GetDatabaseTemplateRequest) (*table.GetDatabaseTemplateResponse, error) {
 	uid := ctxutil.GetUIDFromCtx(ctx)
 	if uid == nil {
 		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "session required"))
 	}
 
-	databaseID, err := getDatabaseID(ctx, req.TableType, req.DatabaseID)
-	if err != nil {
+	if _, err := d.validateAccess(ctx, req.DatabaseID, table.TableType_OnlineTable, permission.ActionRead); err != nil {
 		return nil, err
 	}
 
-	err = d.ValidateAccess(ctx, req.DatabaseID, table.TableType_OnlineTable)
+	databaseID, err := getDatabaseID(ctx, req.TableType, req.DatabaseID)
 	if err != nil {
 		return nil, err
 	}
@@ -561,47 +423,6 @@ func (d *DatabaseApplicationService) GetConnectorName(ctx context.Context, req *
 	}, nil
 }
 
-func (d *DatabaseApplicationService) GetBotDatabase(ctx context.Context, req *table.GetBotTableRequest) (*table.GetBotTableResponse, error) {
-
-	uid := ctxutil.GetUIDFromCtx(ctx)
-	if uid == nil {
-		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "session required"))
-	}
-
-	relationResp, err := d.DomainSVC.MGetRelationsByAgentID(ctx, &database.MGetRelationsByAgentIDRequest{
-		AgentID:   req.GetBotID(),
-		TableType: req.GetTableType(),
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	relationMap := slices.ToMap(relationResp.Relations, func(d *model.AgentToDatabase) (int64, *model.AgentToDatabase) {
-		return d.DatabaseID, d
-	})
-
-	resp, err := d.DomainSVC.MGetDatabaseByAgentID(ctx, &database.MGetDatabaseByAgentIDRequest{
-		AgentID:       req.GetBotID(),
-		TableType:     req.GetTableType(),
-		NeedSysFields: false,
-	})
-	if err != nil {
-		return nil, err
-	}
-	for _, db := range resp.Databases {
-		if db.CreatorID != *uid {
-			return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "creator id is invalid"))
-		}
-	}
-
-	return &table.GetBotTableResponse{
-		BotTableList: convertToBotTableList(resp.Databases, req.GetBotID(), relationMap),
-		Code:         0,
-		Msg:          "success",
-		BaseResp:     base.NewBaseResp(),
-	}, nil
-}
-
 func (d *DatabaseApplicationService) ValidateDatabaseTableSchema(ctx context.Context, req *table.ValidateTableSchemaRequest) (*table.ValidateTableSchemaResponse, error) {
 	uid := ctxutil.GetUIDFromCtx(ctx)
 	if uid == nil {
@@ -612,12 +433,11 @@ func (d *DatabaseApplicationService) ValidateDatabaseTableSchema(ctx context.Con
 		return nil, fmt.Errorf("source file and table sheet required")
 	}
 
-	databaseID, err := getDatabaseID(ctx, req.TableType, req.DatabaseID)
-	if err != nil {
+	if _, err := d.validateAccess(ctx, req.DatabaseID, table.TableType_OnlineTable, permission.ActionRead); err != nil {
 		return nil, err
 	}
 
-	err = d.ValidateAccess(ctx, req.DatabaseID, table.TableType_OnlineTable)
+	databaseID, err := getDatabaseID(ctx, req.TableType, req.DatabaseID)
 	if err != nil {
 		return nil, err
 	}
@@ -679,8 +499,7 @@ func (d *DatabaseApplicationService) GetDatabaseTableSchema(ctx context.Context,
 		tableType = req.GetTableDataType()
 	}
 
-	err := d.ValidateAccess(ctx, req.GetDatabaseID(), table.TableType_OnlineTable)
-	if err != nil {
+	if _, err := d.validateAccess(ctx, req.GetDatabaseID(), table.TableType_OnlineTable, permission.ActionRead); err != nil {
 		return nil, err
 	}
 
@@ -714,12 +533,11 @@ func (d *DatabaseApplicationService) SubmitDatabaseInsertTask(ctx context.Contex
 		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "session required"))
 	}
 
-	databaseID, err := getDatabaseID(ctx, req.TableType, req.DatabaseID)
-	if err != nil {
+	if _, err := d.validateAccess(ctx, req.DatabaseID, table.TableType_OnlineTable, permission.ActionWrite); err != nil {
 		return nil, err
 	}
 
-	err = d.ValidateAccess(ctx, req.DatabaseID, table.TableType_OnlineTable)
+	databaseID, err := getDatabaseID(ctx, req.TableType, req.DatabaseID)
 	if err != nil {
 		return nil, err
 	}
@@ -751,6 +569,10 @@ func (d *DatabaseApplicationService) DatabaseFileProgressData(ctx context.Contex
 	uid := ctxutil.GetUIDFromCtx(ctx)
 	if uid == nil {
 		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "session required"))
+	}
+
+	if _, err := d.validateAccess(ctx, req.DatabaseID, table.TableType_OnlineTable, permission.ActionRead); err != nil {
+		return nil, err
 	}
 
 	databaseID, err := getDatabaseID(ctx, req.TableType, req.DatabaseID)
@@ -802,10 +624,10 @@ func getDatabaseID(ctx context.Context, tableType table.TableType, onlineID int6
 	return online.Databases[0].GetDraftID(), nil
 }
 
-func (d *DatabaseApplicationService) ValidateAccess(ctx context.Context, databaseID int64, tableType table.TableType) error {
+func (d *DatabaseApplicationService) validateAccess(ctx context.Context, databaseID int64, tableType table.TableType, action permission.Action) (int64, error) {
 	uid := ctxutil.GetUIDFromCtx(ctx)
 	if uid == nil {
-		return errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "session uid not found"))
+		return 0, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "session uid not found"))
 	}
 
 	do, err := d.DomainSVC.MGetDatabase(ctx, &database.MGetDatabaseRequest{
@@ -817,43 +639,30 @@ func (d *DatabaseApplicationService) ValidateAccess(ctx context.Context, databas
 		},
 	})
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if len(do.Databases) == 0 {
-		return errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "database not found"))
+		return 0, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "database not found"))
 	}
 
-	if do.Databases[0].CreatorID != *uid {
-		logs.CtxErrorf(ctx, "user(%d) is not the creator(%d) of the database(%d)", *uid, do.Databases[0].CreatorID, databaseID)
-		return errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("detail", "you are not the creator of the database"))
+	spaceID := do.Databases[0].SpaceID
+	if err := permission.RequireSpaceRole(ctx, spaceID, *uid, action); err != nil {
+		return 0, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", err.Error()))
 	}
 
-	return nil
+	return spaceID, nil
+}
+
+func (d *DatabaseApplicationService) ValidateAccess(ctx context.Context, databaseID int64, tableType table.TableType) error {
+	_, err := d.validateAccess(ctx, databaseID, tableType, permission.ActionWrite)
+	return err
 }
 
 func (d *DatabaseApplicationService) DeleteDatabaseByAppID(ctx context.Context, appID int64) error {
-	resp, err := d.DomainSVC.DeleteDatabaseByAppID(ctx, &database.DeleteDatabaseByAppIDRequest{
+	_, err := d.DomainSVC.DeleteDatabaseByAppID(ctx, &database.DeleteDatabaseByAppIDRequest{
 		AppID: appID,
 	})
-	if err != nil {
-		return err
-	}
-
-	deletedIDs := resp.DeletedDatabaseIDs
-	for _, deletedID := range deletedIDs {
-		err = d.eventbus.PublishResources(ctx, &searchEntity.ResourceDomainEvent{
-			OpType: searchEntity.Deleted,
-			Resource: &searchEntity.ResourceDocument{
-				ResType: resCommon.ResType_Database,
-				ResID:   deletedID,
-			},
-		})
-		if err != nil {
-			return err
-		}
-	}
-
-	return nil
+	return err
 }
 
 func (d *DatabaseApplicationService) CopyDatabase(ctx context.Context, req *CopyDatabaseRequest) (*CopyDatabaseResponse, error) {
@@ -913,24 +722,6 @@ func (d *DatabaseApplicationService) CopyDatabase(ctx context.Context, req *Copy
 		draftDatabase := draftResp.Database
 		draftMaps[originalDraftID] = draftDatabase.ID
 		onlineMaps[originalOnlineID] = onlineDatabase.ID
-
-		err = d.eventbus.PublishResources(ctx, &searchEntity.ResourceDomainEvent{
-			OpType: searchEntity.Created,
-			Resource: &searchEntity.ResourceDocument{
-				ResType:       resCommon.ResType_Database,
-				ResID:         onlineDatabase.ID,
-				Name:          &onlineDatabase.TableName,
-				APPID:         &onlineDatabase.AppID,
-				SpaceID:       &onlineDatabase.SpaceID,
-				OwnerID:       &onlineDatabase.CreatorID,
-				PublishStatus: ptr.Of(resCommon.PublishStatus_Published),
-				CreateTimeMS:  ptr.Of(onlineDatabase.CreatedAtMs),
-				UpdateTimeMS:  ptr.Of(onlineDatabase.UpdatedAtMs),
-			},
-		})
-		if err != nil {
-			return nil, fmt.Errorf("publish resource failed, err=%w", err)
-		}
 	}
 
 	if !req.IsCopyData {
@@ -1036,21 +827,6 @@ func (d *DatabaseApplicationService) MoveDatabaseToLibrary(ctx context.Context, 
 
 		onlineDatabase := moveDatabaseResp.Database
 		moveDatabases = append(moveDatabases, onlineDatabase)
-		// publish resource event
-		err = d.eventbus.PublishResources(ctx, &searchEntity.ResourceDomainEvent{
-			OpType: searchEntity.Updated,
-			Resource: &searchEntity.ResourceDocument{
-				ResType:      resCommon.ResType_Database,
-				ResID:        onlineDatabase.ID,
-				Name:         &onlineDatabase.TableName,
-				APPID:        &onlineDatabase.AppID,
-				SpaceID:      &onlineDatabase.SpaceID,
-				UpdateTimeMS: &onlineDatabase.UpdatedAtMs,
-			},
-		})
-		if err != nil {
-			return nil, fmt.Errorf("publish resource failed, err=%w", err)
-		}
 	}
 
 	return &MoveDatabaseToLibraryResponse{

@@ -31,6 +31,7 @@ import (
 	"github.com/cloudwego/hertz/pkg/protocol/consts"
 
 	"github.com/newcoze/newcoze/backend/api/model/admin/config"
+	"github.com/newcoze/newcoze/backend/application/base/appinfra"
 	bizConf "github.com/newcoze/newcoze/backend/bizpkg/config"
 	"github.com/newcoze/newcoze/backend/bizpkg/config/modelmgr"
 	"github.com/newcoze/newcoze/backend/bizpkg/llm/modelbuilder"
@@ -112,6 +113,9 @@ func SaveBasicConfiguration(ctx context.Context, c *app.RequestContext) {
 	if err != nil {
 		internalServerErrorResponse(ctx, c, fmt.Errorf("save basic config failed: %w", err))
 		return
+	}
+	if _, err := bizConf.System().BumpVersion(ctx); err == nil {
+		appinfra.NotifyConfigReload(ctx)
 	}
 
 	resp := new(config.SaveBasicConfigurationResp)
@@ -267,7 +271,8 @@ func CreateModel(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 
-	logs.CtxDebugf(ctx, "create model req: %s, conn: %s", conv.DebugJsonToStr(req), conv.DebugJsonToStr(req.Connection.BaseConnInfo))
+	// Do not log req.Connection.BaseConnInfo (contains plaintext API key).
+	logs.CtxDebugf(ctx, "create model class=%s name=%s", req.ModelClass, req.ModelName)
 
 	chatModel, err := modelBuilder.Build(ctx, &modelbuilder.LLMParams{EnableThinking: ptr.Of(false)})
 	if err != nil {
@@ -322,4 +327,35 @@ func DeleteModel(ctx context.Context, c *app.RequestContext) {
 	resp := new(config.DeleteModelResp)
 
 	c.JSON(consts.StatusOK, resp)
+}
+
+// AdminUpdateModel updates an existing LLM model configuration; empty api_key preserves stored secret.
+// @router /api/admin/config/model/:id [PUT]
+func AdminUpdateModel(ctx context.Context, c *app.RequestContext) {
+	modelID, err := parseIDParam(c.Param("id"))
+	if err != nil {
+		errJSON(c, consts.StatusBadRequest, "invalid model id")
+		return
+	}
+	var req struct {
+		ModelName       string             `json:"model_name"`
+		Connection      *config.Connection `json:"connection"`
+		EnableBase64URL bool               `json:"enable_base64_url"`
+		MaxTokens       int64              `json:"max_tokens"`
+		SkipTLSVerify   bool               `json:"skip_tls_verify"`
+	}
+	if err := c.BindJSON(&req); err != nil {
+		errJSON(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	err = bizConf.ModelConf().UpdateModel(ctx, modelID, req.ModelName, req.Connection, &modelmgr.ModelExtra{
+		EnableBase64URL: req.EnableBase64URL,
+		MaxTokens:       req.MaxTokens,
+		SkipTLSVerify:   req.SkipTLSVerify,
+	})
+	if err != nil {
+		errJSON(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	okJSON(c, map[string]any{})
 }
