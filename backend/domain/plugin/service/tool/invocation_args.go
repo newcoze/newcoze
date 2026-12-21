@@ -273,6 +273,9 @@ func (i *InvocationArgs) setDefaultValues(ctx context.Context, projectInfo *mode
 		return err
 	}
 
+	if i.Tool == nil || i.Tool.Operation == nil {
+		return nil
+	}
 	_, bodySchema := i.Tool.Operation.GetReqBodySchema()
 	if bodySchema == nil || bodySchema.Value == nil {
 		return nil

@@ -391,7 +391,10 @@ func resolveRightValue(operator model.Operation, right any) (string, []*model.SQ
 			commas  = make([]string, 0, len(anyVals))
 		)
 
-		anyVals = right.([]any)
+		anyVals, ok := right.([]any)
+		if !ok {
+			return "", nil, fmt.Errorf("expected []any for IN/NOT IN operator, got %T", right)
+		}
 		for i := range anyVals {
 			v := cast.ToString(anyVals[i])
 			vals = append(vals, &model.SQLParamVal{ValueType: table.FieldItemType_Text, Value: &v})
@@ -409,7 +412,7 @@ func resolveRightValue(operator model.Operation, right any) (string, []*model.SQ
 	if isLikeOrNotLike(operator) {
 		var (
 			value = "?"
-			v     = "%s" + rightValue + "%s"
+			v     = "%" + rightValue + "%"
 		)
 		return value, []*model.SQLParamVal{{ValueType: table.FieldItemType_Text, Value: &v}}, nil
 	}

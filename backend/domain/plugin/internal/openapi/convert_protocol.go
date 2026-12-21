@@ -21,6 +21,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -494,10 +495,14 @@ func parseRequestToBodySchemaRef(ctx context.Context, desc string, value any) (*
 			},
 		}, nil
 
-	case float64: // in most cases, it's integer
+	case float64:
+		schemaType := openapi3.TypeNumber
+		if !math.IsNaN(val) && !math.IsInf(val, 0) && math.Trunc(val) == val {
+			schemaType = openapi3.TypeInteger
+		}
 		return &openapi3.SchemaRef{
 			Value: &openapi3.Schema{
-				Type:        &openapi3.Types{openapi3.TypeInteger},
+				Type:        &openapi3.Types{schemaType},
 				Description: desc,
 			},
 		}, nil

@@ -30,6 +30,7 @@ import (
 	"github.com/newcoze/newcoze/backend/infra/embedding/impl/ark"
 	"github.com/newcoze/newcoze/backend/infra/embedding/impl/http"
 	"github.com/newcoze/newcoze/backend/infra/embedding/impl/wrap"
+	"github.com/newcoze/newcoze/backend/pkg/envkey"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 )
 
@@ -52,8 +53,9 @@ func GetEmbedding(ctx context.Context, cfg *config.EmbeddingConfig) (embedding.E
 			APIVersion: openaiConnCfg.APIVersion,
 		}
 
-		if embeddingInfo.Dims > 0 {
-			// some openai model not support request dims
+		if embeddingInfo.Dims > 0 && envkey.GetBoolD("OPENAI_EMBEDDING_REQUEST_DIMS", true) {
+			// Some OpenAI-compatible servers (e.g., vLLM, bge-m3, Qwen3-Embedding)
+			// reject the dimensions parameter; disable via OPENAI_EMBEDDING_REQUEST_DIMS=false.
 			openAICfg.Dimensions = ptr.Of(int(embeddingInfo.Dims))
 		}
 

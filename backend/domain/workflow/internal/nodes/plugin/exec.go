@@ -65,6 +65,22 @@ func ExecutePlugin(ctx context.Context, input map[string]any, pe *vo.PluginEntit
 	if pe.PluginVersion != nil {
 		execOpts = append(execOpts, model.WithToolVersion(*pe.PluginVersion))
 	}
+	if cfg.ConversationID != nil && *cfg.ConversationID != 0 {
+		execOpts = append(execOpts, model.WithPluginHTTPHeader(*cfg.ConversationID))
+	}
+	if cfg.AppID != nil && *cfg.AppID != 0 {
+		execOpts = append(execOpts, model.WithProjectInfo(&model.ProjectInfo{
+			ProjectID:   *cfg.AppID,
+			ProjectType: consts.ProjectTypeOfAPP,
+			ConnectorID: cfg.ConnectorID,
+		}))
+	} else if cfg.AgentID != nil && *cfg.AgentID != 0 {
+		execOpts = append(execOpts, model.WithProjectInfo(&model.ProjectInfo{
+			ProjectID:   *cfg.AgentID,
+			ProjectType: consts.ProjectTypeOfAgent,
+			ConnectorID: cfg.ConnectorID,
+		}))
+	}
 
 	r, err := crossplugin.DefaultSVC().ExecuteTool(ctx, req, execOpts...)
 	if err != nil {

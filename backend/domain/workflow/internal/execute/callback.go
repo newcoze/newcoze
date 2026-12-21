@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"reflect"
 	"slices"
 	"strconv"
@@ -259,10 +260,20 @@ func (w *WorkflowHandler) OnEnd(ctx context.Context, info *callbacks.RunInfo, ou
 	}
 
 	c := GetExeCtx(ctx)
+	var outCopy map[string]any
+	if outMap, ok := output.(map[string]any); ok {
+		outCopy = maps.Clone(outMap)
+		if b, marshalErr := sonic.Marshal(outMap); marshalErr == nil {
+			var cloned map[string]any
+			if unmarshalErr := sonic.Unmarshal(b, &cloned); unmarshalErr == nil {
+				outCopy = cloned
+			}
+		}
+	}
 	e := &Event{
 		Type:     WorkflowSuccess,
 		Context:  c,
-		Output:   output.(map[string]any),
+		Output:   outCopy,
 		Duration: time.Since(time.UnixMilli(c.StartTime)),
 	}
 

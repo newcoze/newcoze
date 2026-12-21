@@ -457,7 +457,7 @@ func disabledParam(schemaVal *openapi3.Schema) bool {
 }
 
 func (op *Openapi3Operation) GetReqBodySchema() (string, *openapi3.SchemaRef) {
-	if op.RequestBody == nil || len(op.RequestBody.Value.Content) == 0 {
+	if op == nil || op.RequestBody == nil || op.RequestBody.Value == nil || len(op.RequestBody.Value.Content) == 0 {
 		return "", nil
 	}
 

@@ -435,23 +435,64 @@ func handlerWfInterruptEvent(_ context.Context, interruptEventData *crossworkflo
 }
 
 func historyPairs(historyMsg []*message.Message) []*message.Message {
+	toolRespIDsByRun := make(map[int64]map[string]struct{})
+	toolRespCountByRun := make(map[int64]int)
+	fcCountByRun := make(map[int64]int)
 
-	fcMsgPairs := make(map[int64][]*message.Message)
 	for _, one := range historyMsg {
-		if one.MessageType != message.MessageTypeFunctionCall && one.MessageType != message.MessageTypeToolResponse {
-			continue
-		}
-		if _, ok := fcMsgPairs[one.RunID]; !ok {
-			fcMsgPairs[one.RunID] = []*message.Message{one}
-		} else {
-			fcMsgPairs[one.RunID] = append(fcMsgPairs[one.RunID], one)
+		switch one.MessageType {
+		case message.MessageTypeFunctionCall:
+			fcCountByRun[one.RunID]++
+		case message.MessageTypeToolResponse:
+			toolRespCountByRun[one.RunID]++
+			var sm schema.Message
+			if one.ModelContent != "" && json.Unmarshal([]byte(one.ModelContent), &sm) == nil && sm.ToolCallID != "" {
+				if toolRespIDsByRun[one.RunID] == nil {
+					toolRespIDsByRun[one.RunID] = make(map[string]struct{})
+				}
+				toolRespIDsByRun[one.RunID][sm.ToolCallID] = struct{}{}
+			}
 		}
 	}
 
+	matchedCallIDsByRun := make(map[int64]map[string]struct{})
 	var historyAfterPairs []*message.Message
 	for _, value := range historyMsg {
 		if value.MessageType == message.MessageTypeFunctionCall {
-			if len(fcMsgPairs[value.RunID])%2 == 0 {
+			var sm schema.Message
+			if value.ModelContent != "" && json.Unmarshal([]byte(value.ModelContent), &sm) == nil && len(sm.ToolCalls) > 0 {
+				respIDs := toolRespIDsByRun[value.RunID]
+				allMatched := true
+				for _, tc := range sm.ToolCalls {
+					if _, ok := respIDs[tc.ID]; !ok {
+						allMatched = false
+						break
+					}
+				}
+				if allMatched {
+					if matchedCallIDsByRun[value.RunID] == nil {
+						matchedCallIDsByRun[value.RunID] = make(map[string]struct{})
+					}
+					for _, tc := range sm.ToolCalls {
+						matchedCallIDsByRun[value.RunID][tc.ID] = struct{}{}
+					}
+					historyAfterPairs = append(historyAfterPairs, value)
+				}
+				continue
+			}
+			// Fallback for legacy messages without parseable tool_call IDs.
+			if fcCountByRun[value.RunID] > 0 && fcCountByRun[value.RunID] == toolRespCountByRun[value.RunID] {
+				historyAfterPairs = append(historyAfterPairs, value)
+			}
+		} else if value.MessageType == message.MessageTypeToolResponse {
+			var sm schema.Message
+			if value.ModelContent != "" && json.Unmarshal([]byte(value.ModelContent), &sm) == nil && sm.ToolCallID != "" {
+				if _, ok := matchedCallIDsByRun[value.RunID][sm.ToolCallID]; ok {
+					historyAfterPairs = append(historyAfterPairs, value)
+				}
+				continue
+			}
+			if fcCountByRun[value.RunID] > 0 && fcCountByRun[value.RunID] == toolRespCountByRun[value.RunID] {
 				historyAfterPairs = append(historyAfterPairs, value)
 			}
 		} else {
@@ -459,7 +500,6 @@ func historyPairs(historyMsg []*message.Message) []*message.Message {
 		}
 	}
 	return historyAfterPairs
-
 }
 
 func transMessageToSchemaMessage(ctx context.Context, msgs []*message.Message, imagexClient imagex.ImageX) []*schema.Message {

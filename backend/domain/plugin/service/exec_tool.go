@@ -697,16 +697,32 @@ func (t *toolExecutor) processResponse(ctx context.Context, rawResp string) (tri
 		return "", fmt.Errorf("the '%s' media type is not defined in response", consts.MediaTypeJson)
 	}
 
+	schemaVal := mType.Schema.Value
+	if schemaVal == nil {
+		return rawResp, nil
+	}
+
 	decoder := sonic.ConfigDefault.NewDecoder(bytes.NewBufferString(rawResp))
 	decoder.UseNumber()
 	respMap := map[string]any{}
 	err = decoder.Decode(&respMap)
 	if err != nil {
+		// Accept valid non-object JSON (arrays/primitives) when schema allows it
+		// or declares no object properties, instead of failing with "not object".
+		var anyVal any
+		anyDecoder := sonic.ConfigDefault.NewDecoder(bytes.NewBufferString(rawResp))
+		anyDecoder.UseNumber()
+		if anyErr := anyDecoder.Decode(&anyVal); anyErr == nil {
+			if len(schemaVal.Properties) == 0 || (schemaVal.Type != nil && !schemaVal.Type.Is(openapi3.TypeObject)) {
+				return rawResp, nil
+			}
+		} else if len(schemaVal.Properties) == 0 {
+			return "", nil
+		}
 		return "", errorx.New(errno.ErrPluginExecuteToolFailed,
 			errorx.KVf(errno.PluginMsgKey, "response is not object, raw response=%s", rawResp))
 	}
 
-	schemaVal := mType.Schema.Value
 	if len(schemaVal.Properties) == 0 {
 		return "", nil
 	}

@@ -63,7 +63,7 @@ meta:
         reasoning: false
         prefill_response: false
     conn_config:
-        base_url: "https://api.anthropic.com/v1/"
+        base_url: "https://api.anthropic.com/"
         api_key: ""
         timeout: 0s
         model: ""

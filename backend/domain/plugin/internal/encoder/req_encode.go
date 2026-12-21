@@ -279,6 +279,9 @@ func TryCorrectValueType(paramName string, schemaRef *openapi3.SchemaRef, value 
 	case openapi3.TypeBoolean:
 		return tryCorrectBool(value)
 	case openapi3.TypeArray:
+		if s, isStr := value.(string); isStr && strings.TrimSpace(s) == "" {
+			return []any{}, nil
+		}
 		arrVal, ok := value.([]any)
 		if !ok {
 			return nil, fmt.Errorf("[TryCorrectValueType] value '%s' is not array", paramName)

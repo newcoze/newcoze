@@ -1,3 +1,19 @@
+#
+# Copyright 2025 coze-dev Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+
 import io
 import json
 import os
@@ -49,7 +65,7 @@ def extract_pdf_content(pdf_data: bytes, extract_images, extract_tables: bool, f
                 print(f"Skip page {page_num + 1}...")
                 continue
             print(f"Processing page {page_num + 1}...")
-            text = page.extract_text(x_tolerance=2)
+            text = page.dedupe_chars().extract_text(x_tolerance=2)
             content.append({
                 'type': 'text',
                 'content': text,

@@ -280,6 +280,9 @@ func (k *knowledgeSVC) retrieveChannels(ctx context.Context, req *RetrieveContex
 			searchstore.WithPartitions(partitions),
 			retriever.WithDSLInfo(dsl.DSL()),
 		}
+		if req.Strategy != nil && req.Strategy.TopK != nil && *req.Strategy.TopK > 0 {
+			opts = append(opts, retriever.WithTopK(int(*req.Strategy.TopK)))
+		}
 		if info.DocumentType == knowledgeModel.DocumentTypeTable && !k.enableCompactTable {
 			var matchCols []string
 			for _, col := range info.TableColumns {

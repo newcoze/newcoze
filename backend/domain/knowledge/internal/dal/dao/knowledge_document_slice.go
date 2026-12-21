@@ -232,7 +232,7 @@ func (dao *KnowledgeDocumentSliceDAO) FindSliceByCondition(ctx context.Context, 
 		return nil, 0, errors.New("documentID and knowledgeID cannot be empty at the same time")
 	}
 	if opts.Keyword != nil && len(*opts.Keyword) != 0 {
-		do = do.Where(s.Content.Like(*opts.Keyword))
+		do = do.Where(s.Content.Like("%" + *opts.Keyword + "%"))
 	}
 
 	if opts.PageSize != 0 {

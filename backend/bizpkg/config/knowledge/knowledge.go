@@ -138,7 +138,7 @@ func (c *KnowledgeConfig) SaveKnowledgeConfig(ctx context.Context, v *config.Kno
 }
 
 func getEmbeddingType() config.EmbeddingType {
-	embeddingTypeStr := os.Getenv("EMBEDDING_TYPE")
+	embeddingTypeStr := strings.ToLower(strings.TrimSpace(os.Getenv("EMBEDDING_TYPE")))
 
 	switch embeddingTypeStr {
 	case "openai":
@@ -153,7 +153,11 @@ func getEmbeddingType() config.EmbeddingType {
 		return config.EmbeddingType_HTTP
 	}
 
-	return config.EmbeddingType_Ark
+	// Preserve unset default as Ark only when empty; reject unknown typos explicitly.
+	if embeddingTypeStr == "" {
+		return config.EmbeddingType_Ark
+	}
+	return config.EmbeddingType(-1)
 }
 
 func getRerankType() config.RerankType {

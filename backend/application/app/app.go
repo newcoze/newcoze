@@ -1398,8 +1398,10 @@ func (a *APPApplicationService) getAPPBasicInfo(ctx context.Context, draftAPP *e
 
 	var publishAt int64
 	if exist {
-		publishAt = record.APP.GetPublishedAtMS() / 1000
 		published = record.APP.Published()
+		if published {
+			publishAt = record.APP.GetPublishedAtMS() / 1000
+		}
 	}
 
 	iconURL, err := a.oss.GetObjectUrl(ctx, draftAPP.GetIconURI())

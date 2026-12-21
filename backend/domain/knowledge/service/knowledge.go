@@ -751,7 +751,7 @@ func (k *knowledgeSVC) UpdateSlice(ctx context.Context, request *UpdateSliceRequ
 		sliceEntity := entity.Slice{RawContent: request.RawContent}
 		sliceInfo[0].Content = sliceEntity.GetSliceContent()
 	}
-	if docInfo.DocumentType == int32(knowledgeModel.DocumentTypeImage) {
+	if docInfo.DocumentType == int32(knowledgeModel.DocumentTypeImage) && len(request.RawContent) > 0 {
 		sliceInfo[0].Content = ptr.From(request.RawContent[0].Text)
 	}
 	docEntity, err := k.fromModelDocument(ctx, docInfo)

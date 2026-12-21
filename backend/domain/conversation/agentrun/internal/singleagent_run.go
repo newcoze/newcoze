@@ -98,6 +98,7 @@ func (art *AgentRuntime) push(ctx context.Context, mainChan chan *entity.AgentRe
 	reasoningContent := bytes.NewBuffer([]byte{})
 
 	var firstAnswerMsg *msgEntity.Message
+	firstAnswerPersisted := false
 	var reasoningMsg *msgEntity.Message
 	isSendFinishAnswer := false
 	var preToolResponseMsg *msgEntity.Message
@@ -112,7 +113,7 @@ func (art *AgentRuntime) push(ctx context.Context, mainChan chan *entity.AgentRe
 			if errors.Is(chunk.Err, io.EOF) {
 				if !isSendFinishAnswer {
 					isSendFinishAnswer = true
-					if firstAnswerMsg != nil && len(reasoningContent.String()) > 0 {
+					if firstAnswerPersisted && firstAnswerMsg != nil && len(reasoningContent.String()) > 0 {
 						art.saveReasoningContent(ctx, firstAnswerMsg, reasoningContent.String())
 						reasoningContent.Reset()
 					}
@@ -229,6 +230,9 @@ func (art *AgentRuntime) push(ctx context.Context, mainChan chan *entity.AgentRe
 						err = hfErr
 						return
 					}
+					if firstAnswerMsg != nil && toolMidAnswerMsg.ID == firstAnswerMsg.ID {
+						firstAnswerPersisted = true
+					}
 				}
 			}
 
@@ -255,6 +259,9 @@ func (art *AgentRuntime) push(ctx context.Context, mainChan chan *entity.AgentRe
 						if hfErr != nil {
 							err = hfErr
 							return
+						}
+						if firstAnswerMsg != nil && toolAsAnswerMsg.ID == firstAnswerMsg.ID {
+							firstAnswerPersisted = true
 						}
 						break
 					}
@@ -293,6 +300,9 @@ func (art *AgentRuntime) push(ctx context.Context, mainChan chan *entity.AgentRe
 						if hfErr != nil {
 							err = hfErr
 							return
+						}
+						if firstAnswerMsg != nil && modelAnswerMsg.ID == firstAnswerMsg.ID {
+							firstAnswerPersisted = true
 						}
 						break
 					}
@@ -348,10 +358,11 @@ func (art *AgentRuntime) push(ctx context.Context, mainChan chan *entity.AgentRe
 			}
 
 		case message.MessageTypeFlowUp:
-			if isSendFinishAnswer {
+			if !isSendFinishAnswer {
 
-				if firstAnswerMsg != nil && len(reasoningContent.String()) > 0 {
+				if firstAnswerPersisted && firstAnswerMsg != nil && len(reasoningContent.String()) > 0 {
 					art.saveReasoningContent(ctx, firstAnswerMsg, reasoningContent.String())
+					reasoningContent.Reset()
 				}
 
 				isSendFinishAnswer = true

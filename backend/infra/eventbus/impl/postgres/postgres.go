@@ -460,8 +460,42 @@ func (c *pgConsumer) consumeOne(ctx context.Context) (bool, bool) {
 		return false, false
 	}
 
+	// Periodically renew the lease while the handler runs so long-running jobs
+	// (e.g., large knowledge-base parsing/embedding) are not reclaimed mid-flight.
+	hbStop := make(chan struct{})
+	hbDone := make(chan struct{})
+	hbInterval := time.Duration(leaseSec) * time.Second / 3
+	if hbInterval < time.Second {
+		hbInterval = time.Second
+	}
+	go func() {
+		defer close(hbDone)
+		ticker := time.NewTicker(hbInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-hbStop:
+				return
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if err := c.db.WithContext(ctx).Exec(`
+					UPDATE sys_event_queue
+					SET locked_until = NOW() + (? * INTERVAL '1 second'),
+					    updated_at = NOW()
+					WHERE id = ? AND status = 1
+				`, leaseSec, ev.ID).Error; err != nil {
+					logs.Warnf("[eventbus-postgres] lease heartbeat failed, topic=%s group=%s id=%d err=%v",
+						c.topic, c.group, ev.ID, err)
+				}
+			}
+		}
+	}()
+
 	msg := &eventbus.Message{Topic: c.topic, Group: c.group, Body: ev.Payload}
 	handleErr := c.handler.HandleMessage(ctx, msg)
+	close(hbStop)
+	<-hbDone
 	if handleErr != nil {
 		nextRetry := ev.RetryCount + 1
 		if nextRetry >= ev.MaxRetries {

@@ -18,6 +18,7 @@ package nodes
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -251,6 +252,8 @@ func convertToString(_ context.Context, in any, path string, options *convertOpt
 		return strconv.FormatInt(in.(int64), 10), nil, nil
 	case float64:
 		return strconv.FormatFloat(in.(float64), 'f', -1, 64), nil, nil
+	case json.Number:
+		return in.(json.Number).String(), nil, nil
 	case bool:
 		return strconv.FormatBool(in.(bool)), nil, nil
 	case []any, map[string]any:
@@ -276,6 +279,19 @@ func convertToInt64(_ context.Context, in any, path string, options *convertOpti
 		return in.(int64), nil, nil
 	case float64:
 		return int64(in.(float64)), nil, nil
+	case json.Number:
+		n := in.(json.Number)
+		if i, err := n.Int64(); err == nil {
+			return i, nil, nil
+		}
+		f, err := n.Float64()
+		if err != nil {
+			if options.failFast {
+				return nil, nil, vo.WrapError(errno.ErrInvalidParameter, err)
+			}
+			return nil, newWarnings(path, vo.DataTypeInteger, err), nil
+		}
+		return int64(f), nil, nil
 	case string:
 		i, err := strconv.ParseInt(in.(string), 10, 64)
 		if err != nil {
@@ -299,6 +315,15 @@ func convertToFloat64(_ context.Context, in any, path string, options *convertOp
 		return float64(in.(int64)), nil, nil
 	case float64:
 		return in.(float64), nil, nil
+	case json.Number:
+		f, err := in.(json.Number).Float64()
+		if err != nil {
+			if options.failFast {
+				return nil, nil, vo.WrapError(errno.ErrInvalidParameter, err)
+			}
+			return nil, newWarnings(path, vo.DataTypeNumber, err), nil
+		}
+		return f, nil, nil
 	case string:
 		f, err := strconv.ParseFloat(in.(string), 64)
 		if err != nil {

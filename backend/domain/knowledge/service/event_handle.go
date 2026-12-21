@@ -190,8 +190,13 @@ func (k *knowledgeSVC) indexDocument(ctx context.Context, event *entity.Event) (
 	}
 	// Handle table-type documents specially
 	if doc.Type == knowledge.DocumentTypeTable {
-		if err = k.handleTableDocument(ctx, doc, parseResult); err != nil {
+		var noData bool
+		noData, err = k.handleTableDocument(ctx, doc, parseResult)
+		if err != nil {
 			return
+		}
+		if noData {
+			parseResult = nil
 		}
 	}
 
@@ -364,17 +369,14 @@ func (k *knowledgeSVC) loadParsedDocument(ctx context.Context,
 
 // handleTableDocument handles special processing for table-type documents
 func (k *knowledgeSVC) handleTableDocument(ctx context.Context,
-	doc *entity.Document, parseResult []*schema.Document) error {
+	doc *entity.Document, parseResult []*schema.Document) (bool, error) {
 
 	noData, err := document.GetDocumentsColumnsOnly(parseResult)
 	if err != nil {
-		return errorx.New(errno.ErrKnowledgeNonRetryableCode,
+		return false, errorx.New(errno.ErrKnowledgeNonRetryableCode,
 			errorx.KVf("reason", "[indexDocument] get table data status failed, err: %v", err))
 	}
-	if noData {
-		parseResult = nil // clear parse result
-	}
-	return nil
+	return noData, nil
 }
 
 // processDocumentChunks processes document chunks in batches
@@ -424,11 +426,34 @@ func (k *knowledgeSVC) batchProcessSlice(ctx context.Context, doc *entity.Docume
 	length := len(parseResult)
 	var ids []int64
 	var err error
-	// Generate IDs for this batch
+	// Generate IDs for this batch (reuse existing slice ID for image documents so
+	// knowledge_document_slice and sys_knowledge_chunks share the exact same ID).
 	if len(cacheRecord.ProcessingIDs) == 0 {
-		ids, err = k.genMultiIDs(ctx, length)
-		if err != nil {
-			return err
+		if doc.Type == knowledge.DocumentTypeImage && length > 0 {
+			existingSlices, _, findErr := k.sliceRepo.FindSliceByCondition(ctx, &entity.WhereSliceOpt{DocumentID: doc.ID})
+			if findErr != nil {
+				return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", fmt.Sprintf("find slice failed, err: %v", findErr)))
+			}
+			if len(existingSlices) > 0 && existingSlices[0].ID != 0 {
+				ids = []int64{existingSlices[0].ID}
+				if length > 1 {
+					extraIDs, genErr := k.genMultiIDs(ctx, length-1)
+					if genErr != nil {
+						return genErr
+					}
+					ids = append(ids, extraIDs...)
+				}
+			} else {
+				ids, err = k.genMultiIDs(ctx, length)
+				if err != nil {
+					return err
+				}
+			}
+		} else {
+			ids, err = k.genMultiIDs(ctx, length)
+			if err != nil {
+				return err
+			}
 		}
 	} else {
 		ids = cacheRecord.ProcessingIDs
@@ -575,13 +600,21 @@ func (k *knowledgeSVC) storeSlicesInDB(ctx context.Context, doc *entity.Document
 			if len(slices) > 0 {
 				slice = slices[0]
 				slice.Content = parseResult[0].Content
+				if err = k.sliceRepo.Update(ctx, slice); err != nil {
+					return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", fmt.Sprintf("update slice failed, err: %v", err)))
+				}
 			} else {
-				id, err := k.idgen.GenID(ctx)
-				if err != nil {
-					return errorx.New(errno.ErrKnowledgeIDGenCode, errorx.KV("msg", fmt.Sprintf("GenID failed, err: %v", err)))
+				sliceID := int64(0)
+				if len(ids) > 0 {
+					sliceID = ids[0]
+				} else {
+					sliceID, err = k.idgen.GenID(ctx)
+					if err != nil {
+						return errorx.New(errno.ErrKnowledgeIDGenCode, errorx.KV("msg", fmt.Sprintf("GenID failed, err: %v", err)))
+					}
 				}
 				slice = &model.KnowledgeDocumentSlice{
-					ID:          id,
+					ID:          sliceID,
 					KnowledgeID: doc.KnowledgeID,
 					DocumentID:  doc.ID,
 					Content:     parseResult[0].Content,
@@ -592,9 +625,9 @@ func (k *knowledgeSVC) storeSlicesInDB(ctx context.Context, doc *entity.Document
 					Status:      int32(model.SliceStatusProcessing),
 					FailReason:  "",
 				}
-			}
-			if err = k.sliceRepo.Update(ctx, slice); err != nil {
-				return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", fmt.Sprintf("update slice failed, err: %v", err)))
+				if err = k.sliceRepo.Create(ctx, slice); err != nil {
+					return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", fmt.Sprintf("create slice failed, err: %v", err)))
+				}
 			}
 		}
 		return nil

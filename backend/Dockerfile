@@ -49,7 +49,7 @@ WORKDIR /app
 # bind-tools for nslookup etc., file for debugging file types
 RUN apk add --no-cache pax-utils python3 python3-dev bind-tools file deno curl
 
-RUN deno run -A jsr:@langchain/pyodide-sandbox -c "print('Hello, World')"
+RUN deno run -A --node-modules-dir=auto jsr:@langchain/pyodide-sandbox@0.0.4 -c "print('Hello, World')"
 
 # Install Python build dependencies, create venv, install packages, then remove build deps.
 # Override PIP_INDEX_URL / PIP_TRUSTED_HOST with --build-arg if a mirror is needed.

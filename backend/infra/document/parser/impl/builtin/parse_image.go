@@ -21,6 +21,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/cloudwego/eino/components/document/parser"
 	"github.com/cloudwego/eino/schema"
@@ -53,7 +54,11 @@ func ParseImage(config *contract.Config, model modelbuilder.BaseChatModel) Parse
 			}
 
 			b64 := base64.StdEncoding.EncodeToString(bytes)
-			mime := fmt.Sprintf("image/%s", config.FileExtension)
+			ext := strings.ToLower(strings.TrimPrefix(string(config.FileExtension), "."))
+			if ext == "jpg" {
+				ext = "jpeg"
+			}
+			mime := fmt.Sprintf("image/%s", ext)
 			url := fmt.Sprintf("data:%s;base64,%s", mime, b64)
 
 			input := &schema.Message{

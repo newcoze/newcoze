@@ -30,6 +30,7 @@ import (
 
 	"github.com/newcoze/newcoze/backend/infra/imagex"
 	mockImagex "github.com/newcoze/newcoze/backend/internal/mock/infra/imagex"
+	msgEntity "github.com/newcoze/newcoze/backend/domain/conversation/message/entity"
 )
 
 func TestParseMessageURI(t *testing.T) {
@@ -514,4 +515,33 @@ func TestParseMessageURI(t *testing.T) {
 			assert.Equal(t, tt.expectedResult, result)
 		})
 	}
+}
+
+func TestHistoryPairsParallelToolCalls(t *testing.T) {
+	msgs := []*msgEntity.Message{
+		{ID: 1, RunID: 10, MessageType: "question", Content: "hi"},
+		{
+			ID:           2,
+			RunID:        10,
+			MessageType:  "function_call",
+			ModelContent: `{"role":"assistant","tool_calls":[{"id":"c1","type":"function","function":{"name":"t1","arguments":"{}"}},{"id":"c2","type":"function","function":{"name":"t2","arguments":"{}"}}]}`,
+		},
+		{ID: 3, RunID: 10, MessageType: "tool_response", ModelContent: `{"role":"tool","tool_call_id":"c1","content":"r1"}`},
+		{ID: 4, RunID: 10, MessageType: "tool_response", ModelContent: `{"role":"tool","tool_call_id":"c2","content":"r2"}`},
+		// Incomplete parallel call on RunID 20 (missing c4) must be dropped together.
+		{
+			ID:           5,
+			RunID:        20,
+			MessageType:  "function_call",
+			ModelContent: `{"role":"assistant","tool_calls":[{"id":"c3","type":"function","function":{"name":"t1","arguments":"{}"}},{"id":"c4","type":"function","function":{"name":"t2","arguments":"{}"}}]}`,
+		},
+		{ID: 6, RunID: 20, MessageType: "tool_response", ModelContent: `{"role":"tool","tool_call_id":"c3","content":"r3"}`},
+	}
+
+	got := historyPairs(msgs)
+	ids := make([]int64, 0, len(got))
+	for _, m := range got {
+		ids = append(ids, m.ID)
+	}
+	assert.Equal(t, []int64{1, 2, 3, 4}, ids)
 }

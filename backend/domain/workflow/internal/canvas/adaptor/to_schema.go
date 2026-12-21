@@ -215,6 +215,9 @@ var blockTypeToSkip = map[entity.NodeType]bool{
 
 func NodeToNodeSchema(ctx context.Context, n *vo.Node, c *vo.Canvas) ([]*schema.NodeSchema, map[vo.NodeKey]vo.NodeKey, error) {
 	et := entity.IDStrToNodeType(n.Type)
+	if blockTypeToSkip[et] {
+		return nil, nil, nil
+	}
 
 	if et == entity.NodeTypeSubWorkflow {
 		ns, err := toSubWorkflowNodeSchema(ctx, n)

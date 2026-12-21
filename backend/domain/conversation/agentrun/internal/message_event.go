@@ -157,29 +157,35 @@ func (mh *MessageEventHandler) handlerFunctionCall(ctx context.Context, chunk *e
 }
 
 func (mh *MessageEventHandler) handlerTooResponse(ctx context.Context, chunk *entity.AgentRespEvent, rtDependence *AgentRuntime, preToolResponseMsg *msgEntity.Message, toolResponseMsgContent string) error {
+	if len(chunk.ToolsMessage) == 0 {
+		return nil
+	}
 
-	cm := buildAgentMessage2Create(ctx, chunk, message.MessageTypeToolResponse, rtDependence)
-
-	var cmData *message.Message
-	var err error
-
-	if preToolResponseMsg != nil {
-		cm.ID = preToolResponseMsg.ID
-		cm.CreatedAt = preToolResponseMsg.CreatedAt
-		cm.UpdatedAt = preToolResponseMsg.UpdatedAt
-		if len(toolResponseMsgContent) > 0 {
-			cm.Content = toolResponseMsgContent + "\n" + cm.Content
+	for idx, toolMsg := range chunk.ToolsMessage {
+		if toolMsg == nil {
+			continue
 		}
+		singleChunk := *chunk
+		singleChunk.ToolsMessage = []*schema.Message{toolMsg}
+		cm := buildAgentMessage2Create(ctx, &singleChunk, message.MessageTypeToolResponse, rtDependence)
+
+		if idx == 0 && preToolResponseMsg != nil {
+			cm.ID = preToolResponseMsg.ID
+			cm.CreatedAt = preToolResponseMsg.CreatedAt
+			cm.UpdatedAt = preToolResponseMsg.UpdatedAt
+			if len(toolResponseMsgContent) > 0 {
+				cm.Content = toolResponseMsgContent + "\n" + cm.Content
+			}
+		}
+
+		cmData, err := crossmessage.DefaultSVC().Create(ctx, cm)
+		if err != nil {
+			return err
+		}
+
+		sendMsg := buildSendMsg(ctx, cmData, true, rtDependence)
+		mh.messageEvent.SendMsgEvent(entity.RunEventMessageCompleted, sendMsg, mh.sw)
 	}
-
-	cmData, err = crossmessage.DefaultSVC().Create(ctx, cm)
-	if err != nil {
-		return err
-	}
-
-	sendMsg := buildSendMsg(ctx, cmData, true, rtDependence)
-
-	mh.messageEvent.SendMsgEvent(entity.RunEventMessageCompleted, sendMsg, mh.sw)
 
 	return nil
 }

@@ -71,30 +71,48 @@ func (runner *runner) Run(ctx context.Context, request *coderunner.RunRequest) (
 	}
 	r, w, err := os.Pipe()
 	if err != nil {
+		_ = pr.Close()
+		_ = pw.Close()
 		return nil, err
 	}
-	if _, err = pw.Write(b); err != nil {
-		return nil, err
-	}
-	if err = pw.Close(); err != nil {
-		return nil, err
-	}
-	cmd := exec.Command(runner.pyPath, runner.scriptPath)
+	defer func() { _ = r.Close() }()
+
+	cmd := exec.CommandContext(ctx, runner.pyPath, runner.scriptPath)
 	cmd.ExtraFiles = []*os.File{w, pr}
 	if err = cmd.Start(); err != nil {
+		_ = pr.Close()
+		_ = pw.Close()
+		_ = w.Close()
 		return nil, err
 	}
-	if err = w.Close(); err != nil {
-		return nil, err
-	}
+	// Close child-side ends in parent so EOF propagates cleanly.
+	_ = pr.Close()
+	_ = w.Close()
+
+	writeErrCh := make(chan error, 1)
+	go func() {
+		defer func() { _ = pw.Close() }()
+		_, writeErr := pw.Write(b)
+		writeErrCh <- writeErr
+	}()
+
 	result := &resp{}
 	d := json.NewDecoder(r)
 	d.UseNumber()
-	if err = d.Decode(result); err != nil {
-		return nil, err
+	decodeErr := d.Decode(result)
+	waitErr := cmd.Wait()
+	writeErr := <-writeErrCh
+	if writeErr != nil {
+		return nil, writeErr
 	}
-	if err = cmd.Wait(); err != nil {
-		return nil, err
+	if decodeErr != nil {
+		if waitErr != nil {
+			return nil, fmt.Errorf("sandbox failed: %w (decode error: %v)", waitErr, decodeErr)
+		}
+		return nil, decodeErr
+	}
+	if waitErr != nil {
+		return nil, waitErr
 	}
 	logs.CtxDebugf(ctx, "resp=%v\n", result)
 	if result.Status != "success" {

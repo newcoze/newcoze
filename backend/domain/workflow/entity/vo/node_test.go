@@ -145,3 +145,25 @@ func stringPtr(dt DataType) *DataType {
 func fileSubTypePtr(fst FileSubType) *FileSubType {
 	return &fst
 }
+
+func TestChangeErrLevelDoesNotMutateSingleton(t *testing.T) {
+	origLevel := CancelErr.Level()
+	changed := CancelErr.ChangeErrLevel(LevelWarn)
+	assert.Equal(t, LevelWarn, changed.Level())
+	assert.Equal(t, origLevel, CancelErr.Level())
+
+	// Concurrent ChangeErrLevel calls must not race on the singleton's Extra map.
+	done := make(chan struct{})
+	for i := 0; i < 8; i++ {
+		go func() {
+			for j := 0; j < 50; j++ {
+				_ = CancelErr.ChangeErrLevel(LevelWarn)
+				_ = NodeTimeoutErr.ChangeErrLevel(LevelWarn)
+			}
+			done <- struct{}{}
+		}()
+	}
+	for i := 0; i < 8; i++ {
+		<-done
+	}
+}

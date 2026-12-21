@@ -29,11 +29,29 @@ import (
 
 var ctxCacheKey = "builtin_chat_model_in_context"
 
+func builtinCtxCacheKey(envPrefix string) string {
+	return ctxCacheKey + ":" + envPrefix
+}
+
 func GetBuiltinChatModel(ctx context.Context, envPrefix string) (bcm BaseChatModel, configured bool, err error) {
-	bcm, ok := ctxcache.Get[BaseChatModel](ctx, ctxCacheKey)
+	cacheKey := builtinCtxCacheKey(envPrefix)
+	bcm, ok := ctxcache.Get[BaseChatModel](ctx, cacheKey)
 	if ok {
-		logs.CtxDebugf(ctx, "builtin chat model in context: %v", bcm)
+		logs.CtxDebugf(ctx, "builtin chat model in context (%s): %v", envPrefix, bcm)
 		return bcm, true, nil
+	}
+
+	// Honor explicit per-purpose env prefix (e.g., "IA_", "WKR_") before falling back.
+	if envPrefix != "" {
+		envModel, envErr := config.ModelConf().GetModelByEnvPrefix(ctx, envPrefix)
+		if envErr == nil && envModel != nil {
+			bcm, err = BuildModelWithConf(ctx, envModel)
+			if err == nil {
+				ctxcache.Store(ctx, cacheKey, bcm)
+				return bcm, true, nil
+			}
+			logs.CtxWarnf(ctx, "build env builtin model %s failed: %v", envPrefix, err)
+		}
 	}
 
 	knowledgeConf, err := config.Knowledge().GetKnowledgeConfig(ctx)
@@ -45,7 +63,7 @@ func GetBuiltinChatModel(ctx context.Context, envPrefix string) (bcm BaseChatMod
 	if err == nil {
 		bcm, err = BuildModelWithConf(ctx, model)
 		if err == nil {
-			ctxcache.Store(ctx, ctxCacheKey, bcm)
+			ctxcache.Store(ctx, cacheKey, bcm)
 			return bcm, true, nil
 		}
 	} else {
@@ -67,7 +85,7 @@ func GetBuiltinChatModel(ctx context.Context, envPrefix string) (bcm BaseChatMod
 		if err = checkModelConfig(ctx, bcm); err == nil {
 			logs.CtxDebugf(ctx, "build model %v %v success, in model list", m.Provider.Name, m.Provider.ModelClass.String())
 
-			ctxcache.Store(ctx, ctxCacheKey, bcm)
+			ctxcache.Store(ctx, cacheKey, bcm)
 			return bcm, true, nil
 		}
 

@@ -148,8 +148,36 @@ func (w *wfErr) Unwrap() error {
 }
 
 func (w *wfErr) ChangeErrLevel(newLevel ErrorLevel) WorkflowError {
-	w.StatusError.Extra()["level"] = string(newLevel)
-	return w
+	if w == nil || w.StatusError == nil {
+		return w
+	}
+	opts := make([]errorx.Option, 0, len(w.StatusError.Extra())+1)
+	for k, v := range w.StatusError.Extra() {
+		if k == "level" {
+			continue
+		}
+		opts = append(opts, errorx.Extra(k, v))
+	}
+	opts = append(opts, errorx.Extra("level", string(newLevel)))
+
+	var e error
+	if w.cause != nil {
+		e = errorx.WrapByCode(w.cause, w.StatusError.Code(), opts...)
+	} else {
+		e = errorx.New(w.StatusError.Code(), opts...)
+	}
+	var sErr errorx.StatusError
+	_ = errors.As(e, &sErr)
+	if sErr == nil {
+		sErr = w.StatusError
+	}
+	return &wfErr{
+		StatusError: sErr,
+		cause:       w.cause,
+		exeID:       w.exeID,
+		spaceID:     w.spaceID,
+		workflowID:  w.workflowID,
+	}
 }
 
 func NewError(code int, opts ...errorx.Option) WorkflowError {

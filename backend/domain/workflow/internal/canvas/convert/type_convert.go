@@ -134,7 +134,33 @@ func CanvasBlockInputToTypeInfo(b *vo.BlockInput) (tInfo *vo.TypeInfo, err error
 		tInfo.Type = vo.DataTypeObject
 		tInfo.Properties = make(map[string]*vo.TypeInfo)
 		if b.Schema != nil {
-			for _, subVAny := range b.Schema.([]any) {
+			var schemaItems []any
+			switch s := b.Schema.(type) {
+			case []any:
+				schemaItems = s
+			case map[string]any:
+				if nested, ok := s["schema"].([]any); ok {
+					schemaItems = nested
+				} else {
+					for name, rawProp := range s {
+						if propMap, ok := rawProp.(map[string]any); ok {
+							if _, hasName := propMap["name"]; !hasName {
+								propCopy := make(map[string]any, len(propMap)+1)
+								for k, v := range propMap {
+									propCopy[k] = v
+								}
+								propCopy["name"] = name
+								schemaItems = append(schemaItems, propCopy)
+								continue
+							}
+						}
+						schemaItems = append(schemaItems, rawProp)
+					}
+				}
+			default:
+				return nil, fmt.Errorf("unsupported object schema type: %T", b.Schema)
+			}
+			for _, subVAny := range schemaItems {
 				if b.Value.Type == vo.BlockInputValueTypeRef {
 					subV, err := vo.ParseVariable(subVAny)
 					if err != nil {

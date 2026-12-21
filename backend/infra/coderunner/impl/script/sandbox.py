@@ -1,3 +1,20 @@
+#
+# Copyright 2025 coze-dev Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+
+import base64
 import os
 import dataclasses
 import json
@@ -162,6 +179,7 @@ class Sandbox:
 
 
 prefix = """\
+import base64
 import json
 import sys
 import asyncio
@@ -198,7 +216,8 @@ if __name__ == "__main__":
         sandbox = Sandbox(**config)
 
         if params is not None:
-            code = prefix + f'args={json.dumps(params)}\n' + user_code + suffix
+            params_b64 = base64.b64encode(json.dumps(params, ensure_ascii=False).encode("utf-8")).decode("ascii")
+            code = prefix + f'args=json.loads(base64.b64decode("{params_b64}").decode("utf-8"))\n' + user_code + suffix
         else:
             code = prefix + user_code + suffix
 
