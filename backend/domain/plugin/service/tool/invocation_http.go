@@ -38,6 +38,7 @@ import (
 	"github.com/newcoze/newcoze/backend/pkg/i18n"
 	"github.com/newcoze/newcoze/backend/pkg/lang/conv"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
+	"github.com/newcoze/newcoze/backend/pkg/ssrf"
 	"github.com/newcoze/newcoze/backend/pkg/saasapi"
 	"github.com/newcoze/newcoze/backend/types/consts"
 
@@ -48,7 +49,9 @@ type httpCallImpl struct {
 	ConversationID int64
 }
 
-var defaultHttpCli *resty.Client = resty.New()
+var defaultHttpCli = resty.New().
+	SetTransport(ssrf.NewSafeTransport(nil)).
+	SetRedirectPolicy(resty.RedirectPolicyFunc(ssrf.CheckRedirect))
 
 func NewHttpCallImpl(ConversationID int64) Invocation {
 	return &httpCallImpl{
@@ -97,6 +100,10 @@ func (h *httpCallImpl) Do(ctx context.Context, args *InvocationArgs) (request st
 		return "", "", err
 	}
 
+	if err := ssrf.ValidateURL(httpReq.URL.String()); err != nil {
+		return "", "", errorx.New(errno.ErrPluginExecuteToolFailed, errorx.KVf(errno.PluginMsgKey, "blocked unsafe url: %s", err))
+	}
+
 	restyReq := defaultHttpCli.NewRequest()
 	restyReq.Header = httpReq.Header
 	restyReq.Method = httpReq.Method
@@ -116,7 +123,7 @@ func (h *httpCallImpl) Do(ctx context.Context, args *InvocationArgs) (request st
 
 	logs.CtxDebugf(ctx, "[execute] status=%s, response=%s", httpResp.Status(), httpResp.String())
 
-	if httpResp.StatusCode() != http.StatusOK {
+	if httpResp.StatusCode() < http.StatusOK || httpResp.StatusCode() >= http.StatusMultipleChoices {
 		return "", "", errorx.New(errno.ErrPluginExecuteToolFailed,
 			errorx.KVf(errno.PluginMsgKey, "http request failed, status=%s\nresp=%s", httpResp.Status(), httpResp.String()))
 	}

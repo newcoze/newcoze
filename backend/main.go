@@ -100,7 +100,17 @@ func startHttpServer() {
 	} else {
 		corsCfg.AllowAllOrigins = true
 	}
-	corsCfg.AllowHeaders = []string{"*"}
+	corsCfg.AllowHeaders = []string{
+		"Authorization",
+		"Origin",
+		"Content-Length",
+		"Content-Type",
+		"Accept",
+		"Accept-Language",
+		"X-Requested-With",
+		"Cache-Control",
+		"*",
+	}
 	corsHandler := cors.New(corsCfg)
 
 	// Middleware order matters

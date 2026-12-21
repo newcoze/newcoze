@@ -40,6 +40,7 @@ import (
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 	"github.com/newcoze/newcoze/backend/pkg/lang/slices"
 	"github.com/newcoze/newcoze/backend/pkg/sonic"
+	"github.com/newcoze/newcoze/backend/pkg/ssrf"
 )
 
 const defaultGetFileTimeout = 20       // second
@@ -340,12 +341,7 @@ func (c *Config) Build(_ context.Context, _ *schema.NodeSchema, _ ...schema.Buil
 		bodyConfig:      c.BodyConfig,
 		md5FieldMapping: c.MD5FieldMapping,
 	}
-	client := http.DefaultClient
-	if c.Timeout > 0 {
-		client.Timeout = c.Timeout
-	}
-
-	hg.client = client
+	hg.client = ssrf.NewSafeHTTPClient(c.Timeout)
 
 	return hg, nil
 }
@@ -423,6 +419,11 @@ func (hg *HTTPRequester) Invoke(ctx context.Context, input map[string]any) (outp
 
 	if contentType != "" {
 		httpRequest.Header.Add(HeaderContentType, contentType)
+	}
+
+	httpRequest = httpRequest.WithContext(ctx)
+	if err := ssrf.ValidateURL(httpRequest.URL.String()); err != nil {
+		return nil, err
 	}
 
 	for i := uint64(0); i <= retryTimes; i++ {
@@ -617,14 +618,17 @@ func (b *BodyConfig) getBodyAndContentType(ctx context.Context, req *Request) (i
 	return io.NopCloser(body), contentType, nil
 }
 
-func httpGet(ctx context.Context, url string) (*http.Response, error) {
-	request, err := http.NewRequestWithContext(ctx, "GET", url, nil)
+func httpGet(ctx context.Context, rawURL string) (*http.Response, error) {
+	if err := ssrf.ValidateURL(rawURL); err != nil {
+		return nil, err
+	}
+	request, err := http.NewRequestWithContext(ctx, "GET", rawURL, nil)
 	if err != nil {
 		return nil, err
 	}
 
-	http.DefaultClient.Timeout = time.Second * defaultGetFileTimeout
-	return http.DefaultClient.Do(request)
+	client := ssrf.NewSafeHTTPClient(time.Second * defaultGetFileTimeout)
+	return client.Do(request)
 }
 
 func (hg *HTTPRequester) ToCallbackInput(_ context.Context, input map[string]any) (

@@ -33,6 +33,8 @@ import (
 )
 
 func TestInvoke(t *testing.T) {
+	// Allow loopback httptest servers used by this unit test.
+	t.Setenv("SSRF_ALLOW_PRIVATE_NETWORK", "true")
 	t.Run("get method", func(t *testing.T) {
 		ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")

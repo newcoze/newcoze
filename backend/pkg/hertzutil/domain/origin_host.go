@@ -17,6 +17,7 @@
 package domain
 
 import (
+	"net"
 	"net/url"
 
 	"github.com/cloudwego/hertz/pkg/app"
@@ -38,8 +39,15 @@ func GetOriginHost(c *app.RequestContext) string {
 
 	host := c.Request.Header.Get(HeaderKeyOfHost)
 	if host != "" {
+		if h, _, err := net.SplitHostPort(host); err == nil {
+			return h
+		}
 		return host
 	}
 
-	return string(c.Request.URI().Host())
+	rawHost := string(c.Request.URI().Host())
+	if h, _, err := net.SplitHostPort(rawHost); err == nil {
+		return h
+	}
+	return rawHost
 }

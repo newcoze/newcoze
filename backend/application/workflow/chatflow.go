@@ -547,7 +547,7 @@ func (w *ApplicationService) OpenAPIChatFlowRun(ctx context.Context, req *workfl
 		version        string
 		locator        workflowModel.Locator
 		apiKeyInfo     = ctxutil.GetApiAuthFromCtx(ctx)
-		userID         = apiKeyInfo.UserID
+		userID         int64
 		connectorID    int64
 		runtimeUserID  = func() *string {
 			if uID, ok := req.Ext["user_id"]; ok {
@@ -556,15 +556,15 @@ func (w *ApplicationService) OpenAPIChatFlowRun(ctx context.Context, req *workfl
 			return nil
 		}()
 	)
+	if apiKeyInfo == nil {
+		return nil, vo.NewError(errno.ErrUserAuthenticationFailed)
+	}
+	userID = apiKeyInfo.UserID
+
 	if len(req.GetConnectorID()) == 0 {
 		connectorID = ternary.IFElse(isDebug, consts.NewcozeConnectorID, apiKeyInfo.ConnectorID)
 	} else {
 		connectorID = mustParseInt64(req.GetConnectorID())
-	}
-
-	err = checkPermission(ctx, userID, workflowID, appID, agentID)
-	if err != nil {
-		return nil, err
 	}
 
 	if req.IsSetAppID() {
@@ -578,6 +578,11 @@ func (w *ApplicationService) OpenAPIChatFlowRun(ctx context.Context, req *workfl
 
 	if appID != nil && agentID != nil {
 		return nil, errors.New("project_id and bot_id cannot be set at the same time")
+	}
+
+	err = checkPermission(ctx, userID, workflowID, appID, agentID)
+	if err != nil {
+		return nil, err
 	}
 
 	if isDebug {

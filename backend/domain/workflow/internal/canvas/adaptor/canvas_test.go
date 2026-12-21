@@ -267,6 +267,8 @@ func TestDatabaseCURD(t *testing.T) {
 }
 
 func TestHttpRequester(t *testing.T) {
+	// Allow loopback httptest server on 127.0.0.1:8080 used by this unit test.
+	t.Setenv("SSRF_ALLOW_PRIVATE_NETWORK", "true")
 	listener, err := net.Listen("tcp", "127.0.0.1:8080") // Specify IP and port
 	assert.NoError(t, err)
 	ts := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

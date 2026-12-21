@@ -22,6 +22,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 
 	"github.com/cloudwego/hertz/pkg/app"
@@ -55,14 +56,37 @@ func PassportWebEmailRegisterV2Post(ctx context.Context, c *app.RequestContext) 
 		return
 	}
 
+	sameSite, secure := sessionCookieAttrs(c)
 	c.SetCookie(entity.SessionKey,
 		sessionKey,
 		consts.SessionMaxAgeSecond,
 		"/", domain.GetOriginHost(c),
-		protocol.CookieSameSiteDefaultMode,
-		false, true)
+		sameSite,
+		secure, true)
 
 	c.JSON(http.StatusOK, resp)
+}
+
+func sessionCookieAttrs(c *app.RequestContext) (protocol.CookieSameSite, bool) {
+	sameSite := protocol.CookieSameSiteDefaultMode
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("COOKIE_SAMESITE"))) {
+	case "lax":
+		sameSite = protocol.CookieSameSiteLaxMode
+	case "strict":
+		sameSite = protocol.CookieSameSiteStrictMode
+	case "none":
+		sameSite = protocol.CookieSameSiteNoneMode
+	}
+
+	secure := strings.TrimSpace(os.Getenv("USE_SSL")) == "1"
+	if v := strings.ToLower(strings.TrimSpace(os.Getenv("COOKIE_SECURE"))); v != "" {
+		secure = v == "true" || v == "1" || v == "yes"
+	} else if sameSite == protocol.CookieSameSiteNoneMode {
+		secure = true
+	} else if strings.EqualFold(strings.TrimSpace(c.Request.Header.Get("X-Forwarded-Proto")), "https") {
+		secure = true
+	}
+	return sameSite, secure
 }
 
 // PassportWebLogoutGet .
@@ -104,12 +128,13 @@ func PassportWebEmailLoginPost(ctx context.Context, c *app.RequestContext) {
 
 	logs.Infof("[PassportWebEmailLoginPost] sessionKey: %s", sessionKey)
 
+	sameSite, secure := sessionCookieAttrs(c)
 	c.SetCookie(entity.SessionKey,
 		sessionKey,
 		consts.SessionMaxAgeSecond,
 		"/", domain.GetOriginHost(c),
-		protocol.CookieSameSiteDefaultMode,
-		false, true)
+		sameSite,
+		secure, true)
 	c.JSON(http.StatusOK, resp)
 }
 

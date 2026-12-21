@@ -24,6 +24,9 @@ import (
 	"net/http"
 	"path/filepath"
 	"strings"
+	"time"
+
+	"github.com/newcoze/newcoze/backend/pkg/ssrf"
 )
 
 type FileData struct {
@@ -31,9 +34,14 @@ type FileData struct {
 	MimeType  string
 }
 
-func URLToBase64(url string) (*FileData, error) {
+var safeClient = ssrf.NewSafeHTTPClient(30 * time.Second)
 
-	resp, err := http.Get(url)
+func URLToBase64(url string) (*FileData, error) {
+	if err := ssrf.ValidateURL(url); err != nil {
+		return nil, fmt.Errorf("blocked unsafe url: %w", err)
+	}
+
+	resp, err := safeClient.Get(url)
 	if err != nil {
 		return nil, fmt.Errorf("http get error: %v", err)
 	}
