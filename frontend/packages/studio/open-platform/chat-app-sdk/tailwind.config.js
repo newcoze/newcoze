@@ -22,7 +22,6 @@ module.exports = {
   important: '.newcoze-chat-sdk',
   content: [
     './src/**/*.{html,tsx}',
-    '../../../../../packages/components/newcoze-design/src/**/*.{js,ts,jsx,tsx}',
     './node_modules/@coze-arch/coze-design/dist/**/*.{js,jsx,css}',
     '../open-chat/src/**/*.{js,ts,jsx,tsx}',
     '../../../common/chat-area/chat-area/src/**/*.{js,ts,jsx,tsx}',

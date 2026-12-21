@@ -21,7 +21,7 @@ import { createRoot } from 'react-dom/client';
 import DevApp from './App';
 
 const rootEl = document.createElement('div');
-rootEl.setAttribute('className', 'newcoze-chat-sdk');
+rootEl.className = 'newcoze-chat-sdk';
 document.body.append(rootEl);
 
 const root = createRoot(rootEl);

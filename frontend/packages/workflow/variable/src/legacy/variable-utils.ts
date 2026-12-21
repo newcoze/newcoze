@@ -18,7 +18,6 @@
 /* eslint-disable complexity */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { isBoolean, isInteger, isNil, isNumber } from 'lodash-es';
-import { nanoid } from '@flowgram-adapter/free-layout-editor';
 import type {
   InputTypeValueDTO,
   ObjectRefExpression,
@@ -40,6 +39,7 @@ import {
   type InputTypeValueVO,
   reporter,
 } from '@newcoze-workflow/base';
+import { nanoid } from '@flowgram-adapter/free-layout-editor';
 
 import { type GetKeyPathCtx } from '../core/types';
 import { type WorkflowVariableService } from './workflow-variable-service';
@@ -120,6 +120,7 @@ export namespace variableUtils {
           case VariableTypeDTO.boolean:
             return ViewVariableType.ArrayBoolean;
           case VariableTypeDTO.float:
+          case 'number' as VariableTypeDTO:
             return ViewVariableType.ArrayNumber;
           case VariableTypeDTO.integer:
             return ViewVariableType.ArrayInteger;
