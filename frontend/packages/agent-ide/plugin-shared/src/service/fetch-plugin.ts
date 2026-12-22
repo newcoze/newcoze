@@ -157,7 +157,7 @@ async function getPluginFromMarket(
   // @ts-expect-error -- linter-disable-autofix
   commParams,
 ): Promise<RequestServiceResp<PluginContentListItem> | undefined> {
-  const { nextPage, isNewcoze } = commParams;
+  const { nextPage } = commParams;
 
   const {
     search,
@@ -170,9 +170,7 @@ async function getPluginFromMarket(
 
   const res = await ProductApi.PublicGetProductList(
     {
-      entity_type: isNewcoze
-        ? ProductEntityType.SaasPlugin
-        : ProductEntityType.Plugin,
+      entity_type: ProductEntityType.Plugin,
       category_id: type === 'recommend' || IS_OPEN_SOURCE ? undefined : type,
       sort_type: orderByPublic,
       page_num: nextPage,

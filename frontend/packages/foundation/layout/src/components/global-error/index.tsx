@@ -19,14 +19,15 @@ import { useMemo, useState, type FC } from 'react';
 
 import { useShallow } from 'zustand/react/shallow';
 import { escape } from 'lodash-es';
+import { useSpaceStore, useSpaceApp } from '@newcoze-foundation/space-store';
 import { BaseEnum } from '@newcoze-arch/web-context';
 import { getSlardarInstance } from '@newcoze-arch/logger';
 import { I18n } from '@newcoze-arch/i18n';
 import { Typography, UIButton } from '@newcoze-arch/bot-semi';
 import { useRouteConfig } from '@newcoze-arch/bot-hooks';
 import { isCustomError, useRouteErrorCatch } from '@newcoze-arch/bot-error';
-import { IllustrationNoAccess } from '@douyinfe/semi-illustrations';
-import { useSpaceStore, useSpaceApp } from '@newcoze-foundation/space-store';
+
+import { NoAccessIllustration } from './illustration';
 
 import s from './index.module.less';
 
@@ -61,17 +62,21 @@ export const GlobalError: FC = () => {
   return (
     <div className={s.wrapper}>
       <div className={s.content}>
-        <IllustrationNoAccess width={140} height={140} />
+        <NoAccessIllustration width={140} height={140} />
         <Typography.Title className={s.title}>
           {customGlobalErrorConfig?.title ??
-            I18n.t('errorpage_bot_title', {}, `Failed to view the ${spaceApp}`)}
+            I18n.t(
+              'errorpage_bot_title',
+              {},
+              'Page not found or you do not have access',
+            )}
         </Typography.Title>
         <Typography.Paragraph className={s.paragraph}>
           {customGlobalErrorConfig?.subtitle ??
             I18n.t(
               'errorpage_subtitle',
               {},
-              "Please check your link or try again after joining the bot's team.",
+              'Please check your link or try again after joining the workspace.',
             )}
         </Typography.Paragraph>
         {!!sessionId && (
@@ -103,7 +108,7 @@ export const GlobalError: FC = () => {
             }
           }}
         >
-          {I18n.t('errorpage_bot_btn', {}, 'Go to Bot Platform')}
+          {I18n.t('errorpage_bot_btn', {}, 'Back to workspace')}
         </UIButton>
       </div>
     </div>

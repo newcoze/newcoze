@@ -32,7 +32,7 @@ export const useEntityType = (): {
     const queryParam = queryString.parse(location.search);
     const entityTypeParam =
       Number(queryParam.entityType as unknown as string) ||
-      ProductEntityType.SaasPlugin;
+      ProductEntityType.Plugin;
 
     const allowEntityType = getAllowEntitySortList({
       isLogin,
@@ -40,7 +40,7 @@ export const useEntityType = (): {
     if (allowEntityType.includes(entityTypeParam)) {
       return entityTypeParam;
     }
-    return ProductEntityType.SaasPlugin;
+    return ProductEntityType.Plugin;
   });
   const [entityType, setEntityType] = useState(entityTypeDefaylt);
   return {

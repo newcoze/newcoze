@@ -125,10 +125,6 @@ export interface SystemSettings {
   ssrf_allow_private_network: boolean;
   ssrf_allow_hosts: string;
   ssrf_allow_cidrs: string;
-  saas_plugin_enabled: boolean;
-  saas_plugin_api_base_url: string;
-  has_saas_plugin_token?: boolean;
-  saas_plugin_api_token?: string;
 }
 
 export const formatTimestamp = (ts?: number, isMs = true) => {

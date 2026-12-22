@@ -34,7 +34,6 @@ import {
   DatabasesPage,
   Redirect,
   spaceSubMenu,
-  exploreSubMenu,
   adminSubMenu,
   WorkflowPage,
   SearchPage,
@@ -44,8 +43,6 @@ import {
   KnowledgePreview,
   KnowledgeUpload,
   DatabaseDetail,
-  ExplorePluginPage,
-  ExploreTemplatePage,
   OAuthConsentConfirmPage,
   AdminLayout,
   AdminUsersPage,
@@ -55,7 +52,6 @@ import {
   AdminKnowledgePage,
   AdminStoragePage,
   AdminSandboxPage,
-  AdminPluginsConfigPage,
   AdminSystemPage,
 } from './async-components';
 
@@ -144,7 +140,6 @@ export const router: ReturnType<typeof createBrowserRouter> =
             { path: 'knowledge', Component: AdminKnowledgePage },
             { path: 'storage', Component: AdminStoragePage },
             { path: 'sandbox', Component: AdminSandboxPage },
-            { path: 'plugins', Component: AdminPluginsConfigPage },
             { path: 'system', Component: AdminSystemPage },
           ],
         },
@@ -285,37 +280,6 @@ export const router: ReturnType<typeof createBrowserRouter> =
             hasSider: true,
             requireAuth: true,
           }),
-        },
-        // explore (Plugins & Workflow/Chatflow templates only)
-        {
-          path: 'explore',
-          Component: null,
-          loader: () => ({
-            hasSider: true,
-            requireAuth: true,
-            subMenu: exploreSubMenu,
-            menuKey: BaseEnum.Explore,
-          }),
-          children: [
-            {
-              index: true,
-              element: <Navigate to="plugin" replace />,
-            },
-            {
-              path: 'plugin',
-              element: <ExplorePluginPage />,
-              loader: () => ({
-                type: 'plugin',
-              }),
-            },
-            {
-              path: 'template',
-              element: <ExploreTemplatePage />,
-              loader: () => ({
-                type: 'template',
-              }),
-            },
-          ],
         },
       ],
     },

@@ -99,7 +99,7 @@ export const AdminKnowledgePage = () => {
   return (
     <div className="flex flex-col gap-[16px]">
       <div>
-        <h2 className="text-[20px] font-semibold m-0">知识库配置</h2>
+        <h2 className="text-[20px] font-semibold m-0">知识库</h2>
         <p className="text-[13px] coz-fg-secondary mt-[4px] mb-0">
           配置知识库 Embedding 向量模型，保存时自动执行一次探针请求校验维度。
         </p>
@@ -120,24 +120,24 @@ export const AdminKnowledgePage = () => {
               { label: 'Ollama', value: 2 },
               { label: 'HTTP', value: 4 },
             ]}
-            className="w-[240px]"
+            className="w-full"
           />
         </div>
         <div>
           <div className="text-[13px] mb-[4px]">Base URL</div>
-          <Input value={baseUrl} onChange={setBaseUrl} placeholder="https://api.openai.com/v1" />
+          <Input className="w-full" value={baseUrl} onChange={setBaseUrl} placeholder="https://api.openai.com/v1" />
         </div>
         <div>
           <div className="text-[13px] mb-[4px]">模型名称</div>
-          <Input value={model} onChange={setModel} placeholder="text-embedding-3-small" />
+          <Input className="w-full" value={model} onChange={setModel} placeholder="text-embedding-3-small" />
         </div>
         <div>
           <div className="text-[13px] mb-[4px]">API Key（留空保留原密钥）</div>
-          <Input mode="password" value={apiKey} onChange={setApiKey} />
+          <Input className="w-full" mode="password" value={apiKey} onChange={setApiKey} />
         </div>
         <div>
           <div className="text-[13px] mb-[4px]">向量维度 (与 PGVECTOR_DIM 匹配)</div>
-          <InputNumber value={dims} onChange={v => setDims(Number(v) || 1536)} />
+          <InputNumber className="w-full" value={dims} onChange={v => setDims(Number(v) || 1536)} />
         </div>
         <div>
           <Button

@@ -18,10 +18,7 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { Avatar, Dropdown, Space, Typography } from '@coze-arch/coze-design';
-import {
-  IconCozCheckMarkFill,
-  IconCozWorkspace,
-} from '@coze-arch/coze-design/icons';
+import { IconCozWorkspace } from '@coze-arch/coze-design/icons';
 import { useSpaceStore } from '@newcoze-foundation/space-store';
 import { localStorageService } from '@newcoze-foundation/local-storage';
 
@@ -73,7 +70,7 @@ export const SpaceSwitcher = ({
     }
     localStorageService.setValue('workspace-spaceId', targetSpaceId);
 
-    if (stayOnCurrentRoute || location.pathname.startsWith('/explore')) {
+    if (stayOnCurrentRoute) {
       return;
     }
 
@@ -87,7 +84,7 @@ export const SpaceSwitcher = ({
     return (
       <div className="h-[48px] px-[8px] flex items-center gap-[8px] rounded-[8px] coz-fg-dim text-[13px]">
         <IconCozWorkspace />
-        <span>未加入空间</span>
+        <span>未加入工作空间</span>
       </div>
     );
   }
@@ -98,48 +95,52 @@ export const SpaceSwitcher = ({
       position="bottomLeft"
       visible={visible}
       onVisibleChange={setVisible}
+      contentClassName="!p-0"
       render={
-        <Dropdown.Menu className="min-w-[208px] max-h-[320px] overflow-y-auto">
-          <Dropdown.Title>切换空间</Dropdown.Title>
-          {spaceList.map(item => {
-            const id = item.id ?? '';
-            const selected = id === activeSpace?.id;
-            const roleLabel =
-              (item as unknown as { role_type?: number }).role_type === 1
-                ? '编辑'
-                : '只读';
-            return (
-              <Dropdown.Item
-                key={id}
-                onClick={() => handleSelect(id)}
-                className="flex items-center justify-between gap-[8px]"
-              >
-                <div className="flex items-center gap-[8px] min-w-0 flex-1">
+        <div className="w-[248px] py-[6px]">
+          <div className="px-[12px] py-[6px] text-[12px] font-medium coz-fg-secondary">
+            切换工作空间
+          </div>
+          <div className="max-h-[360px] overflow-y-auto overscroll-contain">
+            {spaceList.map(item => {
+              const id = item.id ?? '';
+              const selected = id === activeSpace?.id;
+              const roleLabel =
+                (item as unknown as { role_type?: number }).role_type === 1
+                  ? '编辑'
+                  : '只读';
+              return (
+                <div
+                  key={id}
+                  role="menuitem"
+                  onClick={() => handleSelect(id)}
+                  className={[
+                    'mx-[4px] px-[8px] py-[7px] rounded-[6px] flex items-center gap-[8px] cursor-pointer',
+                    selected
+                      ? 'bg-[#2B5CFF]/10'
+                      : 'hover:coz-mg-secondary-hovered',
+                  ].join(' ')}
+                >
                   <Avatar
-                    className="w-[22px] h-[22px] rounded-[6px] shrink-0"
+                    className="w-[24px] h-[24px] rounded-[6px] shrink-0"
                     src={item.icon_url}
                   >
                     {(item.name || 'S').slice(0, 1).toUpperCase()}
                   </Avatar>
-                  <Typography.Text
-                    ellipsis={{ showTooltip: true, rows: 1 }}
-                    className="flex-1 text-[13px]"
+                  <span
+                    className="flex-1 min-w-0 text-[13px] coz-fg-primary truncate"
+                    title={item.name}
                   >
                     {item.name}
-                  </Typography.Text>
-                </div>
-                <div className="flex items-center gap-[4px] shrink-0">
-                  <span className="text-[11px] px-[6px] py-[1px] rounded coz-mg-secondary coz-fg-secondary">
+                  </span>
+                  <span className="text-[11px] px-[6px] py-[1px] rounded shrink-0 coz-mg-secondary coz-fg-secondary">
                     {roleLabel}
                   </span>
-                  {selected ? (
-                    <IconCozCheckMarkFill className="text-[#2B5CFF] text-[14px]" />
-                  ) : null}
                 </div>
-              </Dropdown.Item>
-            );
-          })}
-        </Dropdown.Menu>
+              );
+            })}
+          </div>
+        </div>
       }
     >
       <div
@@ -160,7 +161,7 @@ export const SpaceSwitcher = ({
             ellipsis={{ showTooltip: true, rows: 1 }}
             className="flex-1 coz-fg-primary text-[14px] font-[500]"
           >
-            {activeSpace?.name || '选择空间'}
+            {activeSpace?.name || '选择工作空间'}
           </Typography.Text>
           <span className="text-[10px] coz-fg-dim shrink-0">▾</span>
         </Space>

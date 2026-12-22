@@ -22,3 +22,13 @@ export enum SpaceSubModuleEnum {
   PROMPTS = 'prompts',
   DATABASES = 'databases',
 }
+
+/** Human readable title of every resource type. */
+export const RESOURCE_KIND_TITLES: Record<string, string> = {
+  [SpaceSubModuleEnum.WORKFLOWS]: '工作流',
+  [SpaceSubModuleEnum.CHATFLOWS]: '对话流',
+  [SpaceSubModuleEnum.KNOWLEDGE]: '知识库',
+  [SpaceSubModuleEnum.PLUGINS]: '插件',
+  [SpaceSubModuleEnum.PROMPTS]: '提示词',
+  [SpaceSubModuleEnum.DATABASES]: '数据库',
+};

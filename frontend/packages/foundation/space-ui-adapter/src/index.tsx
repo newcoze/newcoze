@@ -16,6 +16,24 @@
 
 export { WorkspaceSubMenu } from './components/workspace-sub-menu';
 export { SpaceSwitcher } from './components/space-switcher';
-export { SpaceSubModuleEnum } from './const';
+export { SpaceSubModuleEnum, RESOURCE_KIND_TITLES } from './const';
 export { SpaceLayout } from './components/space-layout';
 export { useInitSpace } from './hooks/use-init-space';
+export {
+  assignGroup,
+  createGroup,
+  deleteGroup,
+  fetchGroups,
+  renameGroup,
+  useResourceGroups,
+  KIND_RES_TYPE,
+  MAX_GROUPS_PER_SCOPE,
+  type GroupableKind,
+  type IResourceGroup,
+} from './components/resource-group/hooks';
+export {
+  ConfirmModal,
+  GroupNameModal,
+  GroupPickerModal,
+  MAX_GROUP_NAME_LENGTH,
+} from './components/resource-group/modals';

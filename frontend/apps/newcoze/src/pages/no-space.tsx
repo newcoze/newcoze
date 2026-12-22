@@ -52,11 +52,11 @@ export const NoSpacePage = () => {
     <div className="h-full w-full flex items-center justify-center p-[24px]">
       <Empty
         image={<IconCozIllusAdd width="160" height="160" />}
-        title="未加入空间"
+        title="未加入工作空间"
         description={
           userInfo?.is_admin
-            ? '管理员不会自动加入所有空间。请前往管理后台创建空间并将自己或成员加入后再开始使用。'
-            : '你当前尚未加入任何工作空间，请联系系统管理员将你添加到目标空间。'
+            ? '管理员不会自动加入所有工作空间。请前往管理后台创建工作空间并将自己或成员加入后再开始使用。'
+            : '你当前尚未加入任何工作空间，请联系系统管理员将你添加到目标工作空间。'
         }
       >
         <div className="flex items-center justify-center gap-[12px] mt-[16px]">
@@ -73,7 +73,7 @@ export const NoSpacePage = () => {
                 .catch(() => undefined);
             }}
           >
-            刷新空间列表
+            刷新工作空间列表
           </Button>
           {userInfo?.is_admin ? (
             <Button

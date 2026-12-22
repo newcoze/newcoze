@@ -1,0 +1,249 @@
+/*
+ * Copyright 2026 newcoze Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { Avatar, Button, Table, Tag, Typography } from '@coze-arch/coze-design';
+
+export interface ResourceListItem {
+  res_id: string;
+  res_type: number;
+  res_sub_type: number;
+  space_id: string;
+  name: string;
+  description: string;
+  icon_uri: string;
+  icon_url: string;
+  publish_status: number;
+  biz_status: number;
+  creator_id: string;
+  creator_name: string;
+  creator_avatar: string;
+  is_starred: boolean;
+  starred_at_ms: number;
+  starred_by: string;
+  group_id: string;
+  group_name: string;
+  created_at: number;
+  updated_at: number;
+}
+
+/** Star / favorite toggle used by every resource list. */
+export const StarToggleButton = ({
+  isStarred,
+  disabled,
+  onToggle,
+}: {
+  isStarred: boolean;
+  disabled?: boolean;
+  onToggle: () => void;
+}) => (
+  <button
+    type="button"
+    disabled={disabled}
+    title={
+      disabled
+        ? '只读成员不可修改收藏'
+        : isStarred
+          ? '取消收藏（工作空间内共享）'
+          : '添加收藏（置顶显示）'
+    }
+    onClick={e => {
+      e.stopPropagation();
+      onToggle();
+    }}
+    className={[
+      'w-[28px] h-[28px] rounded-[6px] border-0 bg-transparent flex items-center justify-center text-[16px] transition-colors',
+      disabled
+        ? 'cursor-not-allowed opacity-40'
+        : 'cursor-pointer hover:coz-mg-secondary-hovered',
+      isStarred ? 'text-amber-500' : 'coz-fg-dim',
+    ].join(' ')}
+    data-testid="resource-star-toggle"
+  >
+    {isStarred ? '★' : '☆'}
+  </button>
+);
+
+const formatUpdatedAt = (updatedAt: number) =>
+  new Date(updatedAt > 1e12 ? updatedAt : updatedAt * 1000).toLocaleDateString(
+    'zh-CN',
+  );
+
+export interface ResourceTableProps {
+  items: ResourceListItem[];
+  loading: boolean;
+  page: number;
+  pageSize: number;
+  total: number;
+  /** Whether the resource type has a publish state. */
+  hasPublishFilter: boolean;
+  canEdit: boolean;
+  onPageChange: (page: number) => void;
+  onOpenItem: (item: ResourceListItem) => void;
+  onToggleStar: (item: ResourceListItem) => void;
+  onOpenGroupPicker: (item: ResourceListItem) => void;
+  onDelete: (item: ResourceListItem) => void;
+}
+
+/**
+ * Table view of the resource list. One row per resource, with the group
+ * badge, the publish state, the owner and the last update time, plus the
+ * inline actions (favorite / delete). Clicking a row opens the resource.
+ */
+export const ResourceTable = ({
+  items,
+  loading,
+  page,
+  pageSize,
+  total,
+  hasPublishFilter,
+  canEdit,
+  onPageChange,
+  onOpenItem,
+  onToggleStar,
+  onOpenGroupPicker,
+  onDelete,
+}: ResourceTableProps) => (
+  <div className="coz-bg-max rounded-[12px] border border-solid coz-stroke-primary p-[12px]">
+    <Table
+      tableProps={{
+        loading,
+        dataSource: items,
+        rowKey: 'res_id',
+        pagination: {
+          currentPage: page,
+          pageSize,
+          total,
+          onPageChange,
+        },
+        onRow: (record: ResourceListItem) => ({
+          onClick: () => onOpenItem(record),
+          className: 'cursor-pointer',
+        }),
+        columns: [
+          {
+            title: '名称',
+            render: (_: unknown, r: ResourceListItem) => (
+              <div className="flex items-center gap-[10px] min-w-0">
+                <Avatar
+                  src={r.icon_url}
+                  className="w-[32px] h-[32px] rounded-[6px] shrink-0"
+                >
+                  {(r.name || '?').slice(0, 1).toUpperCase()}
+                </Avatar>
+                <div className="min-w-0">
+                  <Typography.Text
+                    ellipsis={{ showTooltip: true, rows: 1 }}
+                    className="font-medium block"
+                  >
+                    {r.name}
+                  </Typography.Text>
+                  <div className="text-[12px] coz-fg-dim truncate">
+                    {r.description || '暂无描述'}
+                  </div>
+                </div>
+              </div>
+            ),
+          },
+          {
+            title: '分组',
+            width: 140,
+            render: (_: unknown, r: ResourceListItem) => (
+              <span
+                onClick={e => {
+                  e.stopPropagation();
+                  onOpenGroupPicker(r);
+                }}
+                className={[
+                  'inline-block max-w-[120px] truncate px-[6px] py-[1px] rounded-[4px] cursor-pointer',
+                  r.group_id && r.group_id !== '0'
+                    ? 'bg-[#2B5CFF]/10 text-[#2B5CFF] hover:bg-[#2B5CFF]/20'
+                    : 'coz-bg-secondary coz-fg-secondary hover:coz-mg-secondary-hovered',
+                ].join(' ')}
+                data-testid={`resource-group-badge-${r.res_id}`}
+                title={
+                  r.group_id && r.group_id !== '0'
+                    ? `分组：${r.group_name}（点击修改）`
+                    : '未分组（点击加入分组）'
+                }
+              >
+                {r.group_id && r.group_id !== '0' ? r.group_name : '未分组'}
+              </span>
+            ),
+          },
+          {
+            title: '状态',
+            width: 90,
+            render: (_: unknown, r: ResourceListItem) =>
+              hasPublishFilter ? (
+                <Tag
+                  color={r.publish_status === 2 ? 'green' : 'grey'}
+                  size="small"
+                >
+                  {r.publish_status === 2 ? '已发布' : '未发布'}
+                </Tag>
+              ) : (
+                <span className="coz-fg-dim text-[12px]">—</span>
+              ),
+          },
+          {
+            title: '创建者',
+            width: 130,
+            render: (_: unknown, r: ResourceListItem) => (
+              <span className="text-[13px]">
+                {r.creator_name || r.creator_id}
+              </span>
+            ),
+          },
+          {
+            title: '更新时间',
+            width: 120,
+            render: (_: unknown, r: ResourceListItem) => (
+              <span className="text-[13px] coz-fg-secondary">
+                {formatUpdatedAt(r.updated_at)}
+              </span>
+            ),
+          },
+          {
+            title: '操作',
+            width: 120,
+            render: (_: unknown, r: ResourceListItem) => (
+              <div
+                className="flex items-center gap-[4px]"
+                onClick={e => e.stopPropagation()}
+              >
+                <StarToggleButton
+                  isStarred={r.is_starred}
+                  disabled={!canEdit}
+                  onToggle={() => onToggleStar(r)}
+                />
+                {canEdit ? (
+                  <Button
+                    size="small"
+                    theme="borderless"
+                    type="danger"
+                    onClick={() => onDelete(r)}
+                  >
+                    删除
+                  </Button>
+                ) : null}
+              </div>
+            ),
+          },
+        ],
+      }}
+    />
+  </div>
+);

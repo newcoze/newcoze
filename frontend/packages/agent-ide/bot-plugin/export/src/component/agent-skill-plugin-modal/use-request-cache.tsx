@@ -48,7 +48,6 @@ export interface InfiniteScrollViewportOptions<
       isTemplate: boolean;
       isFavorite: boolean;
       isProject: boolean;
-      isNewcoze: boolean;
     },
   ) => Promise<RequestServiceResp<ListItem> | undefined>;
   // @ts-expect-error -- linter-disable-autofix
@@ -81,7 +80,6 @@ export function useInfiniteScrollCacheLoad<
   const isTeam = type === PluginFilterType.Team;
   const isFavorite = type === PluginFilterType.Favorite;
   const isProject = type === PluginFilterType.Project;
-  const isNewcoze = type === PluginFilterType.Newcoze;
 
   // team tools -> my creator
   const isCreatorMine = mineActive === MineActiveEnum.Mine;
@@ -154,7 +152,6 @@ export function useInfiniteScrollCacheLoad<
         isTemplate,
         isFavorite,
         isProject,
-        isNewcoze,
       });
       setCacheData(cachedKey, DEFAULT_CACHE_TIME, res);
     }

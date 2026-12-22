@@ -63,7 +63,7 @@ export const WorkspaceSubMenu = ({
               groups.map((g, idx) => (
                 <div key={g.label || idx} className="mb-[12px]">
                   {g.label ? (
-                    <div className="px-[10px] pb-[4px] text-[11px] font-medium coz-fg-dim">
+                    <div className="px-[10px] pb-[4px] text-[12px] font-medium coz-fg-secondary">
                       {g.label}
                     </div>
                   ) : null}

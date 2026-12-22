@@ -51,15 +51,6 @@ importers:
       '@coze-arch/coze-design':
         specifier: 0.0.7
         version: 0.0.7(@floating-ui/dom@1.8.0)(@tiptap/suggestion@3.35.2(@floating-ui/dom@1.8.0)(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@8.1.1)
-      '@newcoze-agent-ide/agent-publish':
-        specifier: workspace:*
-        version: link:../../packages/agent-ide/agent-publish
-      '@newcoze-agent-ide/entry-adapter':
-        specifier: workspace:*
-        version: link:../../packages/agent-ide/entry-adapter
-      '@newcoze-agent-ide/layout-adapter':
-        specifier: workspace:*
-        version: link:../../packages/agent-ide/layout-adapter
       '@newcoze-arch/bot-flags':
         specifier: workspace:*
         version: link:../../packages/arch/bot-flags
@@ -93,18 +84,21 @@ importers:
       '@newcoze-foundation/global-adapter':
         specifier: workspace:*
         version: link:../../packages/foundation/global-adapter
+      '@newcoze-foundation/global-store':
+        specifier: workspace:*
+        version: link:../../packages/foundation/global-store
       '@newcoze-foundation/layout':
         specifier: workspace:*
         version: link:../../packages/foundation/layout
+      '@newcoze-foundation/space-store':
+        specifier: workspace:*
+        version: link:../../packages/foundation/space-store
       '@newcoze-foundation/space-ui-adapter':
         specifier: workspace:*
         version: link:../../packages/foundation/space-ui-adapter
       '@newcoze-foundation/space-ui-base':
         specifier: workspace:*
         version: link:../../packages/foundation/space-ui-base
-      '@newcoze-project-ide/main':
-        specifier: workspace:*
-        version: link:../../packages/project-ide/main
       '@newcoze-workflow/playground-adapter':
         specifier: workspace:*
         version: link:../../packages/workflow/adapter/playground
@@ -114,9 +108,9 @@ importers:
       '@newcoze/default-slardar':
         specifier: workspace:*
         version: link:../../packages/arch/default-slardar
-      '@newcoze/project-publish':
+      '@newcoze/user-store':
         specifier: workspace:*
-        version: link:../../packages/studio/workspace/project-publish
+        version: link:../../packages/studio/user-store
       '@newcoze/workspace-adapter':
         specifier: workspace:*
         version: link:../../packages/studio/workspace/entry-adapter
@@ -9185,6 +9179,9 @@ importers:
       '@newcoze-common/auth':
         specifier: workspace:*
         version: link:../auth
+      '@newcoze-foundation/space-store':
+        specifier: workspace:*
+        version: link:../../foundation/space-store
       react:
         specifier: 18.3.1
         version: 18.3.1
@@ -12008,6 +12005,9 @@ importers:
       '@newcoze-community/components':
         specifier: workspace:*
         version: link:../component
+      '@newcoze-foundation/space-ui-adapter':
+        specifier: workspace:*
+        version: link:../../foundation/space-ui-adapter
       '@newcoze/api-schema':
         specifier: workspace:*
         version: link:../../arch/api-schema
@@ -14960,6 +14960,9 @@ importers:
       '@newcoze-data/utils':
         specifier: workspace:*
         version: link:../../common/utils
+      '@newcoze-foundation/space-store':
+        specifier: workspace:*
+        version: link:../../../foundation/space-store
       '@newcoze/bot-detail-store':
         specifier: workspace:*
         version: link:../../../studio/stores/bot-detail
@@ -16415,9 +16418,6 @@ importers:
       '@coze-arch/coze-design':
         specifier: 0.0.7
         version: 0.0.7(@floating-ui/dom@1.8.0)(@tiptap/suggestion@3.35.2(@floating-ui/dom@1.8.0)(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@8.1.1)
-      '@newcoze-agent-ide/space-bot':
-        specifier: workspace:*
-        version: link:../../agent-ide/space-bot
       '@newcoze-arch/bot-error':
         specifier: workspace:*
         version: link:../../arch/bot-error
@@ -16445,6 +16445,9 @@ importers:
       '@newcoze-arch/logger':
         specifier: workspace:*
         version: link:../../arch/logger
+      '@newcoze-common/auth':
+        specifier: workspace:*
+        version: link:../../common/auth
       '@newcoze-foundation/account-adapter':
         specifier: workspace:*
         version: link:../account-adapter
@@ -16466,12 +16469,12 @@ importers:
       '@newcoze-foundation/layout':
         specifier: workspace:*
         version: link:../layout
+      '@newcoze-foundation/space-store':
+        specifier: workspace:*
+        version: link:../space-store
       '@newcoze/default-slardar':
         specifier: workspace:*
         version: link:../../arch/default-slardar
-      '@newcoze/open-auth':
-        specifier: workspace:*
-        version: link:../../studio/open-platform/open-auth
       '@newcoze/user-store':
         specifier: workspace:*
         version: link:../../studio/user-store
@@ -16976,6 +16979,9 @@ importers:
       '@newcoze-arch/idl':
         specifier: workspace:*
         version: link:../../arch/idl
+      '@newcoze-foundation/local-storage':
+        specifier: workspace:*
+        version: link:../local-storage
       '@newcoze-foundation/space-store':
         specifier: workspace:*
         version: link:../space-store
@@ -22559,6 +22565,9 @@ importers:
       parse-multipart:
         specifier: ^1.0.4
         version: 1.0.4
+      rc-slider:
+        specifier: 10.6.2
+        version: 10.6.2(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       re-resizable:
         specifier: ~6.11.3
         version: 6.11.3(react-dom@18.3.1(react@18.3.1))(react@18.3.1)

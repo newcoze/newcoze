@@ -66,10 +66,9 @@ export const getEntityUrl = (
   const fromQuery = from ? `?from=${from}` : '';
   switch (entityType) {
     case ProductEntityType.Plugin:
-    case ProductEntityType.SaasPlugin:
       return id
         ? `https://www.newcoze.com/store/plugin/${id}${fromQuery}`
-        : '/explore/plugin';
+        : '/';
     default:
       return '#';
   }

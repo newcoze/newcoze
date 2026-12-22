@@ -29,6 +29,16 @@ export interface IWorkspaceListItem {
   title?: () => string;
   path?: string;
   dataTestId?: string;
+  /** Custom key used to decide the active/highlighted item. Defaults to `path`. */
+  activeKey?: string;
+  /** Extra query string appended to the navigation target (e.g. `view=mine`). */
+  query?: string;
+  /** Clicking the item runs this instead of navigating. */
+  onClick?: () => void;
+  /** Trailing content rendered after the title (e.g. a count or an action button). */
+  trailing?: ReactNode;
+  /** Dim the item and block interaction. */
+  disabled?: boolean;
 }
 
 interface IWorkspaceListItemProps extends IWorkspaceListItem {
@@ -42,6 +52,11 @@ export const WorkspaceListItem: FC<IWorkspaceListItemProps> = ({
   path,
   currentSubMenu,
   dataTestId,
+  activeKey,
+  query,
+  onClick,
+  trailing,
+  disabled,
 }) => {
   const navigate = useNavigate();
   const { spaceId } = useSpaceStore(
@@ -49,17 +64,27 @@ export const WorkspaceListItem: FC<IWorkspaceListItemProps> = ({
       spaceId: store.space.id,
     })),
   );
+  const isActive = (activeKey ?? path) === currentSubMenu;
+  const targetPath = query ? `${path}?${query}` : path;
   return spaceId ? (
     <div
       onClick={() => {
+        if (disabled) {
+          return;
+        }
+        if (onClick) {
+          onClick();
+          return;
+        }
         sendTeaEvent(EVENT_NAMES.newcoze_space_sidenavi_ck, {
           item: title?.() || 'unknown-workspace-submenu',
           navi_type: 'second',
           need_login: true,
           have_access: true,
         });
+        // Only persist the plain resource path; query is a transient view filter.
         localStorageService.setValue('workspace-subMenu', path);
-        navigate(`/space/${spaceId}/${path}`);
+        navigate(`/space/${spaceId}/${targetPath}`);
       }}
       className={classNames(
         'flex items-center gap-[8px]',
@@ -67,26 +92,26 @@ export const WorkspaceListItem: FC<IWorkspaceListItemProps> = ({
         'rounded-[8px]',
         'h-[32px] w-full',
         'px-[8px]',
-        'cursor-pointer',
         'group',
-        'hover:coz-mg-secondary-hovered',
         {
-          'coz-bg-primary': path === currentSubMenu,
-          'coz-fg-plus': path === currentSubMenu,
-          'coz-fg-primary': path !== currentSubMenu,
+          'cursor-pointer hover:coz-mg-secondary-hovered': !disabled,
+          'cursor-not-allowed opacity-50': disabled,
+          'coz-bg-primary': isActive,
+          'coz-fg-plus': isActive,
+          'coz-fg-primary': !isActive,
         },
       )}
-      id={`workspace-submenu-${path}`}
+      id={`workspace-submenu-${activeKey ?? path}`}
       data-testid={dataTestId}
     >
       <div className="text-[14px]">
         <div className="w-[16px] h-[16px]">
-          {path === currentSubMenu ? activeIcon : icon}
+          {isActive ? activeIcon : icon}
         </div>
       </div>
       <div
         className={classNames(
-          'flex-1',
+          'flex-1 min-w-0 truncate',
           'text-[14px]',
           'leading-[20px]',
           'font-[500]',
@@ -94,6 +119,9 @@ export const WorkspaceListItem: FC<IWorkspaceListItemProps> = ({
       >
         {title?.()}
       </div>
+      {trailing ? (
+        <div className="shrink-0 flex items-center gap-[4px]">{trailing}</div>
+      ) : null}
     </div>
   ) : null;
 };

@@ -219,17 +219,3 @@ func PublicGetProductCallInfo(ctx context.Context, c *app.RequestContext) {
 	}
 	c.JSON(consts.StatusOK, resp)
 }
-
-func PublicGetMarketPluginConfig(ctx context.Context, c *app.RequestContext) {
-	var req product_public_api.GetMarketPluginConfigRequest
-	if err := c.BindAndValidate(&req); err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-	resp, err := plugin.PluginApplicationSVC.GetMarketPluginConfig(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-	c.JSON(consts.StatusOK, resp)
-}

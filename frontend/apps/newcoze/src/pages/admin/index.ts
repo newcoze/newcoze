@@ -22,5 +22,4 @@ export { AdminModelsPage } from './models-page';
 export { AdminKnowledgePage } from './knowledge-page';
 export { AdminStoragePage } from './storage-page';
 export { AdminSandboxPage } from './sandbox-page';
-export { AdminPluginsConfigPage } from './plugins-page';
 export { AdminSystemPage } from './system-page';

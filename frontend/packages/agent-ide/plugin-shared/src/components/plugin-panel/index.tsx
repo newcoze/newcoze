@@ -69,7 +69,6 @@ import {
   PluginType,
 } from '@newcoze-arch/bot-api/plugin_develop';
 import { type Int64 } from '@newcoze-arch/bot-api/developer_api';
-import { ProductEntityType } from '@newcoze-arch/bot-api/product_api';
 import { PluginFrom } from '@newcoze-arch/bot-api/playground_api';
 
 import s from './index.module.less';
@@ -545,10 +544,7 @@ export const PluginPanel: React.FC<PluginPanelProps> = ({
                   project_id,
                   version_name,
                   version_ts,
-                  plugin_from:
-                    productInfo?.entity_type === ProductEntityType.SaasPlugin
-                      ? PluginFrom.FromSaas
-                      : PluginFrom.Default,
+                  plugin_from: PluginFrom.Default,
                 };
                 // Check whether the name of the Plugins currently to be added has a duplicate name in the added list (the model does not support it, so this is added)
                 if (
@@ -577,10 +573,6 @@ export const PluginPanel: React.FC<PluginPanelProps> = ({
                             PluginType.PLUGIN,
                             PluginType.APP,
                             PluginType.LOCAL,
-                            ...(productInfo?.entity_type ===
-                            ProductEntityType.SaasPlugin
-                              ? [ProductEntityType.SaasPlugin]
-                              : []),
                           ],
                           space_id: useSpaceStore.getState().getSpaceId(),
                         });

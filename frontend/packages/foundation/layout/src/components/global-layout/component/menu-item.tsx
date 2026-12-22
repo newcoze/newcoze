@@ -37,6 +37,7 @@ export const GLobalLayoutMenuItem: FC<LayoutMenuItem> = ({
   path,
   dataTestId,
   activeMatch,
+  onClick,
 }) => {
   const location = useLocation();
 
@@ -61,6 +62,45 @@ export const GLobalLayoutMenuItem: FC<LayoutMenuItem> = ({
   const navId = `primary-menu-${
     newPath.startsWith('/') ? newPath.slice(1) : newPath
   }`;
+
+  const content = (
+    <div
+      className={classNames(
+        menuStyle,
+        isActive
+          ? 'coz-mg-primary coz-fg-plus'
+          : 'coz-bg-max coz-fg-secondary',
+      )}
+      id={navId}
+    >
+      <div className="text-[20px] leading-none">
+        {isActive ? activeIcon : icon}
+      </div>
+      <div className="mt-[2px] h-[14px] font-[500] flex items-center justify-center overflow-hidden leading-none overflow-hidden w-full">
+        <span className="text-[20px] scale-50 whitespace-nowrap">
+          {title}
+        </span>
+      </div>
+    </div>
+  );
+
+  // Items with an explicit onClick are plain actions (e.g. an external
+  // documentation site) and must not go through the router.
+  if (onClick) {
+    return (
+      <div
+        onClick={() => {
+          reportNavClick(title);
+          onClick();
+        }}
+        className="no-underline cursor-pointer"
+        data-testid={dataTestId}
+      >
+        {content}
+      </div>
+    );
+  }
+
   return (
     <NavLink
       to={newPath}
@@ -71,24 +111,7 @@ export const GLobalLayoutMenuItem: FC<LayoutMenuItem> = ({
       }}
       data-testid={dataTestId}
     >
-      <div
-        className={classNames(
-          menuStyle,
-          isActive
-            ? 'coz-mg-primary coz-fg-plus'
-            : 'coz-bg-max coz-fg-secondary',
-        )}
-        id={navId}
-      >
-        <div className="text-[20px] leading-none">
-          {isActive ? activeIcon : icon}
-        </div>
-        <div className="mt-[2px] h-[14px] font-[500] flex items-center justify-center overflow-hidden leading-none overflow-hidden w-full">
-          <span className="text-[20px] scale-50 whitespace-nowrap">
-            {title}
-          </span>
-        </div>
-      </div>
+      {content}
     </NavLink>
   );
 };

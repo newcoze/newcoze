@@ -40,7 +40,6 @@ export const SearchCard = (props: SearchCardProps) => {
 
   switch (detail.meta_info.entity_type ?? entityType) {
     case ProductEntityType.Plugin:
-    case ProductEntityType.SaasPlugin:
       return (
         <PluginCard {...(detail as PluginCardProps)} className={className} />
       );

@@ -78,6 +78,7 @@ export const AdminSystemPage = () => {
         <div>
           <div className="text-[13px] mb-[4px]">Server Host</div>
           <Input
+            className="w-full"
             value={settings.server_host}
             onChange={v =>
               setSettings(s => (s ? { ...s, server_host: v } : s))
@@ -88,15 +89,17 @@ export const AdminSystemPage = () => {
         <div>
           <div className="text-[13px] mb-[4px]">左下角「文档」链接地址</div>
           <Input
+            className="w-full"
             value={settings.docs_url}
             onChange={v => setSettings(s => (s ? { ...s, docs_url: v } : s))}
             placeholder="https://docs.example.com（留空则隐藏按钮）"
           />
         </div>
         <div className="flex gap-[16px]">
-          <div>
+          <div className="flex-1 min-w-0">
             <div className="text-[13px] mb-[4px]">系统默认语言</div>
             <Select
+              className="w-full"
               value={settings.default_locale}
               onChange={v =>
                 setSettings(s => (s ? { ...s, default_locale: String(v) } : s))
@@ -105,12 +108,12 @@ export const AdminSystemPage = () => {
                 { label: '中文 (zh-CN)', value: 'zh-CN' },
                 { label: 'English (en-US)', value: 'en-US' },
               ]}
-              className="w-[200px]"
             />
           </div>
-          <div>
+          <div className="flex-1 min-w-0">
             <div className="text-[13px] mb-[4px]">登录会话有效期（天）</div>
             <InputNumber
+              className="w-full"
               min={1}
               max={90}
               value={settings.session_ttl_days}
@@ -141,6 +144,7 @@ export const AdminSystemPage = () => {
           <div>
             <div className="text-[13px] mb-[4px]">允许的主机白名单（逗号分隔）</div>
             <Input
+              className="w-full"
               value={settings.ssrf_allow_hosts}
               onChange={v =>
                 setSettings(s => (s ? { ...s, ssrf_allow_hosts: v } : s))
@@ -151,6 +155,7 @@ export const AdminSystemPage = () => {
           <div>
             <div className="text-[13px] mb-[4px]">允许的 CIDR 白名单（逗号分隔）</div>
             <Input
+              className="w-full"
               value={settings.ssrf_allow_cidrs}
               onChange={v =>
                 setSettings(s => (s ? { ...s, ssrf_allow_cidrs: v } : s))

@@ -21,3 +21,10 @@ export { BackButton } from './components/back-button';
 export { GlobalLayout } from './components/global-layout';
 export { GlobalLayoutAccountDropdown } from './components/account-dropdown';
 export { reportNavClick } from './components/global-layout/utils';
+export type {
+  LayoutButtonItem,
+  LayoutMenuItem,
+  LayoutProps,
+  LayoutAccountMenuItem,
+  RenderButtonProps,
+} from './components/global-layout/types';

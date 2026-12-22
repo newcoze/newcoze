@@ -22,8 +22,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/newcoze/newcoze/backend/bizpkg/config"
-
 	"github.com/newcoze/newcoze/backend/api/model/app/bot_common"
 	productCommon "github.com/newcoze/newcoze/backend/api/model/marketplace/product_common"
 	productAPI "github.com/newcoze/newcoze/backend/api/model/marketplace/product_public_api"
@@ -605,29 +603,4 @@ func (p *PluginApplicationService) GetProductCallInfo(ctx context.Context, req *
 		Message: "success",
 		Data:    data,
 	}, nil
-}
-
-func (p *PluginApplicationService) GetMarketPluginConfig(ctx context.Context, req *productAPI.GetMarketPluginConfigRequest) (resp *productAPI.GetMarketPluginConfigResponse, err error) {
-	cfg, err := config.System().GetSettings(ctx)
-	if err != nil {
-		logs.CtxErrorf(ctx, "GetSettings failed: %v", err)
-		return nil, err
-	}
-	saasAPIKey, err := config.System().GetSaasPluginAPIToken(ctx)
-	if err != nil {
-		logs.CtxErrorf(ctx, "GetSaasPluginAPIToken failed: %v", err)
-		return nil, err
-	}
-
-	enableSaasPlugin := cfg.SaasPluginEnabled && len(saasAPIKey) > 0
-
-	resp = &productAPI.GetMarketPluginConfigResponse{
-		Code:    0,
-		Message: "success",
-		Data: &productAPI.Configuration{
-			EnableSaasPlugin: &enableSaasPlugin,
-		},
-	}
-
-	return resp, nil
 }

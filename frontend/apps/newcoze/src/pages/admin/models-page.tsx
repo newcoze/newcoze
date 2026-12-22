@@ -184,7 +184,7 @@ export const AdminModelsPage = () => {
     <div className="flex flex-col gap-[16px]">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-[20px] font-semibold m-0">模型管理</h2>
+          <h2 className="text-[20px] font-semibold m-0">模型</h2>
           <p className="text-[13px] coz-fg-secondary mt-[4px] mb-0">
             统一管理 LLM 模型配置，API Key 使用主密钥加密落库，编辑时留空保留原密钥。
           </p>
@@ -262,7 +262,8 @@ export const AdminModelsPage = () => {
                     </Button>
                     <Button
                       size="small"
-                      color="red"
+                      theme="borderless"
+                      type="danger"
                       onClick={() => handleDelete(r)}
                     >
                       删除

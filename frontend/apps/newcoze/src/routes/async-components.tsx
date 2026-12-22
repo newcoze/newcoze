@@ -114,27 +114,6 @@ export const PluginPage = lazy(() => import('../pages/plugin/page'));
 // plugin tool page
 export const PluginToolPage = lazy(() => import('../pages/plugin/tool/page'));
 
-// Explore the experience page secondary navigation component
-export const exploreSubMenu = lazy(() =>
-  import('@newcoze-community/explore').then(exps => ({
-    default: exps.ExploreSubMenu,
-  })),
-);
-
-// template page
-export const ExploreTemplatePage = lazy(() =>
-  import('@newcoze-community/explore').then(exps => ({
-    default: exps.TemplatePage,
-  })),
-);
-
-// plugin store page
-export const ExplorePluginPage = lazy(() =>
-  import('@newcoze-community/explore').then(exps => ({
-    default: exps.PluginPage,
-  })),
-);
-
 // OAuth consent confirm page
 export const OAuthConsentConfirmPage = lazy(() =>
   import('@newcoze/open-auth').then(exps => ({
@@ -169,9 +148,6 @@ export const AdminStoragePage = lazy(() =>
 );
 export const AdminSandboxPage = lazy(() =>
   import('../pages/admin').then(m => ({ default: m.AdminSandboxPage })),
-);
-export const AdminPluginsConfigPage = lazy(() =>
-  import('../pages/admin').then(m => ({ default: m.AdminPluginsConfigPage })),
 );
 export const AdminSystemPage = lazy(() =>
   import('../pages/admin').then(m => ({ default: m.AdminSystemPage })),

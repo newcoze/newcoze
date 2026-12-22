@@ -14,10 +14,8 @@
  * limitations under the License.
  */
 import classNames from 'classnames';
-import { useRequest } from 'ahooks';
-import { explore } from '@newcoze/api-schema';
 import { I18n } from '@newcoze-arch/i18n';
-import { IconCozBot, IconCozDesktopFill } from '@coze-arch/coze-design/icons';
+import { IconCozDesktopFill } from '@coze-arch/coze-design/icons';
 import { useSpaceStore } from '@newcoze-arch/bot-studio-store';
 import { UICompositionModalSider } from '@newcoze-arch/bot-semi';
 import { IconMyTools, IconTeamTools } from '@newcoze-arch/bot-icons';
@@ -49,11 +47,6 @@ export const PluginFilter: React.FC<PluginFilterProps> = ({
 }) => {
   const spaceType = useSpaceStore(store => store.space.space_type);
   const defaultId = getDefaultPluginCategory().id;
-
-  const { data: enableSaaSPlugin } = useRequest(async () => {
-    const res = await explore.PublicGetMarketPluginConfig({});
-    return res.data?.enable_saas_plugin || false;
-  });
 
   const onChangeAfterDiff = (freshType: typeof type) => {
     // If you are searching, leave the search blank
@@ -109,20 +102,6 @@ export const PluginFilter: React.FC<PluginFilterProps> = ({
               {I18n.t('explore_tools')}
             </div>
           </div>
-
-          {enableSaaSPlugin ? (
-            <div className={s['tool-content-area']}>
-              <div
-                className={classNames(s['tool-tag-list-cell'], {
-                  [s.active]: type === PluginFilterType.Newcoze,
-                })}
-                onClick={() => onChangeAfterDiff(PluginFilterType.Newcoze)}
-              >
-                <IconCozBot className={s['tool-tag-list-cell-icon']} />
-                Newcoze.cn 插件
-              </div>
-            </div>
-          ) : null}
         </>
       ) : null}
     </div>

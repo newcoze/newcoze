@@ -90,7 +90,7 @@ export const AdminApiKeysPage = () => {
 
   const handleCreate = async () => {
     if (!form.space_id || !form.name.trim()) {
-      Toast.warning('请选择空间并填写名称');
+      Toast.warning('请选择工作空间并填写名称');
       return;
     }
     const expiredAtMs =
@@ -155,9 +155,9 @@ export const AdminApiKeysPage = () => {
     <div className="flex flex-col gap-[16px]">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-[20px] font-semibold m-0">空间 API Key</h2>
+          <h2 className="text-[20px] font-semibold m-0">API Key</h2>
           <p className="text-[13px] coz-fg-secondary mt-[4px] mb-0">
-            API Key 仅绑定单个空间且由管理员统一签发与分发；明文密钥仅在创建时展示一次。
+            API Key 仅绑定单个工作空间且由管理员统一签发与分发；明文密钥仅在创建时展示一次。
           </p>
         </div>
         <Button
@@ -170,17 +170,18 @@ export const AdminApiKeysPage = () => {
       </div>
 
       <div className="flex items-center gap-[8px]">
-        <Select
-          placeholder="按空间筛选"
-          showClear
-          value={filterSpaceId || undefined}
-          onChange={v => {
-            setFilterSpaceId(v ? String(v) : '');
-            setPage(1);
-          }}
-          optionList={spaces.map(s => ({ label: s.name, value: s.id }))}
-          className="w-[240px]"
-        />
+        <div className="w-[240px]">
+          <Select
+            placeholder="按工作空间筛选"
+            showClear
+            value={filterSpaceId || undefined}
+            onChange={v => {
+              setFilterSpaceId(v ? String(v) : '');
+              setPage(1);
+            }}
+            optionList={spaces.map(s => ({ label: s.name, value: s.id }))}
+          />
+        </div>
         <Button onClick={load}>刷新</Button>
       </div>
 
@@ -199,7 +200,7 @@ export const AdminApiKeysPage = () => {
             columns: [
               { title: '名称', dataIndex: 'name' },
               {
-                title: '绑定空间',
+                title: '绑定工作空间',
                 render: (_: any, r: AdminApiKey) => spaceName(r.space_id),
               },
               {
@@ -265,7 +266,8 @@ export const AdminApiKeysPage = () => {
                       </Button>
                       <Button
                         size="small"
-                        color="red"
+                        theme="borderless"
+                        type="danger"
                         onClick={() => revokeKey(r)}
                       >
                         吊销
@@ -279,7 +281,7 @@ export const AdminApiKeysPage = () => {
       </div>
 
       <Modal
-        title="生成空间 API Key"
+        title="生成 API Key"
         visible={createOpen}
         onCancel={() => setCreateOpen(false)}
         onOk={handleCreate}
@@ -287,9 +289,9 @@ export const AdminApiKeysPage = () => {
       >
         <div className="flex flex-col gap-[12px]">
           <div>
-            <div className="text-[13px] mb-[4px]">绑定空间 *</div>
+            <div className="text-[13px] mb-[4px]">绑定工作空间 *</div>
             <Select
-              placeholder="选择目标空间"
+              placeholder="选择目标工作空间"
               value={form.space_id || undefined}
               onChange={v => setForm(f => ({ ...f, space_id: String(v) }))}
               optionList={spaces.map(s => ({ label: s.name, value: s.id }))}

@@ -63,8 +63,8 @@ var i18nLocal2GroupVariableInfo = map[i18n.Locale]map[project_memory.VariableCha
 
 var channel2GroupVariableInfo = map[project_memory.VariableChannel]project_memory.GroupVariableInfo{
 	project_memory.VariableChannel_APP: {
-		GroupName:    "应用变量",
-		GroupDesc:    "用于配置应用中多处开发场景需要访问的数据，每次新请求均会初始化为默认值。",
+		GroupName:    "工作流变量",
+		GroupDesc:    "用于配置工作流中多处开发场景需要访问的数据，每次新请求均会初始化为默认值。",
 		GroupExtDesc: "",
 		IsReadOnly:   false,
 		SubGroupList: []*project_memory.GroupVariableInfo{},

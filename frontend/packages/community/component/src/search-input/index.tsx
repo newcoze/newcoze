@@ -70,7 +70,7 @@ export const SearchInput = React.forwardRef(
     const inputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
-      setEntityTypeIn(entityType || ProductEntityType.SaasPlugin);
+      setEntityTypeIn(entityType || ProductEntityType.Plugin);
     }, [entityType]);
     useEffect(() => {
       let inputValueTemp = defaultValue;

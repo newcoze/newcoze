@@ -141,9 +141,9 @@ export const AdminUsersPage = () => {
     <div className="flex flex-col gap-[16px]">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-[20px] font-semibold m-0">用户管理</h2>
+          <h2 className="text-[20px] font-semibold m-0">用户</h2>
           <p className="text-[13px] coz-fg-secondary mt-[4px] mb-0">
-            系统已关闭自主注册，所有账号由管理员创建并分配至对应空间。
+            系统已关闭自主注册，所有账号由管理员创建并分配至对应工作空间。
           </p>
         </div>
         <Button
@@ -156,17 +156,18 @@ export const AdminUsersPage = () => {
       </div>
 
       <div className="flex items-center gap-[8px]">
-        <Input
-          placeholder="搜索邮箱或昵称"
-          value={keyword}
-          onChange={v => {
-            setKeyword(v);
-            setPage(1);
-          }}
-          className="w-[280px]"
-          showClear
-        />
-        <Button onClick={load}>刷新</Button>
+        <div className="w-[280px]">
+          <Input
+            placeholder="搜索邮箱或昵称"
+            value={keyword}
+            onChange={v => {
+              setKeyword(v);
+              setPage(1);
+            }}
+            showClear
+          />
+        </div>
+        <Button theme="borderless" onClick={load}>刷新</Button>
       </div>
 
       <div className="coz-bg-max rounded-[12px] border border-solid coz-stroke-primary p-[12px]">
@@ -208,7 +209,7 @@ export const AdminUsersPage = () => {
                 ),
               },
               {
-                title: '所属空间',
+                title: '所属工作空间',
                 render: (_: any, r: AdminUser) =>
                   r.spaces?.length ? (
                     <div className="flex flex-wrap gap-[4px]">
@@ -219,7 +220,7 @@ export const AdminUsersPage = () => {
                       ))}
                     </div>
                   ) : (
-                    <span className="coz-fg-dim text-[12px]">未加入空间</span>
+                    <span className="coz-fg-dim text-[12px]">未加入工作空间</span>
                   ),
               },
               {
@@ -240,9 +241,10 @@ export const AdminUsersPage = () => {
                 title: '操作',
                 width: 180,
                 render: (_: any, r: AdminUser) => (
-                  <div className="flex items-center gap-[8px]">
+                  <div className="flex items-center gap-[4px]">
                     <Button
                       size="small"
+                      theme="borderless"
                       onClick={() => {
                         setResetTarget(r);
                         setNewPassword('');
@@ -252,7 +254,8 @@ export const AdminUsersPage = () => {
                     </Button>
                     <Button
                       size="small"
-                      color={r.status === 1 ? 'red' : 'green'}
+                      theme="borderless"
+                      type={r.status === 1 ? 'danger' : undefined}
                       onClick={() => toggleStatus(r)}
                     >
                       {r.status === 1 ? '禁用' : '启用'}

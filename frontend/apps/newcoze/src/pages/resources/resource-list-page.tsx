@@ -14,54 +14,69 @@
  * limitations under the License.
  */
 
-import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
-  Avatar,
+  assignGroup,
+  GroupNameModal,
+  GroupPickerModal,
+  KIND_RES_TYPE,
+  useResourceGroups,
+} from '@newcoze-foundation/space-ui-adapter';
+import { useSpaceStore } from '@newcoze-foundation/space-store';
+import { useUserInfo } from '@newcoze-arch/foundation-sdk';
+import { IconCozIllusAdd } from '@coze-arch/coze-design/illustrations';
+import { IconCozPlus } from '@coze-arch/coze-design/icons';
+import {
   Button,
   Empty,
   Input,
   Modal,
-  Pagination,
   Select,
-  Switch,
   Toast,
-  Typography,
 } from '@coze-arch/coze-design';
-import { IconCozPlus } from '@coze-arch/coze-design/icons';
-import { IconCozIllusAdd } from '@coze-arch/coze-design/illustrations';
-import { useUserInfo } from '@newcoze-arch/foundation-sdk';
-import { useSpaceStore } from '@newcoze-foundation/space-store';
+
+import {
+  ResourceTable,
+  StarToggleButton,
+  type ResourceListItem,
+} from './resource-table';
+
+export type { ResourceListItem };
+export { StarToggleButton };
 
 export type ResourceKind =
-  | 'workflows'
-  | 'chatflows'
-  | 'knowledge'
-  | 'plugins'
-  | 'prompts'
-  | 'databases';
+  'workflows' | 'chatflows' | 'knowledge' | 'plugins' | 'prompts' | 'databases';
 
-export interface ResourceListItem {
-  res_id: string;
-  res_type: number;
-  res_sub_type: number;
-  space_id: string;
-  name: string;
-  description: string;
-  icon_uri: string;
-  icon_url: string;
-  publish_status: number;
-  biz_status: number;
-  creator_id: string;
-  creator_name: string;
-  creator_avatar: string;
-  is_starred: boolean;
-  starred_at_ms: number;
-  starred_by: string;
-  created_at: number;
-  updated_at: number;
-}
+type ResourceView = 'all' | 'starred' | 'published' | 'unpublished';
+
+const parseResourceView = (value: string | null): ResourceView =>
+  value === 'starred' || value === 'published' || value === 'unpublished'
+    ? value
+    : 'all';
+
+/**
+ * Group filter values accepted by the list endpoint: a numeric group id,
+ * "grouped" (belongs to some group) or "ungrouped" (belongs to none).
+ */
+const parseGroupFilter = (value: string | null): string => {
+  if (!value) {
+    return '';
+  }
+  if (value === 'grouped' || value === 'ungrouped') {
+    return value;
+  }
+  return /^\d+$/.test(value) && Number(value) > 0 ? value : '';
+};
+
+/** Publish state accepted by the list endpoint: 0 all, 2 published, 1 draft. */
+const PUBLISH_STATUS_BY_VIEW: Record<ResourceView, number> = {
+  all: 0,
+  starred: 0,
+  published: 2,
+  unpublished: 1,
+};
 
 const KIND_META: Record<
   ResourceKind,
@@ -76,17 +91,19 @@ const KIND_META: Record<
 > = {
   workflows: {
     title: '工作流',
-    subtitle: '编排多步骤工具与模型调用流水线，支持星标置顶与 API 调用。',
+    subtitle: '编排多步骤工具与模型调用流水线，支持收藏置顶与 API 调用。',
     createLabel: '新建工作流',
     hasPublishFilter: true,
-    detailPath: (sid, it) => `/work_flow?space_id=${sid}&workflow_id=${it.res_id}`,
+    detailPath: (sid, it) =>
+      `/work_flow?space_id=${sid}&workflow_id=${it.res_id}`,
   },
   chatflows: {
     title: '对话流',
     subtitle: '面向多轮会话的可视化编排流程，支持会话模板与流式调试。',
     createLabel: '新建对话流',
     hasPublishFilter: true,
-    detailPath: (sid, it) => `/work_flow?space_id=${sid}&workflow_id=${it.res_id}`,
+    detailPath: (sid, it) =>
+      `/work_flow?space_id=${sid}&workflow_id=${it.res_id}`,
   },
   knowledge: {
     title: '知识库',
@@ -98,7 +115,7 @@ const KIND_META: Record<
   },
   plugins: {
     title: '插件',
-    subtitle: '管理空间内自定义 HTTP/IDE 插件与工具集。',
+    subtitle: '管理工作空间内自定义 HTTP/IDE 插件与工具集。',
     createLabel: '新建插件',
     hasPublishFilter: true,
     detailPath: (sid, it) => `/space/${sid}/plugin/${it.res_id}`,
@@ -112,51 +129,12 @@ const KIND_META: Record<
   },
   databases: {
     title: '数据库',
-    subtitle: '管理空间内的结构化数据表，支持工作流读写。',
+    subtitle: '管理工作空间内的结构化数据表，支持工作流读写。',
     createLabel: '新建数据库',
     hasPublishFilter: true,
     detailPath: (sid, it) => `/space/${sid}/database/${it.res_id}`,
   },
 };
-
-const getFilterKey = (uid: string, sid: string, kind: ResourceKind) =>
-  `workspace-resource-filters:${uid || 'anon'}:${sid}:${kind}`;
-
-export const StarToggleButton = ({
-  isStarred,
-  disabled,
-  onToggle,
-}: {
-  isStarred: boolean;
-  disabled?: boolean;
-  onToggle: () => void;
-}) => (
-  <button
-    type="button"
-    disabled={disabled}
-    title={
-      disabled
-        ? '只读成员不可修改星标'
-        : isStarred
-          ? '取消星标（空间内共享）'
-          : '添加星标（置顶显示）'
-    }
-    onClick={e => {
-      e.stopPropagation();
-      onToggle();
-    }}
-    className={[
-      'w-[28px] h-[28px] rounded-[6px] border-0 bg-transparent flex items-center justify-center text-[16px] transition-colors',
-      disabled
-        ? 'cursor-not-allowed opacity-40'
-        : 'cursor-pointer hover:coz-mg-secondary-hovered',
-      isStarred ? 'text-amber-500' : 'coz-fg-dim',
-    ].join(' ')}
-    data-testid="resource-star-toggle"
-  >
-    {isStarred ? '★' : '☆'}
-  </button>
-);
 
 export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
   const { space_id = '' } = useParams();
@@ -170,13 +148,55 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
   });
   const canEdit = spaceRole === 1;
 
+  const [searchParams] = useSearchParams();
   const [keyword, setKeyword] = useState('');
-  const [publishStatus, setPublishStatus] = useState<number>(0);
-  const [subType, setSubType] = useState<number>(-1);
-  const [creatorOnlyMe, setCreatorOnlyMe] = useState(false);
-  const [starredOnly, setStarredOnly] = useState(false);
   const [page, setPage] = useState(1);
   const pageSize = 20;
+
+  // The view filter is driven by the `view` query param, which is also what
+  // the secondary navigation highlights. This keeps the two in sync.
+  const view = parseResourceView(searchParams.get('view'));
+  const starredOnly = view === 'starred';
+  const publishStatus = meta.hasPublishFilter
+    ? PUBLISH_STATUS_BY_VIEW[view]
+    : 0;
+
+  // The group filter is driven by the `group` query param, set by the custom
+  // groups in the secondary navigation.
+  const groupFilter = parseGroupFilter(searchParams.get('group'));
+
+  // The sub type filter is driven by the `sub` query param, set by the
+  // secondary navigation as well.
+  const subTypeRaw = searchParams.get('sub');
+  const subType =
+    subTypeRaw !== null && /^\d+$/.test(subTypeRaw) ? Number(subTypeRaw) : -1;
+
+  // Empty state copy reflects the filter that is currently applied.
+  const emptyTitle = (() => {
+    switch (view) {
+      case 'starred':
+        return '暂无收藏资源';
+      case 'published':
+        return `暂无已发布${meta.title}`;
+      case 'unpublished':
+        return `暂无未发布${meta.title}`;
+      default:
+        return `暂无${meta.title}`;
+    }
+  })();
+
+  // Custom groups of the current resource type, used by the picker modal and
+  // by the group badge shown on each card.
+  const {
+    groups: customGroups,
+    create: createCustomGroup,
+    refresh: refreshGroups,
+    canCreate,
+  } = useResourceGroups(space_id, kind);
+
+  const [groupPickerTarget, setGroupPickerTarget] =
+    useState<ResourceListItem | null>(null);
+  const [groupCreateOpen, setGroupCreateOpen] = useState(false);
 
   const [items, setItems] = useState<ResourceListItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -195,46 +215,13 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
     prompt_text: string;
   } | null>(null);
 
-  // Restore scoped filter state per user/space/kind
+  // Filters live in the URL query params (driven by the secondary
+  // navigation), so switching space / resource type only resets the keyword
+  // and the pagination.
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(getFilterKey(uid, space_id, kind));
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        setPublishStatus(Number(parsed.publishStatus) || 0);
-        setSubType(
-          parsed.subType !== undefined ? Number(parsed.subType) : -1,
-        );
-        setCreatorOnlyMe(Boolean(parsed.creatorOnlyMe));
-        setStarredOnly(Boolean(parsed.starredOnly));
-      } else {
-        setPublishStatus(0);
-        setSubType(-1);
-        setCreatorOnlyMe(false);
-        setStarredOnly(false);
-      }
-    } catch {
-      // ignore storage errors
-    }
     setKeyword('');
     setPage(1);
   }, [uid, space_id, kind]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        getFilterKey(uid, space_id, kind),
-        JSON.stringify({
-          publishStatus,
-          subType,
-          creatorOnlyMe,
-          starredOnly,
-        }),
-      );
-    } catch {
-      // ignore storage errors
-    }
-  }, [uid, space_id, kind, publishStatus, subType, creatorOnlyMe, starredOnly]);
 
   const loadList = useCallback(async () => {
     if (!space_id) {
@@ -252,8 +239,8 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           keyword: keyword.trim(),
           publish_status: meta.hasPublishFilter ? publishStatus : 0,
           sub_type: meta.hasSubTypeFilter && subType >= 0 ? subType : null,
-          creator_id: creatorOnlyMe && uid ? uid : '',
           starred_only: starredOnly,
+          group_id: groupFilter,
           page,
           page_size: pageSize,
         }),
@@ -275,8 +262,8 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
     keyword,
     publishStatus,
     subType,
-    creatorOnlyMe,
     starredOnly,
+    groupFilter,
     page,
     uid,
     meta.hasPublishFilter,
@@ -287,9 +274,27 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
     loadList();
   }, [loadList]);
 
+  // Reload the list when the custom groups change in the secondary
+  // navigation (renamed, deleted or a different resource count), so the group
+  // badge on each card never shows stale information.
+  const groupsSignature = customGroups
+    .map(g => `${g.group_id}:${g.name}:${g.resource_count}`)
+    .join('|');
+  const prevGroupsSignature = useRef<string | null>(null);
+  useEffect(() => {
+    if (prevGroupsSignature.current === null) {
+      prevGroupsSignature.current = groupsSignature;
+      return;
+    }
+    if (prevGroupsSignature.current !== groupsSignature) {
+      prevGroupsSignature.current = groupsSignature;
+      loadList();
+    }
+  }, [groupsSignature, loadList]);
+
   const toggleStar = async (item: ResourceListItem) => {
     if (!canEdit) {
-      Toast.warning('只读成员无法修改星标');
+      Toast.warning('只读成员无法修改收藏');
       return;
     }
     const next = !item.is_starred;
@@ -309,10 +314,27 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
       if (!res.ok || json.code !== 0) {
         throw new Error(json.msg || '操作失败');
       }
-      Toast.success(next ? '已添加星标' : '已取消星标');
+      Toast.success(next ? '已收藏' : '已取消收藏');
       loadList();
     } catch (e) {
       Toast.error((e as Error).message);
+    }
+  };
+
+  const handleAssignGroup = async (item: ResourceListItem, groupId: string) => {
+    if (!canEdit) {
+      Toast.warning('只读成员无法修改资源分组');
+      return false;
+    }
+    try {
+      await assignGroup(space_id, KIND_RES_TYPE[kind], item.res_id, groupId);
+      Toast.success(groupId ? '已加入分组' : '已移出分组');
+      setGroupPickerTarget(null);
+      await Promise.all([loadList(), refreshGroups()]);
+      return true;
+    } catch (e) {
+      Toast.error((e as Error).message);
+      return false;
     }
   };
 
@@ -357,7 +379,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
       onOk: async () => {
         try {
           let url = '';
-          let body: Record<string, any> = {};
+          let body: Record<string, unknown> = {};
           if (kind === 'workflows' || kind === 'chatflows') {
             url = '/api/workflow_api/delete';
             body = { space_id, workflow_id: item.res_id };
@@ -402,7 +424,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
     setCreating(true);
     try {
       let url = '';
-      let body: Record<string, any> = {};
+      let body: Record<string, unknown> = {};
       if (kind === 'workflows' || kind === 'chatflows') {
         url = '/api/workflow_api/create';
         body = {
@@ -529,166 +551,58 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
         </Button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-[10px]">
-        <Input
-          placeholder={`搜索${meta.title}名称...`}
-          value={keyword}
-          onChange={v => {
-            setKeyword(v);
-            setPage(1);
-          }}
-          className="w-[260px]"
-          showClear
-        />
-        {meta.hasPublishFilter ? (
-          <Select
-            value={publishStatus}
+      {/* All filters live in the secondary navigation (left), the list only
+          keeps the keyword search. The search box keeps a fixed width so the
+          refresh button always stays on the same row. */}
+      <div className="flex items-center gap-[10px]">
+        <div className="w-[260px]">
+          <Input
+            placeholder={`搜索${meta.title}名称...`}
+            value={keyword}
             onChange={v => {
-              setPublishStatus(Number(v));
+              setKeyword(v);
               setPage(1);
             }}
-            optionList={[
-              { label: '全部状态', value: 0 },
-              { label: '已发布', value: 2 },
-              { label: '未发布', value: 1 },
-            ]}
-            className="w-[120px]"
+            showClear
           />
-        ) : null}
-        {meta.hasSubTypeFilter ? (
-          <Select
-            value={subType}
-            onChange={v => {
-              setSubType(Number(v));
-              setPage(1);
-            }}
-            optionList={[
-              { label: '全部类型', value: -1 },
-              { label: '文本', value: 0 },
-              { label: '表格', value: 1 },
-              { label: '图片', value: 2 },
-            ]}
-            className="w-[120px]"
-          />
-        ) : null}
-        <div className="flex items-center gap-[6px] px-[8px]">
-          <Switch
-            size="small"
-            checked={starredOnly}
-            onChange={v => {
-              setStarredOnly(v);
-              setPage(1);
-            }}
-          />
-          <span className="text-[13px] coz-fg-primary">★ 仅看星标</span>
         </div>
-        <div className="flex items-center gap-[6px] px-[8px]">
-          <Switch
-            size="small"
-            checked={creatorOnlyMe}
-            onChange={v => {
-              setCreatorOnlyMe(v);
-              setPage(1);
-            }}
-          />
-          <span className="text-[13px] coz-fg-primary">我创建的</span>
-        </div>
-        <Button onClick={loadList}>刷新</Button>
+        <Button
+          theme="borderless"
+          onClick={loadList}
+          data-testid="resource-refresh-button"
+        >
+          刷新
+        </Button>
       </div>
 
       {!loading && items.length === 0 ? (
         <div className="flex-1 flex items-center justify-center">
           <Empty
             image={<IconCozIllusAdd width="140" height="140" />}
-            title={starredOnly ? '暂无星标资源' : `暂无${meta.title}`}
+            title={emptyTitle}
             description={
               canEdit
                 ? `点击右上角「${meta.createLabel}」开始创建。`
-                : '联系空间编辑成员添加资源。'
+                : '联系工作空间编辑成员添加资源。'
             }
           />
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[14px]">
-          {items.map(item => (
-            <div
-              key={item.res_id}
-              onClick={() => handleOpenItem(item)}
-              className="coz-bg-max rounded-[12px] border border-solid coz-stroke-primary hover:border-[#2B5CFF]/50 transition-colors p-[16px] cursor-pointer flex flex-col gap-[10px]"
-            >
-              <div className="flex items-start gap-[10px]">
-                <Avatar
-                  src={item.icon_url}
-                  className="w-[40px] h-[40px] rounded-[8px] shrink-0"
-                >
-                  {(item.name || '?').slice(0, 1).toUpperCase()}
-                </Avatar>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-[6px]">
-                    <Typography.Text
-                      ellipsis={{ showTooltip: true, rows: 1 }}
-                      className="font-semibold text-[15px] coz-fg-plus flex-1"
-                    >
-                      {item.name}
-                    </Typography.Text>
-                    <StarToggleButton
-                      isStarred={item.is_starred}
-                      disabled={!canEdit}
-                      onToggle={() => toggleStar(item)}
-                    />
-                  </div>
-                  <div className="text-[12px] coz-fg-dim mt-[2px]">
-                    {meta.hasPublishFilter
-                      ? item.publish_status === 2
-                        ? '已发布'
-                        : '未发布'
-                      : item.creator_name || '空间资源'}
-                  </div>
-                </div>
-              </div>
-              <Typography.Paragraph
-                ellipsis={{ rows: 2 }}
-                className="text-[13px] coz-fg-secondary m-0 min-h-[38px]"
-              >
-                {item.description || '暂无描述'}
-              </Typography.Paragraph>
-              <div className="flex items-center justify-between pt-[6px] border-0 border-t-[1px] border-solid coz-stroke-primary text-[12px] coz-fg-dim">
-                <span>
-                  {item.creator_name || item.creator_id} ·{' '}
-                  {new Date(
-                    item.updated_at > 1e12
-                      ? item.updated_at
-                      : item.updated_at * 1000,
-                  ).toLocaleDateString('zh-CN')}
-                </span>
-                {canEdit ? (
-                  <Button
-                    size="small"
-                    color="red"
-                    onClick={e => {
-                      e.stopPropagation();
-                      handleDelete(item);
-                    }}
-                  >
-                    删除
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-          ))}
-        </div>
+        <ResourceTable
+          items={items}
+          loading={loading}
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          hasPublishFilter={meta.hasPublishFilter}
+          canEdit={canEdit}
+          onPageChange={setPage}
+          onOpenItem={handleOpenItem}
+          onToggleStar={toggleStar}
+          onOpenGroupPicker={setGroupPickerTarget}
+          onDelete={handleDelete}
+        />
       )}
-
-      {total > pageSize ? (
-        <div className="flex justify-end pt-[8px]">
-          <Pagination
-            total={total}
-            pageSize={pageSize}
-            currentPage={page}
-            onPageChange={setPage}
-          />
-        </div>
-      ) : null}
 
       <Modal
         title={meta.createLabel}
@@ -732,6 +646,47 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           ) : null}
         </div>
       </Modal>
+
+      <GroupPickerModal
+        visible={Boolean(groupPickerTarget)}
+        title={
+          groupPickerTarget ? `「${groupPickerTarget.name}」的分组` : '选择分组'
+        }
+        groups={customGroups.map(g => ({
+          group_id: g.group_id,
+          name: g.name,
+        }))}
+        currentGroupId={
+          groupPickerTarget && groupPickerTarget.group_id !== '0'
+            ? groupPickerTarget.group_id
+            : ''
+        }
+        canCreate={canCreate}
+        onCancel={() => setGroupPickerTarget(null)}
+        onSelect={groupId => {
+          if (!groupPickerTarget) {
+            return false;
+          }
+          return handleAssignGroup(groupPickerTarget, groupId);
+        }}
+        onCreate={() => {
+          setGroupPickerTarget(null);
+          setGroupCreateOpen(true);
+        }}
+      />
+
+      <GroupNameModal
+        visible={groupCreateOpen}
+        title="新建分组"
+        onCancel={() => setGroupCreateOpen(false)}
+        onOk={async name => {
+          const ok = await createCustomGroup(name);
+          if (ok) {
+            setGroupCreateOpen(false);
+          }
+          return ok;
+        }}
+      />
 
       <Modal
         title={promptEdit?.id ? '编辑提示词' : '新建提示词'}

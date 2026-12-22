@@ -16,7 +16,7 @@
 
 import { useNavigate, useParams } from 'react-router-dom';
 
-import { SpaceAppEnum, BaseEnum } from '@newcoze-arch/web-context';
+import { SpaceAppEnum } from '@newcoze-arch/web-context';
 import { I18n } from '@newcoze-arch/i18n';
 import { IconCozArrowLeft } from '@coze-arch/coze-design/icons';
 import {
@@ -28,7 +28,6 @@ import {
 import { type DynamicParams } from '@newcoze-arch/bot-typings/teamspace';
 import { useSpaceStore } from '@newcoze-arch/bot-studio-store';
 import { type BreadcrumbProps as SemiBreadcrumbProps } from '@newcoze-arch/bot-semi/Breadcrumb';
-import { useRouteConfig } from '@newcoze-arch/bot-hooks';
 import type { DataSetInfo } from '@newcoze-arch/bot-api/memory';
 import { type DocumentInfo } from '@newcoze-arch/bot-api/knowledge';
 import {
@@ -62,18 +61,13 @@ export const UIBreadcrumb: React.FC<BreadCrumbProps> = ({
   isPublish,
   ...props
 }) => {
-  const { menuKey: base } = useRouteConfig();
   const spaceApp = useSpaceApp();
   const id = useSpaceStore(store => store.space.id);
   const navigate = useNavigate();
   const params = useParams<DynamicParams>();
 
   const goBack = () => {
-    if (base === BaseEnum.Explore) {
-      navigate('/explore');
-    } else {
-      navigate(`/space/${id}/library`);
-    }
+    navigate(`/space/${id}/library`);
   };
   const goBackToDoc = () => {
     navigate(`/space/${id}/${spaceApp}/${params.dataset_id}`);
@@ -132,26 +126,6 @@ export const UIBreadcrumb: React.FC<BreadCrumbProps> = ({
   };
 
   const renderBreadcrumbItem = () => {
-    if (base === BaseEnum.Explore) {
-      return [
-        <SemiBreadcrumb.Item key="bots" onClick={goBack}>
-          <Typography.Title weight={700} className={s['bread-title']}>
-            Explore
-          </Typography.Title>
-        </SemiBreadcrumb.Item>,
-        <SemiBreadcrumb.Item key="bots info">
-          <div className={s['bot-info-item']}>
-            <Avatar
-              className={s['bot-avatar']}
-              src={botInfo?.icon_url}
-              size="extra-small"
-              shape="square"
-            />
-            <div className={s['bot-name']}>{botInfo?.name}</div>
-          </div>
-        </SemiBreadcrumb.Item>,
-      ];
-    }
     switch (spaceApp) {
       case SpaceAppEnum.BOT: {
         if (isPublish) {

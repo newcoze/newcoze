@@ -59,6 +59,7 @@ import (
 	variablesImpl "github.com/newcoze/newcoze/backend/crossdomain/variables/impl"
 	crossworkflow "github.com/newcoze/newcoze/backend/crossdomain/workflow"
 	workflowImpl "github.com/newcoze/newcoze/backend/crossdomain/workflow/impl"
+	resourcegroup "github.com/newcoze/newcoze/backend/domain/group"
 	"github.com/newcoze/newcoze/backend/domain/star"
 	"github.com/newcoze/newcoze/backend/infra/checkpoint"
 	"github.com/newcoze/newcoze/backend/infra/document/progressbar"
@@ -82,6 +83,7 @@ func Init(ctx context.Context) error {
 	sqlparser.New = sqlparserImpl.NewPostgresSQLParser
 	eventbus.SetDefaultSVC(implEventbus.NewConsumerService())
 	star.SetDefault(star.NewRepo(infra.DB))
+	resourcegroup.SetDefault(resourcegroup.NewRepo(infra.DB))
 
 	// Basic services
 	uploadSVC := upload.InitService(&upload.UploadComponents{

@@ -83,6 +83,7 @@ func GetPublicConfig(ctx context.Context, c *app.RequestContext) {
 			st = loaded
 		}
 	}
+
 	okJSON(c, map[string]any{
 		"docs_url":       st.DocsURL,
 		"default_locale": st.DefaultLocale,
@@ -620,24 +621,18 @@ func AdminGetSystemSettings(ctx context.Context, c *app.RequestContext) {
 		"ssrf_allow_private_network": st.SSRFAllowPrivateNetwork,
 		"ssrf_allow_hosts":         st.SSRFAllowHosts,
 		"ssrf_allow_cidrs":         st.SSRFAllowCIDRs,
-		"saas_plugin_enabled":      st.SaasPluginEnabled,
-		"saas_plugin_api_base_url": st.SaasPluginAPIBaseURL,
-		"has_saas_plugin_token":    st.SaasPluginAPITokenCipher != "",
 	})
 }
 
 func AdminSaveSystemSettings(ctx context.Context, c *app.RequestContext) {
 	var req struct {
-		ServerHost              string  `json:"server_host"`
-		DocsURL                 string  `json:"docs_url"`
-		DefaultLocale           string  `json:"default_locale"`
-		SessionTTLDays          int     `json:"session_ttl_days"`
-		SSRFAllowPrivateNetwork bool    `json:"ssrf_allow_private_network"`
-		SSRFAllowHosts          string  `json:"ssrf_allow_hosts"`
-		SSRFAllowCIDRs          string  `json:"ssrf_allow_cidrs"`
-		SaasPluginEnabled       bool    `json:"saas_plugin_enabled"`
-		SaasPluginAPIBaseURL    string  `json:"saas_plugin_api_base_url"`
-		SaasPluginAPIToken      *string `json:"saas_plugin_api_token,omitempty"`
+		ServerHost              string `json:"server_host"`
+		DocsURL                 string `json:"docs_url"`
+		DefaultLocale           string `json:"default_locale"`
+		SessionTTLDays          int    `json:"session_ttl_days"`
+		SSRFAllowPrivateNetwork bool   `json:"ssrf_allow_private_network"`
+		SSRFAllowHosts          string `json:"ssrf_allow_hosts"`
+		SSRFAllowCIDRs          string `json:"ssrf_allow_cidrs"`
 	}
 	if err := c.BindJSON(&req); err != nil {
 		errJSON(c, http.StatusBadRequest, err.Error())
@@ -651,10 +646,10 @@ func AdminSaveSystemSettings(ctx context.Context, c *app.RequestContext) {
 		SSRFAllowPrivateNetwork: req.SSRFAllowPrivateNetwork,
 		SSRFAllowHosts:          strings.TrimSpace(req.SSRFAllowHosts),
 		SSRFAllowCIDRs:          strings.TrimSpace(req.SSRFAllowCIDRs),
-		SaasPluginEnabled:       req.SaasPluginEnabled,
-		SaasPluginAPIBaseURL:    strings.TrimSpace(req.SaasPluginAPIBaseURL),
 	}
-	if err := config.System().SaveSettings(ctx, in, req.SaasPluginAPIToken); err != nil {
+	// The external plugin market configuration surface has been removed;
+	// settings are persisted without any market related fields.
+	if err := config.System().SaveSettings(ctx, in, nil); err != nil {
 		errJSON(c, http.StatusInternalServerError, err.Error())
 		return
 	}

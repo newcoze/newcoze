@@ -61,16 +61,16 @@ export const TemplateCard: FC<TemplateCardProps> = props => {
             disabled={!canDuplicate}
             title={
               !activeSpace?.id
-                ? '未加入任何空间'
+                ? '未加入任何工作空间'
                 : !canDuplicate
-                  ? '只读成员不可复制模板到当前空间'
+                  ? '只读成员不可复制模板到当前工作空间'
                   : undefined
             }
             onClick={() => {
               if (!canDuplicate) {
                 Toast.warning(
                   !activeSpace?.id
-                    ? '请先加入空间后再复制模板'
+                    ? '请先加入工作空间后再复制模板'
                     : '只读成员不可从探索页复制模板',
                 );
                 return;
@@ -134,7 +134,7 @@ const DuplicateModal: FC<{
     >
       <Space vertical spacing={8} className="w-full">
         <div className="text-[12px] coz-fg-secondary w-full">
-          目标空间：<strong>{spaceName}</strong>
+          目标工作空间：<strong>{spaceName}</strong>
         </div>
         <Space className="w-full">
           <span className="coz-fg-primary font-medium leading-[20px]">

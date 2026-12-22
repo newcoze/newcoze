@@ -40,6 +40,11 @@ export interface LayoutMenuItem {
   dataTestId?: string;
   activeMatch?: string;
   dividerBefore?: boolean;
+  /**
+   * When provided the item is rendered as a plain action instead of a router
+   * link. Used for entries that leave the SPA (e.g. the documentation site).
+   */
+  onClick?: () => void;
 }
 
 export type LayoutAccountMenuItem =

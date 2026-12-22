@@ -48,6 +48,8 @@ type ResourceListItemDTO struct {
 	IsStarred     bool   `json:"is_starred"`
 	StarredAtMs   int64  `json:"starred_at_ms"`
 	StarredBy     string `json:"starred_by"`
+	GroupID       string `json:"group_id"`
+	GroupName     string `json:"group_name"`
 	CreatedAt     int64  `json:"created_at"`
 	UpdatedAt     int64  `json:"updated_at"`
 }
@@ -167,6 +169,7 @@ func ListSpaceResources(ctx context.Context, c *app.RequestContext) {
 		SubType       *int32 `json:"sub_type"`       // knowledge format_type: 0/1/2
 		CreatorID     string `json:"creator_id"`
 		StarredOnly   bool   `json:"starred_only"`
+		GroupID       string `json:"group_id"` // 0/empty = all, "ungrouped" = resources without a group
 		Page          int    `json:"page"`
 		PageSize      int    `json:"page_size"`
 	}
@@ -218,6 +221,8 @@ func ListSpaceResources(ctx context.Context, c *app.RequestContext) {
 		IsStarred     bool   `gorm:"column:is_starred"`
 		StarredAtMs   int64  `gorm:"column:starred_at_ms"`
 		StarredBy     int64  `gorm:"column:starred_by"`
+		GroupID       int64  `gorm:"column:group_id"`
+		GroupName     string `gorm:"column:group_name"`
 	}
 
 	var (
@@ -333,8 +338,37 @@ func ListSpaceResources(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 
+	// LEFT JOIN the group membership so every row knows which group it
+	// belongs to, and so a group filter can be applied to the same query.
+	fromClause = fromClause + fmt.Sprintf(
+		` LEFT JOIN space_resource_group_item gi ON gi.space_id = t.space_id AND gi.res_type = %d AND gi.res_id = t.id LEFT JOIN space_resource_group gr ON gr.id = gi.group_id`,
+		resType,
+	)
+	selCols = selCols + `, COALESCE(gi.group_id, 0) AS group_id, COALESCE(gr.name, '') AS group_name`
+
 	if req.StarredOnly {
 		where = append(where, "s.res_id IS NOT NULL")
+	}
+
+	// Group filter: "" or "0" means no filtering, "ungrouped" selects the
+	// resources that do not belong to any group, "grouped" selects the ones
+	// that belong to at least one group, a numeric id selects the members of
+	// that group.
+	switch strings.TrimSpace(req.GroupID) {
+	case "", "0":
+		// no group filter
+	case "ungrouped":
+		where = append(where, "gi.group_id IS NULL")
+	case "grouped":
+		where = append(where, "gi.group_id IS NOT NULL")
+	default:
+		groupFilter, convErr := strconv.ParseInt(strings.TrimSpace(req.GroupID), 10, 64)
+		if convErr != nil || groupFilter <= 0 {
+			errJSON(c, http.StatusBadRequest, "invalid group_id")
+			return
+		}
+		where = append(where, "gi.group_id = ?")
+		args = append(args, groupFilter)
 	}
 
 	whereSQL := strings.Join(where, " AND ")
@@ -373,6 +407,8 @@ func ListSpaceResources(ctx context.Context, c *app.RequestContext) {
 			IsStarred:     r.IsStarred,
 			StarredAtMs:   r.StarredAtMs,
 			StarredBy:     strconv.FormatInt(r.StarredBy, 10),
+			GroupID:       strconv.FormatInt(r.GroupID, 10),
+			GroupName:     r.GroupName,
 			CreatedAt:     r.CreatedAt,
 			UpdatedAt:     r.UpdatedAt,
 		})

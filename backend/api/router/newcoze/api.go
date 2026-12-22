@@ -99,6 +99,13 @@ func Register(r *server.Hertz) {
 		authAPI.POST("/resources/list", newcoze.ListSpaceResources)
 		authAPI.POST("/resource/star", newcoze.StarResource)
 
+		// User-defined resource groups (max 10 per space, one group per resource)
+		authAPI.POST("/resource/groups", newcoze.ListResourceGroups)
+		authAPI.POST("/resource/group/create", newcoze.CreateResourceGroup)
+		authAPI.POST("/resource/group/update", newcoze.UpdateResourceGroup)
+		authAPI.POST("/resource/group/delete", newcoze.DeleteResourceGroup)
+		authAPI.POST("/resource/group/assign", newcoze.AssignResourceGroup)
+
 		// Common Upload & Helpers
 		upload := authAPI.Group("/common/upload")
 		{
@@ -167,7 +174,6 @@ func Register(r *server.Hertz) {
 		product := authAPI.Group("/marketplace/product")
 		{
 			product.GET("/call_info", newcoze.PublicGetProductCallInfo)
-			product.GET("/config", newcoze.PublicGetMarketPluginConfig)
 			product.GET("/detail", newcoze.PublicGetProductDetail)
 			product.POST("/duplicate", newcoze.PublicDuplicateProduct)
 			product.GET("/list", newcoze.PublicGetProductList)

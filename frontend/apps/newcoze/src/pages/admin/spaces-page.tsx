@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   Button,
@@ -54,6 +54,9 @@ export const AdminSpacesPage = () => {
   >([]);
   const [addUserId, setAddUserId] = useState('');
   const [addRole, setAddRole] = useState(1);
+  const [memberBusy, setMemberBusy] = useState(false);
+  // Guards against a stale list being written while a request is in flight.
+  const memberReqId = useRef(0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -115,7 +118,7 @@ export const AdminSpacesPage = () => {
             description: editSpace.description,
           }),
         });
-        Toast.success('空间已更新');
+        Toast.success('工作空间已更新');
       } else {
         await adminFetch('/api/admin/spaces', {
           method: 'POST',
@@ -124,7 +127,7 @@ export const AdminSpacesPage = () => {
             description: editSpace.description,
           }),
         });
-        Toast.success('空间已创建');
+        Toast.success('工作空间已创建');
       }
       setEditSpace(null);
       load();
@@ -135,15 +138,15 @@ export const AdminSpacesPage = () => {
 
   const deleteSpace = (sp: AdminSpace) => {
     Modal.confirm({
-      title: `删除空间「${sp.name}」？`,
+      title: `删除工作空间「${sp.name}」？`,
       content:
-        '删除空间后，将同步移除所有成员关联并吊销该空间下的全部 API Key。请确认已备份相关资源。',
+        '删除工作空间后，将同步移除所有成员关联并吊销该工作空间下的全部 API Key。请确认已备份相关资源。',
       okText: '确认删除',
       okButtonProps: { type: 'danger' },
       onOk: async () => {
         try {
           await adminFetch(`/api/admin/spaces/${sp.id}`, { method: 'DELETE' });
-          Toast.success('空间已删除');
+          Toast.success('工作空间已删除');
           load();
         } catch (e) {
           Toast.error((e as Error).message);
@@ -152,20 +155,40 @@ export const AdminSpacesPage = () => {
     });
   };
 
-  const saveMembers = async () => {
+  /**
+   * Members are applied immediately: every add / remove / role change is
+   * pushed to the server right away, so there is no "save" step to forget.
+   * The endpoint replaces the whole membership set, hence the full list is
+   * always sent.
+   */
+  const pushMembers = async (
+    next: Array<{ user_id: string; role_type: number }>,
+  ) => {
     if (!memberSpace) {
-      return;
+      return false;
     }
+    const reqId = ++memberReqId.current;
+    setMemberBusy(true);
     try {
       await adminFetch(`/api/admin/spaces/${memberSpace.id}/members`, {
         method: 'PUT',
-        body: JSON.stringify({ members }),
+        body: JSON.stringify({ members: next }),
       });
-      Toast.success('空间成员已更新');
-      setMemberSpace(null);
+      if (reqId !== memberReqId.current) {
+        return false;
+      }
+      setMembers(next);
+      Toast.success('工作空间成员已更新');
+      // Refresh the member count shown in the table.
       load();
+      return true;
     } catch (e) {
       Toast.error((e as Error).message);
+      return false;
+    } finally {
+      if (reqId === memberReqId.current) {
+        setMemberBusy(false);
+      }
     }
   };
 
@@ -180,9 +203,9 @@ export const AdminSpacesPage = () => {
     <div className="flex flex-col gap-[16px]">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-[20px] font-semibold m-0">空间与成员</h2>
+          <h2 className="text-[20px] font-semibold m-0">工作空间</h2>
           <p className="text-[13px] coz-fg-secondary mt-[4px] mb-0">
-            系统不默认创建个人空间；管理员也不会天然加入所有空间，请在此显式添加成员并授予编辑或只读权限。
+            系统不默认创建个人工作空间；管理员也不会天然加入所有工作空间，请在此显式添加成员并授予编辑或只读权限。
           </p>
         </div>
         <Button
@@ -190,22 +213,23 @@ export const AdminSpacesPage = () => {
           className="!bg-[#2B5CFF]"
           onClick={() => setEditSpace({ name: '', description: '' })}
         >
-          创建空间
+          创建工作空间
         </Button>
       </div>
 
       <div className="flex items-center gap-[8px]">
-        <Input
-          placeholder="搜索空间名称"
-          value={keyword}
-          onChange={v => {
-            setKeyword(v);
-            setPage(1);
-          }}
-          className="w-[280px]"
-          showClear
-        />
-        <Button onClick={load}>刷新</Button>
+        <div className="w-[280px]">
+          <Input
+            placeholder="搜索工作空间名称"
+            value={keyword}
+            onChange={v => {
+              setKeyword(v);
+              setPage(1);
+            }}
+            showClear
+          />
+        </div>
+        <Button theme="borderless" onClick={load}>刷新</Button>
       </div>
 
       <div className="coz-bg-max rounded-[12px] border border-solid coz-stroke-primary p-[12px]">
@@ -222,7 +246,7 @@ export const AdminSpacesPage = () => {
             },
             columns: [
               {
-                title: '空间名称',
+                title: '工作空间名称',
                 render: (_: any, r: AdminSpace) => (
                   <div>
                     <div className="font-medium">{r.name}</div>
@@ -267,7 +291,8 @@ export const AdminSpacesPage = () => {
                     </Button>
                     <Button
                       size="small"
-                      color="red"
+                      theme="borderless"
+                      type="danger"
                       onClick={() => deleteSpace(r)}
                     >
                       删除
@@ -281,7 +306,7 @@ export const AdminSpacesPage = () => {
       </div>
 
       <Modal
-        title={editSpace?.id ? '编辑空间' : '创建空间'}
+        title={editSpace?.id ? '编辑工作空间' : '创建工作空间'}
         visible={Boolean(editSpace)}
         onCancel={() => setEditSpace(null)}
         onOk={saveSpace}
@@ -289,7 +314,7 @@ export const AdminSpacesPage = () => {
       >
         <div className="flex flex-col gap-[12px]">
           <div>
-            <div className="text-[13px] mb-[4px]">空间名称 *</div>
+            <div className="text-[13px] mb-[4px]">工作空间名称 *</div>
             <Input
               value={editSpace?.name ?? ''}
               onChange={v =>
@@ -316,10 +341,16 @@ export const AdminSpacesPage = () => {
         visible={Boolean(memberSpace)}
         width={680}
         onCancel={() => setMemberSpace(null)}
-        onOk={saveMembers}
-        okText="保存成员"
+        footer={
+          <div className="flex justify-end">
+            <Button onClick={() => setMemberSpace(null)}>关闭</Button>
+          </div>
+        }
       >
         <div className="flex flex-col gap-[12px]">
+          <div className="text-[12px] coz-fg-secondary">
+            添加、移除成员或调整角色后立即生效，无需再保存。
+          </div>
           <div className="flex items-center gap-[8px]">
             <Select
               placeholder="选择要加入的用户"
@@ -339,16 +370,19 @@ export const AdminSpacesPage = () => {
               className="w-[120px]"
             />
             <Button
-              disabled={!addUserId}
-              onClick={() => {
+              disabled={!addUserId || memberBusy}
+              loading={memberBusy}
+              onClick={async () => {
                 if (!addUserId) {
                   return;
                 }
-                setMembers(prev => [
-                  ...prev,
+                const ok = await pushMembers([
+                  ...members,
                   { user_id: addUserId, role_type: addRole },
                 ]);
-                setAddUserId('');
+                if (ok) {
+                  setAddUserId('');
+                }
               }}
             >
               添加
@@ -379,10 +413,11 @@ export const AdminSpacesPage = () => {
                   ) => (
                     <Select
                       size="small"
+                      disabled={memberBusy}
                       value={r.role_type}
                       onChange={v =>
-                        setMembers(prev =>
-                          prev.map(m =>
+                        pushMembers(
+                          members.map(m =>
                             m.user_id === r.user_id
                               ? { ...m, role_type: Number(v) }
                               : m,
@@ -402,10 +437,12 @@ export const AdminSpacesPage = () => {
                   render: (_: any, r: { user_id: string }) => (
                     <Button
                       size="small"
-                      color="red"
+                      theme="borderless"
+                      type="danger"
+                      disabled={memberBusy}
                       onClick={() =>
-                        setMembers(prev =>
-                          prev.filter(m => m.user_id !== r.user_id),
+                        pushMembers(
+                          members.filter(m => m.user_id !== r.user_id),
                         )
                       }
                     >

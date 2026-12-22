@@ -27,5 +27,4 @@ export enum PluginFilterType {
   Favorite = 'favorite',
   Project = 'project',
   Local = 'local',
-  Newcoze = 'newcoze',
 }

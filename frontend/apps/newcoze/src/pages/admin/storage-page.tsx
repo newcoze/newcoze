@@ -156,7 +156,7 @@ export const AdminStoragePage = () => {
               { label: 'http', value: 'http' },
               { label: 'https', value: 'https' },
             ]}
-            className="w-[160px]"
+            className="w-full"
           />
         </div>
 

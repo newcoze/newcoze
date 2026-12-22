@@ -88,12 +88,13 @@ export const AdminSandboxPage = () => {
               { label: '本地进程 (Local)', value: 0 },
               { label: 'Deno 沙箱 (推荐)', value: 1 },
             ]}
-            className="w-[240px]"
+            className="w-full"
           />
         </div>
         <div>
           <div className="text-[13px] mb-[4px]">执行超时（秒）</div>
           <InputNumber
+            className="w-full"
             min={1}
             max={300}
             value={timeoutSec}
@@ -103,6 +104,7 @@ export const AdminSandboxPage = () => {
         <div>
           <div className="text-[13px] mb-[4px]">内存上限（MB）</div>
           <InputNumber
+            className="w-full"
             min={32}
             max={4096}
             value={memMB}
@@ -111,7 +113,7 @@ export const AdminSandboxPage = () => {
         </div>
         <div>
           <div className="text-[13px] mb-[4px]">Server Host（只读回显）</div>
-          <Input value={rawCfg.server_host || window.location.origin} readOnly />
+          <Input className="w-full" value={rawCfg.server_host || window.location.origin} readOnly />
         </div>
         <div>
           <Button
