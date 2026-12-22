@@ -23,6 +23,8 @@ import (
 	"regexp"
 	"strconv"
 
+	cloudworkflow "github.com/newcoze/newcoze/backend/api/model/workflow"
+	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
 	"github.com/newcoze/newcoze/backend/domain/workflow"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
@@ -58,7 +60,9 @@ type Config struct {
 	Canvas              *vo.Canvas
 	AppID               *int64
 	AgentID             *int64
+	WorkflowMode        cloudworkflow.WorkflowMode
 	VariablesMetaGetter variable.VariablesMetaGetter
+	Repo                workflow.Repository
 }
 
 type CanvasValidator struct {
@@ -751,4 +755,161 @@ var validateNameRegex = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 func validateInputParameterName(name string) bool {
 	return validateNameRegex.Match([]byte(name))
+}
+
+// CheckSubWorkflowMode enforces that an ordinary workflow (WorkflowMode_Workflow)
+// cannot embed any chatflow (WorkflowMode_ChatFlow), either directly (SubWorkflow node or
+// LLM WorkflowFCParam) or transitively through nested sub-workflows.
+func (cv *CanvasValidator) CheckSubWorkflowMode(ctx context.Context) ([]*Issue, error) {
+	if cv.cfg.WorkflowMode != cloudworkflow.WorkflowMode_Workflow {
+		return nil, nil
+	}
+	return CheckCanvasNoChatFlow(ctx, cv.cfg.Repo, cv.cfg.Canvas)
+}
+
+type subWorkflowRef struct {
+	nodeID      string
+	nodeName    string
+	workflowID  int64
+	version     string
+}
+
+func collectCanvasWorkflowRefs(nodes []*vo.Node) []subWorkflowRef {
+	var refs []subWorkflowRef
+	var walk func(list []*vo.Node)
+	walk = func(list []*vo.Node) {
+		for _, n := range list {
+			if n == nil || n.Data == nil {
+				continue
+			}
+			nodeName := ""
+			if n.Data.Meta != nil {
+				nodeName = n.Data.Meta.Title
+			}
+			if n.Data.Inputs != nil {
+				if n.Type == entity.NodeTypeSubWorkflow.IDStr() && n.Data.Inputs.WorkflowID != "" {
+					if id, err := strconv.ParseInt(n.Data.Inputs.WorkflowID, 10, 64); err == nil && id > 0 {
+						refs = append(refs, subWorkflowRef{
+							nodeID:     n.ID,
+							nodeName:   nodeName,
+							workflowID: id,
+							version:    n.Data.Inputs.WorkflowVersion,
+						})
+					}
+				} else if n.Type == entity.NodeTypeLLM.IDStr() && n.Data.Inputs.FCParam != nil && n.Data.Inputs.FCParam.WorkflowFCParam != nil {
+					for _, w := range n.Data.Inputs.FCParam.WorkflowFCParam.WorkflowList {
+						if w.WorkflowID == "" {
+							continue
+						}
+						if id, err := strconv.ParseInt(w.WorkflowID, 10, 64); err == nil && id > 0 {
+							refs = append(refs, subWorkflowRef{
+								nodeID:     n.ID,
+								nodeName:   nodeName,
+								workflowID: id,
+								version:    w.WorkflowVersion,
+							})
+						}
+					}
+				}
+			}
+			if len(n.Blocks) > 0 {
+				walk(n.Blocks)
+			}
+		}
+	}
+	walk(nodes)
+	return refs
+}
+
+// CheckCanvasNoChatFlow checks an unpruned canvas (and transitively all referenced sub-workflows)
+// to guarantee that no chatflow is embedded directly or indirectly.
+func CheckCanvasNoChatFlow(ctx context.Context, repo workflow.Repository, canvas *vo.Canvas) ([]*Issue, error) {
+	if canvas == nil {
+		return nil, nil
+	}
+	if repo == nil {
+		repo = workflow.GetRepository()
+	}
+	if repo == nil {
+		return nil, nil
+	}
+
+	topRefs := collectCanvasWorkflowRefs(canvas.Nodes)
+	if len(topRefs) == 0 {
+		return nil, nil
+	}
+
+	issues := make([]*Issue, 0)
+	// Recursive DFS to detect if targetID is a chatflow or transitively embeds a chatflow.
+	var findEmbeddedChatFlow func(targetID int64, version string, visited map[int64]bool) (chatFlowName string, chatFlowID int64, found bool, err error)
+	findEmbeddedChatFlow = func(targetID int64, version string, visited map[int64]bool) (string, int64, bool, error) {
+		if visited[targetID] {
+			return "", 0, false, nil
+		}
+		visited[targetID] = true
+
+		meta, err := repo.GetMeta(ctx, targetID)
+		if err != nil {
+			// Missing sub-workflow is reported by other validators; do not mask it here.
+			return "", 0, false, nil
+		}
+		if meta == nil {
+			return "", 0, false, nil
+		}
+		if meta.Mode == cloudworkflow.WorkflowMode_ChatFlow {
+			return meta.Name, targetID, true, nil
+		}
+
+		// Load child canvas to inspect transitive sub-workflows
+		qType := workflowModel.FromDraft
+		if version != "" {
+			qType = workflowModel.FromSpecificVersion
+		} else if meta.LatestPublishedVersion != nil {
+			qType = workflowModel.FromLatestVersion
+		}
+		subWf, err := repo.GetEntity(ctx, &vo.GetPolicy{
+			ID:      targetID,
+			QType:   qType,
+			Version: version,
+		})
+		if err != nil || subWf == nil || subWf.Canvas == "" {
+			return "", 0, false, nil
+		}
+		var subCanvas vo.Canvas
+		if uErr := sonic.UnmarshalString(subWf.Canvas, &subCanvas); uErr != nil {
+			return "", 0, false, nil
+		}
+		for _, childRef := range collectCanvasWorkflowRefs(subCanvas.Nodes) {
+			name, cfID, hit, rErr := findEmbeddedChatFlow(childRef.workflowID, childRef.version, visited)
+			if rErr != nil {
+				return "", 0, false, rErr
+			}
+			if hit {
+				return name, cfID, true, nil
+			}
+		}
+		return "", 0, false, nil
+	}
+
+	for _, ref := range topRefs {
+		visited := make(map[int64]bool)
+		cfName, cfID, hit, err := findEmbeddedChatFlow(ref.workflowID, ref.version, visited)
+		if err != nil {
+			return nil, err
+		}
+		if hit {
+			msg := fmt.Sprintf("workflow cannot embed chatflow %q (id: %d)", cfName, cfID)
+			if cfID != ref.workflowID {
+				msg = fmt.Sprintf("workflow cannot transitively embed chatflow %q (id: %d) via sub-workflow %d", cfName, cfID, ref.workflowID)
+			}
+			issues = append(issues, &Issue{
+				NodeErr: &NodeErr{
+					NodeID:   ref.nodeID,
+					NodeName: ref.nodeName,
+				},
+				Message: msg,
+			})
+		}
+	}
+	return issues, nil
 }

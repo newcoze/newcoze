@@ -54,7 +54,7 @@ func (p *pluginServiceImpl) ExecuteTool(ctx context.Context, req *model.ExecuteT
 	}
 
 	authInfo := executor.plugin.GetAuthInfo()
-	accessToken, authURL, err := p.acquireAccessTokenIfNeed(ctx, req, authInfo, executor.tool.Operation)
+	accessToken, authURL, err := p.acquireAccessTokenIfNeed(ctx, req, executor.plugin.SpaceID, authInfo, executor.tool.Operation)
 	if err != nil {
 		return nil, errorx.Wrapf(err, "acquireAccessToken failed")
 	}
@@ -93,7 +93,7 @@ func (p *pluginServiceImpl) ExecuteTool(ctx context.Context, req *model.ExecuteT
 	return resp, nil
 }
 
-func (p *pluginServiceImpl) acquireAccessTokenIfNeed(ctx context.Context, req *model.ExecuteToolRequest, authInfo *model.AuthV2,
+func (p *pluginServiceImpl) acquireAccessTokenIfNeed(ctx context.Context, req *model.ExecuteToolRequest, spaceID int64, authInfo *model.AuthV2,
 	schema *model.Openapi3Operation) (accessToken string, authURL string, err error) {
 	if authInfo.Type == consts.AuthzTypeOfNone {
 		return "", "", nil
@@ -111,7 +111,7 @@ func (p *pluginServiceImpl) acquireAccessTokenIfNeed(ctx context.Context, req *m
 	if authInfo.SubType == consts.AuthzSubTypeOfOAuthAuthorizationCode {
 		authorizationCode := &dto.AuthorizationCodeInfo{
 			Meta: &dto.AuthorizationCodeMeta{
-				UserID:   req.UserID,
+				SpaceID:  spaceID,
 				PluginID: req.PluginID,
 				IsDraft:  req.ExecScene == consts.ExecSceneOfToolDebug,
 			},
@@ -126,12 +126,13 @@ func (p *pluginServiceImpl) acquireAccessTokenIfNeed(ctx context.Context, req *m
 			return "", "", err
 		}
 
-		nonce, err := p.generateOAuthNonce(ctx, authorizationCode.Meta.UserID)
+		nonceKey := fmt.Sprintf("space:%d", spaceID)
+		nonce, err := p.generateOAuthNonce(ctx, nonceKey)
 		if err != nil {
 			return "", "", err
 		}
 
-		authURL, err = genAuthURL(ctx, authorizationCode, nonce)
+		authURL, err = genAuthURL(ctx, authorizationCode, nonce, nonceKey)
 		if err != nil {
 			return "", "", err
 		}
@@ -141,19 +142,11 @@ func (p *pluginServiceImpl) acquireAccessTokenIfNeed(ctx context.Context, req *m
 }
 
 func (p *pluginServiceImpl) buildToolExecutor(ctx context.Context, req *model.ExecuteToolRequest, opt *model.ExecuteToolOption) (impl *toolExecutor, err error) {
-	if req.UserID == "" {
-		return nil, errorx.New(errno.ErrPluginExecuteToolFailed, errorx.KV(errno.PluginMsgKey, "userID is required"))
-	}
-
 	var (
 		pl *entity.PluginInfo
 		tl *entity.ToolInfo
 	)
 	switch req.ExecScene {
-	case consts.ExecSceneOfOnlineAgent:
-		pl, tl, err = p.getOnlineAgentPluginInfo(ctx, req, opt)
-	case consts.ExecSceneOfDraftAgent:
-		pl, tl, err = p.getDraftAgentPluginInfo(ctx, req, opt)
 	case consts.ExecSceneOfToolDebug:
 		pl, tl, err = p.getToolDebugPluginInfo(ctx, req, opt)
 	case consts.ExecSceneOfWorkflow:
@@ -181,176 +174,6 @@ func (p *pluginServiceImpl) buildToolExecutor(ctx context.Context, req *model.Ex
 	}
 
 	return impl, nil
-}
-
-func (p *pluginServiceImpl) getDraftAgentPluginInfo(ctx context.Context, req *model.ExecuteToolRequest,
-	execOpt *model.ExecuteToolOption) (onlinePlugin *entity.PluginInfo, onlineTool *entity.ToolInfo, err error) {
-
-	if req.ExecDraftTool {
-		return nil, nil, fmt.Errorf("draft tool is not supported in online agent")
-	}
-
-	var (
-		exist bool
-	)
-	if req.PluginFrom != nil && *req.PluginFrom == bot_common.PluginFrom_FromSaas {
-
-		tools, _, err := p.toolRepo.BatchGetSaasPluginToolsInfo(ctx, []int64{req.PluginID})
-		if err != nil {
-			return nil, nil, errorx.Wrapf(err, "BatchGetSaasPluginToolsInfo failed, pluginID=%d", req.PluginID)
-		}
-		if len(tools) == 0 {
-			return nil, nil, errorx.New(errno.ErrPluginRecordNotFound)
-		}
-		for _, tool := range tools[req.PluginID] {
-			if tool.ID == req.ToolID {
-				onlineTool = tool
-				break
-			}
-		}
-	} else {
-		onlineTool, exist, err = p.toolRepo.GetOnlineTool(ctx, req.ToolID)
-		if err != nil {
-			return nil, nil, errorx.Wrapf(err, "GetOnlineTool failed, toolID=%d", req.ToolID)
-		}
-		if !exist {
-			return nil, nil, errorx.New(errno.ErrPluginRecordNotFound)
-		}
-	}
-
-	agentTool, exist, err := p.toolRepo.GetDraftAgentTool(ctx, execOpt.ProjectInfo.ProjectID, req.ToolID)
-	if err != nil {
-		return nil, nil, errorx.Wrapf(err, "GetDraftAgentTool failed, agentID=%d, toolID=%d", execOpt.ProjectInfo.ProjectID, req.ToolID)
-	}
-	if !exist {
-		return nil, nil, errorx.New(errno.ErrPluginRecordNotFound)
-	}
-
-	if req.PluginFrom != nil && *req.PluginFrom == bot_common.PluginFrom_FromSaas {
-		saasPlugins, err := p.GetSaasPluginInfo(ctx, []int64{req.PluginID})
-		if err != nil {
-			return nil, nil, errorx.Wrapf(err, "GetSaasPluginInfo failed, pluginID=%d", req.PluginID)
-		}
-		if len(saasPlugins) == 0 {
-			return nil, nil, errorx.New(errno.ErrPluginRecordNotFound)
-		}
-		onlinePlugin = saasPlugins[0]
-	} else {
-		if execOpt.ToolVersion == "" {
-			onlinePlugin, exist, err = p.pluginRepo.GetOnlinePlugin(ctx, req.PluginID)
-			if err != nil {
-				return nil, nil, errorx.Wrapf(err, "GetOnlinePlugin failed, pluginID=%d", req.PluginID)
-			}
-			if !exist {
-				return nil, nil, errorx.New(errno.ErrPluginRecordNotFound)
-			}
-		} else {
-			onlinePlugin, exist, err = p.pluginRepo.GetVersionPlugin(ctx, model.VersionPlugin{
-				PluginID: req.PluginID,
-				Version:  execOpt.ToolVersion,
-			})
-			if err != nil {
-				return nil, nil, errorx.Wrapf(err, "GetVersionPlugin failed, pluginID=%d, version=%s", req.PluginID, execOpt.ToolVersion)
-			}
-			if !exist {
-				return nil, nil, errorx.New(errno.ErrPluginRecordNotFound)
-			}
-		}
-	}
-
-	onlineTool, err = mergeAgentToolInfo(ctx, onlineTool, agentTool)
-	if err != nil {
-		return nil, nil, errorx.Wrapf(err, "mergeAgentToolInfo failed")
-	}
-
-	return onlinePlugin, onlineTool, nil
-}
-
-func (p *pluginServiceImpl) getOnlineAgentPluginInfo(ctx context.Context, req *model.ExecuteToolRequest,
-	execOpt *model.ExecuteToolOption) (onlinePlugin *entity.PluginInfo, onlineTool *entity.ToolInfo, err error) {
-
-	if req.ExecDraftTool {
-		return nil, nil, fmt.Errorf("draft tool is not supported in online agent")
-	}
-
-	var (
-		exist bool
-	)
-	if req.PluginFrom != nil && *req.PluginFrom == bot_common.PluginFrom_FromSaas {
-
-		tools, _, err := p.toolRepo.BatchGetSaasPluginToolsInfo(ctx, []int64{req.PluginID})
-		if err != nil {
-			return nil, nil, errorx.Wrapf(err, "BatchGetSaasPluginToolsInfo failed, pluginID=%d", req.PluginID)
-		}
-		if len(tools) == 0 {
-			return nil, nil, errorx.New(errno.ErrPluginRecordNotFound)
-		}
-		for _, tool := range tools[req.PluginID] {
-			if tool.ID == req.ToolID {
-				onlineTool = tool
-				break
-			}
-		}
-	} else {
-		onlineTool, exist, err = p.toolRepo.GetOnlineTool(ctx, req.ToolID)
-		if err != nil {
-			return nil, nil, errorx.Wrapf(err, "GetOnlineTool failed, toolID=%d", req.ToolID)
-		}
-		if !exist {
-			return nil, nil, errorx.New(errno.ErrPluginRecordNotFound)
-		}
-	}
-
-	agentTool, exist, err := p.toolRepo.GetVersionAgentTool(ctx, execOpt.ProjectInfo.ProjectID, model.VersionAgentTool{
-		ToolID:       req.ToolID,
-		AgentVersion: execOpt.ProjectInfo.ProjectVersion,
-	})
-	if err != nil {
-		return nil, nil, errorx.Wrapf(err, "GetVersionAgentTool failed, agentID=%d, toolID=%d",
-			execOpt.ProjectInfo.ProjectID, req.ToolID)
-	}
-	if !exist {
-		return nil, nil, errorx.New(errno.ErrPluginRecordNotFound)
-	}
-
-	if req.PluginFrom != nil && *req.PluginFrom == bot_common.PluginFrom_FromSaas {
-		saasPlugins, err := p.GetSaasPluginInfo(ctx, []int64{req.PluginID})
-		if err != nil {
-			return nil, nil, errorx.Wrapf(err, "GetSaasPluginInfo failed, pluginID=%d", req.PluginID)
-		}
-		if len(saasPlugins) == 0 {
-			return nil, nil, errorx.New(errno.ErrPluginRecordNotFound)
-		}
-		onlinePlugin = saasPlugins[0]
-	} else {
-		if execOpt.ToolVersion == "" {
-			onlinePlugin, exist, err = p.pluginRepo.GetOnlinePlugin(ctx, req.PluginID)
-			if err != nil {
-				return nil, nil, errorx.Wrapf(err, "GetOnlinePlugin failed, pluginID=%d", req.PluginID)
-			}
-			if !exist {
-				return nil, nil, errorx.New(errno.ErrPluginRecordNotFound)
-			}
-		} else {
-			onlinePlugin, exist, err = p.pluginRepo.GetVersionPlugin(ctx, model.VersionPlugin{
-				PluginID: req.PluginID,
-				Version:  execOpt.ToolVersion,
-			})
-			if err != nil {
-				return nil, nil, errorx.Wrapf(err, "GetVersionPlugin failed, pluginID=%d, version=%s", req.PluginID, execOpt.ToolVersion)
-			}
-			if !exist {
-				return nil, nil, errorx.New(errno.ErrPluginRecordNotFound)
-			}
-		}
-	}
-
-	onlineTool, err = mergeAgentToolInfo(ctx, onlineTool, agentTool)
-	if err != nil {
-		return nil, nil, errorx.Wrapf(err, "mergeAgentToolInfo failed")
-	}
-
-	return onlinePlugin, onlineTool, nil
 }
 
 func (p *pluginServiceImpl) getWorkflowPluginInfo(ctx context.Context, req *model.ExecuteToolRequest,

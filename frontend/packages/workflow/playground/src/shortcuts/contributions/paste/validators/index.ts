@@ -29,3 +29,4 @@ export { SameWorkflowValidator } from './same-workflow-validator';
 export { SceneNodeValidator } from './scene-node-validator';
 export { ValidationChain } from './validation-chain';
 export { SubWorkflowSelfRefValidator } from './sub-workflow-self-ref-validator';
+export { SubWorkflowChatFlowValidator } from './sub-workflow-chatflow-validator';

@@ -26,7 +26,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/cloudwego/eino/schema"
 	xmaps "golang.org/x/exp/maps"
 	"golang.org/x/sync/errgroup"
 
@@ -37,7 +36,6 @@ import (
 	"github.com/newcoze/newcoze/backend/api/model/workflow"
 	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
 	"github.com/newcoze/newcoze/backend/application/user"
-	"github.com/newcoze/newcoze/backend/bizpkg/debugutil"
 	crossknowledge "github.com/newcoze/newcoze/backend/crossdomain/knowledge"
 	model "github.com/newcoze/newcoze/backend/crossdomain/knowledge/model"
 	crossuser "github.com/newcoze/newcoze/backend/crossdomain/user"
@@ -53,7 +51,6 @@ import (
 	"github.com/newcoze/newcoze/backend/infra/storage"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/pkg/i18n"
-	"github.com/newcoze/newcoze/backend/pkg/lang/conv"
 	"github.com/newcoze/newcoze/backend/pkg/lang/maps"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 	"github.com/newcoze/newcoze/backend/pkg/lang/slices"
@@ -251,7 +248,7 @@ func (w *ApplicationService) CreateWorkflow(ctx context.Context, req *workflow.C
 		InitCanvasSchema: vo.GetDefaultInitCanvasJsonSchema(i18n.GetLocale(ctx)),
 	}
 	if req.IsSetFlowMode() && req.GetFlowMode() == workflow.WorkflowMode_ChatFlow {
-		wf.InitCanvasSchema = vo.GetDefaultInitCanvasJsonSchemaChat(i18n.GetLocale(ctx), "Default")
+		wf.InitCanvasSchema = vo.GetDefaultInitCanvasJsonSchemaChat(i18n.GetLocale(ctx))
 	}
 
 	id, err := GetWorkflowDomainSVC().Create(ctx, wf)
@@ -979,90 +976,8 @@ func (w *ApplicationService) CheckWorkflowsExistByAppID(ctx context.Context, app
 	return len(wfs) > 0, err
 }
 
-func (w *ApplicationService) CopyWorkflowFromAppToLibrary(ctx context.Context, workflowID int64, spaceID, appID int64) (
-	_ int64, _ []*vo.ValidateIssue, err error) {
-	return 0, nil, errors.New("app module has been removed")
-}
-
-func (w *ApplicationService) copyWorkflowFromAppToLibrary(ctx context.Context, workflowID int64, appID int64, related vo.ExternalResourceRelated) (map[int64]entity.IDVersionPair, []*vo.ValidateIssue, error) {
-	resp, err := GetWorkflowDomainSVC().CopyWorkflowFromAppToLibrary(ctx, workflowID, appID, related)
-	if err != nil {
-		return nil, nil, err
-	}
-	return resp.WorkflowIDVersionMap, resp.ValidateIssues, nil
-}
-
-type ExternalResource struct {
-	PluginMap     map[int64]int64
-	PluginToolMap map[int64]int64
-	KnowledgeMap  map[int64]int64
-	DatabaseMap   map[int64]int64
-}
-
-func (w *ApplicationService) DuplicateWorkflowsByAppID(ctx context.Context, sourceAppID, targetAppID int64, externalResource ExternalResource) (err error) {
-	defer func() {
-		if panicErr := recover(); panicErr != nil {
-			err = safego.NewPanicErr(panicErr, debug.Stack())
-		}
-
-		if err != nil {
-			err = vo.WrapIfNeeded(errno.ErrWorkflowOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-		}
-	}()
-
-	pluginMap := make(map[int64]*vo.PluginEntity)
-	for o, n := range externalResource.PluginMap {
-		pluginMap[o] = &vo.PluginEntity{
-			PluginID: n,
-		}
-	}
-	externalResourceRelated := vo.ExternalResourceRelated{
-		PluginMap:     pluginMap,
-		PluginToolMap: externalResource.PluginToolMap,
-		KnowledgeMap:  externalResource.KnowledgeMap,
-		DatabaseMap:   externalResource.DatabaseMap,
-	}
-
-	copiedWorkflowArray, err := GetWorkflowDomainSVC().DuplicateWorkflowsByAppID(ctx, sourceAppID, targetAppID, externalResourceRelated)
-	if err != nil {
-		return err
-	}
-
-	logs.CtxInfof(ctx, "[DuplicateWorkflowsByAppID] %s", conv.DebugJsonToStr(copiedWorkflowArray))
-
-	return nil
-}
-
-func (w *ApplicationService) CopyWorkflowFromLibraryToApp(ctx context.Context, workflowID int64, appID int64) (
-	_ int64, err error,
-) {
-	defer func() {
-		if panicErr := recover(); panicErr != nil {
-			err = safego.NewPanicErr(panicErr, debug.Stack())
-		}
-
-		if err != nil {
-			err = vo.WrapIfNeeded(errno.ErrWorkflowOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-		}
-	}()
-
-	wf, err := w.copyWorkflow(ctx, workflowID, vo.CopyWorkflowPolicy{
-		TargetAppID: &appID,
-	})
-	if err != nil {
-		return 0, err
-	}
-
-	return wf.ID, nil
-}
-
 func (w *ApplicationService) copyWorkflow(ctx context.Context, workflowID int64, policy vo.CopyWorkflowPolicy) (*entity.Workflow, error) {
 	return GetWorkflowDomainSVC().CopyWorkflow(ctx, workflowID, policy)
-}
-
-func (w *ApplicationService) MoveWorkflowFromAppToLibrary(ctx context.Context, workflowID int64, spaceID, /*not used for now*/
-	appID int64) (_ int64, _ []*vo.ValidateIssue, err error) {
-	return 0, nil, errors.New("app module has been removed")
 }
 
 func convertNodeExecution(nodeExe *entity.NodeExecution) (*workflow.NodeResult, error) {
@@ -1165,494 +1080,6 @@ const (
 	ErrEvent       StreamRunEventType = "Error"
 	InterruptEvent StreamRunEventType = "Interrupt"
 )
-
-func convertStreamRunEvent(workflowID int64) func(msg *entity.Message) (res *workflow.OpenAPIStreamRunFlowResponse, err error) {
-	var (
-		messageID  int
-		executeID  int64
-		spaceID    int64
-		nodeID2Seq = make(map[string]int)
-	)
-
-	return func(msg *entity.Message) (res *workflow.OpenAPIStreamRunFlowResponse, err error) {
-		defer func() {
-			if err == nil {
-				messageID++
-			}
-		}()
-
-		ctx := context.Background()
-		if msg.StateMessage != nil {
-			// stream run will skip all messages from workflow tools
-			if executeID > 0 && executeID != msg.StateMessage.ExecuteID {
-				return nil, schema.ErrNoValue
-			}
-
-			switch msg.StateMessage.Status {
-			case entity.WorkflowSuccess:
-				return &workflow.OpenAPIStreamRunFlowResponse{
-					ID:       strconv.Itoa(messageID),
-					Event:    string(DoneEvent),
-					DebugUrl: ptr.Of(debugutil.GetWorkflowDebugURL(ctx, workflowID, spaceID, executeID)),
-				}, nil
-			case entity.WorkflowFailed, entity.WorkflowCancel:
-				var wfe vo.WorkflowError
-				if !errors.As(msg.StateMessage.LastError, &wfe) {
-					panic("stream run last error is not a WorkflowError")
-				}
-				return &workflow.OpenAPIStreamRunFlowResponse{
-					ID:           strconv.Itoa(messageID),
-					Event:        string(ErrEvent),
-					DebugUrl:     ptr.Of(debugutil.GetWorkflowDebugURL(ctx, workflowID, spaceID, executeID)),
-					ErrorCode:    ptr.Of(int64(wfe.Code())),
-					ErrorMessage: ptr.Of(wfe.Msg()),
-				}, nil
-			case entity.WorkflowInterrupted:
-				if msg.InterruptEvent.ToolInterruptEvent == nil {
-					return &workflow.OpenAPIStreamRunFlowResponse{
-						ID:       strconv.Itoa(messageID),
-						Event:    string(InterruptEvent),
-						DebugUrl: ptr.Of(debugutil.GetWorkflowDebugURL(ctx, workflowID, spaceID, executeID)),
-						InterruptData: &workflow.Interrupt{
-							EventID: fmt.Sprintf("%d/%d", executeID, msg.InterruptEvent.ID),
-							Type:    workflow.InterruptType(msg.InterruptEvent.EventType),
-							InData:  msg.InterruptEvent.InterruptData,
-						},
-					}, nil
-				}
-
-				return &workflow.OpenAPIStreamRunFlowResponse{
-					ID:       strconv.Itoa(messageID),
-					Event:    string(InterruptEvent),
-					DebugUrl: ptr.Of(debugutil.GetWorkflowDebugURL(ctx, workflowID, spaceID, executeID)),
-					InterruptData: &workflow.Interrupt{
-						EventID: fmt.Sprintf("%d/%d", executeID, msg.InterruptEvent.ID),
-						Type:    workflow.InterruptType(msg.InterruptEvent.ToolInterruptEvent.EventType),
-						InData:  msg.InterruptEvent.ToolInterruptEvent.InterruptData,
-					},
-				}, nil
-			case entity.WorkflowRunning:
-				executeID = msg.StateMessage.ExecuteID
-				spaceID = msg.SpaceID
-				return nil, schema.ErrNoValue
-			default:
-				return nil, schema.ErrNoValue
-			}
-		}
-
-		if msg.DataMessage != nil {
-			if msg.Type != entity.Answer {
-				// stream run api do not emit FunctionCall or ToolResponse
-				return nil, schema.ErrNoValue
-			}
-
-			// stream run will skip all messages from workflow tools
-			if executeID > 0 && executeID != msg.DataMessage.ExecuteID {
-				return nil, schema.ErrNoValue
-			}
-
-			res = &workflow.OpenAPIStreamRunFlowResponse{
-				ID:           strconv.Itoa(messageID),
-				Event:        string(MessageEvent),
-				NodeTitle:    ptr.Of(msg.NodeTitle),
-				Content:      ptr.Of(msg.Content),
-				ContentType:  ptr.Of("text"),
-				NodeIsFinish: ptr.Of(msg.Last),
-				NodeType:     ptr.Of(entity.NodeMetaByNodeType(msg.NodeType).GetDisplayKey()),
-				NodeID:       ptr.Of(msg.NodeID),
-			}
-
-			if msg.DataMessage.Usage != nil {
-				token := msg.DataMessage.Usage.InputTokens + msg.DataMessage.Usage.OutputTokens
-				res.Token = ptr.Of(token)
-			}
-
-			seq, ok := nodeID2Seq[msg.NodeID]
-			if !ok {
-				seq = 0
-				nodeID2Seq[msg.NodeID] = 0
-			}
-
-			res.NodeSeqID = ptr.Of(strconv.Itoa(seq))
-			nodeID2Seq[msg.NodeID]++
-		}
-
-		return res, nil
-	}
-}
-
-func (w *ApplicationService) OpenAPIStreamRun(ctx context.Context, req *workflow.OpenAPIRunFlowRequest) (
-	_ *schema.StreamReader[*workflow.OpenAPIStreamRunFlowResponse], err error,
-) {
-	defer func() {
-		if panicErr := recover(); panicErr != nil {
-			err = safego.NewPanicErr(panicErr, debug.Stack())
-		}
-
-		if err != nil {
-			err = vo.WrapIfNeeded(errno.ErrWorkflowExecuteFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-		}
-	}()
-
-	apiKeyInfo := ctxutil.GetApiAuthFromCtx(ctx)
-	if apiKeyInfo == nil || apiKeyInfo.SpaceID <= 0 {
-		return nil, vo.NewError(errno.ErrUserAuthenticationFailed)
-	}
-
-	runtimeUserID := func() *string {
-		if uID, ok := req.Ext["user_id"]; ok {
-			return ptr.Of(uID)
-		}
-		return nil
-	}()
-	parameters := make(map[string]any)
-	if req.Parameters != nil {
-		err := sonic.UnmarshalString(*req.Parameters, &parameters)
-		if err != nil {
-			return nil, vo.WrapError(errno.ErrInvalidParameter, err)
-		}
-	}
-
-	meta, err := GetWorkflowDomainSVC().Get(ctx, &vo.GetPolicy{
-		ID:       mustParseInt64(req.GetWorkflowID()),
-		MetaOnly: true,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	if meta.LatestPublishedVersion == nil {
-		return nil, vo.NewError(errno.ErrWorkflowNotPublished)
-	}
-
-	if err = permission.AssertResourceInSpace(meta.SpaceID, apiKeyInfo.SpaceID); err != nil {
-		return nil, err
-	}
-
-	version := *meta.LatestPublishedVersion
-	locator := workflowModel.FromLatestVersion
-	if v := strings.TrimSpace(req.GetVersion()); v != "" {
-		version = v
-		locator = workflowModel.FromSpecificVersion
-	}
-
-	exeCfg := workflowModel.ExecuteConfig{
-		ID:          meta.ID,
-		SpaceID:     apiKeyInfo.SpaceID,
-		APIKeyID:    apiKeyInfo.ID,
-		From:        locator,
-		Version:     version,
-		Operator:    0,
-		Mode:        workflowModel.ExecuteModeRelease,
-		ConnectorID: consts.NewcozeConnectorID,
-		ConnectorUID: func() string {
-			if runtimeUserID != nil {
-				return *runtimeUserID
-			}
-			return fmt.Sprintf("api_key:%d", apiKeyInfo.ID)
-		}(),
-		TaskType:      workflowModel.TaskTypeForeground,
-		SyncPattern:   workflowModel.SyncPatternStream,
-		InputFailFast: true,
-		BizType:       workflowModel.BizTypeWorkflow,
-	}
-
-	sr, err := GetWorkflowDomainSVC().StreamExecute(ctx, exeCfg, parameters)
-	if err != nil {
-		return nil, err
-	}
-
-	convert := convertStreamRunEvent(meta.ID)
-
-	return schema.StreamReaderWithConvert(sr, convert), nil
-}
-
-func (w *ApplicationService) OpenAPIStreamResume(ctx context.Context, req *workflow.OpenAPIStreamResumeFlowRequest) (
-	_ *schema.StreamReader[*workflow.OpenAPIStreamRunFlowResponse], err error,
-) {
-	defer func() {
-		if panicErr := recover(); panicErr != nil {
-			err = safego.NewPanicErr(panicErr, debug.Stack())
-		}
-
-		if err != nil {
-			err = vo.WrapIfNeeded(errno.ErrWorkflowExecuteFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-		}
-	}()
-
-	idStr := req.EventID
-	idSegments := strings.Split(idStr, "/")
-	if len(idSegments) != 2 {
-		return nil, fmt.Errorf("invalid event id when stream resume: %s", idStr)
-	}
-
-	executeID, err := strconv.ParseInt(idSegments[0], 10, 64)
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse executeID from eventID segment %s: %w", idSegments[0], err)
-	}
-	eventID, err := strconv.ParseInt(idSegments[1], 10, 64)
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse eventID from eventID segment %s: %w", idSegments[1], err)
-	}
-
-	workflowID := mustParseInt64(req.WorkflowID)
-
-	resumeReq := &entity.ResumeRequest{
-		ExecuteID:  executeID,
-		EventID:    eventID,
-		ResumeData: req.ResumeData,
-	}
-
-	apiKeyInfo := ctxutil.GetApiAuthFromCtx(ctx)
-	if apiKeyInfo == nil || apiKeyInfo.SpaceID <= 0 {
-		return nil, vo.NewError(errno.ErrUserAuthenticationFailed)
-	}
-	runtimeUserID := func() *string {
-		if uID, ok := req.Ext["user_id"]; ok {
-			return ptr.Of(uID)
-		}
-		return nil
-	}()
-
-	meta, err := GetWorkflowDomainSVC().Get(ctx, &vo.GetPolicy{
-		ID:       workflowID,
-		MetaOnly: true,
-	})
-	if err != nil {
-		return nil, err
-	}
-	if err = permission.AssertResourceInSpace(meta.SpaceID, apiKeyInfo.SpaceID); err != nil {
-		return nil, err
-	}
-	exeMeta, err := GetWorkflowDomainSVC().GetExecution(ctx, &entity.WorkflowExecution{
-		ID: executeID,
-	}, false)
-	if err != nil {
-		return nil, err
-	}
-	if err = permission.AssertResourceInSpace(exeMeta.SpaceID, apiKeyInfo.SpaceID); err != nil {
-		return nil, err
-	}
-
-	sr, err := GetWorkflowDomainSVC().StreamResume(ctx, resumeReq, workflowModel.ExecuteConfig{
-		SpaceID:     apiKeyInfo.SpaceID,
-		APIKeyID:    apiKeyInfo.ID,
-		Operator:    0,
-		Mode:        workflowModel.ExecuteModeRelease,
-		ConnectorID: consts.NewcozeConnectorID,
-		ConnectorUID: func() string {
-			if runtimeUserID != nil {
-				return *runtimeUserID
-			}
-			return fmt.Sprintf("api_key:%d", apiKeyInfo.ID)
-		}(),
-		BizType: workflowModel.BizTypeWorkflow,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	convert := convertStreamRunEvent(workflowID)
-
-	return schema.StreamReaderWithConvert(sr, convert), nil
-}
-
-func (w *ApplicationService) OpenAPIRun(ctx context.Context, req *workflow.OpenAPIRunFlowRequest) (
-	_ *workflow.OpenAPIRunFlowResponse, err error,
-) {
-	defer func() {
-		if panicErr := recover(); panicErr != nil {
-			err = safego.NewPanicErr(panicErr, debug.Stack())
-		}
-
-		if err != nil {
-			err = vo.WrapIfNeeded(errno.ErrWorkflowExecuteFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-		}
-	}()
-
-	apiKeyInfo := ctxutil.GetApiAuthFromCtx(ctx)
-	if apiKeyInfo == nil || apiKeyInfo.SpaceID <= 0 {
-		return nil, vo.NewError(errno.ErrUserAuthenticationFailed)
-	}
-	runtimeUserID := func() *string {
-		if uID, ok := req.Ext["user_id"]; ok {
-			return ptr.Of(uID)
-		}
-		return nil
-	}()
-
-	parameters := make(map[string]any)
-	if req.Parameters != nil {
-		err := sonic.UnmarshalString(*req.Parameters, &parameters)
-		if err != nil {
-			return nil, vo.WrapError(errno.ErrInvalidParameter, err)
-		}
-	}
-
-	meta, err := GetWorkflowDomainSVC().Get(ctx, &vo.GetPolicy{
-		ID:       mustParseInt64(req.GetWorkflowID()),
-		MetaOnly: true,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	if meta.LatestPublishedVersion == nil {
-		return nil, vo.NewError(errno.ErrWorkflowNotPublished)
-	}
-
-	if err = permission.AssertResourceInSpace(meta.SpaceID, apiKeyInfo.SpaceID); err != nil {
-		return nil, err
-	}
-
-	version := *meta.LatestPublishedVersion
-	locator := workflowModel.FromLatestVersion
-	if v := strings.TrimSpace(req.GetVersion()); v != "" {
-		version = v
-		locator = workflowModel.FromSpecificVersion
-	}
-
-	exeCfg := workflowModel.ExecuteConfig{
-		ID:          meta.ID,
-		SpaceID:     apiKeyInfo.SpaceID,
-		APIKeyID:    apiKeyInfo.ID,
-		From:        locator,
-		Version:     version,
-		Operator:    0,
-		Mode:        workflowModel.ExecuteModeRelease,
-		ConnectorID: consts.NewcozeConnectorID,
-		ConnectorUID: func() string {
-			if runtimeUserID != nil {
-				return *runtimeUserID
-			}
-			return fmt.Sprintf("api_key:%d", apiKeyInfo.ID)
-		}(),
-		InputFailFast: true,
-		BizType:       workflowModel.BizTypeWorkflow,
-	}
-
-	if req.GetIsAsync() {
-		exeCfg.SyncPattern = workflowModel.SyncPatternAsync
-		exeCfg.TaskType = workflowModel.TaskTypeBackground
-		exeID, err := GetWorkflowDomainSVC().AsyncExecute(ctx, exeCfg, parameters)
-		if err != nil {
-			return nil, err
-		}
-
-		return &workflow.OpenAPIRunFlowResponse{
-			ExecuteID: ptr.Of(strconv.FormatInt(exeID, 10)),
-			DebugUrl:  ptr.Of(debugutil.GetWorkflowDebugURL(ctx, meta.ID, meta.SpaceID, exeID)),
-		}, nil
-	}
-
-	exeCfg.SyncPattern = workflowModel.SyncPatternSync
-	exeCfg.TaskType = workflowModel.TaskTypeForeground
-	wfExe, tPlan, err := GetWorkflowDomainSVC().SyncExecute(ctx, exeCfg, parameters)
-	if err != nil {
-		return nil, err
-	}
-
-	if wfExe.Status == entity.WorkflowInterrupted {
-		return nil, vo.NewError(errno.ErrInterruptNotSupported)
-	}
-
-	var data *string
-	if tPlan == vo.ReturnVariables {
-		data = wfExe.Output
-	} else {
-		answerOutput := map[string]any{
-			"content_type":   1,
-			"data":           *wfExe.Output,
-			"type_for_model": 2,
-		}
-
-		answerOutputStr, err := sonic.MarshalString(answerOutput)
-		if err != nil {
-			return nil, err
-		}
-
-		data = ptr.Of(answerOutputStr)
-	}
-
-	return &workflow.OpenAPIRunFlowResponse{
-		Data:      data,
-		ExecuteID: ptr.Of(strconv.FormatInt(wfExe.ID, 10)),
-		DebugUrl:  ptr.Of(debugutil.GetWorkflowDebugURL(ctx, meta.ID, wfExe.SpaceID, wfExe.ID)),
-		Token:     ptr.Of(wfExe.TokenInfo.InputTokens + wfExe.TokenInfo.OutputTokens),
-		Cost:      ptr.Of("0.00000"),
-	}, nil
-}
-
-func (w *ApplicationService) OpenAPIGetWorkflowRunHistory(ctx context.Context, req *workflow.GetWorkflowRunHistoryRequest) (
-	_ *workflow.GetWorkflowRunHistoryResponse, err error,
-) {
-	defer func() {
-		if panicErr := recover(); panicErr != nil {
-			err = safego.NewPanicErr(panicErr, debug.Stack())
-		}
-
-		if err != nil {
-			err = vo.WrapIfNeeded(errno.ErrWorkflowOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-		}
-	}()
-
-	apiKeyInfo := ctxutil.GetApiAuthFromCtx(ctx)
-	if apiKeyInfo == nil || apiKeyInfo.SpaceID <= 0 {
-		return nil, vo.NewError(errno.ErrUserAuthenticationFailed)
-	}
-
-	exe, err := GetWorkflowDomainSVC().GetExecution(ctx, &entity.WorkflowExecution{
-		ID: mustParseInt64(req.GetExecuteID()),
-	}, false)
-	if err != nil {
-		return nil, err
-	}
-
-	if err = permission.AssertResourceInSpace(exe.SpaceID, apiKeyInfo.SpaceID); err != nil {
-		return nil, err
-	}
-
-	var updateTime *int64
-	if exe.UpdatedAt != nil {
-		updateTime = ptr.Of(exe.UpdatedAt.Unix())
-	}
-
-	var runMode *workflow.WorkflowRunMode
-	switch exe.SyncPattern {
-	case workflowModel.SyncPatternSync:
-		runMode = ptr.Of(workflow.WorkflowRunMode_Sync)
-	case workflowModel.SyncPatternAsync:
-		runMode = ptr.Of(workflow.WorkflowRunMode_Async)
-	case workflowModel.SyncPatternStream:
-		runMode = ptr.Of(workflow.WorkflowRunMode_Stream)
-	default:
-	}
-
-	res := &workflow.GetWorkflowRunHistoryResponse{
-		Data: []*workflow.WorkflowExecuteHistory{
-			{
-				ExecuteID:     ptr.Of(exe.ID),
-				ExecuteStatus: ptr.Of(workflow.WorkflowExeStatus(exe.Status).String()),
-				BotID:         exe.AgentID,
-				ConnectorID:   ptr.Of(exe.ConnectorID),
-				ConnectorUID:  ptr.Of(exe.ConnectorUID),
-				RunMode:       runMode,
-				LogID:         ptr.Of(exe.LogID),
-				CreateTime:    ptr.Of(exe.CreatedAt.Unix()),
-				UpdateTime:    updateTime,
-				DebugUrl:      ptr.Of(debugutil.GetWorkflowDebugURL(ctx, exe.WorkflowID, exe.SpaceID, exe.ID)),
-				Input:         exe.Input,
-				Output:        exe.Output,
-				Token:         ptr.Of(exe.TokenInfo.InputTokens + exe.TokenInfo.OutputTokens),
-				Cost:          ptr.Of("0.00000"),
-				ErrorCode:     exe.ErrorCode,
-				ErrorMsg:      exe.FailReason,
-			},
-		},
-	}
-
-	return res, nil
-}
 
 func (w *ApplicationService) ValidateTree(ctx context.Context, req *workflow.ValidateTreeRequest) (
 	_ *workflow.ValidateTreeResponse, err error,
@@ -2081,6 +1508,7 @@ func (w *ApplicationService) ListWorkflow(ctx context.Context, req *workflow.Get
 				ID:   strconv.FormatInt(w.CreatorID, 10),
 				Self: ternary.IFElse[bool](w.CreatorID == ptr.From(ctxutil.GetUIDFromCtx(ctx)), true, false),
 			},
+			FlowMode: w.Mode,
 		}
 
 		if len(req.Checker) > 0 && status == workflow.WorkFlowListStatus_HadPublished {
@@ -3152,6 +2580,9 @@ func (w *ApplicationService) GetExampleWorkFlowList(ctx context.Context, req *wo
 	if len(req.GetName()) > 0 {
 		option.Name = req.Name
 	}
+	if req.IsSetFlowMode() && req.GetFlowMode() != workflow.WorkflowMode_All {
+		option.Mode = ptr.Of(workflowModel.WorkflowMode(req.GetFlowMode()))
+	}
 
 	wfs, _, err := GetWorkflowDomainSVC().MGet(ctx, &vo.MGetPolicy{
 		MetaQuery: option,
@@ -3182,6 +2613,7 @@ func (w *ApplicationService) GetExampleWorkFlowList(ctx context.Context, req *wo
 			Tag:              w.Tag,
 			TemplateAuthorID: ptr.Of(strconv.FormatInt(w.AuthorID, 10)),
 			SpaceID:          ptr.Of(strconv.FormatInt(w.SpaceID, 10)),
+			FlowMode:         w.Mode,
 		}
 
 		startNode := &workflow.Node{
@@ -3964,17 +3396,7 @@ func (w *ApplicationService) GetChatFlowRole(ctx context.Context, req *workflow.
 		return nil, vo.WrapError(errno.ErrChatFlowRoleOperationFail, fmt.Errorf("workflow %d is not a chat flow", wf.ID))
 	}
 
-	var version string
-	if wf.Meta.AppID != nil {
-		if vl, err := GetWorkflowDomainSVC().GetWorkflowVersionsByConnector(ctx, mustParseInt64(req.GetConnectorID()), wf.ID, 1); err != nil {
-			return nil, err
-		} else if len(vl) > 0 {
-			version = vl[0]
-		}
-
-	}
-
-	role, err := GetWorkflowDomainSVC().GetChatFlowRole(ctx, wf.ID, version)
+	role, err := GetWorkflowDomainSVC().GetChatFlowRole(ctx, wf.ID, "")
 	if err != nil {
 		return nil, err
 	}
@@ -4078,70 +3500,4 @@ func (w *ApplicationService) convertChatFlowRole(ctx context.Context, role *enti
 	}
 
 	return res, nil
-}
-
-func (w *ApplicationService) OpenAPIGetWorkflowInfo(ctx context.Context, req *workflow.OpenAPIGetWorkflowInfoRequest) (
-	_ *workflow.OpenAPIGetWorkflowInfoResponse, err error) {
-	defer func() {
-		if panicErr := recover(); panicErr != nil {
-			err = safego.NewPanicErr(panicErr, debug.Stack())
-		}
-
-		if err != nil {
-			err = vo.WrapIfNeeded(errno.ErrChatFlowRoleOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-		}
-	}()
-
-	apiKeyInfo := ctxutil.GetApiAuthFromCtx(ctx)
-	if apiKeyInfo == nil || apiKeyInfo.SpaceID <= 0 {
-		return nil, vo.NewError(errno.ErrUserAuthenticationFailed)
-	}
-	wf, err := GetWorkflowDomainSVC().Get(ctx, &vo.GetPolicy{
-		ID:       mustParseInt64(req.GetWorkflowID()),
-		MetaOnly: true,
-	})
-	if err != nil {
-		return nil, err
-	}
-	if err = permission.AssertResourceInSpace(wf.Meta.SpaceID, apiKeyInfo.SpaceID); err != nil {
-		return nil, err
-	}
-
-	if !IsChatFlow(wf) {
-		logs.CtxWarnf(ctx, "GetChatFlowRole not chat flow, workflowID: %d", wf.ID)
-		return nil, vo.WrapError(errno.ErrChatFlowRoleOperationFail, fmt.Errorf("workflow %d is not a chat flow", wf.ID))
-	}
-
-	var version string
-	if wf.Meta.AppID != nil {
-		if vl, err := GetWorkflowDomainSVC().GetWorkflowVersionsByConnector(ctx, mustParseInt64(req.GetConnectorID()), wf.ID, 1); err != nil {
-			return nil, err
-		} else if len(vl) > 0 {
-			version = vl[0]
-		}
-	}
-
-	role, err := GetWorkflowDomainSVC().GetChatFlowRole(ctx, wf.ID, version)
-	if err != nil {
-		return nil, err
-	}
-
-	if role == nil {
-		logs.CtxWarnf(ctx, "GetChatFlowRole role nil, workflowID: %d", wf.ID)
-		// Return nil for the error to align with the production behavior,
-		// where the GET API may be called before the CREATE API during chatflow creation.
-		return &workflow.OpenAPIGetWorkflowInfoResponse{}, nil
-	}
-
-	wfRole, err := w.convertChatFlowRole(ctx, role)
-
-	if err != nil {
-		return nil, fmt.Errorf("failed to get chat flow role config, internal data processing error: %+v", err)
-	}
-
-	return &workflow.OpenAPIGetWorkflowInfoResponse{
-		WorkflowInfo: &workflow.WorkflowInfo{
-			Role: wfRole,
-		},
-	}, nil
 }

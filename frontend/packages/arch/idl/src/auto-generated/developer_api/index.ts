@@ -581,13 +581,13 @@ export default class DeveloperApiService<T> {
     return this.request({ url, method, data }, options);
   }
 
-  /** POST /api/bot/get_type_list */
+  /** POST /api/model/get_type_list */
   GetTypeList(
     req?: developer_api.GetTypeListRequest,
     options?: T,
   ): Promise<developer_api.GetTypeListResponse> {
     const _req = req || {};
-    const url = this.genBaseURL('/api/bot/get_type_list');
+    const url = this.genBaseURL('/api/model/get_type_list');
     const method = 'POST';
     const data = {
       model: _req['model'],
@@ -737,16 +737,14 @@ export default class DeveloperApiService<T> {
   }
 
   /**
-   * POST /api/bot/upload_file
-   *
-   * ---------------------bot---------------------------------
+   * POST /api/common/upload_file
    */
   UploadFile(
     req?: developer_api.UploadFileRequest,
     options?: T,
   ): Promise<developer_api.UploadFileResponse> {
     const _req = req || {};
-    const url = this.genBaseURL('/api/bot/upload_file');
+    const url = this.genBaseURL('/api/common/upload_file');
     const method = 'POST';
     const data = { file_head: _req['file_head'], data: _req['data'] };
     return this.request({ url, method, data }, options);

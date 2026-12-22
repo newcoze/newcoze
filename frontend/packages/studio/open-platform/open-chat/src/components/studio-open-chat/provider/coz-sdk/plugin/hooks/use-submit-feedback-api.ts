@@ -39,22 +39,6 @@ export const useSubmitFeedbackApi = () => {
 
   return (newcozeApiMessageId: string, body: FeedbackSubmitBody) => {
     updateFeedbackInfo(newcozeApiMessageId, body.feedbackType);
-    const feedBackType = paramMap[body.feedbackType] || 'default';
-    if (feedBackType === 'default') {
-      return newcozeApiSdk?.makeRequest(
-        `/v1/conversations/${conversationId}/messages/${newcozeApiMessageId}/feedback`,
-        'DELETE',
-      );
-    } else {
-      return newcozeApiSdk?.makeRequest(
-        `/v1/conversations/${conversationId}/messages/${newcozeApiMessageId}/feedback`,
-        'POST',
-        {
-          feedback_type: feedBackType,
-          comment: body.feedbackText,
-          reason_types: body.feedbackTagList?.map(item => item.label),
-        },
-      );
-    }
+    return Promise.resolve();
   };
 };

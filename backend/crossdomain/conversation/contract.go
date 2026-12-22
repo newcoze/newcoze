@@ -19,16 +19,17 @@ package conversation
 import (
 	"context"
 
-	model "github.com/newcoze/newcoze/backend/crossdomain/conversation/model"
 	"github.com/newcoze/newcoze/backend/domain/conversation/conversation/entity"
 )
 
-//go:generate  mockgen -destination conversationmock/conversation_mock.go --package conversationmock -source conversation.go
+//go:generate  mockgen -destination conversationmock/conversation_mock.go --package conversationmock -source contract.go
 type Conversation interface {
-	GetCurrentConversation(ctx context.Context, req *model.GetCurrent) (*model.Conversation, error)
 	CreateConversation(ctx context.Context, req *entity.CreateMeta) (*entity.Conversation, error)
 	ClearConversationHistory(ctx context.Context, req *ClearConversationHistoryReq) (*entity.NewConversationCtxResponse, error)
 	GetByID(ctx context.Context, id int64) (*entity.Conversation, error)
+	Update(ctx context.Context, req *entity.UpdateMeta) (*entity.Conversation, error)
+	Delete(ctx context.Context, id int64) error
+	List(ctx context.Context, req *entity.ListMeta) ([]*entity.Conversation, bool, error)
 }
 
 var defaultSVC Conversation

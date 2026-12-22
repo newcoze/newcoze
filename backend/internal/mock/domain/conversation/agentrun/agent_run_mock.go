@@ -29,7 +29,6 @@ import (
 	context "context"
 	reflect "reflect"
 
-	schema "github.com/cloudwego/eino/schema"
 	entity "github.com/newcoze/newcoze/backend/domain/conversation/agentrun/entity"
 	gomock "go.uber.org/mock/gomock"
 )
@@ -56,21 +55,6 @@ func NewMockRun(ctrl *gomock.Controller) *MockRun {
 // EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockRun) EXPECT() *MockRunMockRecorder {
 	return m.recorder
-}
-
-// AgentRun mocks base method.
-func (m *MockRun) AgentRun(ctx context.Context, req *entity.AgentRunMeta) (*schema.StreamReader[*entity.AgentRunResponse], error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "AgentRun", ctx, req)
-	ret0, _ := ret[0].(*schema.StreamReader[*entity.AgentRunResponse])
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// AgentRun indicates an expected call of AgentRun.
-func (mr *MockRunMockRecorder) AgentRun(ctx, req any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AgentRun", reflect.TypeOf((*MockRun)(nil).AgentRun), ctx, req)
 }
 
 // Cancel mocks base method.

@@ -47,11 +47,8 @@ func (c *conversationImpl) Create(ctx context.Context, req *entity.CreateMeta) (
 		Name:       req.Name,
 		SpaceID:    req.SpaceID,
 		WorkflowID: req.WorkflowID,
-		TemplateID: req.TemplateID,
 		Env:        env,
-		CreatorID:  req.CreatorID,
 		ApiKeyID:   req.ApiKeyID,
-		Scene:      req.Scene,
 		Ext:        req.Ext,
 	}
 
@@ -86,18 +83,6 @@ func (c *conversationImpl) NewConversationCtx(ctx context.Context, req *entity.N
 		resp.SectionID = newSectionID
 	}
 	return resp, nil
-}
-
-func (c *conversationImpl) GetCurrentConversation(ctx context.Context, req *entity.GetCurrent) (*entity.Conversation, error) {
-	// get conversation
-	conversation, err := c.ConversationRepo.Get(ctx, req.SpaceID, req.WorkflowID, req.CreatorID, req.ApiKeyID, req.Env, int32(req.Scene))
-
-	if err != nil {
-		return nil, err
-	}
-
-	// build data
-	return conversation, nil
 }
 
 func (c *conversationImpl) Delete(ctx context.Context, id int64) error {

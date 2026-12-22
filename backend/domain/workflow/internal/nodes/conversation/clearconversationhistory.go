@@ -18,13 +18,10 @@ package conversation
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"sync/atomic"
 
 	crossconversation "github.com/newcoze/newcoze/backend/crossdomain/conversation"
-	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
-	wf "github.com/newcoze/newcoze/backend/domain/workflow"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/convert"
@@ -32,8 +29,6 @@ import (
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/nodes"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/schema"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
-	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
-	"github.com/newcoze/newcoze/backend/pkg/lang/ternary"
 	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
@@ -65,67 +60,20 @@ func (c *ClearConversationHistoryConfig) Build(_ context.Context, ns *schema.Nod
 }
 
 func (c *ClearConversationHistory) Invoke(ctx context.Context, in map[string]any) (map[string]any, error) {
+	execCtx := execute.GetExeCtx(ctx)
 
-	var (
-		execCtx     = execute.GetExeCtx(ctx)
-		env         = ternary.IFElse(execCtx.ExeCfg.Mode == workflowModel.ExecuteModeRelease, vo.Online, vo.Draft)
-		appID       = execCtx.ExeCfg.AppID
-		agentID     = execCtx.ExeCfg.AgentID
-		connectorID = execCtx.ExeCfg.ConnectorID
-		userID      = execCtx.ExeCfg.Operator
-		version     = execCtx.ExeCfg.Version
-	)
-
-	if agentID != nil {
-		return nil, vo.WrapError(errno.ErrConversationNodesNotAvailable, fmt.Errorf("in the agent scenario, query conversation list is not available"))
-	}
-	if appID == nil {
-		return nil, vo.WrapError(errno.ErrConversationNodesNotAvailable, fmt.Errorf("query conversation list node, app id is required"))
-	}
-
-	conversationName, ok := in["conversationName"].(string)
-	if !ok {
-		return nil, vo.WrapError(errno.ErrInvalidParameter, errors.New("conversation name is required"))
-	}
-
-	t, existed, err := wf.GetRepository().GetConversationTemplate(ctx, env, vo.GetConversationTemplatePolicy{
-		AppID:   appID,
-		Name:    ptr.Of(conversationName),
-		Version: ptr.Of(version),
-	})
-
+	cInfo, err := resolveOwnedConversation(ctx, execCtx, in)
 	if err != nil {
-		return nil, vo.WrapError(errno.ErrConversationNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
+		return nil, err
 	}
-	var conversationID int64
-	if existed {
-		var sc *entity.StaticConversation
-		sc, existed, err = wf.GetRepository().GetStaticConversationByTemplateID(ctx, env, userID, connectorID, t.TemplateID)
-		if err != nil {
-			return nil, vo.WrapError(errno.ErrConversationNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-		}
-		if existed {
-			conversationID = sc.ConversationID
-		}
-	} else {
-		var dc *entity.DynamicConversation
-		dc, existed, err = wf.GetRepository().GetDynamicConversationByName(ctx, env, *appID, connectorID, userID, conversationName)
-		if err != nil {
-			return nil, vo.WrapError(errno.ErrConversationNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-		}
-		if existed {
-			conversationID = dc.ConversationID
-		}
-	}
-
-	if !existed {
+	if cInfo == nil {
 		return map[string]any{
 			"isSuccess": false,
 		}, nil
 	}
 
 	resp, err := crossconversation.DefaultSVC().ClearConversationHistory(ctx, &crossconversation.ClearConversationHistoryReq{
-		ConversationID: conversationID,
+		ConversationID: cInfo.ID,
 	})
 	if err != nil {
 		return nil, vo.WrapError(errno.ErrConversationNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
@@ -133,11 +81,10 @@ func (c *ClearConversationHistory) Invoke(ctx context.Context, in map[string]any
 	if resp == nil {
 		return nil, vo.WrapError(errno.ErrConversationNodeOperationFail, fmt.Errorf("clear conversation history failed, response is nil"))
 	}
-	if execCtx.ExeCfg.SectionID != nil {
+	if execCtx.ExeCfg.ConversationID != nil && *execCtx.ExeCfg.ConversationID == cInfo.ID && execCtx.ExeCfg.SectionID != nil {
 		atomic.StoreInt64(execCtx.ExeCfg.SectionID, resp.SectionID)
 	}
 	return map[string]any{
 		"isSuccess": true,
 	}, nil
-
 }

@@ -260,7 +260,7 @@ export class EncapsulateServiceImpl implements EncapsulateService {
     if (
       this.encapsulateContext.isChatFlow &&
       encapsulateVars.startVars.USER_INPUT &&
-      encapsulateVars.startVars.CONVERSATION_NAME
+      encapsulateVars.startVars.CONVERSATION_ID
     ) {
       flowMode = WorkflowMode.ChatFlow;
     }

@@ -274,34 +274,17 @@ export const createChatStore = (
             currentConversationInfo,
             updateCurrentConversationInfo,
             updateConversations,
-            newcozeApi,
           } = get();
           if (!currentConversationInfo || currentConversationInfo.name) {
             return Promise.resolve(false);
           }
-          try {
-            const res = (await newcozeApi?.put(
-              `/v1/conversations/${currentConversationInfo.id}`,
-              {
-                name,
-              },
-            )) as {
-              data: Conversation;
-              code: number;
-            };
-            if (res.code !== 0) {
-              return Promise.resolve(false);
-            }
-            updateCurrentConversationInfo({
-              ...currentConversationInfo,
-              name,
-            });
-            await updateConversations([res.data], 'update');
-            return true;
-          } catch (error) {
-            console.error(error);
-            return Promise.resolve(false);
-          }
+          const updated = {
+            ...currentConversationInfo,
+            name,
+          };
+          updateCurrentConversationInfo(updated);
+          await updateConversations([updated], 'update');
+          return true;
         },
         updateConversations: (conversations, operate) => {
           set(

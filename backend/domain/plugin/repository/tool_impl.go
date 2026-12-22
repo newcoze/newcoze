@@ -50,11 +50,9 @@ type toolRepoImpl struct {
 
 	pluginDraftDAO *dal.PluginDraftDAO
 
-	toolDraftDAO        *dal.ToolDraftDAO
-	toolDAO             *dal.ToolDAO
-	toolVersionDAO      *dal.ToolVersionDAO
-	agentToolDraftDAO   *dal.AgentToolDraftDAO
-	agentToolVersionDAO *dal.AgentToolVersionDAO
+	toolDraftDAO   *dal.ToolDraftDAO
+	toolDAO        *dal.ToolDAO
+	toolVersionDAO *dal.ToolVersionDAO
 }
 
 type ToolRepoComponents struct {
@@ -64,13 +62,11 @@ type ToolRepoComponents struct {
 
 func NewToolRepo(components *ToolRepoComponents) ToolRepository {
 	return &toolRepoImpl{
-		query:               query.Use(components.DB),
-		pluginDraftDAO:      dal.NewPluginDraftDAO(components.DB, components.IDGen),
-		toolDraftDAO:        dal.NewToolDraftDAO(components.DB, components.IDGen),
-		toolDAO:             dal.NewToolDAO(components.DB, components.IDGen),
-		toolVersionDAO:      dal.NewToolVersionDAO(components.DB, components.IDGen),
-		agentToolDraftDAO:   dal.NewAgentToolDraftDAO(components.DB, components.IDGen),
-		agentToolVersionDAO: dal.NewAgentToolVersionDAO(components.DB, components.IDGen),
+		query:          query.Use(components.DB),
+		pluginDraftDAO: dal.NewPluginDraftDAO(components.DB, components.IDGen),
+		toolDraftDAO:   dal.NewToolDraftDAO(components.DB, components.IDGen),
+		toolDAO:        dal.NewToolDAO(components.DB, components.IDGen),
+		toolVersionDAO: dal.NewToolVersionDAO(components.DB, components.IDGen),
 	}
 }
 
@@ -280,205 +276,6 @@ func (t *toolRepoImpl) MGetVersionTools(ctx context.Context, versionTools []mode
 	}
 
 	return tools, nil
-}
-
-func (t *toolRepoImpl) BindDraftAgentTools(ctx context.Context, agentID int64, bindTools []*model.BindToolInfo) (err error) {
-	opt := &dal.ToolSelectedOption{
-		ToolID: true,
-	}
-	draftAgentTools, err := t.agentToolDraftDAO.GetAll(ctx, agentID, opt)
-	if err != nil {
-		return err
-	}
-
-	var allToolIDs []int64
-	var localToolIDs []int64
-	var saasToolIDs []int64
-	var saasToolPluginIDs []int64
-	allToolIDs = slices.Transform(bindTools, func(tool *model.BindToolInfo) int64 {
-		return tool.ToolID
-	})
-
-	for _, tool := range bindTools {
-		if ptr.From(tool.Source) == bot_common.PluginFrom_FromSaas {
-			saasToolIDs = append(saasToolIDs, tool.ToolID)
-			saasToolPluginIDs = append(saasToolPluginIDs, tool.PluginID)
-		} else {
-			localToolIDs = append(localToolIDs, tool.ToolID)
-
-		}
-	}
-
-	draftAgentToolIDMap := slices.ToMap(draftAgentTools, func(tool *entity.ToolInfo) (int64, bool) {
-		return tool.ID, true
-	})
-
-	bindToolIDMap := slices.ToMap(allToolIDs, func(toolID int64) (int64, bool) {
-		return toolID, true
-	})
-
-	newLocalBindToolIDs := make([]int64, 0, len(allToolIDs))
-	newSaasBindToolIDs := make([]int64, 0, len(allToolIDs))
-	for _, toolID := range allToolIDs {
-		_, ok := draftAgentToolIDMap[toolID]
-		if ok {
-			continue
-		}
-		if slices.Contains(saasToolIDs, toolID) {
-			newSaasBindToolIDs = append(newSaasBindToolIDs, toolID)
-		} else {
-			newLocalBindToolIDs = append(newLocalBindToolIDs, toolID)
-		}
-	}
-
-	removeToolIDs := make([]int64, 0, len(draftAgentTools))
-	for toolID := range draftAgentToolIDMap {
-		_, ok := bindToolIDMap[toolID]
-		if ok {
-			continue
-		}
-		removeToolIDs = append(removeToolIDs, toolID)
-	}
-
-	var onlineTools []*entity.ToolInfo
-	if len(newSaasBindToolIDs) > 0 {
-		saasPluginTools, _, err := t.BatchGetSaasPluginToolsInfo(ctx, saasToolPluginIDs)
-		if err != nil {
-			return err
-		}
-		for _, toolIDs := range saasPluginTools {
-			for _, toolInfo := range toolIDs {
-				if slices.Contains(saasToolIDs, toolInfo.ID) {
-					onlineTools = append(onlineTools, toolInfo)
-				}
-			}
-		}
-	}
-
-	tx := t.query.Begin()
-	if tx.Error != nil {
-		return tx.Error
-	}
-
-	defer func() {
-		if r := recover(); r != nil {
-			if e := tx.Rollback(); e != nil {
-				logs.CtxErrorf(ctx, "rollback failed, err=%v", e)
-			}
-			err = fmt.Errorf("catch panic: %v\nstack=%s", r, string(debug.Stack()))
-			return
-		}
-		if err != nil {
-			if e := tx.Rollback(); e != nil {
-				logs.CtxErrorf(ctx, "rollback failed, err=%v", e)
-			}
-		}
-	}()
-
-	if len(newLocalBindToolIDs) > 0 {
-		localTools, err := t.MGetOnlineTools(ctx, newLocalBindToolIDs)
-		if err != nil {
-			return err
-		}
-		onlineTools = append(onlineTools, localTools...)
-	}
-
-	if len(onlineTools) > 0 {
-		err = t.agentToolDraftDAO.BatchCreateIgnoreConflictWithTX(ctx, tx, agentID, onlineTools)
-		if err != nil {
-			return err
-		}
-	}
-
-	err = t.agentToolDraftDAO.DeleteWithTX(ctx, tx, agentID, removeToolIDs)
-	if err != nil {
-		return err
-	}
-
-	err = tx.Commit()
-	if err != nil {
-		return err
-	}
-
-	return nil
-}
-
-func (t *toolRepoImpl) GetAgentPluginIDs(ctx context.Context, agentID int64) (pluginIDs []int64, err error) {
-	return t.agentToolDraftDAO.GetAllPluginIDs(ctx, agentID)
-}
-
-func (t *toolRepoImpl) DuplicateDraftAgentTools(ctx context.Context, fromAgentID, toAgentID int64) (err error) {
-	tools, err := t.agentToolDraftDAO.GetAll(ctx, fromAgentID, nil)
-	if err != nil {
-		return err
-	}
-
-	if len(tools) == 0 {
-		return nil
-	}
-
-	tx := t.query.Begin()
-	if tx.Error != nil {
-		return tx.Error
-	}
-
-	defer func() {
-		if r := recover(); r != nil {
-			if e := tx.Rollback(); e != nil {
-				logs.CtxErrorf(ctx, "rollback failed, err=%v", e)
-			}
-			err = fmt.Errorf("catch panic: %v\nstack=%s", r, string(debug.Stack()))
-			return
-		}
-		if err != nil {
-			if e := tx.Rollback(); e != nil {
-				logs.CtxErrorf(ctx, "rollback failed, err=%v", e)
-			}
-		}
-	}()
-
-	err = t.agentToolDraftDAO.BatchCreateWithTX(ctx, tx, toAgentID, tools)
-	if err != nil {
-		return err
-	}
-
-	return tx.Commit()
-}
-
-func (t *toolRepoImpl) GetDraftAgentTool(ctx context.Context, agentID, toolID int64) (tool *entity.ToolInfo, exist bool, err error) {
-	return t.agentToolDraftDAO.Get(ctx, agentID, toolID)
-}
-
-func (t *toolRepoImpl) GetDraftAgentToolWithToolName(ctx context.Context, agentID int64, toolName string) (tool *entity.ToolInfo, exist bool, err error) {
-	return t.agentToolDraftDAO.GetWithToolName(ctx, agentID, toolName)
-}
-
-func (t *toolRepoImpl) MGetDraftAgentTools(ctx context.Context, agentID int64, toolIDs []int64) (tools []*entity.ToolInfo, err error) {
-	return t.agentToolDraftDAO.MGet(ctx, agentID, toolIDs)
-}
-
-func (t *toolRepoImpl) UpdateDraftAgentTool(ctx context.Context, req *UpdateDraftAgentToolRequest) (err error) {
-	return t.agentToolDraftDAO.UpdateWithToolName(ctx, req.AgentID, req.ToolName, req.Tool)
-}
-
-func (t *toolRepoImpl) GetSpaceAllDraftAgentTools(ctx context.Context, agentID int64) (tools []*entity.ToolInfo, err error) {
-	return t.agentToolDraftDAO.GetAll(ctx, agentID, nil)
-}
-
-func (t *toolRepoImpl) GetVersionAgentTool(ctx context.Context, agentID int64, vAgentTool model.VersionAgentTool) (tool *entity.ToolInfo, exist bool, err error) {
-	return t.agentToolVersionDAO.Get(ctx, agentID, vAgentTool)
-}
-
-func (t *toolRepoImpl) GetVersionAgentToolWithToolName(ctx context.Context, req *GetVersionAgentToolWithToolNameRequest) (tool *entity.ToolInfo, exist bool, err error) {
-	return t.agentToolVersionDAO.GetWithToolName(ctx, req.AgentID, req.ToolName, req.AgentVersion)
-}
-
-func (t *toolRepoImpl) MGetVersionAgentTool(ctx context.Context, agentID int64, vAgentTools []model.VersionAgentTool) (tools []*entity.ToolInfo, err error) {
-	return t.agentToolVersionDAO.MGet(ctx, agentID, vAgentTools)
-}
-
-func (t *toolRepoImpl) BatchCreateVersionAgentTools(ctx context.Context, agentID int64, agentVersion string, tools []*entity.ToolInfo) (err error) {
-	return t.agentToolVersionDAO.BatchCreate(ctx, agentID, agentVersion, tools)
 }
 
 // BatchGetSaasPluginToolsInfo retrieves tools information for SaaS plugins

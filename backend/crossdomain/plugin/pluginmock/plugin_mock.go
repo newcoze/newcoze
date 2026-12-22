@@ -76,20 +76,6 @@ func (mr *MockPluginServiceMockRecorder) BatchGetSaasPluginToolsInfo(ctx, plugin
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BatchGetSaasPluginToolsInfo", reflect.TypeOf((*MockPluginService)(nil).BatchGetSaasPluginToolsInfo), ctx, pluginIDs)
 }
 
-// BindAgentTools mocks base method.
-func (m *MockPluginService) BindAgentTools(ctx context.Context, agentID int64, bindTools []*model.BindToolInfo) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "BindAgentTools", ctx, agentID, bindTools)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// BindAgentTools indicates an expected call of BindAgentTools.
-func (mr *MockPluginServiceMockRecorder) BindAgentTools(ctx, agentID, bindTools any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BindAgentTools", reflect.TypeOf((*MockPluginService)(nil).BindAgentTools), ctx, agentID, bindTools)
-}
-
 // ExecuteTool mocks base method.
 func (m *MockPluginService) ExecuteTool(ctx context.Context, req *model.ExecuteToolRequest, opts ...model.ExecuteToolOpt) (*model.ExecuteToolResponse, error) {
 	m.ctrl.T.Helper()
@@ -123,21 +109,6 @@ func (m *MockPluginService) GetAPPAllPlugins(ctx context.Context, appID int64) (
 func (mr *MockPluginServiceMockRecorder) GetAPPAllPlugins(ctx, appID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAPPAllPlugins", reflect.TypeOf((*MockPluginService)(nil).GetAPPAllPlugins), ctx, appID)
-}
-
-// MGetAgentTools mocks base method.
-func (m *MockPluginService) MGetAgentTools(ctx context.Context, req *model.MGetAgentToolsRequest) ([]*model.ToolInfo, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "MGetAgentTools", ctx, req)
-	ret0, _ := ret[0].([]*model.ToolInfo)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// MGetAgentTools indicates an expected call of MGetAgentTools.
-func (mr *MockPluginServiceMockRecorder) MGetAgentTools(ctx, req any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MGetAgentTools", reflect.TypeOf((*MockPluginService)(nil).MGetAgentTools), ctx, req)
 }
 
 // MGetDraftPlugins mocks base method.

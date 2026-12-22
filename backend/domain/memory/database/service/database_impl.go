@@ -27,7 +27,6 @@ import (
 	"regexp"
 	"runtime/debug"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/tealeg/xlsx/v3"
@@ -35,11 +34,9 @@ import (
 
 	"github.com/newcoze/newcoze/backend/infra/cache"
 
-	"github.com/newcoze/newcoze/backend/api/model/app/bot_common"
 	"github.com/newcoze/newcoze/backend/api/model/data/database/table"
 	"github.com/newcoze/newcoze/backend/crossdomain/database/model"
 	database "github.com/newcoze/newcoze/backend/crossdomain/database/model"
-	crossvariables "github.com/newcoze/newcoze/backend/crossdomain/variables"
 	entity2 "github.com/newcoze/newcoze/backend/domain/memory/database/entity"
 	"github.com/newcoze/newcoze/backend/domain/memory/database/internal/convertor"
 	"github.com/newcoze/newcoze/backend/domain/memory/database/internal/dal/query"
@@ -62,26 +59,24 @@ import (
 )
 
 type databaseService struct {
-	rdb                rdb.RDB
-	db                 *gorm.DB
-	generator          idgen.IDGenerator
-	draftDAO           repository.DraftDAO
-	onlineDAO          repository.OnlineDAO
-	agentToDatabaseDAO repository.AgentToDatabaseDAO
-	storage            storage.Storage
-	cache              cache.Cmdable
+	rdb       rdb.RDB
+	db        *gorm.DB
+	generator idgen.IDGenerator
+	draftDAO  repository.DraftDAO
+	onlineDAO repository.OnlineDAO
+	storage   storage.Storage
+	cache     cache.Cmdable
 }
 
 func NewService(rdb rdb.RDB, db *gorm.DB, generator idgen.IDGenerator, storage storage.Storage, cacheCli cache.Cmdable) Database {
 	return &databaseService{
-		rdb:                rdb,
-		db:                 db,
-		generator:          generator,
-		draftDAO:           repository.NewDraftDatabaseDAO(db, generator),
-		onlineDAO:          repository.NewOnlineDatabaseDAO(db, generator),
-		agentToDatabaseDAO: repository.NewAgentToDatabaseDAO(db, generator),
-		storage:            storage,
-		cache:              cacheCli,
+		rdb:       rdb,
+		db:        db,
+		generator: generator,
+		draftDAO:  repository.NewDraftDatabaseDAO(db, generator),
+		onlineDAO: repository.NewOnlineDatabaseDAO(db, generator),
+		storage:   storage,
+		cache:     cacheCli,
 	}
 }
 
@@ -405,9 +400,9 @@ func (d databaseService) MGetDatabase(ctx context.Context, req *MGetDatabaseRequ
 	for _, onlineDatabase := range onlineDatabases {
 		if needSys, ok := onlineID2NeedSysFields[onlineDatabase.ID]; ok && needSys {
 			if onlineDatabase.FieldList == nil {
-				onlineDatabase.FieldList = make([]*model.FieldItem, 0, 3)
+				onlineDatabase.FieldList = make([]*model.FieldItem, 0, 2)
 			}
-			onlineDatabase.FieldList = append(onlineDatabase.FieldList, physicaltable.GetDisplayCreateTimeField(), physicaltable.GetDisplayUidField(), physicaltable.GetDisplayIDField())
+			onlineDatabase.FieldList = append(onlineDatabase.FieldList, physicaltable.GetDisplayCreateTimeField(), physicaltable.GetDisplayIDField())
 		}
 		if onlineDatabase.IconURI != "" {
 			objURL, uRrr := d.storage.GetObjectUrl(ctx, onlineDatabase.IconURI)
@@ -419,9 +414,9 @@ func (d databaseService) MGetDatabase(ctx context.Context, req *MGetDatabaseRequ
 	for _, draftDatabase := range draftDatabases {
 		if needSys, ok := draftID2NeedSysFields[draftDatabase.ID]; ok && needSys {
 			if draftDatabase.FieldList == nil {
-				draftDatabase.FieldList = make([]*database.FieldItem, 0, 3)
+				draftDatabase.FieldList = make([]*database.FieldItem, 0, 2)
 			}
-			draftDatabase.FieldList = append(draftDatabase.FieldList, physicaltable.GetDisplayCreateTimeField(), physicaltable.GetDisplayUidField(), physicaltable.GetDisplayIDField())
+			draftDatabase.FieldList = append(draftDatabase.FieldList, physicaltable.GetDisplayCreateTimeField(), physicaltable.GetDisplayIDField())
 		}
 		if draftDatabase.IconURI != "" {
 			objURL, uRrr := d.storage.GetObjectUrl(ctx, draftDatabase.IconURI)
@@ -514,7 +509,7 @@ func (d databaseService) AddDatabaseRecord(ctx context.Context, req *AddDatabase
 		return fmt.Errorf("physical table name is empty")
 	}
 
-	fieldList := append(tableInfo.FieldList, physicaltable.GetCreateTimeField(), physicaltable.GetUidField(), physicaltable.GetIDField(), physicaltable.GetConnectIDField())
+	fieldList := append(tableInfo.FieldList, physicaltable.GetCreateTimeField(), physicaltable.GetIDField())
 	fieldMap := slices.ToMap(fieldList, func(e *database.FieldItem) (string, *database.FieldItem) {
 		return e.Name, e
 	})
@@ -528,12 +523,6 @@ func (d databaseService) AddDatabaseRecord(ctx context.Context, req *AddDatabase
 	for index, recordMap := range req.Records {
 		convertedRecord := make(map[string]interface{})
 
-		cid := consts.NewcozeConnectorID
-		if req.ConnectorID != nil {
-			cid = *req.ConnectorID
-		}
-		convertedRecord[database.DefaultUidColName] = strconv.FormatInt(req.UserID, 10)
-		convertedRecord[database.DefaultCidColName] = strconv.FormatInt(cid, 10)
 		convertedRecord[database.DefaultCreateTimeColName] = time.Now()
 		convertedRecord[database.DefaultIDColName] = ids[index]
 
@@ -597,7 +586,7 @@ func (d databaseService) UpdateDatabaseRecord(ctx context.Context, req *UpdateDa
 		return fmt.Errorf("physical table name is empty")
 	}
 
-	fieldList := append(tableInfo.FieldList, physicaltable.GetCreateTimeField(), physicaltable.GetUidField(), physicaltable.GetIDField(), physicaltable.GetConnectIDField())
+	fieldList := append(tableInfo.FieldList, physicaltable.GetCreateTimeField(), physicaltable.GetIDField())
 	fieldMap := slices.ToMap(fieldList, func(e *database.FieldItem) (string, *database.FieldItem) {
 		return e.Name, e
 	})
@@ -650,16 +639,6 @@ func (d databaseService) UpdateDatabaseRecord(ctx context.Context, req *UpdateDa
 					Value:    id,
 				},
 			},
-		}
-
-		if tableInfo.RwMode == table.BotTableRWMode_LimitedReadWrite {
-			cond := &rdb.Condition{
-				Field:    database.DefaultUidColName,
-				Operator: entity3.OperatorEqual,
-				Value:    strconv.FormatInt(req.UserID, 10),
-			}
-
-			condition.Conditions = append(condition.Conditions, cond)
 		}
 
 		_, err = d.rdb.UpdateData(ctx, &rdb.UpdateDataRequest{
@@ -722,16 +701,6 @@ func (d databaseService) DeleteDatabaseRecord(ctx context.Context, req *DeleteDa
 		},
 	}
 
-	if tableInfo.RwMode == table.BotTableRWMode_LimitedReadWrite {
-		cond := &rdb.Condition{
-			Field:    database.DefaultUidColName,
-			Operator: entity3.OperatorEqual,
-			Value:    strconv.FormatInt(req.UserID, 10),
-		}
-
-		condition.Conditions = append(condition.Conditions, cond)
-	}
-
 	_, err = d.rdb.DeleteData(ctx, &rdb.DeleteDataRequest{
 		TableName: physicalTableName,
 		Where:     condition,
@@ -776,35 +745,6 @@ func (d databaseService) ListDatabaseRecord(ctx context.Context, req *ListDataba
 	}
 
 	var complexCondition *rdb.ComplexCondition
-
-	if req.ConnectorID != nil && *req.ConnectorID > 0 {
-		cond := &rdb.Condition{
-			Field:    database.DefaultCidColName,
-			Operator: entity3.OperatorEqual,
-			Value:    *req.ConnectorID,
-		}
-
-		complexCondition = &rdb.ComplexCondition{
-			Conditions: []*rdb.Condition{cond},
-		}
-	}
-	if req.TableType == table.TableType_DraftTable {
-		if tableInfo.RwMode == table.BotTableRWMode_LimitedReadWrite {
-			cond := &rdb.Condition{
-				Field:    database.DefaultUidColName,
-				Operator: entity3.OperatorEqual,
-				Value:    strconv.FormatInt(req.UserID, 10),
-			}
-
-			if complexCondition == nil {
-				complexCondition = &rdb.ComplexCondition{
-					Conditions: []*rdb.Condition{cond},
-				}
-			} else {
-				complexCondition.Conditions = append(complexCondition.Conditions, cond)
-			}
-		}
-	}
 
 	limit := 50
 	if req.Limit > 0 {
@@ -971,7 +911,6 @@ func (d databaseService) ExecuteSQL(ctx context.Context, req *ExecuteSQLRequest)
 		}
 	}
 	fieldNameToPhysical[database.DefaultIDDisplayColName] = database.DefaultIDColName
-	fieldNameToPhysical[database.DefaultUidDisplayColName] = database.DefaultUidColName
 	fieldNameToPhysical[database.DefaultCreateTimeDisplayColName] = database.DefaultCreateTimeColName
 
 	var resultSet *entity3.ResultSet
@@ -1024,10 +963,6 @@ func (d databaseService) ExecuteSQL(ctx context.Context, req *ExecuteSQLRequest)
 
 	// process special system fields
 	for _, record := range response.Records {
-		if val, ok := record[database.DefaultUidColName]; ok {
-			delete(record, database.DefaultUidColName)
-			record[database.DefaultUidDisplayColName] = val
-		}
 		if val, ok := record[database.DefaultCreateTimeColName]; ok {
 			delete(record, database.DefaultCreateTimeColName)
 			record[database.DefaultCreateTimeDisplayColName] = val
@@ -1035,9 +970,6 @@ func (d databaseService) ExecuteSQL(ctx context.Context, req *ExecuteSQLRequest)
 		if val, ok := record[database.DefaultIDColName]; ok {
 			delete(record, database.DefaultIDColName)
 			record[database.DefaultIDDisplayColName] = val
-		}
-		if _, ok := record[database.DefaultCidColName]; ok {
-			delete(record, database.DefaultCidColName)
 		}
 	}
 
@@ -1097,24 +1029,8 @@ func (d databaseService) executeCustomSQL(ctx context.Context, req *ExecuteSQLRe
 	if err := validateParsedSQL(parsedSQL, physicalTableName); err != nil {
 		return nil, fmt.Errorf("SQL validation failed: %v", err)
 	}
-	// add rw mode
-	if tableInfo.RwMode == table.BotTableRWMode_LimitedReadWrite && len(req.UserID) != 0 {
-		switch operation {
-		case sqlparsercontract.OperationTypeSelect, sqlparsercontract.OperationTypeUpdate, sqlparsercontract.OperationTypeDelete:
-			safeUID := strings.ReplaceAll(strings.ReplaceAll(req.UserID, "\x00", ""), "'", "''")
-			parsedSQL, err = sqlparser.New().AppendSQLFilter(parsedSQL, sqlparsercontract.SQLFilterOpAnd, fmt.Sprintf("%s = '%s'", database.DefaultUidColName, safeUID))
-			if err != nil {
-				return nil, fmt.Errorf("append sql filter failed: %v", err)
-			}
-		}
-	}
 	insertResult := make([]map[string]interface{}, 0)
 	if operation == sqlparsercontract.OperationTypeInsert {
-		cid := consts.NewcozeConnectorID
-		if req.ConnectorID != nil {
-			cid = *req.ConnectorID
-		}
-		cidStr := strconv.FormatInt(cid, 10)
 		nums, err := sqlparser.New().GetInsertDataNums(parsedSQL)
 		if err != nil {
 			return nil, err
@@ -1137,28 +1053,12 @@ func (d databaseService) executeCustomSQL(ctx context.Context, req *ExecuteSQLRe
 			for i, id := range ids {
 				iIDs[i] = id
 			}
-			parsedSQL, _, err = sqlparser.New().AddColumnsToInsertSQL(parsedSQL, []sqlparsercontract.ColumnValue{
-				{
-					ColName: database.DefaultCidColName,
-					Value:   cidStr,
-				},
-				{
-					ColName: database.DefaultUidColName,
-					Value:   req.UserID,
-				},
-			}, &sqlparsercontract.PrimaryKeyValue{ColName: database.DefaultIDColName, Values: iIDs}, false)
+			parsedSQL, _, err = sqlparser.New().AddColumnsToInsertSQL(parsedSQL, nil, &sqlparsercontract.PrimaryKeyValue{ColName: database.DefaultIDColName, Values: iIDs}, false)
 			if err != nil {
 				return nil, fmt.Errorf("add columns to insert sql failed: %v", err)
 			}
 		} else if req.SQLType == database.SQLType_Parameterized {
-			parsedSQL, existingCols, err = sqlparser.New().AddColumnsToInsertSQL(parsedSQL, []sqlparsercontract.ColumnValue{
-				{
-					ColName: database.DefaultCidColName,
-				},
-				{
-					ColName: database.DefaultUidColName,
-				},
-			}, &sqlparsercontract.PrimaryKeyValue{ColName: database.DefaultIDColName}, true)
+			parsedSQL, existingCols, err = sqlparser.New().AddColumnsToInsertSQL(parsedSQL, nil, &sqlparsercontract.PrimaryKeyValue{ColName: database.DefaultIDColName}, true)
 			if err != nil {
 				return nil, fmt.Errorf("add columns to insert sql failed: %v", err)
 			}
@@ -1171,12 +1071,6 @@ func (d databaseService) executeCustomSQL(ctx context.Context, req *ExecuteSQLRe
 				newParams := make([]interface{}, 0)
 				for i := 0; i < nums; i++ {
 					newParams = append(newParams, params[i*paramsPerRow:(i+1)*paramsPerRow]...)
-					if !existingCols[database.DefaultCidColName] {
-						newParams = append(newParams, cidStr)
-					}
-					if !existingCols[database.DefaultUidColName] {
-						newParams = append(newParams, req.UserID)
-					}
 					if !existingCols[database.DefaultIDColName] {
 						newParams = append(newParams, ids[i])
 					}
@@ -1215,7 +1109,7 @@ func (d databaseService) executeSelectSQL(ctx context.Context, req *ExecuteSQLRe
 		Offset:    int64PtrToIntPtr(req.Offset),
 	}
 
-	fieldList := append(tableInfo.FieldList, physicaltable.GetCreateTimeField(), physicaltable.GetUidField(), physicaltable.GetIDField(), physicaltable.GetConnectIDField())
+	fieldList := append(tableInfo.FieldList, physicaltable.GetCreateTimeField(), physicaltable.GetIDField())
 	fieldMap := slices.ToMap(fieldList, func(e *database.FieldItem) (string, *database.FieldItem) {
 		return strconv.FormatInt(e.AlterID, 10), e
 	})
@@ -1276,7 +1170,7 @@ func (d databaseService) executeInsertSQL(ctx context.Context, req *ExecuteSQLRe
 		return nil, errorx.WrapByCode(err, errno.ErrMemoryIDGenFailCode, errorx.KV("msg", "executeInsertSQL"))
 	}
 
-	fieldList := append(tableInfo.FieldList, physicaltable.GetCreateTimeField(), physicaltable.GetUidField(), physicaltable.GetIDField(), physicaltable.GetConnectIDField())
+	fieldList := append(tableInfo.FieldList, physicaltable.GetCreateTimeField(), physicaltable.GetIDField())
 	fieldMap := slices.ToMap(fieldList, func(e *database.FieldItem) (string, *database.FieldItem) {
 		return strconv.FormatInt(e.AlterID, 10), e
 	})
@@ -1288,15 +1182,6 @@ func (d databaseService) executeInsertSQL(ctx context.Context, req *ExecuteSQLRe
 	for index, upsertRow := range req.UpsertRows {
 		rowData := make(map[string]interface{})
 
-		cid := consts.NewcozeConnectorID
-		if req.ConnectorID != nil {
-			cid = *req.ConnectorID
-		}
-
-		if req.UserID != "" {
-			rowData[database.DefaultUidColName] = req.UserID
-		}
-		rowData[database.DefaultCidColName] = strconv.FormatInt(cid, 10)
 		rowData[database.DefaultCreateTimeColName] = time.Now()
 		rowData[database.DefaultIDColName] = ids[index]
 
@@ -1348,7 +1233,7 @@ func (d databaseService) executeUpdateSQL(ctx context.Context, req *ExecuteSQLRe
 		return -1, fmt.Errorf("missing update data or condition")
 	}
 
-	fieldList := append(tableInfo.FieldList, physicaltable.GetCreateTimeField(), physicaltable.GetUidField(), physicaltable.GetIDField(), physicaltable.GetConnectIDField())
+	fieldList := append(tableInfo.FieldList, physicaltable.GetCreateTimeField(), physicaltable.GetIDField())
 	fieldMap := slices.ToMap(fieldList, func(e *database.FieldItem) (string, *database.FieldItem) {
 		return strconv.FormatInt(e.AlterID, 10), e
 	})
@@ -1481,7 +1366,7 @@ func convertCondition(ctx context.Context, cond *database.ComplexCondition, fiel
 						index++
 						continue
 					}
-					vals = append(vals, decryptSysUUIDKey(ctx, leftField, *params[index].Value))
+					vals = append(vals, *params[index].Value)
 					index++
 				}
 				conditions = append(conditions, &rdb.Condition{
@@ -1500,7 +1385,7 @@ func convertCondition(ctx context.Context, cond *database.ComplexCondition, fiel
 			conditions = append(conditions, &rdb.Condition{
 				Field:    leftField,
 				Operator: convertor.ConvertOperator(c.Operation),
-				Value:    decryptSysUUIDKey(ctx, leftField, *params[index].Value),
+				Value:    *params[index].Value,
 			})
 			index++
 		}
@@ -1508,211 +1393,6 @@ func convertCondition(ctx context.Context, cond *database.ComplexCondition, fiel
 	}
 
 	return result, nil
-}
-
-func decryptSysUUIDKey(ctx context.Context, leftField, value string) string {
-	if leftField == database.DefaultUidDisplayColName || leftField == database.DefaultUidColName {
-		decryptVal := crossvariables.DefaultSVC().DecryptSysUUIDKey(ctx, value)
-		if decryptVal != nil {
-			value = decryptVal.ConnectorUID
-		}
-	}
-
-	return value
-}
-
-func (d databaseService) BindDatabase(ctx context.Context, req *BindDatabaseToAgentRequest) error {
-	draft, err := d.MGetDatabase(ctx, &MGetDatabaseRequest{
-		Basics: []*database.DatabaseBasic{
-			{
-				ID:        req.DraftDatabaseID,
-				TableType: table.TableType_DraftTable,
-			},
-		},
-	})
-	if err != nil {
-		return err
-	}
-	if len(draft.Databases) == 0 {
-		return fmt.Errorf("online table not found, id: %d", req.DraftDatabaseID)
-	}
-
-	onlineID := draft.Databases[0].GetOnlineID()
-	relations := []*database.AgentToDatabase{
-		{
-			AgentID:    req.AgentID,
-			DatabaseID: onlineID,
-			TableType:  table.TableType_OnlineTable,
-		},
-		{
-			AgentID:    req.AgentID,
-			DatabaseID: req.DraftDatabaseID,
-			TableType:  table.TableType_DraftTable,
-		},
-	}
-
-	_, err = d.agentToDatabaseDAO.BatchCreate(ctx, relations)
-	if err != nil {
-		return fmt.Errorf("failed to bind databases to agent: %w", err)
-	}
-
-	return nil
-}
-
-func (d databaseService) UnBindDatabase(ctx context.Context, req *UnBindDatabaseToAgentRequest) error {
-	draft, err := d.MGetDatabase(ctx, &MGetDatabaseRequest{
-		Basics: []*database.DatabaseBasic{
-			{
-				ID:        req.DraftDatabaseID,
-				TableType: table.TableType_DraftTable,
-			},
-		},
-	})
-	if err != nil {
-		return err
-	}
-	if len(draft.Databases) == 0 {
-		return fmt.Errorf("online table not found, id: %d", req.DraftDatabaseID)
-	}
-
-	onlineID := draft.Databases[0].GetOnlineID()
-	relations := []*database.AgentToDatabaseBasic{
-		{
-			AgentID:    req.AgentID,
-			DatabaseID: onlineID,
-		},
-		{
-			AgentID:    req.AgentID,
-			DatabaseID: req.DraftDatabaseID,
-		},
-	}
-
-	err = d.agentToDatabaseDAO.BatchDelete(ctx, relations)
-	if err != nil {
-		return fmt.Errorf("failed to unbind databases from agent: %w", err)
-	}
-
-	return nil
-}
-
-func (d databaseService) MGetDatabaseByAgentID(ctx context.Context, req *MGetDatabaseByAgentIDRequest) (*MGetDatabaseByAgentIDResponse, error) {
-	if req == nil {
-		return nil, fmt.Errorf("invalid request: request is nil")
-	}
-
-	relations, err := d.agentToDatabaseDAO.ListByAgentID(ctx, req.AgentID, req.TableType)
-	if err != nil {
-		return nil, err
-	}
-
-	mGetBasics := make([]*database.DatabaseBasic, 0, len(relations))
-	for _, relation := range relations {
-		mGetBasics = append(mGetBasics, &database.DatabaseBasic{
-			ID:            relation.DatabaseID,
-			TableType:     req.TableType,
-			NeedSysFields: req.NeedSysFields,
-		})
-	}
-	databases, err := d.MGetDatabase(ctx, &MGetDatabaseRequest{Basics: mGetBasics})
-	if err != nil {
-		return nil, err
-	}
-
-	return &MGetDatabaseByAgentIDResponse{
-		Databases: databases.Databases,
-	}, nil
-}
-
-// PublishDatabase return online database according to draft database info
-func (d databaseService) PublishDatabase(ctx context.Context, req *PublishDatabaseRequest) (*PublishDatabaseResponse, error) {
-	if req == nil {
-		return nil, fmt.Errorf("invalid request: request is nil")
-	}
-
-	relationResp, err := d.MGetRelationsByAgentID(ctx, &MGetRelationsByAgentIDRequest{
-		AgentID:   req.AgentID,
-		TableType: table.TableType_DraftTable,
-	})
-	if err != nil {
-		return nil, err
-	}
-	if len(relationResp.Relations) == 0 {
-		return &PublishDatabaseResponse{}, nil
-	}
-
-	dBasics := make([]*database.DatabaseBasic, 0, len(relationResp.Relations))
-	for _, draftR := range relationResp.Relations {
-		dBasics = append(dBasics, &database.DatabaseBasic{
-			ID:            draftR.DatabaseID,
-			TableType:     table.TableType_DraftTable,
-			NeedSysFields: false,
-		})
-	}
-
-	draftDatabaseResp, err := d.MGetDatabase(ctx, &MGetDatabaseRequest{
-		Basics: dBasics,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	oBasics := make([]*database.DatabaseBasic, 0, len(draftDatabaseResp.Databases))
-	for _, draft := range draftDatabaseResp.Databases {
-		oBasics = append(oBasics, &database.DatabaseBasic{
-			ID:            draft.GetOnlineID(),
-			TableType:     table.TableType_OnlineTable,
-			NeedSysFields: false,
-		})
-	}
-
-	onlineDatabaseResp, err := d.MGetDatabase(ctx, &MGetDatabaseRequest{
-		Basics: oBasics,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	results := make([]*bot_common.Database, 0, len(onlineDatabaseResp.Databases))
-	for _, online := range onlineDatabaseResp.Databases {
-		fields := make([]*bot_common.FieldItem, 0, len(online.FieldList))
-		for _, field := range online.FieldList {
-			fields = append(fields, &bot_common.FieldItem{
-				Name:         ptr.Of(field.Name),
-				Desc:         ptr.Of(field.Desc),
-				Type:         ptr.Of(bot_common.FieldItemType(field.Type)),
-				MustRequired: ptr.Of(field.MustRequired),
-				AlterId:      ptr.Of(field.AlterID),
-				Id:           ptr.Of(int64(0)),
-			})
-		}
-
-		results = append(results, &bot_common.Database{
-			TableId:   ptr.Of(strconv.FormatInt(online.ID, 10)),
-			TableName: ptr.Of(online.TableName),
-			TableDesc: ptr.Of(online.TableDesc),
-			FieldList: fields,
-			RWMode:    ptr.Of(bot_common.BotTableRWMode(online.RwMode)),
-		})
-	}
-
-	return &PublishDatabaseResponse{
-		OnlineDatabases: results,
-	}, nil
-}
-
-func (d databaseService) MGetRelationsByAgentID(ctx context.Context, req *MGetRelationsByAgentIDRequest) (*MGetRelationsByAgentIDResponse, error) {
-	if req == nil {
-		return nil, fmt.Errorf("invalid request: request is nil")
-	}
-
-	relations, err := d.agentToDatabaseDAO.ListByAgentID(ctx, req.AgentID, req.TableType)
-	if err != nil {
-		return nil, err
-	}
-
-	return &MGetRelationsByAgentIDResponse{
-		Relations: relations,
-	}, nil
 }
 
 func (d databaseService) GetDatabaseTableSchema(ctx context.Context, req *GetDatabaseTableSchemaRequest) (*GetDatabaseTableSchemaResponse, error) {
@@ -2060,183 +1740,15 @@ func (d databaseService) GetDraftDatabaseByOnlineID(ctx context.Context, req *Ge
 	}, nil
 }
 
-// DeleteDatabaseByAppID delete all records and all physical tables by app id
-func (d databaseService) DeleteDatabaseByAppID(ctx context.Context, req *DeleteDatabaseByAppIDRequest) (*DeleteDatabaseByAppIDResponse, error) {
-	onlineDBInfos, err := d.listDatabasesByAppID(ctx, req.AppID, table.TableType_OnlineTable)
-	if err != nil {
-		return nil, err
-	}
-
-	draftDBInfos, err := d.listDatabasesByAppID(ctx, req.AppID, table.TableType_DraftTable)
-	if err != nil {
-		return nil, err
-	}
-
-	tx := query.Use(d.db).Begin()
-	if tx.Error != nil {
-		return nil, fmt.Errorf("start transaction failed, %v", tx.Error)
-	}
-
-	defer func() {
-		if r := recover(); r != nil {
-			e := tx.Rollback()
-			if e != nil {
-				logs.CtxErrorf(ctx, "rollback failed, err=%v", e)
-			}
-
-			err = fmt.Errorf("catch panic: %v\nstack=%s", r, string(debug.Stack()))
-			return
-		}
-
-		if err != nil {
-			e := tx.Rollback()
-			if e != nil {
-				logs.CtxErrorf(ctx, "rollback failed, err=%v", e)
-			}
-		}
-	}()
-
-	onlineIDs := make([]int64, 0, len(onlineDBInfos))
-	for _, db := range onlineDBInfos {
-		onlineIDs = append(onlineIDs, db.ID)
-	}
-
-	draftIDs := make([]int64, 0, len(draftDBInfos))
-	for _, db := range draftDBInfos {
-		draftIDs = append(draftIDs, db.ID)
-	}
-
-	if err = d.onlineDAO.BatchDeleteWithTX(ctx, tx, onlineIDs); err != nil {
-		return nil, err
-	}
-
-	if err = d.draftDAO.BatchDeleteWithTX(ctx, tx, draftIDs); err != nil {
-		return nil, err
-	}
-
-	err = tx.Commit()
-	if err != nil {
-		return nil, fmt.Errorf("commit transaction failed: %v", err)
-	}
-
-	// delete draft and online physical table
-	onlinePhysicals := make([]string, 0, len(onlineDBInfos))
-	for _, db := range onlineDBInfos {
-		onlinePhysicals = append(onlinePhysicals, db.ActualTableName)
-	}
-
-	draftPhysicals := make([]string, 0, len(draftDBInfos))
-	for _, db := range draftDBInfos {
-		draftPhysicals = append(draftPhysicals, db.ActualTableName)
-	}
-
-	for _, physical := range onlinePhysicals {
-		_, err = d.rdb.DropTable(ctx, &rdb.DropTableRequest{
-			TableName: physical,
-		})
-		if err != nil {
-			logs.Errorf("drop online physical table failed: %v, table_name=%s", err, physical)
-		}
-	}
-	for _, physical := range draftPhysicals {
-		_, err = d.rdb.DropTable(ctx, &rdb.DropTableRequest{
-			TableName: physical,
-		})
-		if err != nil {
-			logs.Errorf("drop draft physical table failed: %v, table_name=%s", err, physical)
-		}
-	}
-
-	return &DeleteDatabaseByAppIDResponse{
-		DeletedDatabaseIDs: onlineIDs,
-	}, nil
-}
-
-func (d databaseService) listDatabasesByAppID(ctx context.Context, appID int64, tableType table.TableType) ([]*entity2.Database, error) {
-	const batchSize = 100
-	offset := 0
-	dbInfos := make([]*entity2.Database, 0)
-	for {
-		resp, err := d.ListDatabase(ctx, &ListDatabaseRequest{
-			AppID:     appID,
-			TableType: tableType,
-			Limit:     batchSize,
-			Offset:    offset,
-		})
-		if err != nil {
-			return nil, err
-		}
-
-		for _, db := range resp.Databases {
-			dbInfos = append(dbInfos, db)
-		}
-
-		if !resp.HasMore {
-			break
-		}
-
-		offset += batchSize
-	}
-
-	return dbInfos, nil
-}
-
-func (d databaseService) GetAllDatabaseByAppID(ctx context.Context, req *GetAllDatabaseByAppIDRequest) (*GetAllDatabaseByAppIDResponse, error) {
-	onlineDBs, err := d.listDatabasesByAppID(ctx, req.AppID, table.TableType_OnlineTable)
-	if err != nil {
-		return nil, err
-	}
-
-	return &GetAllDatabaseByAppIDResponse{
-		Databases: onlineDBs,
-	}, nil
-}
-
-func generateComplexCond(ctx context.Context, req *ExecuteSQLRequest, mode table.BotTableRWMode, fieldNameToPhysical map[string]string) (*rdb.ComplexCondition, error) {
-	var (
-		err            error
-		complexCond    *rdb.ComplexCondition
-		extraCondition *rdb.ComplexCondition
-	)
+func generateComplexCond(ctx context.Context, req *ExecuteSQLRequest, _ table.BotTableRWMode, fieldNameToPhysical map[string]string) (*rdb.ComplexCondition, error) {
 	if req.Condition != nil {
-		complexCond, err = convertCondition(ctx, req.Condition, fieldNameToPhysical, req.SQLParams)
+		complexCond, err := convertCondition(ctx, req.Condition, fieldNameToPhysical, req.SQLParams)
 		if err != nil {
 			return nil, fmt.Errorf("convert condition failed: %v", err)
 		}
-	}
-
-	if mode == table.BotTableRWMode_LimitedReadWrite && req.UserID != "" {
-		cond := &rdb.Condition{
-			Field:    database.DefaultUidColName,
-			Operator: entity3.OperatorEqual,
-			Value:    req.UserID,
-		}
-		extraCondition = &rdb.ComplexCondition{
-			Conditions: []*rdb.Condition{cond},
-		}
-	}
-
-	if complexCond != nil && extraCondition != nil {
-		return &rdb.ComplexCondition{
-			NestedConditions: []*rdb.ComplexCondition{
-				complexCond,
-				extraCondition,
-			},
-			Operator: entity3.AND,
-		}, nil
-
-	}
-
-	if complexCond != nil {
 		return complexCond, nil
 	}
-
-	if extraCondition != nil {
-		return extraCondition, nil
-	}
-
 	return nil, nil
-
 }
 
 var allowedTableNamePattern = regexp.MustCompile(`^table_\d+$`)

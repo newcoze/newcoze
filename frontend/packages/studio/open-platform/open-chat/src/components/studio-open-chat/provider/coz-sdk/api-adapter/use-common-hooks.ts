@@ -69,25 +69,6 @@ export const useCommonOnAfterResponseHooks = (
   refreshToken?: () => Promise<string>,
 ): Required<RequestManagerOptions>['hooks']['onAfterResponse'] =>
   useMemo(
-    () => [
-      // 用户登录权限判断
-      async response => handleCommonError(response, refreshToken),
-      // 用户Url恢复
-      response => {
-        if (
-          response.config.url &&
-          /^\/v1\/conversations\/[^\\]+\/clear$/.test(response.config.url)
-        ) {
-          return {
-            ...response,
-            config: {
-              ...response.config,
-              url: '/v1/conversations/:conversation_id/clear',
-            },
-          };
-        }
-        return response;
-      },
-    ],
+    () => [async response => handleCommonError(response, refreshToken)],
     [refreshToken],
   );

@@ -70,20 +70,6 @@ func (mr *MockDatabaseMockRecorder) AddDatabaseRecord(ctx, req any) *gomock.Call
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddDatabaseRecord", reflect.TypeOf((*MockDatabase)(nil).AddDatabaseRecord), ctx, req)
 }
 
-// BindDatabase mocks base method.
-func (m *MockDatabase) BindDatabase(ctx context.Context, req *service.BindDatabaseToAgentRequest) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "BindDatabase", ctx, req)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// BindDatabase indicates an expected call of BindDatabase.
-func (mr *MockDatabaseMockRecorder) BindDatabase(ctx, req any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BindDatabase", reflect.TypeOf((*MockDatabase)(nil).BindDatabase), ctx, req)
-}
-
 // CreateDatabase mocks base method.
 func (m *MockDatabase) CreateDatabase(ctx context.Context, req *service.CreateDatabaseRequest) (*service.CreateDatabaseResponse, error) {
 	m.ctrl.T.Helper()
@@ -113,21 +99,6 @@ func (mr *MockDatabaseMockRecorder) DeleteDatabase(ctx, req any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteDatabase", reflect.TypeOf((*MockDatabase)(nil).DeleteDatabase), ctx, req)
 }
 
-// DeleteDatabaseByAppID mocks base method.
-func (m *MockDatabase) DeleteDatabaseByAppID(ctx context.Context, req *service.DeleteDatabaseByAppIDRequest) (*service.DeleteDatabaseByAppIDResponse, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeleteDatabaseByAppID", ctx, req)
-	ret0, _ := ret[0].(*service.DeleteDatabaseByAppIDResponse)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// DeleteDatabaseByAppID indicates an expected call of DeleteDatabaseByAppID.
-func (mr *MockDatabaseMockRecorder) DeleteDatabaseByAppID(ctx, req any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteDatabaseByAppID", reflect.TypeOf((*MockDatabase)(nil).DeleteDatabaseByAppID), ctx, req)
-}
-
 // DeleteDatabaseRecord mocks base method.
 func (m *MockDatabase) DeleteDatabaseRecord(ctx context.Context, req *service.DeleteDatabaseRecordRequest) error {
 	m.ctrl.T.Helper()
@@ -155,21 +126,6 @@ func (m *MockDatabase) ExecuteSQL(ctx context.Context, req *service.ExecuteSQLRe
 func (mr *MockDatabaseMockRecorder) ExecuteSQL(ctx, req any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExecuteSQL", reflect.TypeOf((*MockDatabase)(nil).ExecuteSQL), ctx, req)
-}
-
-// GetAllDatabaseByAppID mocks base method.
-func (m *MockDatabase) GetAllDatabaseByAppID(ctx context.Context, req *service.GetAllDatabaseByAppIDRequest) (*service.GetAllDatabaseByAppIDResponse, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAllDatabaseByAppID", ctx, req)
-	ret0, _ := ret[0].(*service.GetAllDatabaseByAppIDResponse)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GetAllDatabaseByAppID indicates an expected call of GetAllDatabaseByAppID.
-func (mr *MockDatabaseMockRecorder) GetAllDatabaseByAppID(ctx, req any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllDatabaseByAppID", reflect.TypeOf((*MockDatabase)(nil).GetAllDatabaseByAppID), ctx, req)
 }
 
 // GetDatabaseFileProgressData mocks base method.
@@ -277,51 +233,6 @@ func (mr *MockDatabaseMockRecorder) MGetDatabase(ctx, req any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MGetDatabase", reflect.TypeOf((*MockDatabase)(nil).MGetDatabase), ctx, req)
 }
 
-// MGetDatabaseByAgentID mocks base method.
-func (m *MockDatabase) MGetDatabaseByAgentID(ctx context.Context, req *service.MGetDatabaseByAgentIDRequest) (*service.MGetDatabaseByAgentIDResponse, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "MGetDatabaseByAgentID", ctx, req)
-	ret0, _ := ret[0].(*service.MGetDatabaseByAgentIDResponse)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// MGetDatabaseByAgentID indicates an expected call of MGetDatabaseByAgentID.
-func (mr *MockDatabaseMockRecorder) MGetDatabaseByAgentID(ctx, req any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MGetDatabaseByAgentID", reflect.TypeOf((*MockDatabase)(nil).MGetDatabaseByAgentID), ctx, req)
-}
-
-// MGetRelationsByAgentID mocks base method.
-func (m *MockDatabase) MGetRelationsByAgentID(ctx context.Context, req *service.MGetRelationsByAgentIDRequest) (*service.MGetRelationsByAgentIDResponse, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "MGetRelationsByAgentID", ctx, req)
-	ret0, _ := ret[0].(*service.MGetRelationsByAgentIDResponse)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// MGetRelationsByAgentID indicates an expected call of MGetRelationsByAgentID.
-func (mr *MockDatabaseMockRecorder) MGetRelationsByAgentID(ctx, req any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MGetRelationsByAgentID", reflect.TypeOf((*MockDatabase)(nil).MGetRelationsByAgentID), ctx, req)
-}
-
-// PublishDatabase mocks base method.
-func (m *MockDatabase) PublishDatabase(ctx context.Context, req *service.PublishDatabaseRequest) (*service.PublishDatabaseResponse, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "PublishDatabase", ctx, req)
-	ret0, _ := ret[0].(*service.PublishDatabaseResponse)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// PublishDatabase indicates an expected call of PublishDatabase.
-func (mr *MockDatabaseMockRecorder) PublishDatabase(ctx, req any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PublishDatabase", reflect.TypeOf((*MockDatabase)(nil).PublishDatabase), ctx, req)
-}
-
 // SubmitDatabaseInsertTask mocks base method.
 func (m *MockDatabase) SubmitDatabaseInsertTask(ctx context.Context, req *service.SubmitDatabaseInsertTaskRequest) error {
 	m.ctrl.T.Helper()
@@ -334,20 +245,6 @@ func (m *MockDatabase) SubmitDatabaseInsertTask(ctx context.Context, req *servic
 func (mr *MockDatabaseMockRecorder) SubmitDatabaseInsertTask(ctx, req any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SubmitDatabaseInsertTask", reflect.TypeOf((*MockDatabase)(nil).SubmitDatabaseInsertTask), ctx, req)
-}
-
-// UnBindDatabase mocks base method.
-func (m *MockDatabase) UnBindDatabase(ctx context.Context, req *service.UnBindDatabaseToAgentRequest) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UnBindDatabase", ctx, req)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// UnBindDatabase indicates an expected call of UnBindDatabase.
-func (mr *MockDatabaseMockRecorder) UnBindDatabase(ctx, req any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UnBindDatabase", reflect.TypeOf((*MockDatabase)(nil).UnBindDatabase), ctx, req)
 }
 
 // UpdateDatabase mocks base method.

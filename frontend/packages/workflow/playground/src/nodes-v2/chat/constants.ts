@@ -17,6 +17,7 @@
 import { I18n } from '@newcoze-arch/i18n';
 
 export const CONVERSATION_NAME = 'conversationName';
+export const CONVERSATION_ID = 'conversationId';
 
 export const PARAMS_COLUMNS = [
   {

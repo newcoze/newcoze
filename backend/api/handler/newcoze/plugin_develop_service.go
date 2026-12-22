@@ -811,22 +811,18 @@ func RevokeAuthToken(ctx context.Context, c *app.RequestContext) {
 	c.JSON(consts.StatusOK, resp)
 }
 
-// GetQueriedOAuthPluginList .
-// @router /api/plugin_api/get_queried_oauth_plugins [POST]
-func GetQueriedOAuthPluginList(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req plugin_develop.GetQueriedOAuthPluginListRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
+// OauthAuthorizationCode handles plugin OAuth authorization code callbacks.
+// @router /api/oauth/authorization_code [GET]
+func OauthAuthorizationCode(ctx context.Context, c *app.RequestContext) {
+	var req plugin.OauthAuthorizationCodeReq
+	if err := c.BindAndValidate(&req); err != nil {
 		invalidParamRequestResponse(c, err.Error())
 		return
 	}
-
-	resp, err := plugin.PluginApplicationSVC.GetQueriedOAuthPluginList(ctx, &req)
+	resp, err := plugin.PluginApplicationSVC.OauthAuthorizationCode(ctx, &req)
 	if err != nil {
 		internalServerErrorResponse(ctx, c, err)
 		return
 	}
-
 	c.JSON(consts.StatusOK, resp)
 }

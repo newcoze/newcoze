@@ -43,14 +43,6 @@ func InitDomainService(c plugin.PluginService, tos storage.Storage) crossplugin.
 	return defaultSVC
 }
 
-func (s *impl) BindAgentTools(ctx context.Context, agentID int64, bindTools []*model.BindToolInfo) (err error) {
-	return s.DomainSVC.BindAgentTools(ctx, agentID, bindTools)
-}
-
-func (s *impl) MGetAgentTools(ctx context.Context, req *model.MGetAgentToolsRequest) (tools []*model.ToolInfo, err error) {
-	return s.DomainSVC.MGetAgentTools(ctx, req)
-}
-
 func (s *impl) ExecuteTool(ctx context.Context, req *model.ExecuteToolRequest, opts ...model.ExecuteToolOpt) (resp *model.ExecuteToolResponse, err error) {
 	return s.DomainSVC.ExecuteTool(ctx, req, opts...)
 }

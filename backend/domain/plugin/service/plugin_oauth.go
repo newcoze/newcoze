@@ -154,7 +154,7 @@ func (p *pluginServiceImpl) refreshToken(ctx context.Context, info *dto.Authoriz
 
 	err = p.oauthRepo.UpsertAuthorizationCode(ctx, &dto.AuthorizationCodeInfo{
 		Meta: &dto.AuthorizationCodeMeta{
-			UserID:   info.Meta.UserID,
+			SpaceID:  info.Meta.SpaceID,
 			PluginID: info.Meta.PluginID,
 			IsDraft:  info.Meta.IsDraft,
 		},
@@ -219,8 +219,8 @@ func (p *pluginServiceImpl) getAccessTokenByAuthorizationCode(ctx context.Contex
 	meta := ci.Meta
 	info, exist, err := p.oauthRepo.GetAuthorizationCode(ctx, ci.Meta)
 	if err != nil {
-		return "", errorx.Wrapf(err, "GetAuthorizationCode failed, userID=%s, pluginID=%d, isDraft=%t",
-			meta.UserID, meta.PluginID, meta.IsDraft)
+		return "", errorx.Wrapf(err, "GetAuthorizationCode failed, spaceID=%d, pluginID=%d, isDraft=%t",
+			meta.SpaceID, meta.PluginID, meta.IsDraft)
 	}
 	if !exist {
 		return "", nil
@@ -234,8 +234,8 @@ func (p *pluginServiceImpl) getAccessTokenByAuthorizationCode(ctx context.Contex
 	if now-info.LastActiveAtMS > time.Minute.Milliseconds() { // don't update too frequently
 		err = p.oauthRepo.UpdateAuthorizationCodeLastActiveAt(ctx, meta, now)
 		if err != nil {
-			logs.CtxWarnf(ctx, "UpdateAuthorizationCodeLastActiveAt failed, userID=%s, pluginID=%d, isDraft=%t, err=%v",
-				meta.UserID, meta.PluginID, meta.IsDraft, err)
+			logs.CtxWarnf(ctx, "UpdateAuthorizationCodeLastActiveAt failed, spaceID=%d, pluginID=%d, isDraft=%t, err=%v",
+				meta.SpaceID, meta.PluginID, meta.IsDraft, err)
 		}
 	}
 
@@ -328,8 +328,12 @@ func (p *pluginServiceImpl) exchangeAndSaveToken(ctx context.Context, code strin
 		return errorx.WrapByCode(err, errno.ErrPluginOAuthFailed, errorx.KV(errno.PluginMsgKey, "exchange token failed"))
 	}
 
+	spaceID := state.SpaceID
+	if spaceID <= 0 {
+		spaceID = plugin.SpaceID
+	}
 	meta := &dto.AuthorizationCodeMeta{
-		UserID:   state.UserID,
+		SpaceID:  spaceID,
 		PluginID: state.PluginID,
 		IsDraft:  state.IsDraft,
 	}
@@ -499,8 +503,8 @@ func (p *pluginServiceImpl) saveAuthCodeAccessToken(ctx context.Context, info *d
 	meta := info.Meta
 	err = p.oauthRepo.UpsertAuthorizationCode(ctx, info)
 	if err != nil {
-		return errorx.Wrapf(err, "SaveAuthorizationCodeInfo failed, userID=%s, pluginID=%d, isDraft=%t",
-			meta.UserID, meta.PluginID, meta.IsDraft)
+		return errorx.Wrapf(err, "SaveAuthorizationCodeInfo failed, spaceID=%d, pluginID=%d, isDraft=%t",
+			meta.SpaceID, meta.PluginID, meta.IsDraft)
 	}
 
 	return nil
@@ -564,7 +568,7 @@ func (p *pluginServiceImpl) getPluginOAuthStatus(ctx context.Context, userID int
 
 	authCode := &dto.AuthorizationCodeInfo{
 		Meta: &dto.AuthorizationCodeMeta{
-			UserID:   conv.Int64ToStr(userID),
+			SpaceID:  plugin.SpaceID,
 			PluginID: plugin.ID,
 			IsDraft:  isDraft,
 		},
@@ -581,12 +585,13 @@ func (p *pluginServiceImpl) getPluginOAuthStatus(ctx context.Context, userID int
 
 	needAuth = accessToken == ""
 
-	nonce, err := p.generateOAuthNonce(ctx, authCode.Meta.UserID)
+	nonceKey := conv.Int64ToStr(userID)
+	nonce, err := p.generateOAuthNonce(ctx, nonceKey)
 	if err != nil {
 		return false, "", err
 	}
 
-	authURL, err = genAuthURL(ctx, authCode, nonce)
+	authURL, err = genAuthURL(ctx, authCode, nonce, nonceKey)
 	if err != nil {
 		return false, "", err
 	}
@@ -594,7 +599,7 @@ func (p *pluginServiceImpl) getPluginOAuthStatus(ctx context.Context, userID int
 	return needAuth, authURL, nil
 }
 
-func genAuthURL(ctx context.Context, info *dto.AuthorizationCodeInfo, nonce string) (string, error) {
+func genAuthURL(ctx context.Context, info *dto.AuthorizationCodeInfo, nonce, userID string) (string, error) {
 	config, err := getStanderOAuthConfig(ctx, info.Config, info.Meta.PluginID)
 	if err != nil {
 		return "", err
@@ -602,7 +607,8 @@ func genAuthURL(ctx context.Context, info *dto.AuthorizationCodeInfo, nonce stri
 
 	state := &dto.OAuthState{
 		ClientName: "",
-		UserID:     info.Meta.UserID,
+		SpaceID:    info.Meta.SpaceID,
+		UserID:     userID,
 		PluginID:   info.Meta.PluginID,
 		IsDraft:    info.Meta.IsDraft,
 		Nonce:      nonce,
@@ -679,52 +685,4 @@ func getStanderOAuthConfig(ctx context.Context, authConfig *model.OAuthAuthoriza
 		RedirectURL: fmt.Sprintf("%s/api/plugin_oauth/%d/authorization_code", host, pluginID),
 		Scopes:      strings.Split(authConfig.Scope, " "),
 	}, nil
-}
-
-func (p *pluginServiceImpl) GetAgentPluginsOAuthStatus(ctx context.Context, userID, agentID int64) (status []*dto.AgentPluginOAuthStatus, err error) {
-	pluginIDs, err := p.toolRepo.GetAgentPluginIDs(ctx, agentID)
-	if err != nil {
-		return nil, errorx.Wrapf(err, "GetAgentPluginIDs failed, agentID=%d", agentID)
-	}
-
-	if len(pluginIDs) == 0 {
-		return nil, nil
-	}
-
-	plugins, err := p.pluginRepo.MGetOnlinePlugins(ctx, pluginIDs)
-	if err != nil {
-		return nil, errorx.Wrapf(err, "MGetOnlinePlugins failed, pluginIDs=%v", pluginIDs)
-	}
-
-	for _, plugin := range plugins {
-		authInfo := plugin.GetAuthInfo()
-		if authInfo.Type == consts.AuthzTypeOfNone || authInfo.Type == consts.AuthzTypeOfService {
-			continue
-		}
-
-		needAuth, _, err := p.getPluginOAuthStatus(ctx, userID, plugin, false)
-		if err != nil {
-			logs.CtxErrorf(ctx, "getPluginOAuthStatus failed, pluginID=%d, err=%v", plugin.ID, err)
-			continue
-		}
-
-		iconURL := ""
-		if plugin.GetIconURI() != "" {
-			iconURL, _ = p.oss.GetObjectUrl(ctx, plugin.GetIconURI())
-		}
-
-		authStatus := common.OAuthStatus_Authorized
-		if needAuth {
-			authStatus = common.OAuthStatus_Unauthorized
-		}
-
-		status = append(status, &dto.AgentPluginOAuthStatus{
-			PluginID:      plugin.ID,
-			PluginName:    plugin.GetName(),
-			PluginIconURL: iconURL,
-			Status:        authStatus,
-		})
-	}
-
-	return status, nil
 }

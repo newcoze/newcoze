@@ -17,8 +17,6 @@
 package vo
 
 import (
-	"fmt"
-
 	"github.com/newcoze/newcoze/backend/api/model/app/bot_common"
 	"github.com/newcoze/newcoze/backend/api/model/workflow"
 	"github.com/newcoze/newcoze/backend/pkg/i18n"
@@ -858,10 +856,10 @@ const defaultZhCNInitCanvasJsonSchemaChat = `{
 				"required": true
 			}, {
 				"type": "string",
-				"name": "CONVERSATION_NAME",
+				"name": "CONVERSATION_ID",
 				"required": false,
-				"description": "本次请求绑定的会话，会自动写入消息、会从该会话读对话历史。",
-				"defaultValue": "%s"
+				"description": "本次请求绑定的会话 ID，运行时由系统自动注入。",
+				"defaultValue": ""
 			}],
 			"nodeMeta": {
 				"title": "开始",
@@ -935,10 +933,10 @@ const defaultEnUSInitCanvasJsonSchemaChat = `{
 				"required": true
 			}, {
 				"type": "string",
-				"name": "CONVERSATION_NAME",
+				"name": "CONVERSATION_ID",
 				"required": false,
-				"description": "The conversation bound to this request will automatically write messages and read conversation history from that conversation.",
-				"defaultValue": "%s"
+				"description": "The conversation ID bound to this request, automatically injected at runtime.",
+				"defaultValue": ""
 			}],
 			"nodeMeta": {
 				"title": "Start",
@@ -1000,6 +998,6 @@ func GetDefaultInitCanvasJsonSchema(locale i18n.Locale) string {
 	return ternary.IFElse(locale == i18n.LocaleEN, defaultEnUSInitCanvasJsonSchema, defaultZhCNInitCanvasJsonSchema)
 }
 
-func GetDefaultInitCanvasJsonSchemaChat(locale i18n.Locale, name string) string {
-	return ternary.IFElse(locale == i18n.LocaleEN, fmt.Sprintf(defaultEnUSInitCanvasJsonSchemaChat, name), fmt.Sprintf(defaultZhCNInitCanvasJsonSchemaChat, name))
+func GetDefaultInitCanvasJsonSchemaChat(locale i18n.Locale) string {
+	return ternary.IFElse(locale == i18n.LocaleEN, defaultEnUSInitCanvasJsonSchemaChat, defaultZhCNInitCanvasJsonSchemaChat)
 }

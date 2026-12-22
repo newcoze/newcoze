@@ -23,7 +23,6 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/newcoze/newcoze/backend/api/model/conversation/common"
 	conversation "github.com/newcoze/newcoze/backend/crossdomain/conversation/model"
 	"github.com/newcoze/newcoze/backend/domain/conversation/conversation/entity"
 	"github.com/newcoze/newcoze/backend/domain/conversation/conversation/internal/dal/model"
@@ -122,34 +121,6 @@ func (dao *ConversationDAO) Update(ctx context.Context, req *entity.UpdateMeta) 
 	return dao.GetByID(ctx, req.ID)
 }
 
-func (dao *ConversationDAO) Get(ctx context.Context, spaceID, workflowID, creatorID, apiKeyID int64, env string, scene int32) (*entity.Conversation, error) {
-	if spaceID <= 0 {
-		return nil, nil
-	}
-	do := dao.query.Conversation.WithContext(ctx).
-		Where(dao.query.Conversation.SpaceID.Eq(spaceID)).
-		Where(dao.query.Conversation.WorkflowID.Eq(workflowID)).
-		Where(dao.query.Conversation.Scene.Eq(scene)).
-		Where(dao.query.Conversation.Status.Eq(int32(conversation.ConversationStatusNormal)))
-	if env != "" {
-		do = do.Where(dao.query.Conversation.Env.Eq(env))
-	}
-	if apiKeyID > 0 {
-		do = do.Where(dao.query.Conversation.ApiKeyID.Eq(apiKeyID))
-	} else {
-		do = do.Where(dao.query.Conversation.CreatorID.Eq(creatorID))
-	}
-	po, err := do.Order(dao.query.Conversation.CreatedAt.Desc()).First()
-
-	if err != nil && errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return dao.conversationPO2DO(ctx, po), nil
-}
-
 func (dao *ConversationDAO) List(ctx context.Context, listMeta *entity.ListMeta) ([]*entity.Conversation, bool, error) {
 	var hasMore bool
 	if listMeta == nil || listMeta.SpaceID <= 0 {
@@ -165,23 +136,13 @@ func (dao *ConversationDAO) List(ctx context.Context, listMeta *entity.ListMeta)
 	if listMeta.Env != "" {
 		do = do.Where(dao.query.Conversation.Env.Eq(listMeta.Env))
 	}
-	if listMeta.Scene != 0 {
-		do = do.Where(dao.query.Conversation.Scene.Eq(int32(listMeta.Scene)))
-	}
-	if listMeta.ApiKeyID > 0 {
-		do = do.Where(dao.query.Conversation.ApiKeyID.Eq(listMeta.ApiKeyID))
-	} else if listMeta.CreatorID > 0 {
-		do = do.Where(dao.query.Conversation.CreatorID.Eq(listMeta.CreatorID))
-	}
 
 	page := listMeta.Page
 	if page < 1 {
 		page = 1
 	}
-	do = do.Offset((page - 1) * listMeta.Limit)
-
 	if listMeta.Limit > 0 {
-		do = do.Limit(int(listMeta.Limit) + 1)
+		do = do.Offset((page - 1) * listMeta.Limit).Limit(int(listMeta.Limit) + 1)
 	}
 	if listMeta.OrderBy != nil && ptr.From(listMeta.OrderBy) == "asc" {
 		do = do.Order(dao.query.Conversation.CreatedAt.Asc())
@@ -213,19 +174,20 @@ func (dao *ConversationDAO) conversationDO2PO(ctx context.Context, conv *entity.
 	if env == "" {
 		env = "draft"
 	}
+	status := conv.Status
+	if status == 0 {
+		status = conversation.ConversationStatusNormal
+	}
 	return &model.Conversation{
 		ID:         conv.ID,
 		SpaceID:    conv.SpaceID,
 		WorkflowID: conv.WorkflowID,
-		TemplateID: conv.TemplateID,
 		Env:        env,
 		Name:       conv.Name,
-		Scene:      int32(conv.Scene),
 		SectionID:  conv.SectionID,
-		CreatorID:  conv.CreatorID,
 		ApiKeyID:   conv.ApiKeyID,
 		Ext:        conv.Ext,
-		Status:     int32(conv.Status),
+		Status:     int32(status),
 		CreatedAt:  time.Now().UnixMilli(),
 		UpdatedAt:  time.Now().UnixMilli(),
 	}
@@ -236,13 +198,10 @@ func (dao *ConversationDAO) conversationPO2DO(ctx context.Context, c *model.Conv
 		ID:         c.ID,
 		SpaceID:    c.SpaceID,
 		WorkflowID: c.WorkflowID,
-		TemplateID: c.TemplateID,
 		Env:        c.Env,
 		Name:       c.Name,
 		SectionID:  c.SectionID,
-		CreatorID:  c.CreatorID,
 		ApiKeyID:   c.ApiKeyID,
-		Scene:      common.Scene(c.Scene),
 		Status:     conversation.ConversationStatus(c.Status),
 		Ext:        c.Ext,
 		CreatedAt:  c.CreatedAt,

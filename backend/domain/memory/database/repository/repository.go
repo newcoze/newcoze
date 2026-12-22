@@ -21,23 +21,12 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/newcoze/newcoze/backend/api/model/data/database/table"
 	"github.com/newcoze/newcoze/backend/crossdomain/database/model"
 	"github.com/newcoze/newcoze/backend/domain/memory/database/entity"
 	"github.com/newcoze/newcoze/backend/domain/memory/database/internal/dal"
 	"github.com/newcoze/newcoze/backend/domain/memory/database/internal/dal/query"
 	"github.com/newcoze/newcoze/backend/infra/idgen"
 )
-
-func NewAgentToDatabaseDAO(db *gorm.DB, idGen idgen.IDGenerator) AgentToDatabaseDAO {
-	return dal.NewAgentToDatabaseDAO(db, idGen)
-}
-
-type AgentToDatabaseDAO interface {
-	BatchCreate(ctx context.Context, relations []*model.AgentToDatabase) ([]int64, error)
-	BatchDelete(ctx context.Context, basicRelations []*model.AgentToDatabaseBasic) error
-	ListByAgentID(ctx context.Context, agentID int64, tableType table.TableType) ([]*model.AgentToDatabase, error)
-}
 
 func NewDraftDatabaseDAO(db *gorm.DB, idGen idgen.IDGenerator) DraftDAO {
 	return dal.NewDraftDatabaseDAO(db, idGen)

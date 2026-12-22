@@ -1,0 +1,96 @@
+/*
+ * Copyright 2026 newcoze Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package newcoze
+
+import (
+	"testing"
+
+	"github.com/cloudwego/hertz/pkg/app/server"
+	"github.com/stretchr/testify/assert"
+)
+
+func TestOpenAPIv1RoutesContract(t *testing.T) {
+	h := server.New()
+	Register(h)
+
+	registered := make(map[string]bool)
+	for _, r := range h.Routes() {
+		registered[r.Method+" "+r.Path] = true
+	}
+
+	// All 11 unified plural RESTful /v1/* endpoints MUST be registered.
+	expectedV1 := []string{
+		"GET /v1/workflows",
+		"GET /v1/workflows/:workflow_id",
+		"POST /v1/workflows/run",
+		"POST /v1/workflows/stream_run",
+		"POST /v1/workflows/resume",
+		"POST /v1/workflows/stream_resume",
+		"GET /v1/workflows/:workflow_id/run_histories/:execute_id",
+		"POST /v1/workflows/chat",
+		"POST /v1/workflows/chat/clear",
+		"GET /v1/datasets",
+		"POST /v1/datasets/retrieve",
+	}
+	for _, route := range expectedV1 {
+		assert.True(t, registered[route], "expected route %s to be registered", route)
+	}
+
+	// Verify NO extra /v1/* routes exist beyond the 11 authoritative endpoints.
+	v1Count := 0
+	for _, r := range h.Routes() {
+		if len(r.Path) >= 3 && r.Path[:3] == "/v1" {
+			v1Count++
+		}
+	}
+	assert.Equal(t, len(expectedV1), v1Count, "must expose strictly the 11 OpenAPI v1 routes")
+
+	// Legacy & pruned routes MUST NOT exist.
+	forbidden := []string{
+		"POST /open_api/knowledge/document/create",
+		"POST /open_api/knowledge/document/list",
+		"POST /open_api/knowledge/document/update",
+		"POST /v1/workflow/run",
+		"POST /v1/workflow/stream_run",
+		"POST /v1/workflow/stream_resume",
+		"GET /v1/workflow/get_run_history",
+		"POST /v1/workflow/conversation/create",
+		"GET /v1/conversations",
+		"POST /v1/conversation/create",
+		"GET /v1/conversation/retrieve",
+		"POST /v1/conversation/message/list",
+		"POST /v1/conversations/:conversation_id/clear",
+		"POST /v1/datasets",
+		"PUT /v1/datasets/:dataset_id",
+		"DELETE /v1/datasets/:dataset_id",
+		"POST /v1/files/upload",
+		"POST /api/conversation/get_message_list",
+		"POST /api/conversation/clear_message",
+		"POST /api/workflow_api/project_conversation/create",
+		"POST /api/plugin_api/get_queried_oauth_plugins",
+		"GET /api/memory/table_mode_config",
+		"POST /api/bot/get_type_list",
+		"POST /api/bot/upload_file",
+	}
+	for _, route := range forbidden {
+		assert.False(t, registered[route], "forbidden legacy route %s must not be registered", route)
+	}
+
+	// Renamed Studio routes MUST exist.
+	assert.True(t, registered["POST /api/model/get_type_list"])
+	assert.True(t, registered["POST /api/common/upload_file"])
+}

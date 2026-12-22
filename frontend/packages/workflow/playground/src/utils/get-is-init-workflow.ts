@@ -38,7 +38,7 @@ function getIsInitStartOuputs(
     return (
       initStartNode?.data?.outputs?.length === 2 &&
       initStartNode.data.outputs[0]?.name === 'USER_INPUT' &&
-      initStartNode.data.outputs[1]?.name === 'CONVERSATION_NAME'
+      initStartNode.data.outputs[1]?.name === 'CONVERSATION_ID'
     );
   }
 }

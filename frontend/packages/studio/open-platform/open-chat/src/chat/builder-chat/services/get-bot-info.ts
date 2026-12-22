@@ -132,54 +132,42 @@ export const getBotInfo = async (
   apiSdk: CozeAPI | undefined,
   props: IBuilderChatProps,
 ) => {
-  const connectorId = getConnectorId(props);
-  const isWebSdk = props?.project?.mode === 'websdk';
   const workflowId = props?.workflow?.id;
-  const isDebugParam = props?.project?.mode === 'draft' ? 'true' : '';
-  const callerParam = props?.project?.caller || '';
-  const lang = i18n.language;
-  console.log('i18n.language', lang);
-  const [appRes, workflowRes] = await Promise.allSettled([
-    isWebSdk
-      ? apiSdk?.get<unknown, ProjectInfoResp>(
-          `/v1/apps/${props?.project?.id}?version=${props?.project?.version || ''}&connector_id=${connectorId}`,
-          {},
-          false,
+  const isDebugParam = props?.project?.mode === 'draft' ? 'true' : 'false';
+  const workflowRes = workflowId
+    ? await apiSdk
+        ?.get<
+          unknown,
           {
-            headers: {
-              'Accept-Language': i18n.language === 'zh-CN' ? 'zh' : 'en',
-            },
+            data: WorkflowInfoResp & {
+              chat_flow_role?: WorkflowInfoResp['role'];
+              workflow_detail?: {
+                workflow_name?: string;
+                icon_url?: string;
+              };
+            };
+          }
+        >(`/v1/workflows/${workflowId}?is_debug=${isDebugParam}`, {}, false, {
+          headers: {
+            'Accept-Language': i18n.language === 'zh-CN' ? 'zh' : 'en',
           },
-        )
-      : null,
+        })
+        .catch(() => null)
+    : null;
 
-    workflowId
-      ? apiSdk?.get<unknown, { data: WorkflowInfoResp }>(
-          `/v1/workflows/${workflowId}?${[
-            `connector_id=${connectorId}`,
-            `is_debug=${isDebugParam}`,
-            `caller=${callerParam}`,
-          ].join('&')}`,
-          {},
-          false,
-          {
-            headers: {
-              'Accept-Language': i18n.language === 'zh-CN' ? 'zh' : 'en',
-            },
-          },
-        )
-      : null,
-  ]);
-  const appData =
-    appRes?.status === 'fulfilled' ? appRes?.value?.data : undefined;
   const workflowData =
-    workflowRes?.status === 'fulfilled'
-      ? workflowRes?.value?.data?.role
-      : undefined;
-  if (isWebSdk && !appData) {
-    throw { code: (appRes as NewcozeApiFullFilledRes)?.reason?.code, message: '' };
-  }
-  const appInfo = getFormatAppData(appData, workflowData, props);
+    workflowRes?.data?.chat_flow_role || workflowRes?.data?.role;
+  const detail = workflowRes?.data?.workflow_detail;
+  const appInfo = getFormatAppData(
+    detail
+      ? {
+          name: detail.workflow_name,
+          icon_url: detail.icon_url,
+        }
+      : undefined,
+    workflowData,
+    props,
+  );
   if (props?.workflow?.id && !appInfo.botInfo.url) {
     appInfo.botInfo.url = ChatFlowUserIcon;
   }

@@ -25,11 +25,9 @@ import (
 	einoCompose "github.com/cloudwego/eino/compose"
 	"github.com/spf13/cast"
 	"golang.org/x/exp/maps"
-	"golang.org/x/sync/errgroup"
 	"gorm.io/gorm"
 
 	cloudworkflow "github.com/newcoze/newcoze/backend/api/model/workflow"
-	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
 	"github.com/newcoze/newcoze/backend/bizpkg/llm/modelbuilder"
 	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
 	"github.com/newcoze/newcoze/backend/domain/workflow"
@@ -37,13 +35,13 @@ import (
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/adaptor"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/convert"
+	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/validate"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/repo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/schema"
 	"github.com/newcoze/newcoze/backend/infra/cache"
 	"github.com/newcoze/newcoze/backend/infra/idgen"
 	"github.com/newcoze/newcoze/backend/infra/storage"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
-	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 	"github.com/newcoze/newcoze/backend/pkg/lang/slices"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
 	"github.com/newcoze/newcoze/backend/pkg/sonic"
@@ -54,7 +52,6 @@ type impl struct {
 	repo workflow.Repository
 	*asToolImpl
 	*executableImpl
-	*conversationImpl
 }
 
 func NewWorkflowService(repo workflow.Repository) workflow.Service {
@@ -66,7 +63,6 @@ func NewWorkflowService(repo workflow.Repository) workflow.Service {
 		executableImpl: &executableImpl{
 			repo: repo,
 		},
-		conversationImpl: &conversationImpl{repo: repo},
 	}
 }
 
@@ -129,6 +125,16 @@ func (i *impl) Save(ctx context.Context, id int64, schema string) (err error) {
 	var draft vo.Canvas
 	if err = sonic.UnmarshalString(schema, &draft); err != nil {
 		return vo.WrapError(errno.ErrSerializationDeserializationFail, err)
+	}
+
+	if meta, mErr := i.repo.GetMeta(ctx, id); mErr == nil && meta != nil && meta.Mode == cloudworkflow.WorkflowMode_Workflow {
+		issues, cErr := validate.CheckCanvasNoChatFlow(ctx, i.repo, &draft)
+		if cErr != nil {
+			return cErr
+		}
+		if len(issues) > 0 {
+			return vo.NewError(errno.ErrWorkflowCannotEmbedChatFlow, errorx.KV("cause", issues[0].Message))
+		}
 	}
 
 	var inputParams, outputParams string
@@ -312,6 +318,9 @@ func getAllSubWorkflowIdentities(c *vo.Canvas) []*workflowIdentity {
 }
 
 func (i *impl) ValidateTree(ctx context.Context, id int64, validateConfig vo.ValidateTreeConfig) ([]*cloudworkflow.ValidateTreeInfo, error) {
+	if meta, mErr := i.repo.GetMeta(ctx, id); mErr == nil && meta != nil {
+		validateConfig.WorkflowMode = meta.Mode
+	}
 	wfValidateInfos := make([]*cloudworkflow.ValidateTreeInfo, 0)
 	issues, err := validateWorkflowTree(ctx, validateConfig)
 	if err != nil {
@@ -360,6 +369,7 @@ func (i *impl) ValidateTree(ctx context.Context, id int64, validateConfig vo.Val
 			issues, err = validateWorkflowTree(ctx, vo.ValidateTreeConfig{
 				CanvasSchema: wf.Canvas,
 				AppID:        wf.AppID, // application workflow use same app id
+				WorkflowMode: wf.Mode,
 			})
 			if err != nil {
 				return nil, err
@@ -585,12 +595,12 @@ func (i *impl) GetChatFlowRole(ctx context.Context, workflowID int64, version st
 	return role, nil
 }
 
-func (i *impl) GetWorkflowVersionsByConnector(ctx context.Context, connectorID, workflowID int64, limit int) ([]string, error) {
-	return i.repo.GetVersionListByConnectorAndWorkflowID(ctx, connectorID, workflowID, limit)
-}
-
 func (i *impl) DeleteChatFlowRole(ctx context.Context, id int64, workflowID int64) error {
 	return i.repo.DeleteChatFlowRoleConfig(ctx, id, workflowID)
+}
+
+func (i *impl) Suggest(ctx context.Context, input *vo.SuggestInfo) ([]string, error) {
+	return i.repo.Suggest(ctx, input)
 }
 
 func (i *impl) PublishChatFlowRole(ctx context.Context, policy *vo.PublishRolePolicy) error {
@@ -724,6 +734,20 @@ func (i *impl) Publish(ctx context.Context, policy *vo.PublishPolicy) (err error
 		return fmt.Errorf("workflow %d's current draft needs to pass the test run before publishing", policy.ID)
 	}
 
+	if meta.Mode == cloudworkflow.WorkflowMode_Workflow {
+		var draftCanvas vo.Canvas
+		if uErr := sonic.UnmarshalString(draft.Canvas, &draftCanvas); uErr != nil {
+			return vo.WrapError(errno.ErrSerializationDeserializationFail, uErr)
+		}
+		issues, cErr := validate.CheckCanvasNoChatFlow(ctx, i.repo, &draftCanvas)
+		if cErr != nil {
+			return cErr
+		}
+		if len(issues) > 0 {
+			return vo.NewError(errno.ErrWorkflowCannotEmbedChatFlow, errorx.KV("cause", issues[0].Message))
+		}
+	}
+
 	wfRefs, err := canvasToRefs(policy.ID, draft.Canvas)
 	if err != nil {
 		return err
@@ -747,7 +771,7 @@ func (i *impl) Publish(ctx context.Context, policy *vo.PublishPolicy) (err error
 		return err
 	}
 
-	// Standalone Chatflow publishing also snapshots chat_flow_role_config and workflow_conversation_template.
+	// Standalone Chatflow publishing also snapshots chat_flow_role_config.
 	if meta.Mode == cloudworkflow.WorkflowMode_ChatFlow {
 		role, rErr, isExist := i.repo.GetChatFlowRoleConfig(ctx, policy.ID, "")
 		if isExist {
@@ -772,21 +796,45 @@ func (i *impl) Publish(ctx context.Context, policy *vo.PublishPolicy) (err error
 				return err
 			}
 		}
-
-		type convTemplatePublisher interface {
-			PublishWorkflowConversationTemplates(ctx context.Context, spaceID, workflowID int64, version string) error
-		}
-		if pub, ok := i.repo.(convTemplatePublisher); ok {
-			if err = pub.PublishWorkflowConversationTemplates(ctx, meta.SpaceID, policy.ID, policy.Version); err != nil {
-				return err
-			}
-		}
 	}
 
 	return nil
 }
 
 func (i *impl) UpdateMeta(ctx context.Context, id int64, metaUpdate *vo.MetaUpdate) (err error) {
+	if metaUpdate.WorkflowMode != nil {
+		currentMeta, mErr := i.repo.GetMeta(ctx, id)
+		if mErr != nil {
+			return mErr
+		}
+		if *metaUpdate.WorkflowMode == cloudworkflow.WorkflowMode_ChatFlow && currentMeta.Mode != cloudworkflow.WorkflowMode_ChatFlow {
+			refs, rErr := i.GetWorkflowReference(ctx, id)
+			if rErr != nil {
+				return rErr
+			}
+			for refID, refMeta := range refs {
+				if refMeta != nil && refMeta.Mode == cloudworkflow.WorkflowMode_Workflow {
+					return vo.NewError(errno.ErrWorkflowCannotEmbedChatFlow,
+						errorx.KV("cause", fmt.Sprintf("cannot convert to chatflow because ordinary workflow %q (id: %d) references it", refMeta.Name, refID)))
+				}
+			}
+		} else if *metaUpdate.WorkflowMode == cloudworkflow.WorkflowMode_Workflow && currentMeta.Mode != cloudworkflow.WorkflowMode_Workflow {
+			draft, dErr := i.repo.DraftV2(ctx, id, "")
+			if dErr == nil && draft != nil && draft.Canvas != "" {
+				var draftCanvas vo.Canvas
+				if uErr := sonic.UnmarshalString(draft.Canvas, &draftCanvas); uErr == nil {
+					issues, cErr := validate.CheckCanvasNoChatFlow(ctx, i.repo, &draftCanvas)
+					if cErr != nil {
+						return cErr
+					}
+					if len(issues) > 0 {
+						return vo.NewError(errno.ErrWorkflowCannotEmbedChatFlow, errorx.KV("cause", issues[0].Message))
+					}
+				}
+			}
+		}
+	}
+
 	err = i.repo.UpdateMeta(ctx, id, metaUpdate)
 	if err != nil {
 		return err
@@ -839,679 +887,6 @@ func (i *impl) CopyWorkflow(ctx context.Context, workflowID int64, policy vo.Cop
 	}
 
 	return wf, nil
-
-}
-
-func (i *impl) ReleaseApplicationWorkflows(ctx context.Context, appID int64, config *vo.ReleaseWorkflowConfig) ([]*vo.ValidateIssue, error) {
-	if len(config.ConnectorIDs) == 0 {
-		return nil, fmt.Errorf("connector ids is required")
-	}
-
-	allWorkflowsInApp, _, err := i.MGet(ctx, &vo.MGetPolicy{
-		MetaQuery: vo.MetaQuery{
-			AppID: &appID,
-		},
-		QType: workflowModel.FromDraft,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	relatedPlugins := make(map[int64]*vo.PluginEntity, len(config.PluginIDs))
-	relatedWorkflow := make(map[int64]entity.IDVersionPair, len(allWorkflowsInApp))
-
-	for _, wf := range allWorkflowsInApp {
-		relatedWorkflow[wf.ID] = entity.IDVersionPair{
-			ID:      wf.ID,
-			Version: config.Version,
-		}
-	}
-
-	for _, id := range config.PluginIDs {
-		relatedPlugins[id] = &vo.PluginEntity{
-			PluginID:      id,
-			PluginVersion: &config.Version,
-		}
-	}
-
-	vIssues := make([]*vo.ValidateIssue, 0)
-
-	willPublishWorkflows := make([]*entity.Workflow, 0)
-
-	if len(config.WorkflowIDs) == 0 {
-		willPublishWorkflows = allWorkflowsInApp
-	} else {
-		willPublishWorkflows, _, err = i.MGet(ctx, &vo.MGetPolicy{
-			MetaQuery: vo.MetaQuery{
-				AppID: &appID,
-				IDs:   config.WorkflowIDs,
-			},
-			QType: workflowModel.FromDraft,
-		})
-	}
-
-	for _, wf := range willPublishWorkflows {
-		issues, err := validateWorkflowTree(ctx, vo.ValidateTreeConfig{
-			CanvasSchema: wf.Canvas,
-			AppID:        ptr.Of(appID),
-		})
-
-		if err != nil {
-			return nil, err
-		}
-
-		if len(issues) > 0 {
-			vIssues = append(vIssues, toValidateIssue(wf.ID, wf.Name, issues))
-		}
-
-	}
-	if len(vIssues) > 0 {
-		return vIssues, nil
-	}
-
-	for _, wf := range willPublishWorkflows {
-		c := &vo.Canvas{}
-		err := sonic.UnmarshalString(wf.Canvas, c)
-		if err != nil {
-			return nil, err
-		}
-
-		err = replaceRelatedWorkflowOrExternalResourceInWorkflowNodes(c.Nodes, relatedWorkflow, vo.ExternalResourceRelated{
-			PluginMap: relatedPlugins,
-		})
-
-		if err != nil {
-			return nil, err
-		}
-
-		canvasSchema, err := sonic.MarshalString(c)
-		if err != nil {
-			return nil, err
-		}
-		wf.Canvas = canvasSchema
-
-	}
-
-	userID := ctxutil.MustGetUIDFromCtx(ctx)
-	workflowsToPublish := make(map[int64]*vo.VersionInfo)
-	for _, wf := range willPublishWorkflows {
-		inputStr, err := sonic.MarshalString(wf.InputParams)
-		if err != nil {
-			return nil, err
-		}
-
-		outputStr, err := sonic.MarshalString(wf.OutputParams)
-		if err != nil {
-			return nil, err
-		}
-
-		workflowsToPublish[wf.ID] = &vo.VersionInfo{
-			VersionMeta: &vo.VersionMeta{
-				Version:          config.Version,
-				VersionCreatorID: userID,
-			},
-			CanvasInfo: vo.CanvasInfo{
-				Canvas:          wf.Canvas,
-				InputParamsStr:  inputStr,
-				OutputParamsStr: outputStr,
-			},
-			CommitID: wf.CommitID,
-		}
-	}
-
-	workflowIDs := make([]int64, 0, len(willPublishWorkflows))
-	for id, vInfo := range workflowsToPublish {
-		// if version existed skip
-		_, existed, err := i.repo.GetVersion(ctx, id, config.Version)
-		if err != nil {
-			return nil, err
-		}
-		if existed {
-			continue
-		}
-		wfRefs, err := canvasToRefs(id, vInfo.Canvas)
-		if err != nil {
-			return nil, err
-		}
-
-		workflowIDs = append(workflowIDs, id)
-		if err = i.repo.CreateVersion(ctx, id, vInfo, wfRefs); err != nil {
-			return nil, err
-		}
-	}
-
-	err = i.ReleaseConversationTemplate(ctx, appID, config.Version)
-	if err != nil {
-		return nil, err
-	}
-
-	for _, wf := range willPublishWorkflows {
-		if wf.Mode == cloudworkflow.WorkflowMode_ChatFlow {
-			err = i.PublishChatFlowRole(ctx, &vo.PublishRolePolicy{
-				WorkflowID: wf.ID,
-				CreatorID:  wf.CreatorID,
-				Version:    config.Version,
-			})
-			if err != nil {
-				return nil, err
-			}
-		}
-	}
-
-	for _, connectorID := range config.ConnectorIDs {
-		err = i.repo.BatchCreateConnectorWorkflowVersion(ctx, appID, connectorID, workflowIDs, config.Version)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	return nil, nil
-}
-
-func (i *impl) CopyWorkflowFromAppToLibrary(ctx context.Context, workflowID int64, appID int64, related vo.ExternalResourceRelated) (*entity.CopyWorkflowFromAppToLibraryResult, error) {
-	type copiedWorkflow struct {
-		id        int64
-		draftInfo *vo.DraftInfo
-		refWfs    map[int64]*copiedWorkflow
-	}
-	var (
-		err                    error
-		vIssues                = make([]*vo.ValidateIssue, 0)
-		draftVersion           *vo.DraftInfo
-		workflowPublishVersion = "v0.0.1"
-	)
-
-	draftVersion, err = i.repo.DraftV2(ctx, workflowID, "")
-	if err != nil {
-		return nil, err
-	}
-
-	issues, err := validateWorkflowTree(ctx, vo.ValidateTreeConfig{
-		CanvasSchema: draftVersion.Canvas,
-		AppID:        ptr.Of(appID),
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	draftWorkflows, wid2Named, err := i.repo.GetDraftWorkflowsByAppID(ctx, appID)
-	if err != nil {
-		return nil, err
-	}
-
-	if len(issues) > 0 {
-		vIssues = append(vIssues, toValidateIssue(workflowID, wid2Named[workflowID], issues))
-	}
-
-	var validateAndBuildWorkflowReference func(nodes []*vo.Node, wf *copiedWorkflow) error
-	hasVerifiedWorkflowIDMap := make(map[int64]bool)
-
-	validateAndBuildWorkflowReference = func(nodes []*vo.Node, wf *copiedWorkflow) error {
-		for _, node := range nodes {
-			if node.Type == entity.NodeTypeSubWorkflow.IDStr() {
-				var (
-					v    *vo.DraftInfo
-					wfID int64
-					ok   bool
-				)
-				wfID, err = strconv.ParseInt(node.Data.Inputs.WorkflowID, 10, 64)
-				if err != nil {
-					return err
-				}
-
-				if v, ok = draftWorkflows[wfID]; !ok {
-					continue
-				}
-				if _, ok = wf.refWfs[wfID]; ok {
-					continue
-				}
-
-				if !hasVerifiedWorkflowIDMap[wfID] {
-					issues, err = validateWorkflowTree(ctx, vo.ValidateTreeConfig{
-						CanvasSchema: v.Canvas,
-						AppID:        ptr.Of(appID),
-					})
-					if err != nil {
-						return err
-					}
-
-					if len(issues) > 0 {
-						vIssues = append(vIssues, toValidateIssue(wfID, wid2Named[wfID], issues))
-					}
-					hasVerifiedWorkflowIDMap[wfID] = true
-				}
-
-				swf := &copiedWorkflow{
-					id:        wfID,
-					draftInfo: v,
-					refWfs:    make(map[int64]*copiedWorkflow),
-				}
-				wf.refWfs[wfID] = swf
-				var subCanvas *vo.Canvas
-				err = sonic.UnmarshalString(v.Canvas, &subCanvas)
-				if err != nil {
-					return err
-				}
-				err = validateAndBuildWorkflowReference(subCanvas.Nodes, swf)
-				if err != nil {
-					return err
-				}
-
-			}
-
-			if node.Type == entity.NodeTypeLLM.IDStr() {
-				if node.Data.Inputs.LLM != nil && node.Data.Inputs.FCParam != nil && node.Data.Inputs.FCParam.WorkflowFCParam != nil {
-					for _, w := range node.Data.Inputs.FCParam.WorkflowFCParam.WorkflowList {
-						var (
-							v    *vo.DraftInfo
-							wfID int64
-							ok   bool
-						)
-						wfID, err = strconv.ParseInt(w.WorkflowID, 10, 64)
-						if err != nil {
-							return err
-						}
-
-						if v, ok = draftWorkflows[wfID]; !ok {
-							continue
-						}
-
-						if _, ok = wf.refWfs[wfID]; ok {
-							continue
-						}
-
-						if !hasVerifiedWorkflowIDMap[wfID] {
-							issues, err = validateWorkflowTree(ctx, vo.ValidateTreeConfig{
-								CanvasSchema: v.Canvas,
-								AppID:        ptr.Of(appID),
-							})
-							if err != nil {
-								return err
-							}
-
-							if len(issues) > 0 {
-								vIssues = append(vIssues, toValidateIssue(wfID, wid2Named[wfID], issues))
-							}
-							hasVerifiedWorkflowIDMap[wfID] = true
-						}
-
-						swf := &copiedWorkflow{
-							id:        wfID,
-							draftInfo: v,
-							refWfs:    make(map[int64]*copiedWorkflow),
-						}
-						wf.refWfs[wfID] = swf
-						var subCanvas *vo.Canvas
-						err = sonic.UnmarshalString(v.Canvas, &subCanvas)
-						if err != nil {
-							return err
-						}
-
-						err = validateAndBuildWorkflowReference(subCanvas.Nodes, swf)
-						if err != nil {
-							return err
-						}
-					}
-
-				}
-
-			}
-
-			if len(node.Blocks) > 0 {
-				err := validateAndBuildWorkflowReference(node.Blocks, wf)
-				if err != nil {
-					return err
-				}
-			}
-		}
-		return nil
-	}
-
-	copiedWf := &copiedWorkflow{
-		id:        workflowID,
-		draftInfo: draftVersion,
-		refWfs:    make(map[int64]*copiedWorkflow),
-	}
-	draftCanvas := &vo.Canvas{}
-	err = sonic.UnmarshalString(draftVersion.Canvas, &draftCanvas)
-	if err != nil {
-		return nil, err
-	}
-
-	err = validateAndBuildWorkflowReference(draftCanvas.Nodes, copiedWf)
-	if err != nil {
-		return nil, err
-	}
-
-	if len(vIssues) > 0 {
-		return &entity.CopyWorkflowFromAppToLibraryResult{
-			ValidateIssues: vIssues,
-		}, nil
-	}
-
-	var copyAndPublishWorkflowProcess func(wf *copiedWorkflow) error
-
-	hasPublishedWorkflows := make(map[int64]entity.IDVersionPair)
-	copiedWorkflowArray := make([]*entity.Workflow, 0)
-	copyAndPublishWorkflowProcess = func(wf *copiedWorkflow) error {
-		for _, refWorkflow := range wf.refWfs {
-			err := copyAndPublishWorkflowProcess(refWorkflow)
-			if err != nil {
-				return err
-			}
-		}
-		if _, ok := hasPublishedWorkflows[wf.id]; !ok {
-
-			var (
-				draftCanvasString = wf.draftInfo.Canvas
-				inputParams       = wf.draftInfo.InputParamsStr
-				outputParams      = wf.draftInfo.OutputParamsStr
-			)
-
-			canvas := &vo.Canvas{}
-			err = sonic.UnmarshalString(draftCanvasString, &canvas)
-			if err != nil {
-				return err
-			}
-			err = replaceRelatedWorkflowOrExternalResourceInWorkflowNodes(canvas.Nodes, hasPublishedWorkflows, related)
-			if err != nil {
-				return err
-			}
-
-			modifiedCanvasString, err := sonic.MarshalString(canvas)
-			if err != nil {
-				return err
-			}
-
-			cwf, err := i.CopyWorkflow(ctx, wf.id, vo.CopyWorkflowPolicy{
-				TargetAppID:          ptr.Of(int64(0)),
-				ModifiedCanvasSchema: ptr.Of(modifiedCanvasString),
-			})
-			if err != nil {
-				return err
-			}
-
-			wfRefs, err := canvasToRefs(cwf.ID, modifiedCanvasString)
-			if err != nil {
-				return err
-			}
-
-			err = i.repo.CreateVersion(ctx, cwf.ID, &vo.VersionInfo{
-				CommitID: cwf.CommitID,
-				VersionMeta: &vo.VersionMeta{
-					Version:          workflowPublishVersion,
-					VersionCreatorID: ctxutil.MustGetUIDFromCtx(ctx),
-				},
-				CanvasInfo: vo.CanvasInfo{
-					Canvas:          modifiedCanvasString,
-					InputParamsStr:  inputParams,
-					OutputParamsStr: outputParams,
-				},
-			}, wfRefs)
-			if err != nil {
-				return err
-			}
-
-			copiedWorkflowArray = append(copiedWorkflowArray, cwf)
-
-			hasPublishedWorkflows[wf.id] = entity.IDVersionPair{
-				ID:      cwf.ID,
-				Version: workflowPublishVersion,
-			}
-		}
-		return nil
-	}
-
-	err = copyAndPublishWorkflowProcess(copiedWf)
-	if err != nil {
-		return nil, err
-	}
-
-	return &entity.CopyWorkflowFromAppToLibraryResult{
-		WorkflowIDVersionMap: hasPublishedWorkflows,
-		CopiedWorkflows:      copiedWorkflowArray,
-	}, nil
-
-}
-
-func (i *impl) DuplicateWorkflowsByAppID(ctx context.Context, sourceAppID, targetAppID int64, related vo.ExternalResourceRelated) ([]*entity.Workflow, error) {
-
-	type copiedWorkflow struct {
-		id           int64
-		draftInfo    *vo.DraftInfo
-		refWfs       map[int64]*copiedWorkflow
-		err          error
-		draftVersion *vo.DraftInfo
-	}
-
-	draftWorkflows, _, err := i.repo.GetDraftWorkflowsByAppID(ctx, sourceAppID)
-	if err != nil {
-		return nil, err
-	}
-
-	var duplicateWorkflowProcess func(workflowID int64, info *vo.DraftInfo) error
-
-	hasCopiedWorkflows := make(map[int64]entity.IDVersionPair)
-	var buildWorkflowReference func(nodes []*vo.Node, wf *copiedWorkflow) error
-	buildWorkflowReference = func(nodes []*vo.Node, wf *copiedWorkflow) error {
-		for _, node := range nodes {
-			if node.Type == entity.NodeTypeSubWorkflow.IDStr() {
-				var (
-					v    *vo.DraftInfo
-					wfID int64
-					ok   bool
-				)
-				wfID, err = strconv.ParseInt(node.Data.Inputs.WorkflowID, 10, 64)
-				if err != nil {
-					return err
-				}
-
-				if v, ok = draftWorkflows[wfID]; !ok {
-					continue
-				}
-				if _, ok = wf.refWfs[wfID]; ok {
-					continue
-				}
-
-				swf := &copiedWorkflow{
-					id:        wfID,
-					draftInfo: v,
-					refWfs:    make(map[int64]*copiedWorkflow),
-				}
-				wf.refWfs[wfID] = swf
-				var subCanvas *vo.Canvas
-				err = sonic.UnmarshalString(v.Canvas, &subCanvas)
-				if err != nil {
-					return err
-				}
-				err = buildWorkflowReference(subCanvas.Nodes, swf)
-				if err != nil {
-					return err
-				}
-
-			}
-			if node.Type == entity.NodeTypeLLM.IDStr() {
-				if node.Data.Inputs.LLM != nil && node.Data.Inputs.FCParam != nil && node.Data.Inputs.FCParam.WorkflowFCParam != nil {
-					for _, w := range node.Data.Inputs.FCParam.WorkflowFCParam.WorkflowList {
-						var (
-							v    *vo.DraftInfo
-							wfID int64
-							ok   bool
-						)
-						wfID, err = strconv.ParseInt(w.WorkflowID, 10, 64)
-						if err != nil {
-							return err
-						}
-
-						if v, ok = draftWorkflows[wfID]; !ok {
-							continue
-						}
-
-						if _, ok = wf.refWfs[wfID]; ok {
-							continue
-						}
-
-						swf := &copiedWorkflow{
-							id:        wfID,
-							draftInfo: v,
-							refWfs:    make(map[int64]*copiedWorkflow),
-						}
-						wf.refWfs[wfID] = swf
-						var subCanvas *vo.Canvas
-						err = sonic.UnmarshalString(v.Canvas, &subCanvas)
-						if err != nil {
-							return err
-						}
-
-						err = buildWorkflowReference(subCanvas.Nodes, swf)
-						if err != nil {
-							return err
-						}
-					}
-
-				}
-
-			}
-			if len(node.Blocks) > 0 {
-				err := buildWorkflowReference(node.Blocks, wf)
-				if err != nil {
-					return err
-				}
-			}
-		}
-		return nil
-	}
-
-	copiedWorkflowArray := make([]*entity.Workflow, 0)
-	var duplicateWorkflow func(wf *copiedWorkflow) error
-	duplicateWorkflow = func(wf *copiedWorkflow) error {
-		for _, refWorkflow := range wf.refWfs {
-			err := duplicateWorkflow(refWorkflow)
-			if err != nil {
-				return err
-			}
-		}
-		if _, ok := hasCopiedWorkflows[wf.id]; !ok {
-			draftCanvasString := wf.draftInfo.Canvas
-			canvas := &vo.Canvas{}
-			err = sonic.UnmarshalString(draftCanvasString, &canvas)
-			if err != nil {
-				return err
-			}
-			err = replaceRelatedWorkflowOrExternalResourceInWorkflowNodes(canvas.Nodes, hasCopiedWorkflows, related)
-			if err != nil {
-				return err
-			}
-
-			modifiedCanvasString, err := sonic.MarshalString(canvas)
-			if err != nil {
-				return err
-			}
-
-			cwf, err := i.CopyWorkflow(ctx, wf.id, vo.CopyWorkflowPolicy{
-				TargetAppID:          ptr.Of(targetAppID),
-				ModifiedCanvasSchema: ptr.Of(modifiedCanvasString),
-			})
-			if err != nil {
-				return err
-			}
-
-			copiedWorkflowArray = append(copiedWorkflowArray, cwf)
-
-			hasCopiedWorkflows[wf.id] = entity.IDVersionPair{
-				ID: cwf.ID,
-			}
-		}
-		return nil
-	}
-
-	duplicateWorkflowProcess = func(workflowID int64, draftVersion *vo.DraftInfo) error {
-		copiedWf := &copiedWorkflow{
-			id:        workflowID,
-			draftInfo: draftVersion,
-			refWfs:    make(map[int64]*copiedWorkflow),
-		}
-		draftCanvas := &vo.Canvas{}
-		err = sonic.UnmarshalString(draftVersion.Canvas, &draftCanvas)
-		if err != nil {
-			return err
-		}
-		err = buildWorkflowReference(draftCanvas.Nodes, copiedWf)
-		if err != nil {
-			return err
-		}
-		err = duplicateWorkflow(copiedWf)
-		if err != nil {
-			return err
-		}
-		return nil
-	}
-
-	for workflowID, draftVersion := range draftWorkflows {
-		if _, ok := hasCopiedWorkflows[workflowID]; ok {
-			continue
-		}
-		err = duplicateWorkflowProcess(workflowID, draftVersion)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	err = i.repo.CopyTemplateConversationByAppID(ctx, sourceAppID, targetAppID)
-	if err != nil {
-		return nil, err
-	}
-
-	return copiedWorkflowArray, nil
-
-}
-
-func (i *impl) SyncRelatedWorkflowResources(ctx context.Context, appID int64, relatedWorkflows map[int64]entity.IDVersionPair, related vo.ExternalResourceRelated) error {
-	draftVersions, _, err := i.repo.GetDraftWorkflowsByAppID(ctx, appID)
-	if err != nil {
-		return err
-	}
-	commitIDs, err := i.repo.GenMultiIDs(ctx, len(draftVersions)-len(relatedWorkflows))
-	if err != nil {
-		return err
-	}
-
-	g := &errgroup.Group{}
-	idx := 0
-	for id, vInfo := range draftVersions {
-		if _, ok := relatedWorkflows[id]; ok {
-			continue
-		}
-		commitID := commitIDs[idx]
-		idx++
-		verInfo := vInfo
-		wid := id
-		g.Go(func() error {
-			canvas := &vo.Canvas{}
-			err = sonic.UnmarshalString(verInfo.Canvas, &canvas)
-			err = replaceRelatedWorkflowOrExternalResourceInWorkflowNodes(canvas.Nodes, relatedWorkflows, related)
-			if err != nil {
-				return err
-			}
-			modifiedCanvasString, err := sonic.MarshalString(canvas)
-			if err != nil {
-				return err
-			}
-
-			return i.repo.CreateOrUpdateDraft(ctx, wid, &vo.DraftInfo{
-				DraftMeta: &vo.DraftMeta{
-					TestRunSuccess: false,
-					Modified:       true,
-				},
-				Canvas:          modifiedCanvasString,
-				InputParamsStr:  verInfo.InputParamsStr,
-				OutputParamsStr: verInfo.OutputParamsStr,
-				CommitID:        strconv.FormatInt(commitID, 10),
-			})
-
-		})
-	}
-	return g.Wait()
 
 }
 
@@ -1986,188 +1361,6 @@ func (i *impl) calculateTestRunSuccess(ctx context.Context, c *vo.Canvas, wid in
 	return existedDraft.TestRunSuccess, nil // inherit previous draft snapshot's test run success flag
 }
 
-func replaceRelatedWorkflowOrExternalResourceInWorkflowNodes(nodes []*vo.Node, relatedWorkflows map[int64]entity.IDVersionPair, related vo.ExternalResourceRelated) error {
-	var (
-		hasWorkflowRelated  = len(relatedWorkflows) > 0
-		hasPluginRelated    = len(related.PluginMap) > 0
-		hasKnowledgeRelated = len(related.KnowledgeMap) > 0
-		hasDatabaseRelated  = len(related.DatabaseMap) > 0
-	)
-
-	for _, node := range nodes {
-		nType := entity.IDStrToNodeType(node.Type)
-		meta := entity.NodeMetaByNodeType(nType)
-		if meta.UseDatabase {
-			if !hasDatabaseRelated || node.Data.Inputs.DatabaseNode == nil {
-				continue
-			}
-			dsList := node.Data.Inputs.DatabaseInfoList
-			for idx := range dsList {
-				databaseInfo := dsList[idx]
-				did, err := strconv.ParseInt(databaseInfo.DatabaseInfoID, 10, 64)
-				if err != nil {
-					return err
-				}
-				if refDatabaseID, ok := related.DatabaseMap[did]; ok {
-					databaseInfo.DatabaseInfoID = strconv.FormatInt(refDatabaseID, 10)
-				}
-
-			}
-			continue
-		}
-
-		if meta.UseKnowledge {
-			if !hasKnowledgeRelated || node.Data.Inputs.Knowledge == nil {
-				continue
-			}
-			datasetListInfoParam := node.Data.Inputs.DatasetParam[0]
-			knowledgeIDs := datasetListInfoParam.Input.Value.Content.([]any)
-			for idx := range knowledgeIDs {
-				kid, err := strconv.ParseInt(knowledgeIDs[idx].(string), 10, 64)
-				if err != nil {
-					return err
-				}
-				if refKnowledgeID, ok := related.KnowledgeMap[kid]; ok {
-					knowledgeIDs[idx] = strconv.FormatInt(refKnowledgeID, 10)
-				}
-			}
-
-			continue
-		}
-
-		if meta.UsePlugin {
-			if !hasPluginRelated || node.Data.Inputs.PluginAPIParam == nil {
-				continue
-			}
-			apiParams := slices.ToMap(node.Data.Inputs.APIParams, func(e *vo.Param) (string, *vo.Param) {
-				return e.Name, e
-			})
-			pluginIDParam, ok := apiParams["pluginID"]
-			if !ok {
-				return fmt.Errorf("plugin id param is not found")
-			}
-
-			pID, err := strconv.ParseInt(pluginIDParam.Input.Value.Content.(string), 10, 64)
-			if err != nil {
-				return err
-			}
-
-			pluginVersionParam, ok := apiParams["pluginVersion"]
-			if !ok {
-				return fmt.Errorf("plugin version param is not found")
-			}
-
-			if refPlugin, ok := related.PluginMap[pID]; ok {
-				pluginIDParam.Input.Value.Content = strconv.FormatInt(refPlugin.PluginID, 10)
-				if refPlugin.PluginVersion != nil {
-					pluginVersionParam.Input.Value.Content = *refPlugin.PluginVersion
-				}
-			}
-
-			apiIDParam, ok := apiParams["apiID"]
-			if !ok {
-				return fmt.Errorf("apiID param is not found")
-			}
-
-			apiID, err := strconv.ParseInt(apiIDParam.Input.Value.Content.(string), 10, 64)
-			if err != nil {
-				return err
-			}
-
-			if refApiID, ok := related.PluginToolMap[apiID]; ok {
-				apiIDParam.Input.Value.Content = strconv.FormatInt(refApiID, 10)
-			}
-
-			continue
-		}
-
-		switch nType {
-		case entity.NodeTypeSubWorkflow:
-			if !hasWorkflowRelated || node.Data.Inputs.SubWorkflow == nil {
-				continue
-			}
-			workflowID, err := strconv.ParseInt(node.Data.Inputs.WorkflowID, 10, 64)
-			if err != nil {
-				return err
-			}
-			if wf, ok := relatedWorkflows[workflowID]; ok {
-				node.Data.Inputs.WorkflowID = strconv.FormatInt(wf.ID, 10)
-				node.Data.Inputs.WorkflowVersion = wf.Version
-			}
-		case entity.NodeTypeLLM:
-			if node.Data.Inputs.LLM == nil {
-				continue
-			}
-			if hasWorkflowRelated && node.Data.Inputs.FCParam != nil && node.Data.Inputs.FCParam.WorkflowFCParam != nil {
-				for idx := range node.Data.Inputs.FCParam.WorkflowFCParam.WorkflowList {
-					wf := node.Data.Inputs.FCParam.WorkflowFCParam.WorkflowList[idx]
-					workflowID, err := strconv.ParseInt(wf.WorkflowID, 10, 64)
-					if err != nil {
-						return err
-					}
-					if refWf, ok := relatedWorkflows[workflowID]; ok {
-						wf.WorkflowID = strconv.FormatInt(refWf.ID, 10)
-						wf.WorkflowVersion = refWf.Version
-					}
-					node.Data.Inputs.FCParam.WorkflowFCParam.WorkflowList[idx] = wf
-				}
-
-			}
-			if hasPluginRelated && node.Data.Inputs.FCParam != nil && node.Data.Inputs.FCParam.PluginFCParam != nil {
-				for idx := range node.Data.Inputs.FCParam.PluginFCParam.PluginList {
-					pl := node.Data.Inputs.FCParam.PluginFCParam.PluginList[idx]
-					pluginID, err := strconv.ParseInt(pl.PluginID, 10, 64)
-					if err != nil {
-						return err
-					}
-
-					toolID, err := strconv.ParseInt(pl.ApiId, 10, 64)
-					if err != nil {
-						return err
-					}
-
-					if refPlugin, ok := related.PluginMap[pluginID]; ok {
-						tID, ok := related.PluginToolMap[toolID]
-						if ok {
-							pl.ApiId = strconv.FormatInt(tID, 10)
-						}
-						pl.PluginID = strconv.FormatInt(refPlugin.PluginID, 10)
-						if refPlugin.PluginVersion != nil {
-							pl.PluginVersion = *refPlugin.PluginVersion
-
-							pl.IsDraft = false
-						}
-
-					}
-					node.Data.Inputs.FCParam.PluginFCParam.PluginList[idx] = pl
-
-				}
-			}
-			if hasKnowledgeRelated && node.Data.Inputs.FCParam != nil && node.Data.Inputs.FCParam.KnowledgeFCParam != nil {
-				for idx := range node.Data.Inputs.FCParam.KnowledgeFCParam.KnowledgeList {
-					kn := node.Data.Inputs.FCParam.KnowledgeFCParam.KnowledgeList[idx]
-					kid, err := strconv.ParseInt(kn.ID, 10, 64)
-					if err != nil {
-						return err
-					}
-					if refKnowledgeID, ok := related.KnowledgeMap[kid]; ok {
-						kn.ID = strconv.FormatInt(refKnowledgeID, 10)
-					}
-
-				}
-			}
-		}
-		if len(node.Blocks) > 0 {
-			err := replaceRelatedWorkflowOrExternalResourceInWorkflowNodes(node.Blocks, relatedWorkflows, related)
-			if err != nil {
-				return err
-			}
-		}
-
-	}
-	return nil
-}
-
 func RegisterAllNodeAdaptors() {
 	adaptor.RegisterAllNodeAdaptors()
 }
@@ -2213,11 +1406,11 @@ func (i *impl) adaptToChatFlow(ctx context.Context, wID int64) error {
 			Type: vo.VariableTypeString,
 		})
 	}
-	if _, ok := vMap[vo.ConversationNameKey]; !ok {
+	if _, ok := vMap[vo.ConversationIDKey]; !ok {
 		startNode.Data.Outputs = append(startNode.Data.Outputs, &vo.Variable{
-			Name:         vo.ConversationNameKey,
+			Name:         vo.ConversationIDKey,
 			Type:         vo.VariableTypeString,
-			DefaultValue: "Default",
+			DefaultValue: "",
 		})
 	}
 	canvasStr, err := sonic.MarshalString(canvas)

@@ -118,9 +118,6 @@
       "path": "../../packages/studio/user-store/tsconfig.build.json"
     },
     {
-      "path": "../../packages/studio/workspace/entry-adapter/tsconfig.build.json"
-    },
-    {
       "path": "../../packages/studio/workspace/entry-base/tsconfig.build.json"
     },
     {

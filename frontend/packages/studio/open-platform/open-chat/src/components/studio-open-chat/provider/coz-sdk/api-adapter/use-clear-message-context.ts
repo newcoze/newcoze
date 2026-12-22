@@ -23,26 +23,25 @@ export const useClearMessageContextAdapter = (): SceneConfig =>
     const onAfterResponse = [
       response => {
         const { data } = response;
-        const { code, data: res } = data;
+        const { code, data: res } = data || {};
         return {
           ...response,
           data: {
             code,
-            new_section_id: res.id,
+            new_section_id: res?.id,
           },
         };
       },
     ];
     return {
-      url: '/v1/conversations/:conversation_id/clear',
+      url: '/v1/workflows/chat/clear',
       hooks: {
         onBeforeRequest: [
           requestConfig => {
-            const conversationId = requestConfig.data.conversation_id;
-            const url = `/v1/conversations/${conversationId}/clear`;
+            const conversationId = requestConfig.data?.conversation_id;
             return {
               ...requestConfig,
-              url,
+              url: '/v1/workflows/chat/clear',
               data: { conversation_id: conversationId },
             };
           },

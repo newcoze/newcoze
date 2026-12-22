@@ -24,7 +24,6 @@ import {
 import { openApiHostByRegionWithToken } from '@/util/env';
 
 import { type IBuilderChatProps } from '../type';
-import { getConnectorId } from '../helper/get-connector-id';
 import { useGetAppDataCombineWithProps } from '../context/builder-chat-context';
 
 export const useCoreManager = (
@@ -43,47 +42,45 @@ export const useCoreManager = (
             onBeforeSendMessage: [
               requestConfig => {
                 const { body } = requestConfig;
+                const bodyDataOld = JSON.parse(body || '{}');
+                const firstMsg =
+                  bodyDataOld.message ||
+                  bodyDataOld.additional_messages?.[0] ||
+                  {};
+                const conversationId =
+                  new URL(requestConfig.url).searchParams.get(
+                    'conversation_id',
+                  ) || '';
 
-                const bodyDataOld = JSON.parse(body);
-                const bodyData: Record<string, unknown> = {};
-                bodyData.additional_messages =
-                  bodyDataOld.additional_messages || [];
-                bodyData.connector_id = bodyDataOld.connector_id;
-                bodyData.workflow_id = refProps?.current?.workflow?.id;
-                bodyData.parameters = refProps?.current?.workflow?.parameters;
-                bodyData.version =
-                  refProps?.current?.project?.version || undefined;
-                bodyData.execute_mode =
-                  refProps?.current?.project?.mode === 'draft'
-                    ? 'DEBUG'
-                    : undefined;
-                bodyData.app_id =
-                  refProps?.current?.project?.type === 'app'
-                    ? refProps?.current?.project?.id
-                    : undefined;
-                bodyData.bot_id =
-                  refProps?.current?.project?.type === 'bot'
-                    ? refProps?.current?.project?.id
-                    : undefined;
-                bodyData.conversation_id = new URL(
-                  requestConfig.url,
-                ).searchParams.get('conversation_id');
-                bodyData.connector_id = getConnectorId(refProps?.current);
-                bodyData.ext = {
-                  _caller: refProps?.current?.project?.caller,
-                  user_id: bodyDataOld.user_id,
+                const bodyData: Record<string, unknown> = {
+                  workflow_id: refProps?.current?.workflow?.id,
+                  message: {
+                    content: firstMsg.content ?? '',
+                    content_type: firstMsg.content_type || 'text',
+                    meta_data: firstMsg.meta_data,
+                  },
+                  parameters: refProps?.current?.workflow?.parameters,
+                  workflow_version:
+                    refProps?.current?.project?.version || undefined,
+                  execute_mode:
+                    refProps?.current?.project?.mode === 'draft'
+                      ? 'DEBUG'
+                      : undefined,
+                  suggest_reply_info: refAppData.current?.suggestPromoteInfo
+                    ? {
+                        suggest_reply_mode:
+                          refAppData.current?.suggestPromoteInfo
+                            ?.suggestReplyMode,
+                        customized_suggest_prompt:
+                          refAppData.current?.suggestPromoteInfo
+                            ?.customizedSuggestPrompt,
+                      }
+                    : undefined,
                 };
-                bodyData.suggest_reply_info = refAppData.current
-                  ?.suggestPromoteInfo
-                  ? {
-                      suggest_reply_mode:
-                        refAppData.current?.suggestPromoteInfo
-                          ?.suggestReplyMode,
-                      customized_suggest_prompt:
-                        refAppData.current?.suggestPromoteInfo
-                          ?.customizedSuggestPrompt,
-                    }
-                  : undefined;
+                if (conversationId) {
+                  bodyData.conversation_id = conversationId;
+                }
+
                 requestConfig.body = JSON.stringify(bodyData);
                 requestConfig.url = `${openApiHostByRegionWithToken}/v1/workflows/chat`;
                 requestConfig.headers.push(
@@ -101,22 +98,11 @@ export const useCoreManager = (
           hooks: {
             onBeforeRequest: [
               requestConfig => {
-                if (props?.project?.type === 'bot') {
-                  requestConfig.data = {
-                    connector_id: getConnectorId(props),
-                  };
-                } else {
-                  requestConfig.data = {
-                    app_id: refProps?.current.project?.id,
-                    conversation_name:
-                      refProps?.current?.project?.conversationName,
-                    get_or_create: false,
-                    workflow_id: refProps?.current?.workflow?.id,
-                    draft_mode: refProps?.current?.project?.mode === 'draft',
-                    connector_id: getConnectorId(props),
-                  };
-                }
-
+                requestConfig.url = '/v1/workflows/chat/clear';
+                requestConfig.data = {
+                  conversation_id: requestConfig.data?.conversation_id || '',
+                  workflow_id: refProps?.current?.workflow?.id,
+                };
                 return {
                   ...requestConfig,
                 };

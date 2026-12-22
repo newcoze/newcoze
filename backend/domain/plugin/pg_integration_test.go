@@ -100,34 +100,4 @@ func TestPluginCRUDWithPostgres(t *testing.T) {
 	if err != nil || gotDraft.ServerURL != pd.ServerURL {
 		t.Fatalf("query plugin draft: %v %+v", err, gotDraft)
 	}
-
-	// agent_tool_draft with OnConflict DoNothing
-	tool := &model.AgentToolDraft{
-		ID:          id + 2,
-		AgentID:     id + 100,
-		PluginID:    id,
-		ToolID:      id + 3,
-		CreatedAt:   time.Now().UnixMilli(),
-		SubURL:      "/test",
-		Method:      "GET",
-		ToolName:    "pg_it_tool",
-		ToolVersion: "v1",
-	}
-	if err := q.AgentToolDraft.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(tool); err != nil {
-		t.Fatalf("create agent tool draft: %v", err)
-	}
-	defer db.Exec("DELETE FROM agent_tool_draft WHERE id = ?", tool.ID)
-	// duplicate on unique (agent_id, tool_name) should be silently ignored
-	dup := *tool
-	dup.ID = tool.ID + 1
-	if err := q.AgentToolDraft.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&dup); err != nil {
-		t.Fatalf("on conflict do nothing failed: %v", err)
-	}
-	var cnt int64
-	if err := db.Raw("SELECT COUNT(*) FROM agent_tool_draft WHERE agent_id = ?", tool.AgentID).Scan(&cnt).Error; err != nil {
-		t.Fatalf("count tools: %v", err)
-	}
-	if cnt != 1 {
-		t.Fatalf("expected 1 tool after conflict do nothing, got %d", cnt)
-	}
 }

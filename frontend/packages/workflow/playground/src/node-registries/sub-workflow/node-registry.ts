@@ -28,12 +28,13 @@ import {
   WorkflowNodeData,
 } from '@newcoze-workflow/nodes';
 import {
-  CONVERSATION_NAME,
+  CONVERSATION_ID,
   StandardNodeType,
   ValueExpression,
   WorkflowMode,
   type WorkflowNodeRegistry,
 } from '@newcoze-workflow/base';
+import { I18n } from '@newcoze-arch/i18n';
 
 import { type WorkflowPlaygroundContext } from '@/workflow-playground-context';
 import { type NodeTestMeta } from '@/test-run-kit';
@@ -85,7 +86,21 @@ export const SUB_WORKFLOW_NODE_REGISTRY: WorkflowNodeRegistry<NodeTestMeta> = {
     const { inputs } = nodeJson.data || nodeJson;
     const subWorkflowService = getSubWorkflowService(context);
     const identifier = getIdentifier(inputs);
-    return subWorkflowService.getApiError(identifier);
+    const apiError = subWorkflowService.getApiError(identifier);
+    if (apiError) {
+      return apiError;
+    }
+    if (context.flowMode === WorkflowMode.Workflow) {
+      const subWorkflow = subWorkflowService.getApiDetail(identifier);
+      if (subWorkflow?.flow_mode === WorkflowMode.ChatFlow) {
+        return I18n.t(
+          'workflow_cannot_embed_chatflow',
+          {},
+          '普通工作流不能内嵌对话流',
+        );
+      }
+    }
+    return undefined;
   },
 
   onDispose: (nodeJson, context: WorkflowPlaygroundContext) => {
@@ -133,30 +148,30 @@ export const SUB_WORKFLOW_NODE_REGISTRY: WorkflowNodeRegistry<NodeTestMeta> = {
       const nodeIsChatflow =
         subWorkflowDetail?.flow_mode === WorkflowMode.ChatFlow;
 
-      const startConversationNameVar =
+      const startConversationIdVar =
         variableService.getWorkflowVariableByKeyPath(
-          [startNode.id, CONVERSATION_NAME],
+          [startNode.id, CONVERSATION_ID],
           {
             node,
             checkScope: true,
           },
         );
 
-      // If you can find the CONVERSATION_NAME parameters of the start node
-      if (startConversationNameVar && nodeIsChatflow && formModel) {
+      // If you can find the CONVERSATION_ID parameter of the start node
+      if (startConversationIdVar && nodeIsChatflow && formModel) {
         const inputParameters = formModel.getValueIn('inputs.inputParameters');
         if (inputParameters) {
           const originValue = cloneDeep(inputParameters);
 
           if (
-            originValue[CONVERSATION_NAME] &&
-            ValueExpression.isEmpty(originValue[CONVERSATION_NAME])
+            originValue[CONVERSATION_ID] &&
+            ValueExpression.isEmpty(originValue[CONVERSATION_ID])
           ) {
-            // Backfill if CONVERSATION_NAME is empty
-            originValue[CONVERSATION_NAME] = {
+            // Backfill if CONVERSATION_ID is empty
+            originValue[CONVERSATION_ID] = {
               type: 'ref',
               content: {
-                keyPath: [startNode.id, CONVERSATION_NAME],
+                keyPath: [startNode.id, CONVERSATION_ID],
               },
             };
 

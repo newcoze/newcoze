@@ -25,7 +25,6 @@ const (
 	MessageExtKeyPluginStatus        MessageExtKey = "plugin_status"
 	MessageExtKeyTimeCost            MessageExtKey = "time_cost"
 	MessageExtKeyWorkflowTokens      MessageExtKey = "workflow_tokens"
-	MessageExtKeyBotState            MessageExtKey = "bot_state"
 	MessageExtKeyPluginRequest       MessageExtKey = "plugin_request"
 	MessageExtKeyToolName            MessageExtKey = "tool_name"
 	MessageExtKeyPlugin              MessageExtKey = "plugin"
@@ -40,13 +39,6 @@ const (
 	ExtKeyToolCallsIDs               MessageExtKey = "tool_calls_ids"
 	ExtKeyRequiresAction             MessageExtKey = "requires_action"
 )
-
-type BotStateExt struct {
-	BotID     string `json:"bot_id"`
-	AgentName string `json:"agent_name"`
-	AgentID   string `json:"agent_id"`
-	Awaiting  string `json:"awaiting"`
-}
 
 type UsageExt struct {
 	TotalCount   int64 `json:"total_count"`

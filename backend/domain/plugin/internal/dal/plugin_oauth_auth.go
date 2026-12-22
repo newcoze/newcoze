@@ -64,7 +64,7 @@ func (p pluginOAuthAuthPO) ToDO() *dto.AuthorizationCodeInfo {
 	return &dto.AuthorizationCodeInfo{
 		RecordID: p.ID,
 		Meta: &dto.AuthorizationCodeMeta{
-			UserID:   p.UserID,
+			SpaceID:  p.SpaceID,
 			PluginID: p.PluginID,
 			IsDraft:  p.IsDraft,
 		},
@@ -86,7 +86,7 @@ func (p *PluginOAuthAuthDAO) Get(ctx context.Context, meta *dto.AuthorizationCod
 	table := p.query.PluginOauthAuth
 	res, err := table.WithContext(ctx).
 		Where(
-			table.UserID.Eq(meta.UserID),
+			table.SpaceID.Eq(meta.SpaceID),
 			table.PluginID.Eq(meta.PluginID),
 			table.IsDraft.Is(meta.IsDraft),
 		).
@@ -104,7 +104,7 @@ func (p *PluginOAuthAuthDAO) Get(ctx context.Context, meta *dto.AuthorizationCod
 }
 
 func (p *PluginOAuthAuthDAO) Upsert(ctx context.Context, info *dto.AuthorizationCodeInfo) (err error) {
-	if info.Meta == nil || info.Meta.UserID == "" || info.Meta.PluginID <= 0 {
+	if info.Meta == nil || info.Meta.SpaceID <= 0 || info.Meta.PluginID <= 0 {
 		return fmt.Errorf("meta info is required")
 	}
 
@@ -132,7 +132,7 @@ func (p *PluginOAuthAuthDAO) Upsert(ctx context.Context, info *dto.Authorization
 	_, err = table.WithContext(ctx).
 		Select(table.ID).
 		Where(
-			table.UserID.Eq(meta.UserID),
+			table.SpaceID.Eq(meta.SpaceID),
 			table.PluginID.Eq(meta.PluginID),
 			table.IsDraft.Is(meta.IsDraft),
 		).First()
@@ -149,7 +149,7 @@ func (p *PluginOAuthAuthDAO) Upsert(ctx context.Context, info *dto.Authorization
 
 		po := &model.PluginOauthAuth{
 			ID:                 id,
-			UserID:             meta.UserID,
+			SpaceID:            meta.SpaceID,
 			PluginID:           meta.PluginID,
 			IsDraft:            meta.IsDraft,
 			AccessToken:        accessToken,
@@ -189,7 +189,7 @@ func (p *PluginOAuthAuthDAO) Upsert(ctx context.Context, info *dto.Authorization
 
 	_, err = table.WithContext(ctx).
 		Where(
-			table.UserID.Eq(meta.UserID),
+			table.SpaceID.Eq(meta.SpaceID),
 			table.PluginID.Eq(meta.PluginID),
 			table.IsDraft.Is(meta.IsDraft),
 		).
@@ -206,7 +206,7 @@ func (p *PluginOAuthAuthDAO) UpdateLastActiveAt(ctx context.Context, meta *dto.A
 	table := p.query.PluginOauthAuth
 	_, err = table.WithContext(ctx).
 		Where(
-			table.UserID.Eq(meta.UserID),
+			table.SpaceID.Eq(meta.SpaceID),
 			table.PluginID.Eq(meta.PluginID),
 			table.IsDraft.Is(meta.IsDraft),
 		).
@@ -270,7 +270,7 @@ func (p *PluginOAuthAuthDAO) Delete(ctx context.Context, meta *dto.Authorization
 	table := p.query.PluginOauthAuth
 	_, err = table.WithContext(ctx).
 		Where(
-			table.UserID.Eq(meta.UserID),
+			table.SpaceID.Eq(meta.SpaceID),
 			table.PluginID.Eq(meta.PluginID),
 			table.IsDraft.Is(meta.IsDraft),
 		).

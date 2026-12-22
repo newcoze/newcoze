@@ -14,66 +14,50 @@
  * limitations under the License.
  */
 
-import { useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 
 import { type SceneConfig } from '@newcoze-common/chat-core';
 
-import { OpenApiSource } from '@/types/open';
-import { useChatAppProps } from '@/components/studio-open-chat/store';
-import { useUserInfo } from '@/components/studio-open-chat/hooks';
-
 import { type ChatProviderFunc } from '../type';
+
 export const useClearHistoryAdapter = ({
   refChatFunc,
 }: {
   refChatFunc?: React.MutableRefObject<ChatProviderFunc | undefined>;
-}): SceneConfig => {
-  const { chatConfig } = useChatAppProps();
-  const refConnectorId = useRef('');
-  const userInfo = useUserInfo();
-  refConnectorId.current = chatConfig?.auth?.connectorId || '';
-
-  return useMemo(() => {
+}): SceneConfig =>
+  useMemo(() => {
     const onAfterResponse = [
       response => {
-        const { data: resCreateConversation } = response;
-        const { code, data: conversationData } = resCreateConversation;
-        const { id: conversationId, last_section_id: sectionId } =
-          conversationData || {};
-        refChatFunc?.current?.setConversationId(conversationId, sectionId);
+        const { data: resClear } = response || {};
+        const { code, data: clearData } = resClear || {};
+        const sectionId = clearData?.id || '';
+        // Reset conversation_id to empty so the next turn starts a fresh conversation.
+        refChatFunc?.current?.setConversationId('', sectionId);
         return {
           ...response,
           data: {
-            code,
+            code: code ?? 0,
             new_section_id: sectionId,
           },
         };
       },
     ];
-    const config = {
-      url:
-        IS_OPEN_SOURCE && chatConfig.source === OpenApiSource.ChatFlow
-          ? '/v1/workflow/conversation/create'
-          : '/v1/conversation/create',
+    return {
+      url: '/v1/workflows/chat/clear',
       method: 'POST',
       hooks: {
         onBeforeRequest: [
-          requestConfig => {
-            const botId = requestConfig.data.bot_id;
-            return {
-              ...requestConfig,
-              data: {
-                bot_id: botId,
-                connector_id: refConnectorId.current,
-                user_id: IS_OPEN_SOURCE ? userInfo?.id : undefined,
-              },
-            };
-          },
+          requestConfig => ({
+            ...requestConfig,
+            url: '/v1/workflows/chat/clear',
+            data: {
+              conversation_id: requestConfig.data?.conversation_id || '',
+              workflow_id: requestConfig.data?.workflow_id,
+            },
+          }),
         ],
         onErrorResponse: onAfterResponse,
         onAfterResponse,
       },
     };
-    return config;
   }, []);
-};

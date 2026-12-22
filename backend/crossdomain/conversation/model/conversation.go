@@ -16,43 +16,14 @@
 
 package model
 
-import "github.com/newcoze/newcoze/backend/api/model/conversation/common"
-
-type GetCurrent struct {
-	SpaceID    int64        `json:"space_id"`
-	WorkflowID int64        `json:"workflow_id"`
-	CreatorID  int64        `json:"creator_id"`
-	ApiKeyID   int64        `json:"api_key_id"`
-	Env        string       `json:"env"`
-	Scene      common.Scene `json:"scene"`
-}
-
-type Scene int32
-
-const (
-	SceneDefault           Scene = 0
-	SceneExplore           Scene = 1
-	SceneBotStore          Scene = 2
-	SceneNewcozeHome       Scene = 3
-	ScenePlayground        Scene = 4
-	SceneEvaluation        Scene = 5
-	SceneAgentAPP          Scene = 6
-	ScenePromptOptimize    Scene = 7
-	SceneGenerateAgentInfo Scene = 8
-	SceneOpenApi           Scene = 9
-)
-
 type Conversation struct {
 	ID         int64              `json:"id"`
 	SpaceID    int64              `json:"space_id"`
 	WorkflowID int64              `json:"workflow_id"`
-	TemplateID int64              `json:"template_id"`
 	Env        string             `json:"env"`
 	Name       string             `json:"name"`
 	SectionID  int64              `json:"section_id"`
-	CreatorID  int64              `json:"creator_id"`
 	ApiKeyID   int64              `json:"api_key_id"`
-	Scene      common.Scene       `json:"scene"`
 	Status     ConversationStatus `json:"status"`
 	Ext        string             `json:"ext"`
 	CreatedAt  int64              `json:"created_at"`

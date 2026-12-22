@@ -25,10 +25,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/mock/gomock"
 
+	crossconversation "github.com/newcoze/newcoze/backend/crossdomain/conversation"
+	"github.com/newcoze/newcoze/backend/crossdomain/conversation/conversationmock"
+	convmodel "github.com/newcoze/newcoze/backend/crossdomain/conversation/model"
 	crossmessage "github.com/newcoze/newcoze/backend/crossdomain/message"
 	messagemock "github.com/newcoze/newcoze/backend/crossdomain/message/messagemock"
 	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
-	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
+	conventity "github.com/newcoze/newcoze/backend/domain/conversation/conversation/entity"
 	mock_workflow "github.com/newcoze/newcoze/backend/internal/mock/domain/workflow"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 )
@@ -38,132 +41,84 @@ func TestImpl_handleHistory(t *testing.T) {
 	ctrl := gomock.NewController(t, gomock.WithOverridableExpectations())
 	defer ctrl.Finish()
 
-	// Setup for cross-domain service mock
 	mockMessage := messagemock.NewMockMessage(ctrl)
 	crossmessage.SetDefaultSVC(mockMessage)
+	mockConv := conversationmock.NewMockConversation(ctrl)
+	crossconversation.SetDefaultSVC(mockConv)
 
 	tests := []struct {
-		name                  string
-		setupMock             func(service *mock_workflow.MockService, msgSvc *messagemock.MockMessage, repo *mock_workflow.MockRepository)
-		config                *workflowModel.ExecuteConfig
-		input                 map[string]any
-		historyRounds         int64
-		shouldFetch           bool
-		expectErr             bool
-		expectedHistory       []*crossmessage.WfMessage
-		expectedSchemaHistory []*schema.Message
+		name            string
+		setupMock       func(msgSvc *messagemock.MockMessage, convSvc *conversationmock.MockConversation)
+		config          *workflowModel.ExecuteConfig
+		input           map[string]any
+		historyRounds   int64
+		shouldFetch     bool
+		expectErr       bool
+		expectedHistory []*crossmessage.WfMessage
 	}{
 		{
 			name:          "historyRounds is zero",
 			historyRounds: 0,
 			shouldFetch:   true,
-			config:        &workflowModel.ExecuteConfig{},
-			setupMock: func(service *mock_workflow.MockService, msgSvc *messagemock.MockMessage, repo *mock_workflow.MockRepository) {
-			},
-			expectErr: false,
+			config:        &workflowModel.ExecuteConfig{ID: 10, SpaceID: 1},
+			setupMock:     func(*messagemock.MockMessage, *conversationmock.MockConversation) {},
+			expectErr:     false,
 		},
 		{
 			name:          "shouldFetch is false",
 			historyRounds: 5,
 			shouldFetch:   false,
 			config: &workflowModel.ExecuteConfig{
-				AppID:          ptr.Of(int64(1)),
+				ID:             10,
+				SpaceID:        1,
 				ConversationID: ptr.Of(int64(100)),
 				SectionID:      ptr.Of(int64(101)),
 			},
-			setupMock: func(service *mock_workflow.MockService, msgSvc *messagemock.MockMessage, repo *mock_workflow.MockRepository) {
-				msgSvc.EXPECT().GetLatestRunIDs(gomock.Any(), gomock.Any()).Return([]int64{1, 2}, nil).AnyTimes()
+			setupMock: func(msgSvc *messagemock.MockMessage, _ *conversationmock.MockConversation) {
+				msgSvc.EXPECT().GetLatestRunIDs(gomock.Any(), gomock.Any()).Return([]int64{1, 2}, nil).Times(1)
 				msgSvc.EXPECT().GetMessagesByRunIDs(gomock.Any(), gomock.Any()).Return(&crossmessage.GetMessagesByRunIDsResponse{
-					Messages: []*crossmessage.WfMessage{{ID: 1}},
-					SchemaMessages: []*schema.Message{{
-						Role:    schema.User,
-						Content: "123",
-					}},
-				}, nil).AnyTimes()
+					Messages:       []*crossmessage.WfMessage{{ID: 1}},
+					SchemaMessages: []*schema.Message{{Role: schema.User, Content: "123"}},
+				}, nil).Times(1)
 			},
 			expectErr:       false,
 			expectedHistory: []*crossmessage.WfMessage{{ID: 1}},
-			expectedSchemaHistory: []*schema.Message{{
-				Role:    schema.User,
-				Content: "123",
-			}},
 		},
 		{
-			name:          "fetch conversation by name - conversation exists",
+			name:          "fetch conversation by CONVERSATION_ID - exists",
 			historyRounds: 3,
 			shouldFetch:   true,
-			config:        &workflowModel.ExecuteConfig{AppID: ptr.Of(int64(1))},
-			input:         map[string]any{"CONVERSATION_NAME": "test-conv"},
-			setupMock: func(service *mock_workflow.MockService, msgSvc *messagemock.MockMessage, repo *mock_workflow.MockRepository) {
-				service.EXPECT().GetOrCreateConversation(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), "test-conv").Return(int64(200), int64(201), nil).AnyTimes()
-				msgSvc.EXPECT().GetLatestRunIDs(gomock.Any(), gomock.Any()).Return([]int64{3, 4}, nil).AnyTimes()
+			config:        &workflowModel.ExecuteConfig{ID: 10, SpaceID: 1},
+			input:         map[string]any{"CONVERSATION_ID": "200"},
+			setupMock: func(msgSvc *messagemock.MockMessage, convSvc *conversationmock.MockConversation) {
+				convSvc.EXPECT().GetByID(gomock.Any(), int64(200)).Return(&conventity.Conversation{
+					ID: 200, SpaceID: 1, WorkflowID: 10, SectionID: 201, Status: convmodel.ConversationStatusNormal,
+				}, nil).Times(1)
+				msgSvc.EXPECT().GetLatestRunIDs(gomock.Any(), gomock.Any()).Return([]int64{3, 4}, nil).Times(1)
 				msgSvc.EXPECT().GetMessagesByRunIDs(gomock.Any(), gomock.Any()).Return(&crossmessage.GetMessagesByRunIDsResponse{
 					Messages: []*crossmessage.WfMessage{{ID: 2}},
-					SchemaMessages: []*schema.Message{{
-						Role:    schema.Assistant,
-						Content: "123",
-					}},
-				}, nil).AnyTimes()
-				repo.EXPECT().GetConversationTemplate(gomock.Any(), gomock.Any(), gomock.Any()).Return(&entity.ConversationTemplate{
-					TemplateID: int64(202),
-					SpaceID:    int64(203),
-					AppID:      int64(204),
-				}, true, nil).AnyTimes()
-				repo.EXPECT().GetOrCreateStaticConversation(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(int64(205), int64(206), true, nil).AnyTimes()
+				}, nil).Times(1)
 			},
 			expectErr:       false,
 			expectedHistory: []*crossmessage.WfMessage{{ID: 2}},
-			expectedSchemaHistory: []*schema.Message{{
-				Role:    schema.Assistant,
-				Content: "123",
-			}},
 		},
 		{
-			name:          "fetch conversation by name - conversation not exists",
-			historyRounds: 3,
-			shouldFetch:   true,
-			config:        &workflowModel.ExecuteConfig{AgentID: ptr.Of(int64(2))},
-			input:         map[string]any{"CONVERSATION_NAME": "new-conv"},
-			setupMock: func(service *mock_workflow.MockService, msgSvc *messagemock.MockMessage, repo *mock_workflow.MockRepository) {
-				service.EXPECT().GetOrCreateConversation(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), "new-conv").Return(int64(300), int64(301), nil).AnyTimes()
-				msgSvc.EXPECT().GetLatestRunIDs(gomock.Any(), gomock.Any()).Return([]int64{5, 6}, nil).AnyTimes()
-				msgSvc.EXPECT().GetMessagesByRunIDs(gomock.Any(), gomock.Any()).Return(&crossmessage.GetMessagesByRunIDsResponse{
-					Messages: []*crossmessage.WfMessage{{ID: 3}},
-				}, nil).AnyTimes()
-				repo.EXPECT().GetConversationTemplate(gomock.Any(), gomock.Any(), gomock.Any()).Return(&entity.ConversationTemplate{
-					TemplateID: int64(202),
-					SpaceID:    int64(203),
-					AppID:      int64(204),
-				}, false, nil).AnyTimes()
-				repo.EXPECT().GetOrCreateDynamicConversation(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(int64(205), int64(206), true, nil).AnyTimes()
-			},
-			expectErr:       false,
-			expectedHistory: []*crossmessage.WfMessage{{ID: 3}},
-		},
-		{
-			name:          "input with wrong type for conversation name",
+			name:          "input with wrong type for CONVERSATION_ID",
 			historyRounds: 5,
 			shouldFetch:   true,
-			config:        &workflowModel.ExecuteConfig{AppID: ptr.Of(int64(1))},
-			input:         map[string]any{"CONVERSATION_NAME": 12345},
-			setupMock: func(service *mock_workflow.MockService, msgSvc *messagemock.MockMessage, repo *mock_workflow.MockRepository) {
-			},
-			expectErr: true,
+			config:        &workflowModel.ExecuteConfig{ID: 10, SpaceID: 1},
+			input:         map[string]any{"CONVERSATION_ID": 12345},
+			setupMock:     func(*messagemock.MockMessage, *conversationmock.MockConversation) {},
+			expectErr:     true,
 		},
 		{
-			name:          "GetOrCreateConversation returns error",
+			name:          "GetByID returns error",
 			historyRounds: 5,
 			shouldFetch:   true,
-			config:        &workflowModel.ExecuteConfig{AppID: ptr.Of(int64(1))},
-			input:         map[string]any{"CONVERSATION_NAME": "fail-conv"},
-			setupMock: func(service *mock_workflow.MockService, msgSvc *messagemock.MockMessage, repo *mock_workflow.MockRepository) {
-				service.EXPECT().GetOrCreateConversation(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), "fail-conv").Return(int64(0), int64(0), errors.New("db error")).AnyTimes()
-				repo.EXPECT().GetConversationTemplate(gomock.Any(), gomock.Any(), gomock.Any()).Return(&entity.ConversationTemplate{
-					TemplateID: int64(202),
-					SpaceID:    int64(203),
-					AppID:      int64(204),
-				}, false, nil).AnyTimes()
-				repo.EXPECT().GetOrCreateDynamicConversation(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(int64(205), int64(206), true, errors.New("db error")).AnyTimes()
+			config:        &workflowModel.ExecuteConfig{ID: 10, SpaceID: 1},
+			input:         map[string]any{"CONVERSATION_ID": "404"},
+			setupMock: func(_ *messagemock.MockMessage, convSvc *conversationmock.MockConversation) {
+				convSvc.EXPECT().GetByID(gomock.Any(), int64(404)).Return(nil, errors.New("db error")).Times(1)
 			},
 			expectErr: true,
 		},
@@ -171,24 +126,18 @@ func TestImpl_handleHistory(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			mockService := mock_workflow.NewMockService(ctrl)
 			mockRepo := mock_workflow.NewMockRepository(ctrl)
-			testImpl := &impl{repo: mockRepo, conversationImpl: &conversationImpl{repo: mockRepo}}
+			testImpl := &impl{repo: mockRepo}
 
-			tt.setupMock(mockService, mockMessage, mockRepo)
+			tt.setupMock(mockMessage, mockConv)
 
 			err := testImpl.handleHistory(ctx, tt.config, tt.input, tt.historyRounds, tt.shouldFetch)
-
 			if tt.expectErr {
 				assert.Error(t, err)
 			} else {
 				assert.NoError(t, err)
 				if tt.expectedHistory != nil {
 					assert.Equal(t, tt.expectedHistory, tt.config.ConversationHistory)
-				} else if tt.historyRounds == 0 {
-					assert.Nil(t, tt.config.ConversationHistory)
-				} else if tt.expectedSchemaHistory != nil {
-					assert.Equal(t, tt.expectedSchemaHistory, tt.config.ConversationHistorySchemaMessages)
 				}
 			}
 		})
@@ -211,39 +160,23 @@ func TestImpl_prefetchChatHistory(t *testing.T) {
 		expectErr     bool
 	}{
 		{
-			name: "SectionID is nil",
-			config: workflowModel.ExecuteConfig{
-				ConversationID: ptr.Of(int64(100)),
-				AppID:          ptr.Of(int64(1)),
-			},
+			name:          "SectionID is nil",
+			config:        workflowModel.ExecuteConfig{ID: 10, ConversationID: ptr.Of(int64(100))},
 			historyRounds: 5,
-			setupMock:     func(msgSvc *messagemock.MockMessage) {},
+			setupMock:     func(*messagemock.MockMessage) {},
 			expectErr:     false,
 		},
 		{
-			name: "ConversationID is nil",
-			config: workflowModel.ExecuteConfig{
-				SectionID: ptr.Of(int64(101)),
-				AppID:     ptr.Of(int64(1)),
-			},
+			name:          "ConversationID is nil",
+			config:        workflowModel.ExecuteConfig{ID: 10, SectionID: ptr.Of(int64(101))},
 			historyRounds: 5,
-			setupMock:     func(msgSvc *messagemock.MockMessage) {},
-			expectErr:     false,
-		},
-		{
-			name: "AppID and AgentID are both nil",
-			config: workflowModel.ExecuteConfig{
-				ConversationID: ptr.Of(int64(100)),
-				SectionID:      ptr.Of(int64(101)),
-			},
-			historyRounds: 5,
-			setupMock:     func(msgSvc *messagemock.MockMessage) {},
+			setupMock:     func(*messagemock.MockMessage) {},
 			expectErr:     false,
 		},
 		{
 			name: "GetLatestRunIDs returns error",
 			config: workflowModel.ExecuteConfig{
-				AppID:          ptr.Of(int64(1)),
+				ID:             10,
 				ConversationID: ptr.Of(int64(100)),
 				SectionID:      ptr.Of(int64(101)),
 			},
@@ -256,7 +189,7 @@ func TestImpl_prefetchChatHistory(t *testing.T) {
 		{
 			name: "GetMessagesByRunIDs returns error",
 			config: workflowModel.ExecuteConfig{
-				AppID:          ptr.Of(int64(1)),
+				ID:             10,
 				ConversationID: ptr.Of(int64(100)),
 				SectionID:      ptr.Of(int64(101)),
 			},
@@ -273,9 +206,7 @@ func TestImpl_prefetchChatHistory(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			testImpl := &impl{}
 			tt.setupMock(mockMessage)
-
 			_, _, err := testImpl.prefetchChatHistory(ctx, tt.config, tt.historyRounds)
-
 			if tt.expectErr {
 				assert.Error(t, err)
 			} else {

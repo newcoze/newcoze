@@ -65,24 +65,29 @@ export const useMessageList = (): SceneConfig => {
       },
     ];
     return {
-      url: '/v1/conversation/message/list',
+      // Standalone conversation message list OpenAPI has been removed;
+      // chat sessions start fresh from POST /v1/workflows/chat.
+      url: '',
       hooks: {
         onBeforeRequest: [
-          requestConfig => {
-            const conversationId = requestConfig.data.conversation_id;
-            const data = {
-              after_id: requestConfig.data.cursor,
-              limit: requestConfig.data.count,
-            };
-
-            return {
-              ...requestConfig,
-              data,
-              params: {
-                conversation_id: conversationId,
-              },
-            };
-          },
+          requestConfig => ({
+            ...requestConfig,
+            adapter: () =>
+              Promise.resolve({
+                data: {
+                  code: 0,
+                  msg: '',
+                  data: [],
+                  has_more: false,
+                  first_id: '',
+                  last_id: '',
+                },
+                status: 200,
+                statusText: 'OK',
+                headers: {},
+                config: requestConfig,
+              }),
+          }),
         ],
         onErrorResponse: onAfterResponse,
         onAfterResponse,

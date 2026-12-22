@@ -27,13 +27,11 @@ type VariableInstance struct {
 	ID        int64  `gorm:"column:id;primaryKey;comment:id" json:"id"`                                                             // id
 	SpaceID   int64  `gorm:"column:space_id;not null;comment:space id" json:"space_id"`                                             // space id
 	BizType   int32  `gorm:"column:biz_type;not null;comment:1 for agent，2 for app" json:"biz_type"`                                // 1 for agent，2 for app
-	BizID     string `gorm:"column:biz_id;not null;comment:1 for agent_id，2 for app_id" json:"biz_id"`                              // 1 for agent_id，2 for app_id
-	Version   string `gorm:"column:version;not null;comment:agent or project version empty represents draft status" json:"version"` // agent or project version empty represents draft status
+	BizID     string `gorm:"column:biz_id;not null;comment:workflow id" json:"biz_id"`                                              // workflow id
+	Version   string `gorm:"column:version;not null;comment:workflow version empty represents draft status" json:"version"`         // workflow version empty represents draft status
 	Keyword   string `gorm:"column:keyword;not null;comment:Keyword to Memory" json:"keyword"`                                      // Keyword to Memory
 	Type      int32  `gorm:"column:type;not null;comment:Memory type 1 KV 2 list" json:"type"`                                      // Memory type 1 KV 2 list
 	Content   string `gorm:"column:content;comment:content" json:"content"`                                                         // content
-	ApiKeyID  int64  `gorm:"column:api_key_id;not null;comment:api key id" json:"api_key_id"`                                       // api key id
-	CreatorID int64  `gorm:"column:creator_id;not null;comment:creator id" json:"creator_id"`                                       // creator id
 	CreatedAt int64  `gorm:"column:created_at;not null;autoCreateTime:milli;comment:Create Time in Milliseconds" json:"created_at"` // Create Time in Milliseconds
 	UpdatedAt int64  `gorm:"column:updated_at;not null;autoUpdateTime:milli;comment:Update Time in Milliseconds" json:"updated_at"` // Update Time in Milliseconds
 }

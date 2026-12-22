@@ -85,15 +85,17 @@ func (v *varStore) Get(ctx context.Context, path compose.FieldPath, opts ...Opti
 	} else if opt.StoreInfo.AgentID != nil {
 		bizID = strconv.FormatInt(*opt.StoreInfo.AgentID, 10)
 		bizType = project_memory.VariableConnector_Bot
+	} else if opt.StoreInfo.WorkflowID > 0 {
+		bizID = strconv.FormatInt(opt.StoreInfo.WorkflowID, 10)
+		bizType = project_memory.VariableConnector_Project
 	} else {
-		return nil, fmt.Errorf("there must be one of the App ID or Agent ID")
+		return nil, fmt.Errorf("workflow_id is required for variable store")
 	}
 
 	meta := &variablesModel.UserVariableMeta{
-		BizType:      bizType,
-		BizID:        bizID,
-		ConnectorID:  opt.StoreInfo.ConnectorID,
-		ConnectorUID: opt.StoreInfo.ConnectorUID,
+		BizType:     bizType,
+		BizID:       bizID,
+		ConnectorID: opt.StoreInfo.ConnectorID,
 	}
 	if len(path) == 0 {
 		return nil, errors.New("field path is required")
@@ -204,15 +206,17 @@ func (v *varStore) Set(ctx context.Context, path compose.FieldPath, value any, o
 	} else if opt.StoreInfo.AgentID != nil {
 		bizID = strconv.FormatInt(*opt.StoreInfo.AgentID, 10)
 		bizType = project_memory.VariableConnector_Bot
+	} else if opt.StoreInfo.WorkflowID > 0 {
+		bizID = strconv.FormatInt(opt.StoreInfo.WorkflowID, 10)
+		bizType = project_memory.VariableConnector_Project
 	} else {
-		return fmt.Errorf("there must be one of the App ID or Agent ID")
+		return fmt.Errorf("workflow_id is required for variable store")
 	}
 
 	meta := &variablesModel.UserVariableMeta{
-		BizType:      bizType,
-		BizID:        bizID,
-		ConnectorID:  opt.StoreInfo.ConnectorID,
-		ConnectorUID: opt.StoreInfo.ConnectorUID,
+		BizType:     bizType,
+		BizID:       bizID,
+		ConnectorID: opt.StoreInfo.ConnectorID,
 	}
 
 	if len(path) == 0 {

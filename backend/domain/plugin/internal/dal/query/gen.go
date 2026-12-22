@@ -16,22 +16,18 @@ import (
 )
 
 var (
-	Q                = new(Query)
-	AgentToolDraft   *agentToolDraft
-	AgentToolVersion *agentToolVersion
-	Plugin           *plugin
-	PluginDraft      *pluginDraft
-	PluginOauthAuth  *pluginOauthAuth
-	PluginVersion    *pluginVersion
-	Tool             *tool
-	ToolDraft        *toolDraft
-	ToolVersion      *toolVersion
+	Q               = new(Query)
+	Plugin          *plugin
+	PluginDraft     *pluginDraft
+	PluginOauthAuth *pluginOauthAuth
+	PluginVersion   *pluginVersion
+	Tool            *tool
+	ToolDraft       *toolDraft
+	ToolVersion     *toolVersion
 )
 
 func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	*Q = *Use(db, opts...)
-	AgentToolDraft = &Q.AgentToolDraft
-	AgentToolVersion = &Q.AgentToolVersion
 	Plugin = &Q.Plugin
 	PluginDraft = &Q.PluginDraft
 	PluginOauthAuth = &Q.PluginOauthAuth
@@ -43,47 +39,41 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 
 func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 	return &Query{
-		db:               db,
-		AgentToolDraft:   newAgentToolDraft(db, opts...),
-		AgentToolVersion: newAgentToolVersion(db, opts...),
-		Plugin:           newPlugin(db, opts...),
-		PluginDraft:      newPluginDraft(db, opts...),
-		PluginOauthAuth:  newPluginOauthAuth(db, opts...),
-		PluginVersion:    newPluginVersion(db, opts...),
-		Tool:             newTool(db, opts...),
-		ToolDraft:        newToolDraft(db, opts...),
-		ToolVersion:      newToolVersion(db, opts...),
+		db:              db,
+		Plugin:          newPlugin(db, opts...),
+		PluginDraft:     newPluginDraft(db, opts...),
+		PluginOauthAuth: newPluginOauthAuth(db, opts...),
+		PluginVersion:   newPluginVersion(db, opts...),
+		Tool:            newTool(db, opts...),
+		ToolDraft:       newToolDraft(db, opts...),
+		ToolVersion:     newToolVersion(db, opts...),
 	}
 }
 
 type Query struct {
 	db *gorm.DB
 
-	AgentToolDraft   agentToolDraft
-	AgentToolVersion agentToolVersion
-	Plugin           plugin
-	PluginDraft      pluginDraft
-	PluginOauthAuth  pluginOauthAuth
-	PluginVersion    pluginVersion
-	Tool             tool
-	ToolDraft        toolDraft
-	ToolVersion      toolVersion
+	Plugin          plugin
+	PluginDraft     pluginDraft
+	PluginOauthAuth pluginOauthAuth
+	PluginVersion   pluginVersion
+	Tool            tool
+	ToolDraft       toolDraft
+	ToolVersion     toolVersion
 }
 
 func (q *Query) Available() bool { return q.db != nil }
 
 func (q *Query) clone(db *gorm.DB) *Query {
 	return &Query{
-		db:               db,
-		AgentToolDraft:   q.AgentToolDraft.clone(db),
-		AgentToolVersion: q.AgentToolVersion.clone(db),
-		Plugin:           q.Plugin.clone(db),
-		PluginDraft:      q.PluginDraft.clone(db),
-		PluginOauthAuth:  q.PluginOauthAuth.clone(db),
-		PluginVersion:    q.PluginVersion.clone(db),
-		Tool:             q.Tool.clone(db),
-		ToolDraft:        q.ToolDraft.clone(db),
-		ToolVersion:      q.ToolVersion.clone(db),
+		db:              db,
+		Plugin:          q.Plugin.clone(db),
+		PluginDraft:     q.PluginDraft.clone(db),
+		PluginOauthAuth: q.PluginOauthAuth.clone(db),
+		PluginVersion:   q.PluginVersion.clone(db),
+		Tool:            q.Tool.clone(db),
+		ToolDraft:       q.ToolDraft.clone(db),
+		ToolVersion:     q.ToolVersion.clone(db),
 	}
 }
 
@@ -97,42 +87,36 @@ func (q *Query) WriteDB() *Query {
 
 func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 	return &Query{
-		db:               db,
-		AgentToolDraft:   q.AgentToolDraft.replaceDB(db),
-		AgentToolVersion: q.AgentToolVersion.replaceDB(db),
-		Plugin:           q.Plugin.replaceDB(db),
-		PluginDraft:      q.PluginDraft.replaceDB(db),
-		PluginOauthAuth:  q.PluginOauthAuth.replaceDB(db),
-		PluginVersion:    q.PluginVersion.replaceDB(db),
-		Tool:             q.Tool.replaceDB(db),
-		ToolDraft:        q.ToolDraft.replaceDB(db),
-		ToolVersion:      q.ToolVersion.replaceDB(db),
+		db:              db,
+		Plugin:          q.Plugin.replaceDB(db),
+		PluginDraft:     q.PluginDraft.replaceDB(db),
+		PluginOauthAuth: q.PluginOauthAuth.replaceDB(db),
+		PluginVersion:   q.PluginVersion.replaceDB(db),
+		Tool:            q.Tool.replaceDB(db),
+		ToolDraft:       q.ToolDraft.replaceDB(db),
+		ToolVersion:     q.ToolVersion.replaceDB(db),
 	}
 }
 
 type queryCtx struct {
-	AgentToolDraft   IAgentToolDraftDo
-	AgentToolVersion IAgentToolVersionDo
-	Plugin           IPluginDo
-	PluginDraft      IPluginDraftDo
-	PluginOauthAuth  IPluginOauthAuthDo
-	PluginVersion    IPluginVersionDo
-	Tool             IToolDo
-	ToolDraft        IToolDraftDo
-	ToolVersion      IToolVersionDo
+	Plugin          IPluginDo
+	PluginDraft     IPluginDraftDo
+	PluginOauthAuth IPluginOauthAuthDo
+	PluginVersion   IPluginVersionDo
+	Tool            IToolDo
+	ToolDraft       IToolDraftDo
+	ToolVersion     IToolVersionDo
 }
 
 func (q *Query) WithContext(ctx context.Context) *queryCtx {
 	return &queryCtx{
-		AgentToolDraft:   q.AgentToolDraft.WithContext(ctx),
-		AgentToolVersion: q.AgentToolVersion.WithContext(ctx),
-		Plugin:           q.Plugin.WithContext(ctx),
-		PluginDraft:      q.PluginDraft.WithContext(ctx),
-		PluginOauthAuth:  q.PluginOauthAuth.WithContext(ctx),
-		PluginVersion:    q.PluginVersion.WithContext(ctx),
-		Tool:             q.Tool.WithContext(ctx),
-		ToolDraft:        q.ToolDraft.WithContext(ctx),
-		ToolVersion:      q.ToolVersion.WithContext(ctx),
+		Plugin:          q.Plugin.WithContext(ctx),
+		PluginDraft:     q.PluginDraft.WithContext(ctx),
+		PluginOauthAuth: q.PluginOauthAuth.WithContext(ctx),
+		PluginVersion:   q.PluginVersion.WithContext(ctx),
+		Tool:            q.Tool.WithContext(ctx),
+		ToolDraft:       q.ToolDraft.WithContext(ctx),
+		ToolVersion:     q.ToolVersion.WithContext(ctx),
 	}
 }
 

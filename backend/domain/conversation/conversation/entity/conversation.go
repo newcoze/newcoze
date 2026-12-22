@@ -17,22 +17,18 @@
 package entity
 
 import (
-	"github.com/newcoze/newcoze/backend/api/model/conversation/common"
 	"github.com/newcoze/newcoze/backend/crossdomain/conversation/model"
 )
 
 type Conversation = model.Conversation
 
 type CreateMeta struct {
-	Name       string       `json:"name"`
-	SpaceID    int64        `json:"space_id"`
-	WorkflowID int64        `json:"workflow_id"`
-	TemplateID int64        `json:"template_id"`
-	Env        string       `json:"env"`
-	CreatorID  int64        `json:"creator_id"`
-	ApiKeyID   int64        `json:"api_key_id"`
-	Scene      common.Scene `json:"scene"`
-	Ext        string       `json:"ext"`
+	Name       string `json:"name"`
+	SpaceID    int64  `json:"space_id"`
+	WorkflowID int64  `json:"workflow_id"`
+	Env        string `json:"env"`
+	ApiKeyID   int64  `json:"api_key_id"`
+	Ext        string `json:"ext"`
 }
 
 type NewConversationCtxRequest struct {
@@ -44,18 +40,13 @@ type NewConversationCtxResponse struct {
 	SectionID int64 `json:"section_id"`
 }
 
-type GetCurrent = model.GetCurrent
-
 type ListMeta struct {
-	SpaceID    int64        `json:"space_id"`
-	WorkflowID int64        `json:"workflow_id"`
-	CreatorID  int64        `json:"creator_id"`
-	ApiKeyID   int64        `json:"api_key_id"`
-	Env        string       `json:"env"`
-	Scene      common.Scene `json:"scene"`
-	Limit      int          `json:"limit"`
-	Page       int          `json:"page"`
-	OrderBy    *string      `json:"order_by"`
+	SpaceID    int64   `json:"space_id"`
+	WorkflowID int64   `json:"workflow_id"`
+	Env        string  `json:"env"`
+	Limit      int     `json:"limit"`
+	Page       int     `json:"page"`
+	OrderBy    *string `json:"order_by"`
 }
 
 type UpdateMeta struct {

@@ -67,9 +67,6 @@
     },
     {
       "path": "../../studio/components/tsconfig.build.json"
-    },
-    {
-      "path": "../../studio/entity-adapter/tsconfig.build.json"
     }
   ]
 }

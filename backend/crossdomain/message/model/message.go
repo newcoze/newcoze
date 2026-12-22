@@ -18,8 +18,6 @@ package model
 
 import (
 	"github.com/cloudwego/eino/schema"
-
-	"github.com/newcoze/newcoze/backend/api/model/conversation/message"
 )
 
 type Message struct {
@@ -42,7 +40,6 @@ type Message struct {
 	Position         int32                   `json:"position"`
 	Ext              map[string]string       `json:"ext"`
 	ReasoningContent string                  `json:"reasoning_content"`
-	RequiredAction   *message.RequiredAction `json:"required_action"`
 	CreatedAt        int64                   `json:"created_at"`
 	UpdatedAt        int64                   `json:"updated_at"`
 }

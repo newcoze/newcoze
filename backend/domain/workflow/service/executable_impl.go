@@ -20,20 +20,22 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
-
-	"github.com/newcoze/newcoze/backend/types/consts"
 
 	einoCompose "github.com/cloudwego/eino/compose"
 	"github.com/cloudwego/eino/schema"
 
 	workflowapimodel "github.com/newcoze/newcoze/backend/api/model/workflow"
+	crossconversation "github.com/newcoze/newcoze/backend/crossdomain/conversation"
+	convmodel "github.com/newcoze/newcoze/backend/crossdomain/conversation/model"
 	crossmessage "github.com/newcoze/newcoze/backend/crossdomain/message"
 	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
 	"github.com/newcoze/newcoze/backend/domain/workflow"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/adaptor"
+	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/validate"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/compose"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/execute"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/nodes"
@@ -47,6 +49,20 @@ import (
 
 type executableImpl struct {
 	repo workflow.Repository
+}
+
+func (i *impl) guardWorkflowNoChatFlow(ctx context.Context, mode workflowapimodel.WorkflowMode, c *vo.Canvas) error {
+	if mode != workflowapimodel.WorkflowMode_Workflow {
+		return nil
+	}
+	issues, err := validate.CheckCanvasNoChatFlow(ctx, i.repo, c)
+	if err != nil {
+		return err
+	}
+	if len(issues) > 0 {
+		return vo.NewError(errno.ErrWorkflowCannotEmbedChatFlow, errorx.KV("cause", issues[0].Message))
+	}
+	return nil
 }
 
 func (i *impl) SyncExecute(ctx context.Context, config workflowModel.ExecuteConfig, input map[string]any) (*entity.WorkflowExecution, vo.TerminatePlan, error) {
@@ -68,17 +84,12 @@ func (i *impl) SyncExecute(ctx context.Context, config workflowModel.ExecuteConf
 
 	config.WorkflowMode = wfEntity.Mode
 
-	isApplicationWorkflow := wfEntity.AppID != nil
-	if isApplicationWorkflow && config.Mode == workflowModel.ExecuteModeRelease {
-		err = i.checkApplicationWorkflowReleaseVersion(ctx, *wfEntity.AppID, config.ConnectorID, config.ID, config.Version)
-		if err != nil {
-			return nil, "", err
-		}
-	}
-
 	c := &vo.Canvas{}
 	if err = sonic.UnmarshalString(wfEntity.Canvas, c); err != nil {
 		return nil, "", fmt.Errorf("failed to unmarshal canvas: %w", err)
+	}
+	if err = i.guardWorkflowNoChatFlow(ctx, wfEntity.Mode, c); err != nil {
+		return nil, "", err
 	}
 
 	workflowSC, err := adaptor.CanvasToWorkflowSchema(ctx, c)
@@ -152,13 +163,17 @@ func (i *impl) SyncExecute(ctx context.Context, config workflowModel.ExecuteConf
 	updateTime := time.Now()
 
 	var outStr string
-	if wf.TerminatePlan() == vo.ReturnVariables {
-		outStr, err = sonic.MarshalString(out)
-		if err != nil {
-			return nil, "", err
+	if lastEvent.Type != execute.WorkflowInterrupt {
+		if wf.TerminatePlan() == vo.ReturnVariables {
+			outStr, err = sonic.MarshalString(out)
+			if err != nil {
+				return nil, "", err
+			}
+		} else if out != nil {
+			if s, ok := out["output"].(string); ok {
+				outStr = s
+			}
 		}
-	} else {
-		outStr = out["output"].(string)
 	}
 
 	var status entity.WorkflowExecuteStatus
@@ -224,17 +239,12 @@ func (i *impl) AsyncExecute(ctx context.Context, config workflowModel.ExecuteCon
 
 	config.WorkflowMode = wfEntity.Mode
 
-	isApplicationWorkflow := wfEntity.AppID != nil
-	if isApplicationWorkflow && config.Mode == workflowModel.ExecuteModeRelease {
-		err = i.checkApplicationWorkflowReleaseVersion(ctx, *wfEntity.AppID, config.ConnectorID, config.ID, config.Version)
-		if err != nil {
-			return 0, err
-		}
-	}
-
 	c := &vo.Canvas{}
 	if err = sonic.UnmarshalString(wfEntity.Canvas, c); err != nil {
 		return 0, fmt.Errorf("failed to unmarshal canvas: %w", err)
+	}
+	if err = i.guardWorkflowNoChatFlow(ctx, wfEntity.Mode, c); err != nil {
+		return 0, err
 	}
 
 	workflowSC, err := adaptor.CanvasToWorkflowSchema(ctx, c)
@@ -303,31 +313,33 @@ func (i *impl) AsyncExecute(ctx context.Context, config workflowModel.ExecuteCon
 	return executeID, nil
 }
 
-func (i *impl) handleHistory(ctx context.Context, config *workflowModel.ExecuteConfig, input map[string]any, historyRounds int64, shouldFetchConversationByName bool) error {
+func (i *impl) handleHistory(ctx context.Context, config *workflowModel.ExecuteConfig, input map[string]any, historyRounds int64, shouldFetchConversationByID bool) error {
 	if historyRounds <= 0 {
 		return nil
 	}
 
-	if shouldFetchConversationByName {
-		var cID, sID, bizID int64
-		var err error
-		if config.AppID != nil {
-			bizID = *config.AppID
-		} else if config.AgentID != nil {
-			bizID = *config.AgentID
-		}
-		for k, v := range input {
-			if k == vo.ConversationNameKey {
-				cName, ok := v.(string)
-				if !ok {
-					return errors.New("CONVERSATION_NAME must be string")
+	if shouldFetchConversationByID {
+		if rawID, ok := input[vo.ConversationIDKey]; ok && rawID != nil {
+			cIDStr, ok := rawID.(string)
+			if !ok {
+				return errors.New("CONVERSATION_ID must be string")
+			}
+			if cIDStr != "" {
+				cID, err := strconv.ParseInt(cIDStr, 10, 64)
+				if err != nil {
+					return fmt.Errorf("invalid CONVERSATION_ID: %w", err)
 				}
-				cID, sID, err = i.GetOrCreateConversation(ctx, vo.Draft, bizID, consts.NewcozeConnectorID, config.Operator, cName)
+				cInfo, err := crossconversation.DefaultSVC().GetByID(ctx, cID)
 				if err != nil {
 					return err
 				}
-				config.ConversationID = ptr.Of(cID)
-				config.SectionID = ptr.Of(sID)
+				if cInfo == nil || cInfo.Status != convmodel.ConversationStatusNormal ||
+					(config.SpaceID > 0 && cInfo.SpaceID != 0 && cInfo.SpaceID != config.SpaceID) ||
+					(config.ID > 0 && cInfo.WorkflowID != 0 && cInfo.WorkflowID != config.ID) {
+					return errors.New("conversation not found")
+				}
+				config.ConversationID = ptr.Of(cInfo.ID)
+				config.SectionID = ptr.Of(cInfo.SectionID)
 			}
 		}
 	}
@@ -365,17 +377,12 @@ func (i *impl) AsyncExecuteNode(ctx context.Context, nodeID string, config workf
 
 	config.WorkflowMode = wfEntity.Mode
 
-	isApplicationWorkflow := wfEntity.AppID != nil
-	if isApplicationWorkflow && config.Mode == workflowModel.ExecuteModeRelease {
-		err = i.checkApplicationWorkflowReleaseVersion(ctx, *wfEntity.AppID, config.ConnectorID, config.ID, config.Version)
-		if err != nil {
-			return 0, err
-		}
-	}
-
 	c := &vo.Canvas{}
 	if err = sonic.UnmarshalString(wfEntity.Canvas, c); err != nil {
 		return 0, fmt.Errorf("failed to unmarshal canvas: %w", err)
+	}
+	if err = i.guardWorkflowNoChatFlow(ctx, wfEntity.Mode, c); err != nil {
+		return 0, err
 	}
 
 	workflowSC, err := adaptor.WorkflowSchemaFromNode(ctx, c, nodeID)
@@ -468,17 +475,12 @@ func (i *impl) StreamExecute(ctx context.Context, config workflowModel.ExecuteCo
 
 	config.WorkflowMode = wfEntity.Mode
 
-	isApplicationWorkflow := wfEntity.AppID != nil
-	if isApplicationWorkflow && config.Mode == workflowModel.ExecuteModeRelease {
-		err = i.checkApplicationWorkflowReleaseVersion(ctx, *wfEntity.AppID, config.ConnectorID, config.ID, config.Version)
-		if err != nil {
-			return nil, err
-		}
-	}
-
 	c := &vo.Canvas{}
 	if err = sonic.UnmarshalString(wfEntity.Canvas, c); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal canvas: %w", err)
+	}
+	if err = i.guardWorkflowNoChatFlow(ctx, wfEntity.Mode, c); err != nil {
+		return nil, err
 	}
 
 	workflowSC, err := adaptor.CanvasToWorkflowSchema(ctx, c)
@@ -783,6 +785,146 @@ func mergeCompositeInnerNodes(nodeExes map[int]*entity.NodeExecution, maxIndex i
 	return groupNodeExe
 }
 
+// SyncResume resumes an interrupted workflow execution synchronously and returns the resulting execution.
+func (i *impl) SyncResume(ctx context.Context, req *entity.ResumeRequest, config workflowModel.ExecuteConfig) (*entity.WorkflowExecution, vo.TerminatePlan, error) {
+	wfExe, found, err := i.repo.GetWorkflowExecution(ctx, req.ExecuteID)
+	if err != nil {
+		return nil, "", err
+	}
+	if !found {
+		return nil, "", fmt.Errorf("workflow execution does not exist, id: %d", req.ExecuteID)
+	}
+	if wfExe.RootExecutionID != wfExe.ID {
+		return nil, "", fmt.Errorf("only root workflow can be resumed")
+	}
+	if wfExe.Status != entity.WorkflowInterrupted {
+		return nil, "", fmt.Errorf("workflow execution %d is not interrupted, status is %v, cannot resume", req.ExecuteID, wfExe.Status)
+	}
+
+	var from workflowModel.Locator
+	if wfExe.Version == "" {
+		from = workflowModel.FromDraft
+	} else {
+		from = workflowModel.FromSpecificVersion
+	}
+
+	wfEntity, err := i.Get(ctx, &vo.GetPolicy{
+		ID:       wfExe.WorkflowID,
+		QType:    from,
+		Version:  wfExe.Version,
+		CommitID: wfExe.CommitID,
+	})
+	if err != nil {
+		return nil, "", err
+	}
+
+	var canvas vo.Canvas
+	if err = sonic.UnmarshalString(wfEntity.Canvas, &canvas); err != nil {
+		return nil, "", err
+	}
+	if err = i.guardWorkflowNoChatFlow(ctx, wfEntity.Mode, &canvas); err != nil {
+		return nil, "", err
+	}
+
+	workflowSC, err := adaptor.CanvasToWorkflowSchema(ctx, &canvas)
+	if err != nil {
+		return nil, "", fmt.Errorf("failed to convert canvas to workflow schema: %w", err)
+	}
+
+	var wfOpts []compose.WorkflowOption
+	wfOpts = append(wfOpts, compose.WithIDAsName(wfExe.WorkflowID))
+	if s := execute.GetStaticConfig(); s != nil && s.MaxNodeCountPerWorkflow > 0 {
+		wfOpts = append(wfOpts, compose.WithMaxNodeCount(s.MaxNodeCountPerWorkflow))
+	}
+
+	wf, err := compose.NewWorkflow(ctx, workflowSC, wfOpts...)
+	if err != nil {
+		return nil, "", fmt.Errorf("failed to create workflow: %w", err)
+	}
+
+	config.ID = wfExe.WorkflowID
+	config.From = from
+	config.Version = wfExe.Version
+	config.CommitID = wfExe.CommitID
+	config.WorkflowMode = wfEntity.Mode
+	config.SyncPattern = workflowModel.SyncPatternSync
+	config.TaskType = workflowModel.TaskTypeForeground
+
+	cancelCtx, executeID, opts, lastEventChan, err := compose.NewWorkflowRunner(
+		wfEntity.GetBasic(), workflowSC, config, compose.WithResumeReq(req)).Prepare(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+
+	out, err := wf.SyncRun(cancelCtx, nil, opts...)
+	if err != nil {
+		if _, ok := einoCompose.ExtractInterruptInfo(err); !ok {
+			var wfe vo.WorkflowError
+			if errors.As(err, &wfe) {
+				return nil, "", wfe.AppendDebug(executeID, wfEntity.SpaceID, wfEntity.ID)
+			}
+			return nil, "", vo.WrapWithDebug(errno.ErrWorkflowExecuteFail, err, executeID, wfEntity.SpaceID, wfEntity.ID, errorx.KV("cause", err.Error()))
+		}
+	}
+
+	lastEvent := <-lastEventChan
+	updateTime := time.Now()
+
+	var outStr string
+	if lastEvent.Type != execute.WorkflowInterrupt {
+		if wf.TerminatePlan() == vo.ReturnVariables {
+			outStr, err = sonic.MarshalString(out)
+			if err != nil {
+				return nil, "", err
+			}
+		} else if out != nil {
+			if s, ok := out["output"].(string); ok {
+				outStr = s
+			}
+		}
+	}
+
+	var status entity.WorkflowExecuteStatus
+	switch lastEvent.Type {
+	case execute.WorkflowSuccess:
+		status = entity.WorkflowSuccess
+	case execute.WorkflowInterrupt:
+		status = entity.WorkflowInterrupted
+	case execute.WorkflowFailed:
+		status = entity.WorkflowFailed
+	case execute.WorkflowCancel:
+		status = entity.WorkflowCancel
+	}
+
+	var failReason *string
+	if lastEvent.Err != nil {
+		failReason = ptr.Of(lastEvent.Err.Error())
+	}
+
+	return &entity.WorkflowExecution{
+		ID:            executeID,
+		WorkflowID:    wfEntity.ID,
+		Version:       wfEntity.GetVersion(),
+		SpaceID:       wfEntity.SpaceID,
+		ExecuteConfig: config,
+		CreatedAt:     wfExe.CreatedAt,
+		NodeCount:     workflowSC.NodeCount(),
+		Status:        status,
+		Duration:      lastEvent.Duration,
+		Input:         wfExe.Input,
+		Output:        ptr.Of(outStr),
+		ErrorCode:     ptr.Of("-1"),
+		FailReason:    failReason,
+		TokenInfo: &entity.TokenUsage{
+			InputTokens:  lastEvent.GetInputTokens(),
+			OutputTokens: lastEvent.GetOutputTokens(),
+		},
+		UpdatedAt:       ptr.Of(updateTime),
+		RootExecutionID: executeID,
+		InterruptEvents: lastEvent.InterruptEvents,
+	}, wf.TerminatePlan(), nil
+}
+
 // AsyncResume resumes a workflow execution asynchronously, using the passed in executionID and eventID.
 // Intermediate results during the resuming run are not emitted on the fly.
 // Caller is expected to poll the execution status using the GetExecution method.
@@ -1042,25 +1184,10 @@ func (i *impl) Cancel(ctx context.Context, wfExeID int64, wfID, spaceID int64) e
 	return i.repo.SetWorkflowCancelFlag(ctx, wfExeID)
 }
 
-func (i *impl) checkApplicationWorkflowReleaseVersion(ctx context.Context, appID, connectorID, workflowID int64, version string) error {
-	ok, err := i.repo.IsApplicationConnectorWorkflowVersion(ctx, connectorID, workflowID, version)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		return vo.WrapError(errno.ErrWorkflowSpecifiedVersionNotFound, fmt.Errorf("applcaition id %v, workflow id %v,connector id %v not have version %v", appID, workflowID, connectorID, version))
-	}
-
-	return nil
-}
-
 func (i *impl) prefetchChatHistory(ctx context.Context, config workflowModel.ExecuteConfig, historyRounds int64) ([]*crossmessage.WfMessage, []*schema.Message, error) {
 	convID := config.ConversationID
-	agentID := config.AgentID
-	appID := config.AppID
-	userID := config.Operator
 	sectionID := config.SectionID
-	if sectionID == nil {
+	if sectionID == nil || *sectionID == 0 {
 		logs.CtxWarnf(ctx, "SectionID is nil, skipping chat history")
 		return nil, nil, nil
 	}
@@ -1070,20 +1197,9 @@ func (i *impl) prefetchChatHistory(ctx context.Context, config workflowModel.Exe
 		return nil, nil, nil
 	}
 
-	var bizID int64
-	if appID != nil {
-		bizID = *appID
-	} else if agentID != nil {
-		bizID = *agentID
-	} else {
-		logs.CtxWarnf(ctx, "AppID and AgentID are both nil, skipping chat history")
-		return nil, nil, nil
-	}
-
 	runIdsReq := &crossmessage.GetLatestRunIDsRequest{
 		ConversationID: *convID,
-		BizID:          bizID,
-		UserID:         userID,
+		BizID:          config.ID,
 		Rounds:         historyRounds + 1,
 		SectionID:      *sectionID,
 	}

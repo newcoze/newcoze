@@ -33,8 +33,8 @@ const (
 )
 
 const (
-	ConversationNameKey = "CONVERSATION_NAME"
-	UserInputKey        = "USER_INPUT"
+	ConversationIDKey = "CONVERSATION_ID"
+	UserInputKey      = "USER_INPUT"
 )
 
 type Usage struct {
@@ -57,7 +57,7 @@ const (
 type ChatFlowDetail struct {
 	ID             string `json:"id,omitempty"`
 	ConversationID string `json:"conversation_id,omitempty"`
-	BotID          string `json:"bot_id,omitempty"`
+	WorkflowID     string `json:"workflow_id,omitempty"`
 	Status         Status `json:"status,omitempty"`
 	Usage          *Usage `json:"usage,omitempty"`
 	ExecuteID      string `json:"execute_id,omitempty"`
@@ -68,7 +68,7 @@ type MessageDetail struct {
 	ID             string `json:"id"`
 	ChatID         string `json:"chat_id"`
 	ConversationID string `json:"conversation_id"`
-	BotID          string `json:"bot_id"`
+	WorkflowID     string `json:"workflow_id"`
 	Role           string `json:"role"`
 	Type           string `json:"type"`
 	Content        string `json:"content"`

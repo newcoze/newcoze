@@ -101,10 +101,6 @@ const (
 )
 
 const (
-	ShortcutCommandResourceType = "uri"
-)
-
-const (
 	SessionMaxAgeSecond    = 30 * 24 * 60 * 60
 	DefaultSessionDuration = SessionMaxAgeSecond * time.Second
 )
@@ -112,7 +108,6 @@ const (
 const (
 	DefaultUserIcon     = "default_icon/user_default_icon.png"
 	DefaultAgentIcon    = "default_icon/default_agent_icon.png"
-	DefaultAppIcon      = "default_icon/default_app_icon.png"
 	DefaultPluginIcon   = "default_icon/plugin_default_icon.png"
 	DefaultDatabaseIcon = "default_icon/default_database_icon.png"
 	DefaultDatasetIcon  = "default_icon/default_dataset_icon.png"
@@ -133,10 +128,6 @@ const (
 const (
 	DisableUserRegistration = "DISABLE_USER_REGISTRATION"
 	AllowRegistrationEmail  = "ALLOW_REGISTRATION_EMAIL"
-)
-
-const (
-	PublishInfoKeyPrefix = "agent:publish:last"
 )
 
 const (

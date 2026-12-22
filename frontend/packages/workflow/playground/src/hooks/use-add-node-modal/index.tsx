@@ -95,6 +95,21 @@ export const useAddNodeModal = (prevAddNodeRef: {
       }
 
       if (
+        !isImageflow &&
+        !globalState.isChatflow &&
+        val.flow_mode === WorkflowMode.ChatFlow
+      ) {
+        Toast.error(
+          I18n.t(
+            'workflow_cannot_embed_chatflow',
+            {},
+            '普通工作流不能内嵌对话流',
+          ),
+        );
+        return false;
+      }
+
+      if (
         !(await nodeVersionService.addSubWorkflowCheck(
           val.workflow_id,
           val.version_name,
@@ -179,7 +194,7 @@ export const useAddNodeModal = (prevAddNodeRef: {
     close: closeWorkflow,
   } = useWorkflowModal({
     from: workflowModalFrom,
-    flowMode: WorkflowMode.Workflow,
+    flowMode: globalState.isChatflow ? WorkflowMode.All : WorkflowMode.Workflow,
     onAdd: openWorkflowModalCallback,
     bindBizId: globalState.config?.bindBizID,
     bindBizType: globalState.config?.bindBizType,

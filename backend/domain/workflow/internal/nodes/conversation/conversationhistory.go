@@ -21,11 +21,7 @@ import (
 	"errors"
 	"fmt"
 
-	crossconversation "github.com/newcoze/newcoze/backend/crossdomain/conversation"
 	crossmessage "github.com/newcoze/newcoze/backend/crossdomain/message"
-	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
-
-	wf "github.com/newcoze/newcoze/backend/domain/workflow"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/convert"
@@ -33,8 +29,6 @@ import (
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/nodes"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/schema"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
-	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
-	"github.com/newcoze/newcoze/backend/pkg/lang/ternary"
 	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
@@ -66,94 +60,37 @@ func (ch *ConversationHistoryConfig) Build(_ context.Context, ns *schema.NodeSch
 }
 
 func (ch *ConversationHistory) Invoke(ctx context.Context, input map[string]any) (map[string]any, error) {
-	var (
-		execCtx     = execute.GetExeCtx(ctx)
-		env         = ternary.IFElse(execCtx.ExeCfg.Mode == workflowModel.ExecuteModeRelease, vo.Online, vo.Draft)
-		appID       = execCtx.ExeCfg.AppID
-		agentID     = execCtx.ExeCfg.AgentID
-		connectorID = execCtx.ExeCfg.ConnectorID
-		userID      = execCtx.ExeCfg.Operator
-		version     = execCtx.ExeCfg.Version
-		initRunID   = execCtx.ExeCfg.InitRoundID
-	)
-	if agentID != nil {
-		return nil, vo.WrapError(errno.ErrConversationNodesNotAvailable, fmt.Errorf("in the agent scenario, query conversation list is not available"))
-	}
-	if appID == nil {
-		return nil, vo.WrapError(errno.ErrConversationNodesNotAvailable, fmt.Errorf("query conversation list node, app id is required"))
-	}
-
-	conversationName, ok := input["conversationName"].(string)
-	if !ok {
-		return nil, vo.WrapError(errno.ErrInvalidParameter, errors.New("conversation name is required"))
-	}
+	execCtx := execute.GetExeCtx(ctx)
 
 	rounds, ok := input["rounds"].(int64)
 	if !ok {
 		return nil, vo.WrapError(errno.ErrInvalidParameter, errors.New("rounds is required"))
 	}
 
-	template, existed, err := wf.GetRepository().GetConversationTemplate(ctx, env, vo.GetConversationTemplatePolicy{
-		AppID:   appID,
-		Name:    ptr.Of(conversationName),
-		Version: ptr.Of(version),
-	})
-
+	cInfo, err := resolveOwnedConversation(ctx, execCtx, input)
 	if err != nil {
-		return nil, vo.WrapError(errno.ErrConversationNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
+		return nil, err
+	}
+	if cInfo == nil {
+		return nil, vo.WrapError(errno.ErrConversationOfAppNotFound, fmt.Errorf("conversation not found"))
 	}
 
-	var conversationID int64
-	if existed {
-		var sc *entity.StaticConversation
-		sc, existed, err = wf.GetRepository().GetStaticConversationByTemplateID(ctx, env, userID, connectorID, template.TemplateID)
-		if err != nil {
-			return nil, vo.WrapError(errno.ErrConversationNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
+	sectionID := cInfo.SectionID
+	var initRunID *int64
+	if execCtx.ExeCfg.ConversationID != nil && *execCtx.ExeCfg.ConversationID == cInfo.ID {
+		if execCtx.ExeCfg.SectionID != nil {
+			sectionID = *execCtx.ExeCfg.SectionID
 		}
-		if existed {
-			conversationID = sc.ConversationID
-		}
-
-	} else {
-		var dc *entity.DynamicConversation
-		dc, existed, err = wf.GetRepository().GetDynamicConversationByName(ctx, env, *appID, connectorID, userID, conversationName)
-		if err != nil {
-			return nil, vo.WrapError(errno.ErrConversationNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-		}
-		if existed {
-			conversationID = dc.ConversationID
-		}
-	}
-
-	if !existed {
-		return nil, vo.WrapError(errno.ErrConversationOfAppNotFound, fmt.Errorf("the conversation name does not exist: '%v'", conversationName))
-	}
-
-	currentConversationID := execCtx.ExeCfg.ConversationID
-	isCurrentConversation := currentConversationID != nil && *currentConversationID == conversationID
-	var sectionID int64
-	if isCurrentConversation {
-		if execCtx.ExeCfg.SectionID == nil {
-			return nil, vo.WrapError(errno.ErrInvalidParameter, errors.New("section id is required"))
-		}
-		sectionID = *execCtx.ExeCfg.SectionID
-	} else {
-		cInfo, err := crossconversation.DefaultSVC().GetByID(ctx, conversationID)
-		if err != nil {
-			return nil, err
-		}
-		sectionID = cInfo.SectionID
+		initRunID = execCtx.ExeCfg.InitRoundID
 	}
 
 	runIDs, err := crossmessage.DefaultSVC().GetLatestRunIDs(ctx, &crossmessage.GetLatestRunIDsRequest{
-		ConversationID: conversationID,
-		UserID:         userID,
-		BizID:          *appID,
+		ConversationID: cInfo.ID,
+		BizID:          execCtx.ExeCfg.ID,
 		Rounds:         rounds,
 		InitRunID:      initRunID,
 		SectionID:      sectionID,
 	})
-
 	if err != nil {
 		return nil, vo.WrapError(errno.ErrConversationNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
 	}
@@ -165,14 +102,14 @@ func (ch *ConversationHistory) Invoke(ctx context.Context, input map[string]any)
 	}
 
 	response, err := crossmessage.DefaultSVC().GetMessagesByRunIDs(ctx, &crossmessage.GetMessagesByRunIDsRequest{
-		ConversationID: conversationID,
+		ConversationID: cInfo.ID,
 		RunIDs:         runIDs,
 	})
 	if err != nil {
 		return nil, vo.WrapError(errno.ErrConversationNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
 	}
 
-	var messageList []any
+	messageList := make([]any, 0, len(response.Messages))
 	for _, msg := range response.Messages {
 		content, err := nodes.ConvertMessageToString(ctx, msg)
 		if err != nil {

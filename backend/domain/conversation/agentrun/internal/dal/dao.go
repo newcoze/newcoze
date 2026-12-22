@@ -116,6 +116,9 @@ func (dao *RunRecordDAO) List(ctx context.Context, meta *entity.ListRunRecordMet
 	logs.CtxInfof(ctx, "list run record req:%v, sectionID:%v, limit:%v", meta.ConversationID, meta.SectionID, meta.Limit)
 	m := dao.query.RunRecord
 	do := m.WithContext(ctx).Where(m.ConversationID.Eq(meta.ConversationID)).Debug().Where(m.Status.NotIn(string(entity.RunStatusDeleted)))
+	if meta.WorkflowID > 0 {
+		do = do.Where(m.WorkflowID.Eq(meta.WorkflowID))
+	}
 	if meta.BeforeID > 0 {
 		runRecord, err := m.Where(m.ID.Eq(meta.BeforeID)).First()
 		if err != nil {
@@ -169,7 +172,6 @@ func (dao *RunRecordDAO) buildCreatePO(ctx context.Context, runMeta *entity.Agen
 		ConversationID: runMeta.ConversationID,
 		SectionID:      runMeta.SectionID,
 		ApiKeyID:       runMeta.ApiKeyID,
-		CreatorID:      runMeta.CreatorID,
 		Status:         string(entity.RunStatusCreated),
 		ChatRequest:    string(reqOrigin),
 		CreatedAt:      timeNow,
@@ -184,7 +186,6 @@ func (dao *RunRecordDAO) buildPo2Do(po *model.RunRecord) *entity.RunRecordMeta {
 		ConversationID: po.ConversationID,
 		SectionID:      po.SectionID,
 		ApiKeyID:       po.ApiKeyID,
-		CreatorID:      po.CreatorID,
 		Status:         entity.RunStatus(po.Status),
 		Ext:            po.Ext,
 		CreatedAt:      po.CreatedAt,

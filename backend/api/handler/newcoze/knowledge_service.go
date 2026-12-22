@@ -20,14 +20,13 @@ package newcoze
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/protocol/consts"
 
 	dataset "github.com/newcoze/newcoze/backend/api/model/data/knowledge"
-	"github.com/newcoze/newcoze/backend/application/knowledge"
 	application "github.com/newcoze/newcoze/backend/application/knowledge"
-	"github.com/newcoze/newcoze/backend/application/memory"
 	"github.com/newcoze/newcoze/backend/application/upload"
 )
 
@@ -541,189 +540,48 @@ func GetDocumentTableInfo(ctx context.Context, c *app.RequestContext) {
 	}
 
 	resp := new(dataset.GetDocumentTableInfoResponse)
-	resp, err = knowledge.KnowledgeSVC.GetDocumentTableInfo(ctx, &req)
+	resp, err = application.KnowledgeSVC.GetDocumentTableInfo(ctx, &req)
 	if err != nil {
 		internalServerErrorResponse(ctx, c, err)
 		return
 	}
-	c.JSON(consts.StatusOK, resp)
-}
-
-// GetModeConfig .
-// @router /api/memory/table_mode_config [GET]
-func GetModeConfig(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req dataset.GetModeConfigRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
-		return
-	}
-
-	if req.BotID == 0 {
-		invalidParamRequestResponse(c, "bot_id is zero")
-		return
-	}
-
-	resp, err := memory.DatabaseApplicationSVC.GetModeConfig(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-
-	c.JSON(consts.StatusOK, resp)
-}
-
-// CreateDocumentOpenAPI .
-// @router /open_api/knowledge/document/create [POST]
-func CreateDocumentOpenAPI(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req dataset.CreateDocumentRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-
-	resp := new(dataset.CreateDocumentResponse)
-	resp, err = application.KnowledgeSVC.CreateDocument(ctx, &req, true)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-	c.JSON(consts.StatusOK, resp)
-}
-
-// DeleteDocumentOpenAPI .
-// @router /open_api/knowledge/document/delete [POST]
-func DeleteDocumentOpenAPI(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req dataset.DeleteDocumentRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
-		return
-	}
-
-	resp := new(dataset.DeleteDocumentResponse)
-	resp, err = application.KnowledgeSVC.DeleteDocument(ctx, &req, true)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-	c.JSON(consts.StatusOK, resp)
-}
-
-// UpdateDocumentOpenAPI .
-// @router /open_api/knowledge/document/update [POST]
-func UpdateDocumentOpenAPI(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req dataset.UpdateDocumentRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
-		return
-	}
-
-	resp := new(dataset.UpdateDocumentResponse)
-	resp, err = application.KnowledgeSVC.UpdateDocument(ctx, &req, true)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-	c.JSON(consts.StatusOK, resp)
-}
-
-// ListDocumentOpenAPI .
-// @router /open_api/knowledge/document/list [POST]
-func ListDocumentOpenAPI(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req dataset.ListDocumentRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
-		return
-	}
-
-	resp := new(dataset.ListDocumentResponse)
-	resp, err = application.KnowledgeSVC.ListDocument(ctx, &req, true)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-	c.JSON(consts.StatusOK, resp)
-}
-
-// CreateDatasetOpenAPI .
-// @router /v1/datasets [POST]
-func CreateDatasetOpenAPI(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req dataset.CreateDatasetOpenApiRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-
-	resp, err := application.KnowledgeSVC.CreateKnowledgeAPI(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-
 	c.JSON(consts.StatusOK, resp)
 }
 
 // ListDatasetOpenAPI .
 // @router /v1/datasets [GET]
 func ListDatasetOpenAPI(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req dataset.ListDatasetOpenApiRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
+	var req application.OpenAPIListDatasetsRequest
+	if name := c.Query("name"); name != "" {
+		req.Name = &name
+	}
+	if rawFT := c.Query("format_type"); rawFT != "" {
+		ft, err := strconv.ParseInt(rawFT, 10, 32)
+		if err != nil {
+			invalidParamRequestResponse(c, "invalid format_type: "+err.Error())
+			return
+		}
+		ft32 := int32(ft)
+		req.FormatType = &ft32
+	}
+	if rawPage := c.Query("page_num"); rawPage != "" {
+		p, err := strconv.Atoi(rawPage)
+		if err != nil {
+			invalidParamRequestResponse(c, "invalid page_num: "+err.Error())
+			return
+		}
+		req.PageNum = p
+	}
+	if rawSize := c.Query("page_size"); rawSize != "" {
+		s, err := strconv.Atoi(rawSize)
+		if err != nil {
+			invalidParamRequestResponse(c, "invalid page_size: "+err.Error())
+			return
+		}
+		req.PageSize = s
 	}
 
-	resp, err := application.KnowledgeSVC.ListKnowledgeAPI(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-	c.JSON(consts.StatusOK, resp)
-}
-
-// UpdateDatasetOpenAPI .
-// @router /v1/datasets/:dataset_id [PUT]
-func UpdateDatasetOpenAPI(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req dataset.UpdateDatasetOpenApiRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-
-	resp, err := application.KnowledgeSVC.UpdateKnowledgeAPI(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-	c.JSON(consts.StatusOK, resp)
-}
-
-// DeleteDatasetOpenAPI .
-// @router /v1/datasets/:dataset_id [DELETE]
-func DeleteDatasetOpenAPI(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req dataset.DeleteDatasetOpenApiRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-
-	resp, err := application.KnowledgeSVC.DeleteKnowledgeAPI(ctx, &req)
+	resp, err := application.KnowledgeSVC.ListDatasetOpenAPIV1(ctx, &req)
 	if err != nil {
 		internalServerErrorResponse(ctx, c, err)
 		return
@@ -731,37 +589,16 @@ func DeleteDatasetOpenAPI(ctx context.Context, c *app.RequestContext) {
 	c.JSON(consts.StatusOK, resp)
 }
 
-// ListPhotoDocumentOpenAPI .
-// @router /v1/datasets/:dataset_id/images [GET]
-func ListPhotoDocumentOpenAPI(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req dataset.ListPhotoOpenApiRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
+// RetrieveDatasetOpenAPI .
+// @router /v1/datasets/retrieve [POST]
+func RetrieveDatasetOpenAPI(ctx context.Context, c *app.RequestContext) {
+	var req application.OpenAPIRetrieveDatasetRequest
+	if err := c.BindJSON(&req); err != nil {
 		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
-	resp, err := application.KnowledgeSVC.ListPhotoAPI(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-	c.JSON(consts.StatusOK, resp)
-}
-
-// GetDocumentProgressOpenAPI .
-// @router /v1/datasets/:dataset_id/process [POST]
-func GetDocumentProgressOpenAPI(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req dataset.GetDocumentProgressOpenApiRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-
-	resp, err := application.KnowledgeSVC.GetDocumentProgressAPI(ctx, &req)
+	resp, err := application.KnowledgeSVC.RetrieveDatasetOpenAPIV1(ctx, &req)
 	if err != nil {
 		internalServerErrorResponse(ctx, c, err)
 		return

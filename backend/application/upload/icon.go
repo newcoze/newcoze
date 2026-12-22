@@ -27,10 +27,8 @@ import (
 	_ "image/gif"
 	_ "image/jpeg"
 	_ "image/png"
-	"io"
 	"math"
 	"mime"
-	"mime/multipart"
 	"path"
 	"regexp"
 	"sort"
@@ -44,7 +42,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/newcoze/newcoze/backend/api/model/app/bot_open_api"
 	"github.com/newcoze/newcoze/backend/api/model/app/developer_api"
 	dataset "github.com/newcoze/newcoze/backend/api/model/data/knowledge"
 	"github.com/newcoze/newcoze/backend/api/model/file/upload"
@@ -547,101 +544,6 @@ func (u *UploadService) GetShortcutIcons(ctx context.Context) ([]*playground.Fil
 		}
 	}
 	return fileList, nil
-}
-
-func parseMultipartFormData(ctx context.Context, req *bot_open_api.UploadFileOpenRequest) (*multipart.Form, error) {
-	_, params, err := mime.ParseMediaType(req.ContentType)
-	if err != nil {
-		return nil, errorx.New(errno.ErrUploadInvalidContentTypeCode, errorx.KV("content-type", req.ContentType))
-	}
-	br := bytes.NewReader(req.Data)
-	mr := multipart.NewReader(br, params["boundary"])
-
-	form, err := mr.ReadForm(maxFileSize)
-	if errors.Is(err, multipart.ErrMessageTooLarge) {
-		return nil, errorx.New(errno.ErrUploadInvalidFileSizeCode)
-	} else if err != nil {
-		return nil, errorx.New(errno.ErrUploadMultipartFormDataReadFailedCode)
-	}
-	return form, nil
-}
-
-func genObjName(name string, id string) string {
-
-	return fmt.Sprintf("%s/%s/%s",
-		"bot_files",
-		id,
-		name,
-	)
-}
-
-func (u *UploadService) UploadFileOpen(ctx context.Context, req *bot_open_api.UploadFileOpenRequest) (*bot_open_api.UploadFileOpenResponse, error) {
-	resp := bot_open_api.UploadFileOpenResponse{}
-	resp.File = new(bot_open_api.File)
-	apiAuth := ctxutil.GetApiAuthFromCtx(ctx)
-	if apiAuth == nil || apiAuth.SpaceID <= 0 || apiAuth.ID <= 0 {
-		return nil, errorx.New(errno.ErrUploadPermissionCode, errorx.KV("msg", "space api key required"))
-	}
-	spaceID := apiAuth.SpaceID
-	apiKeyID := apiAuth.ID
-	form, err := parseMultipartFormData(ctx, req)
-	if err != nil {
-		logs.CtxErrorf(ctx, "parse multipart form data failed, err: %v", err)
-		return nil, err
-	}
-	if len(form.File["file"]) == 0 {
-		return nil, errorx.New(errno.ErrUploadEmptyFileCode)
-	} else if len(form.File["file"]) > 1 {
-		return nil, errorx.New(errno.ErrUploadFileUploadGreaterOneCode)
-	}
-	fileHeader := form.File["file"][0]
-
-	// open file
-	file, err := fileHeader.Open()
-	if err != nil {
-		return nil, errorx.New(errno.ErrUploadSystemErrorCode, errorx.KV("msg", "fileHeader open failed"))
-	}
-	defer file.Close()
-	data, err := io.ReadAll(file)
-	if err != nil {
-		return nil, errorx.New(errno.ErrUploadSystemErrorCode, errorx.KV("msg", "file upload io read failed"))
-	}
-	resp.File.Bytes = int64(len(data))
-	safeName := path.Base(strings.ReplaceAll(fileHeader.Filename, "\\", "/"))
-	objName := genSpaceObjKey(spaceID, path.Ext(safeName))
-	resp.File.FileName = safeName
-	resp.File.URI = objName
-	contentType := fileHeader.Header.Get("Content-Type")
-	err = u.oss.PutObject(ctx, objName, data, storage.WithContentType(contentType))
-	if err != nil {
-		return nil, errorx.New(errno.ErrUploadSystemErrorCode, errorx.KV("msg", "file upload to oss failed"))
-	}
-	url, err := u.oss.GetObjectUrl(ctx, objName)
-	if err != nil {
-		return nil, errorx.New(errno.ErrUploadSystemErrorCode, errorx.KV("msg", "get object url failed"))
-	}
-	resp.File.CreatedAt = time.Now().Unix()
-	resp.File.URL = url
-	now := time.Now().UnixMilli()
-	fileEntity := entity.File{
-		SpaceID:     spaceID,
-		ApiKeyID:    apiKeyID,
-		Name:        safeName,
-		FileSize:    int64(len(data)),
-		TosURI:      objName,
-		Status:      entity.FileStatusValid,
-		CreatorID:   "", // OpenAPI records api_key_id only, never user_id
-		Source:      entity.FileSourceAPI,
-		ContentType: contentType,
-		CreatedAt:   now,
-		UpdatedAt:   now,
-	}
-	domainResp, err := u.UploadSVC.UploadFile(ctx, &service.UploadFileRequest{File: &fileEntity})
-	if err != nil {
-		return &resp, err
-	}
-	resp.File.ID = strconv.FormatInt(domainResp.File.ID, 10)
-	return &resp, nil
 }
 
 func (u *UploadService) GetIconForDataset(ctx context.Context, req *dataset.GetIconRequest) (*dataset.GetIconResponse, error) {

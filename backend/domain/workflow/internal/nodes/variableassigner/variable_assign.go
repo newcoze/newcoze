@@ -144,6 +144,7 @@ func (v *VariableAssigner) Invoke(ctx context.Context, in map[string]any) (map[s
 			if exeCtx := execute.GetExeCtx(ctx); exeCtx != nil {
 				exeCfg := exeCtx.RootCtx.ExeCfg
 				opts = append(opts, variable.WithStoreInfo(variable.StoreInfo{
+					WorkflowID:   exeCfg.ID,
 					AgentID:      exeCfg.AgentID,
 					AppID:        exeCfg.AppID,
 					ConnectorID:  exeCfg.ConnectorID,

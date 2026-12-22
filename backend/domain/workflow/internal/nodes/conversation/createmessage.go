@@ -20,31 +20,22 @@ import (
 	"context"
 	"errors"
 	"fmt"
-
-	"github.com/newcoze/newcoze/backend/api/model/conversation/common"
-	conventity "github.com/newcoze/newcoze/backend/domain/conversation/conversation/entity"
-
+	"strconv"
 	"sync/atomic"
 
 	einoSchema "github.com/cloudwego/eino/schema"
 
 	crossagentrun "github.com/newcoze/newcoze/backend/crossdomain/agentrun"
-	crossconversation "github.com/newcoze/newcoze/backend/crossdomain/conversation"
 	crossmessage "github.com/newcoze/newcoze/backend/crossdomain/message"
 	model "github.com/newcoze/newcoze/backend/crossdomain/message/model"
-	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
-	"github.com/newcoze/newcoze/backend/pkg/errorx"
-
 	agententity "github.com/newcoze/newcoze/backend/domain/conversation/agentrun/entity"
-	"github.com/newcoze/newcoze/backend/domain/workflow"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/convert"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/execute"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/nodes"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/schema"
-	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
-	"github.com/newcoze/newcoze/backend/pkg/lang/ternary"
+	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
@@ -75,65 +66,8 @@ func (c *CreateMessageConfig) Build(_ context.Context, ns *schema.NodeSchema, _ 
 	return &CreateMessage{}, nil
 }
 
-func (c *CreateMessage) getConversationIDByName(ctx context.Context, env vo.Env, appID *int64, version, conversationName string, userID, connectorID int64) (int64, error) {
-	template, isExist, err := workflow.GetRepository().GetConversationTemplate(ctx, env, vo.GetConversationTemplatePolicy{
-		AppID:   appID,
-		Name:    ptr.Of(conversationName),
-		Version: ptr.Of(version),
-	})
-	if err != nil {
-		return 0, vo.WrapError(errno.ErrMessageNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-	}
-
-	conversationIDGenerator := workflow.ConversationIDGenerator(func(ctx context.Context, appID int64, userID, connectorID int64) (*conventity.Conversation, error) {
-		return crossconversation.DefaultSVC().CreateConversation(ctx, &conventity.CreateMeta{
-			SpaceID:    execute.GetExeCtx(ctx).ExeCfg.SpaceID,
-			WorkflowID: appID,
-			CreatorID:  userID,
-			ApiKeyID:   execute.GetExeCtx(ctx).ExeCfg.APIKeyID,
-			Scene:      common.Scene_SceneWorkflow,
-		})
-	})
-
-	var conversationID int64
-	if isExist {
-		cID, _, _, err := workflow.GetRepository().GetOrCreateStaticConversation(ctx, env, conversationIDGenerator, &vo.CreateStaticConversation{
-			BizID:       ptr.From(appID),
-			TemplateID:  template.TemplateID,
-			UserID:      userID,
-			ConnectorID: connectorID,
-		})
-		if err != nil {
-			return 0, vo.WrapError(errno.ErrMessageNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-		}
-		conversationID = cID
-	} else {
-		dc, _, err := workflow.GetRepository().GetDynamicConversationByName(ctx, env, *appID, connectorID, userID, conversationName)
-		if err != nil {
-			return 0, vo.WrapError(errno.ErrMessageNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-		}
-		if dc != nil {
-			conversationID = dc.ConversationID
-		}
-	}
-	return conversationID, nil
-}
-
 func (c *CreateMessage) Invoke(ctx context.Context, input map[string]any) (map[string]any, error) {
-	var (
-		execCtx     = execute.GetExeCtx(ctx)
-		env         = ternary.IFElse(execCtx.ExeCfg.Mode == workflowModel.ExecuteModeRelease, vo.Online, vo.Draft)
-		appID       = execCtx.ExeCfg.AppID
-		agentID     = execCtx.ExeCfg.AgentID
-		version     = execCtx.ExeCfg.Version
-		connectorID = execCtx.ExeCfg.ConnectorID
-		userID      = execCtx.ExeCfg.Operator
-	)
-
-	conversationName, ok := input["conversationName"].(string)
-	if !ok {
-		return nil, vo.WrapError(errno.ErrInvalidParameter, errors.New("conversationName is required"))
-	}
+	execCtx := execute.GetExeCtx(ctx)
 
 	role, ok := input["role"].(string)
 	if !ok {
@@ -148,35 +82,11 @@ func (c *CreateMessage) Invoke(ctx context.Context, input map[string]any) (map[s
 		return nil, vo.WrapError(errno.ErrInvalidParameter, errors.New("content is required"))
 	}
 
-	var conversationID int64
-	var err error
-	var bizID int64
-	if appID == nil {
-		if conversationName != "Default" {
-			return nil, vo.WrapError(errno.ErrOnlyDefaultConversationAllowInAgentScenario, errors.New("conversation node only allow in application"))
-		}
-		if agentID == nil || execCtx.ExeCfg.ConversationID == nil {
-			return map[string]any{
-				"isSuccess": false,
-				"message": map[string]any{
-					"messageId":   "0",
-					"role":        role,
-					"contentType": "text",
-					"content":     content,
-				},
-			}, nil
-		}
-		conversationID = *execCtx.ExeCfg.ConversationID
-		bizID = *agentID
-	} else {
-		conversationID, err = c.getConversationIDByName(ctx, env, appID, version, conversationName, userID, connectorID)
-		if err != nil {
-			return nil, err
-		}
-		bizID = *appID
+	cInfo, err := resolveOwnedConversation(ctx, execCtx, input)
+	if err != nil {
+		return nil, err
 	}
-
-	if conversationID == 0 {
+	if cInfo == nil {
 		return map[string]any{
 			"isSuccess": false,
 			"message": map[string]any{
@@ -188,65 +98,36 @@ func (c *CreateMessage) Invoke(ctx context.Context, input map[string]any) (map[s
 		}, nil
 	}
 
-	currentConversationID := execCtx.ExeCfg.ConversationID
-	isCurrentConversation := currentConversationID != nil && *currentConversationID == conversationID
-	var runID int64
-	var sectionID int64
-	if isCurrentConversation {
-		if execCtx.ExeCfg.SectionID != nil {
-			sectionID = *execCtx.ExeCfg.SectionID
-		} else {
-			return nil, vo.WrapError(errno.ErrInvalidParameter, errors.New("section id is required"))
-		}
-	} else {
-		cInfo, err := crossconversation.DefaultSVC().GetByID(ctx, conversationID)
-		if err != nil {
-			return nil, err
-		}
-		sectionID = cInfo.SectionID
+	isCurrentConversation := execCtx.ExeCfg.ConversationID != nil && *execCtx.ExeCfg.ConversationID == cInfo.ID
+	sectionID := cInfo.SectionID
+	if isCurrentConversation && execCtx.ExeCfg.SectionID != nil {
+		sectionID = *execCtx.ExeCfg.SectionID
 	}
 
+	var runID int64
 	if role == "user" {
-		// For user messages, always create a new run and store the ID in the context.
 		runRecord, err := crossagentrun.DefaultSVC().Create(ctx, &agententity.AgentRunMeta{
 			SpaceID:        execCtx.ExeCfg.SpaceID,
-			WorkflowID:     bizID,
-			ConversationID: conversationID,
-			CreatorID:      userID,
+			WorkflowID:     execCtx.ExeCfg.ID,
+			ConversationID: cInfo.ID,
 			ApiKeyID:       execCtx.ExeCfg.APIKeyID,
 			SectionID:      sectionID,
 		})
 		if err != nil {
 			return nil, err
 		}
-		newRunID := runRecord.ID
-		if execCtx.ExeCfg.RoundID != nil {
-			atomic.StoreInt64(execCtx.ExeCfg.RoundID, newRunID)
+		if isCurrentConversation && execCtx.ExeCfg.RoundID != nil {
+			atomic.StoreInt64(execCtx.ExeCfg.RoundID, runRecord.ID)
 		}
-		runID = newRunID
-	} else if isCurrentConversation {
-		// For assistant messages in the same conversation, reuse the runID from the context.
-		if execCtx.ExeCfg.RoundID == nil {
-			// This indicates an inconsistent state, as a user message should have set this.
-			return map[string]any{
-				"isSuccess": false,
-				"message": map[string]any{
-					"messageId":   "0",
-					"role":        role,
-					"contentType": "text",
-					"content":     content,
-				},
-			}, nil
-		}
+		runID = runRecord.ID
+	} else if isCurrentConversation && execCtx.ExeCfg.RoundID != nil {
 		runID = *execCtx.ExeCfg.RoundID
 	} else {
-		// For assistant messages in a different conversation or a new workflow run,
-		// find the latest runID or create a new one as a fallback.
 		runIDs, err := crossmessage.DefaultSVC().GetLatestRunIDs(ctx, &crossmessage.GetLatestRunIDsRequest{
-			ConversationID: conversationID,
-			UserID:         userID,
-			BizID:          bizID,
+			ConversationID: cInfo.ID,
+			BizID:          execCtx.ExeCfg.ID,
 			Rounds:         1,
+			SectionID:      sectionID,
 		})
 		if err != nil {
 			return nil, err
@@ -256,9 +137,8 @@ func (c *CreateMessage) Invoke(ctx context.Context, input map[string]any) (map[s
 		} else {
 			runRecord, err := crossagentrun.DefaultSVC().Create(ctx, &agententity.AgentRunMeta{
 				SpaceID:        execCtx.ExeCfg.SpaceID,
-				WorkflowID:     bizID,
-				ConversationID: conversationID,
-				CreatorID:      userID,
+				WorkflowID:     execCtx.ExeCfg.ID,
+				ConversationID: cInfo.ID,
 				ApiKeyID:       execCtx.ExeCfg.APIKeyID,
 				SectionID:      sectionID,
 			})
@@ -269,10 +149,10 @@ func (c *CreateMessage) Invoke(ctx context.Context, input map[string]any) (map[s
 		}
 	}
 
-	message := &model.Message{
+	msgEntity := &model.Message{
 		SpaceID:        execCtx.ExeCfg.SpaceID,
-		WorkflowID:     bizID,
-		ConversationID: conversationID,
+		WorkflowID:     execCtx.ExeCfg.ID,
+		ConversationID: cInfo.ID,
 		ApiKeyID:       execCtx.ExeCfg.APIKeyID,
 		Role:           einoSchema.RoleType(role),
 		Content:        content,
@@ -280,25 +160,23 @@ func (c *CreateMessage) Invoke(ctx context.Context, input map[string]any) (map[s
 		RunID:          runID,
 		SectionID:      sectionID,
 	}
-	if message.Role == einoSchema.User {
-		message.MessageType = model.MessageTypeQuestion
+	if msgEntity.Role == einoSchema.User {
+		msgEntity.MessageType = model.MessageTypeQuestion
 	} else {
-		message.MessageType = model.MessageTypeAnswer
+		msgEntity.MessageType = model.MessageTypeAnswer
 	}
-	msg, err := crossmessage.DefaultSVC().Create(ctx, message)
+	msg, err := crossmessage.DefaultSVC().Create(ctx, msgEntity)
 	if err != nil {
 		return nil, vo.WrapError(errno.ErrMessageNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
 	}
 
-	messageOutput := map[string]any{
-		"messageId":   msg.ID,
-		"role":        role,
-		"contentType": "text",
-		"content":     content,
-	}
-
 	return map[string]any{
 		"isSuccess": true,
-		"message":   messageOutput,
+		"message": map[string]any{
+			"messageId":   strconv.FormatInt(msg.ID, 10),
+			"role":        role,
+			"contentType": "text",
+			"content":     content,
+		},
 	}, nil
 }

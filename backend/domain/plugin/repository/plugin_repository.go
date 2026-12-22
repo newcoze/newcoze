@@ -49,7 +49,6 @@ type PluginRepository interface {
 	PublishPlugins(ctx context.Context, draftPlugins []*entity.PluginInfo) (err error)
 
 	CopyPlugin(ctx context.Context, req *CopyPluginRequest) (plugin *entity.PluginInfo, tools []*entity.ToolInfo, err error)
-	MoveAPPPluginToLibrary(ctx context.Context, draftPlugin *entity.PluginInfo, draftTools []*entity.ToolInfo) (err error)
 }
 
 type UpdatePluginDraftWithCode struct {

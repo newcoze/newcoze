@@ -305,10 +305,15 @@ func convertToConvAndSchemaMessage(ctx context.Context, msgs []*entity.Message) 
 
 		if m.ContentType == model.ContentTypeCard {
 			schemaMsg = extractContentFromCard(m.Content)
-		} else {
+		} else if m.ModelContent != "" {
 			schemaMsg = &schema.Message{}
 			if err = sonic.UnmarshalString(m.ModelContent, schemaMsg); err != nil {
 				return nil, nil, fmt.Errorf("failed to unmarshal message content: %w", err)
+			}
+		} else {
+			schemaMsg = &schema.Message{
+				Role:    m.Role,
+				Content: m.Content,
 			}
 		}
 

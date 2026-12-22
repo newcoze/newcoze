@@ -25,12 +25,9 @@ type Conversation struct {
 	ID         int64  `gorm:"column:id;primaryKey;autoIncrement:true;comment:id" json:"id"`
 	SpaceID    int64  `gorm:"column:space_id;not null;comment:space_id" json:"space_id"`
 	WorkflowID int64  `gorm:"column:workflow_id;not null;comment:workflow_id" json:"workflow_id"`
-	TemplateID int64  `gorm:"column:template_id;not null;default:0;comment:template_id" json:"template_id"`
 	Env        string `gorm:"column:env;not null;default:'draft';comment:env draft|online" json:"env"`
 	Name       string `gorm:"column:name;not null;comment:conversation name" json:"name"`
-	Scene      int32  `gorm:"column:scene;not null;comment:conversation scene" json:"scene"`
 	SectionID  int64  `gorm:"column:section_id;not null;comment:section_id" json:"section_id"`
-	CreatorID  int64  `gorm:"column:creator_id;not null;default:0;comment:creator_id" json:"creator_id"`
 	ApiKeyID   int64  `gorm:"column:api_key_id;not null;default:0;comment:api_key_id" json:"api_key_id"`
 	Ext        string `gorm:"column:ext;comment:ext" json:"ext"`
 	Status     int32  `gorm:"column:status;not null;default:1;comment:status: 1-normal 2-deleted" json:"status"`

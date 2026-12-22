@@ -87,16 +87,7 @@ export const ConversationListSider = forwardRef<
 
   const handleUpdateConversationName = async (conversation: Conversation) => {
     try {
-      const res = (await newcozeApi?.put(`/v1/conversations/${conversation.id}`, {
-        name: conversation.name,
-      })) as {
-        data: Conversation;
-        code: number;
-      };
-      if (res.code !== 0) {
-        return;
-      }
-      await updateConversations([res.data], 'update');
+      await updateConversations([conversation], 'update');
     } catch (error) {
       console.error(error);
     }

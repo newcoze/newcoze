@@ -25,7 +25,6 @@ import (
 	conversation "github.com/newcoze/newcoze/backend/domain/conversation/conversation/service"
 	msgRepo "github.com/newcoze/newcoze/backend/domain/conversation/message/repository"
 	message "github.com/newcoze/newcoze/backend/domain/conversation/message/service"
-	uploadService "github.com/newcoze/newcoze/backend/domain/upload/service"
 	"github.com/newcoze/newcoze/backend/infra/idgen"
 	"github.com/newcoze/newcoze/backend/infra/imagex"
 	"github.com/newcoze/newcoze/backend/infra/storage"
@@ -37,6 +36,14 @@ type ServiceComponents struct {
 	TosClient storage.Storage
 	ImageX    imagex.ImageX
 }
+
+type ConversationApplicationService struct {
+	AgentRunDomainSVC     agentrun.Run
+	MessageDomainSVC      message.Message
+	ConversationDomainSVC conversation.Conversation
+}
+
+var ConversationSVC = new(ConversationApplicationService)
 
 func InitService(s *ServiceComponents) *ConversationApplicationService {
 	mDomainComponents := &message.Components{
@@ -58,11 +65,6 @@ func InitService(s *ServiceComponents) *ConversationApplicationService {
 	ConversationSVC.AgentRunDomainSVC = agentRunDomainSVC
 	ConversationSVC.MessageDomainSVC = messageDomainSVC
 	ConversationSVC.ConversationDomainSVC = conversationDomainSVC
-	ConversationSVC.appContext = s
-
-	uploadSVC := uploadService.NewUploadSVC(s.DB, s.IDGen, s.TosClient)
-	ConversationOpenAPISVC.UploaodDomainSVC = uploadSVC
-	OpenapiMessageSVC.UploaodDomainSVC = uploadSVC
 
 	return ConversationSVC
 }

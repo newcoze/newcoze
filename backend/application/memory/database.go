@@ -23,7 +23,6 @@ import (
 
 	"github.com/newcoze/newcoze/backend/api/model/base"
 	"github.com/newcoze/newcoze/backend/api/model/data/database/table"
-	"github.com/newcoze/newcoze/backend/api/model/data/knowledge"
 	document "github.com/newcoze/newcoze/backend/api/model/data/knowledge"
 	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
 	model "github.com/newcoze/newcoze/backend/crossdomain/database/model"
@@ -42,19 +41,6 @@ type DatabaseApplicationService struct {
 }
 
 var DatabaseApplicationSVC = DatabaseApplicationService{}
-
-func (d *DatabaseApplicationService) GetModeConfig(ctx context.Context, req *knowledge.GetModeConfigRequest) (*knowledge.GetModeConfigResponse, error) {
-	return &knowledge.GetModeConfigResponse{
-		Code:          0,
-		Msg:           "success",
-		BotID:         req.BotID,
-		Mode:          "expert",
-		MaxTableNum:   3,
-		MaxColumnNum:  20,
-		MaxCapacityKb: 512000,
-		MaxRowNum:     100000,
-	}, nil
-}
 
 func (d *DatabaseApplicationService) ListDatabase(ctx context.Context, req *table.ListDatabaseRequest) (*table.ListDatabaseResponse, error) {
 	uid := ctxutil.GetUIDFromCtx(ctx)
@@ -688,13 +674,6 @@ func (d *DatabaseApplicationService) validateAccess(ctx context.Context, databas
 }
 func (d *DatabaseApplicationService) ValidateAccess(ctx context.Context, databaseID int64, tableType table.TableType) error {
 	_, err := d.validateAccess(ctx, databaseID, tableType, permission.ActionWrite)
-	return err
-}
-
-func (d *DatabaseApplicationService) DeleteDatabaseByAppID(ctx context.Context, appID int64) error {
-	_, err := d.DomainSVC.DeleteDatabaseByAppID(ctx, &database.DeleteDatabaseByAppIDRequest{
-		AppID: appID,
-	})
 	return err
 }
 

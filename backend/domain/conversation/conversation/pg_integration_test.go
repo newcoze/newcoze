@@ -41,14 +41,12 @@ func TestConversationCRUDWithPostgres(t *testing.T) {
 	q := query.Use(db)
 
 	c := &model.Conversation{
-		ConnectorID: 0,
-		AgentID:     123,
-		Scene:       0,
-		SectionID:   0,
-		CreatorID:   1,
-		Status:      1,
-		Name:        "pg-it-conv",
-		UserID:      "user-1",
+		SpaceID:    10,
+		WorkflowID: 123,
+		Env:        "online",
+		SectionID:  1,
+		Status:     1,
+		Name:       "pg-it-conv",
 	}
 	if err := q.Conversation.WithContext(ctx).Create(c); err != nil {
 		t.Fatalf("create conversation: %v", err)
@@ -58,7 +56,7 @@ func TestConversationCRUDWithPostgres(t *testing.T) {
 		t.Fatal("expected identity id")
 	}
 	got, err := q.Conversation.WithContext(ctx).Where(q.Conversation.ID.Eq(c.ID)).First()
-	if err != nil || got.UserID != "user-1" || got.Name != "pg-it-conv" {
+	if err != nil || got.WorkflowID != 123 || got.Name != "pg-it-conv" {
 		t.Fatalf("query conversation: %v %+v", err, got)
 	}
 	// update

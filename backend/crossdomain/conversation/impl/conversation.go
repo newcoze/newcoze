@@ -20,7 +20,6 @@ import (
 	"context"
 
 	crossconversation "github.com/newcoze/newcoze/backend/crossdomain/conversation"
-	model "github.com/newcoze/newcoze/backend/crossdomain/conversation/model"
 	"github.com/newcoze/newcoze/backend/domain/conversation/conversation/entity"
 	conversation "github.com/newcoze/newcoze/backend/domain/conversation/conversation/service"
 )
@@ -48,10 +47,18 @@ func (s *impl) ClearConversationHistory(ctx context.Context, req *crossconversat
 	})
 }
 
-func (s *impl) GetCurrentConversation(ctx context.Context, req *model.GetCurrent) (*model.Conversation, error) {
-	return s.DomainSVC.GetCurrentConversation(ctx, req)
-}
-
 func (s *impl) GetByID(ctx context.Context, id int64) (*entity.Conversation, error) {
 	return s.DomainSVC.GetByID(ctx, id)
+}
+
+func (s *impl) Update(ctx context.Context, req *entity.UpdateMeta) (*entity.Conversation, error) {
+	return s.DomainSVC.Update(ctx, req)
+}
+
+func (s *impl) Delete(ctx context.Context, id int64) error {
+	return s.DomainSVC.Delete(ctx, id)
+}
+
+func (s *impl) List(ctx context.Context, req *entity.ListMeta) ([]*entity.Conversation, bool, error) {
+	return s.DomainSVC.List(ctx, req)
 }

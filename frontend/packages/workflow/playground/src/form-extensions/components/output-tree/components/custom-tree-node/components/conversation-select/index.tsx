@@ -17,10 +17,8 @@
 import React, { useEffect, useState, useMemo } from 'react';
 
 import { debounce } from 'lodash-es';
-import { workflowApi } from '@newcoze-workflow/base';
 import { I18n } from '@newcoze-arch/i18n';
 import { Typography, Select, type SelectProps } from '@coze-arch/coze-design';
-import { CreateMethod, CreateEnv } from '@newcoze-arch/bot-api/workflow_api';
 import { IconSearch } from '@douyinfe/semi-icons';
 
 import { useGlobalState } from '@/hooks/use-global-state';
@@ -101,45 +99,11 @@ export const ConversationSelect: React.FC<ConversationSelectProps> = ({
     !props.disabled && fetchList();
   }, [projectId, props.disabled]);
 
-  const fetchList = async (query?: string) => {
+  const fetchList = async (_query?: string) => {
     setIsLoading(true);
-
-    if (enableTypes.includes('static')) {
-      const staticListRes = await workflowApi.ListProjectConversationDef({
-        space_id: spaceId,
-        project_id: projectId,
-        project_version: projectCommitVersion,
-        create_method: CreateMethod.ManualCreate,
-        create_env: CreateEnv.Draft,
-        nameLike: query ?? search,
-        limit: MAX_LIMIT,
-      });
-      setStaticList(
-        staticListRes.data?.map(item => ({
-          value: item.conversation_name || '',
-          label: item.conversation_name || '',
-          conversationId: item.conversation_id || '',
-        })) || [],
-      );
-    }
-    if (enableTypes.includes('dynamic')) {
-      const dynamicListRes = await workflowApi.ListProjectConversationDef({
-        space_id: globalState.spaceId || '',
-        project_id: projectId,
-        project_version: projectCommitVersion,
-        create_method: CreateMethod.NodeCreate,
-        create_env: CreateEnv.Draft,
-        nameLike: query ?? search,
-        limit: MAX_LIMIT,
-      });
-      setDynamicList(
-        dynamicListRes.data?.map(item => ({
-          value: item.conversation_name || '',
-          label: item.conversation_name || '',
-          conversationId: item.conversation_id || '',
-        })) || [],
-      );
-    }
+    // Project conversation templates have been removed; conversations are managed per chatflow runtime.
+    setStaticList([]);
+    setDynamicList([]);
     setIsLoading(false);
   };
 

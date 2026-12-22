@@ -22,9 +22,11 @@ import {
   WorkflowModalFrom,
   useWorkflowModalParts,
 } from '@newcoze-workflow/components';
+import { WorkflowMode } from '@newcoze-workflow/base';
 import { KnowledgeListModalContent } from '@newcoze-data/knowledge-modal-adapter';
 import { I18n } from '@newcoze-arch/i18n';
 import { UITabsModal } from '@newcoze-arch/bot-semi';
+import { Toast } from '@coze-arch/coze-design';
 import { type Dataset } from '@newcoze-arch/bot-api/knowledge';
 import { From } from '@newcoze-agent-ide/plugin-shared';
 import { usePluginModalParts } from '@newcoze-agent-ide/bot-plugin-export/agentSkillPluginModal/hooks';
@@ -62,7 +64,8 @@ export interface SkillModalProps {
 export const SkillModal: FC<SkillModalProps> = props => {
   const { visible, onSkillsChange, boundSkills, onCancel } = props;
 
-  const { projectId, getProjectApi, playgroundProps } = useGlobalState();
+  const globalState = useGlobalState();
+  const { projectId, getProjectApi, playgroundProps } = globalState;
   const windowRef = useRef<WindowProxy | null>();
   const spaceID = useSpaceId();
 
@@ -113,6 +116,7 @@ export const SkillModal: FC<SkillModalProps> = props => {
     from: projectId
       ? WorkflowModalFrom.ProjectWorkflowAddNode
       : WorkflowModalFrom.WorkflowAddNode,
+    flowMode: globalState.isChatflow ? WorkflowMode.All : WorkflowMode.Workflow,
     projectId,
     workFlowList: (boundSkills?.workflowFCParam?.workflowList ?? []).map(
       item => ({
@@ -127,6 +131,16 @@ export const SkillModal: FC<SkillModalProps> = props => {
     onWorkFlowListChange: () => null,
     onAdd: async (val, config) => {
       if (!val) {
+        return;
+      }
+      if (!globalState.isChatflow && val.flow_mode === WorkflowMode.ChatFlow) {
+        Toast.error(
+          I18n.t(
+            'workflow_cannot_embed_chatflow',
+            {},
+            '普通工作流不能内嵌对话流',
+          ),
+        );
         return;
       }
       if (

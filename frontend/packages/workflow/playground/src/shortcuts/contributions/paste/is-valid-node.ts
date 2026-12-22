@@ -32,6 +32,7 @@ import {
   SameSpaceValidator,
   SameWorkflowValidator,
   SceneNodeValidator,
+  SubWorkflowChatFlowValidator,
   SubWorkflowSelfRefValidator,
 } from './validators';
 import { ValidationChain } from './validators/validation-chain';
@@ -51,6 +52,7 @@ export const isValidNode = (params: {
     .setNext(new LoopContextValidator())
     .setNext(new NestedLoopBatchValidator())
     .setNext(new SubWorkflowSelfRefValidator())
+    .setNext(new SubWorkflowChatFlowValidator())
     // 2. Same space, different workflows
     .setNext(new SameWorkflowValidator())
     .setNext(new SceneNodeValidator())

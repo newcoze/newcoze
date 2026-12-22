@@ -60,7 +60,7 @@ export function traverseRefsInNodeJSON(
 export const variableOrder = (name?: string) => {
   const orders = {
     USER_INPUT: 2,
-    CONVERSATION_NAME: 1,
+    CONVERSATION_ID: 1,
   };
   return orders[name ?? ''] || 0;
 };

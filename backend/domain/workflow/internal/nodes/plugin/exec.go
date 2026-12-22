@@ -30,7 +30,6 @@ import (
 	entity2 "github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
-	"github.com/newcoze/newcoze/backend/pkg/lang/conv"
 	"github.com/newcoze/newcoze/backend/pkg/sonic"
 	"github.com/newcoze/newcoze/backend/types/errno"
 )
@@ -42,15 +41,7 @@ func ExecutePlugin(ctx context.Context, input map[string]any, pe *vo.PluginEntit
 		return nil, vo.WrapError(errno.ErrSerializationDeserializationFail, err)
 	}
 
-	var uID string
-	if cfg.ConnectorUID != "" {
-		uID = cfg.ConnectorUID
-	} else {
-		uID = conv.Int64ToStr(cfg.Operator)
-	}
-
 	req := &model.ExecuteToolRequest{
-		UserID:          uID,
 		PluginID:        pe.PluginID,
 		ToolID:          toolID,
 		ExecScene:       consts.ExecSceneOfWorkflow,

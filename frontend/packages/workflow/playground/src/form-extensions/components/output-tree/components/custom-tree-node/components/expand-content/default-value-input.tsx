@@ -16,7 +16,7 @@
 
 import React, { type FC, useMemo, useRef } from 'react';
 
-import { ViewVariableType, CONVERSATION_NAME } from '@newcoze-workflow/base';
+import { ViewVariableType, CONVERSATION_ID } from '@newcoze-workflow/base';
 import { I18n } from '@newcoze-arch/i18n';
 import {
   Input as InputCore,
@@ -238,11 +238,11 @@ const getInputComponent = (
   data: TreeNodeCustomData,
 ): DefaultValueInputComponent => {
   if (
-    data.name === CONVERSATION_NAME &&
+    data.name === CONVERSATION_ID &&
     data.type === ViewVariableType.String &&
     data.isPreset
   ) {
-    return ConversationSelect;
+    return Input;
   }
   switch (data.type) {
     case ViewVariableType.String:

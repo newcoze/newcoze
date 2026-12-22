@@ -9,7 +9,6 @@
     ".": "./src/index.tsx",
     "./knowledge-upload": "./src/pages/knowledge-upload/index.tsx",
     "./knowledge-preview": "./src/pages/knowledge-preview/index.tsx",
-    "./develop": "./src/pages/develop/index.tsx",
     "./library": "./src/pages/library/index.tsx"
   },
   "main": "src/index.tsx",
@@ -24,9 +23,6 @@
       "knowledge-preview": [
         "./src/pages/knowledge-preview/index.tsx"
       ],
-      "develop": [
-        "./src/pages/develop/index.tsx"
-      ],
       "library": [
         "./src/pages/library/index.tsx"
       ]
@@ -39,8 +35,8 @@
     "test:cov": "npm run test -- --coverage"
   },
   "dependencies": {
+    "@coze-arch/coze-design": "0.0.7",
     "@newcoze-agent-ide/bot-plugin": "workspace:*",
-    "@newcoze-agent-ide/space-bot": "workspace:*",
     "@newcoze-arch/bot-api": "workspace:*",
     "@newcoze-arch/bot-error": "workspace:*",
     "@newcoze-arch/bot-flags": "workspace:*",
@@ -49,14 +45,12 @@
     "@newcoze-arch/bot-studio-store": "workspace:*",
     "@newcoze-arch/bot-tea": "workspace:*",
     "@newcoze-arch/bot-utils": "workspace:*",
-    "@coze-arch/coze-design": "0.0.7",
     "@newcoze-arch/i18n": "workspace:*",
     "@newcoze-arch/idl": "workspace:*",
     "@newcoze-arch/logger": "workspace:*",
     "@newcoze-arch/report-events": "workspace:*",
     "@newcoze-common/biz-components": "workspace:*",
     "@newcoze-common/chat-area-utils": "workspace:*",
-    "@newcoze-common/newcoze-mitt": "workspace:*",
     "@newcoze-common/prompt-kit": "workspace:*",
     "@newcoze-common/prompt-kit-adapter": "workspace:*",
     "@newcoze-community/components": "workspace:*",
@@ -73,15 +67,14 @@
     "@newcoze-foundation/enterprise-store-adapter": "workspace:*",
     "@newcoze-foundation/layout": "workspace:*",
     "@newcoze-foundation/local-storage": "workspace:*",
+    "@newcoze-workflow/base": "workspace:*",
+    "@newcoze-workflow/components": "workspace:*",
     "@newcoze/bot-plugin-store": "workspace:*",
     "@newcoze/bot-utils": "workspace:*",
     "@newcoze/components": "workspace:*",
     "@newcoze/premium-components-adapter": "workspace:*",
     "@newcoze/premium-store-adapter": "workspace:*",
-    "@newcoze/project-entity-adapter": "workspace:*",
     "@newcoze/user-store": "workspace:*",
-    "@newcoze-workflow/base": "workspace:*",
-    "@newcoze-workflow/components": "workspace:*",
     "ahooks": "^3.11.0",
     "axios": "^1.22.0",
     "classnames": "^2.5.1",

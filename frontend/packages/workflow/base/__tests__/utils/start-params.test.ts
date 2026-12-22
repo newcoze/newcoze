@@ -23,7 +23,7 @@ import {
 import {
   BOT_USER_INPUT,
   USER_INPUT,
-  CONVERSATION_NAME,
+  CONVERSATION_ID,
 } from '../../src/constants';
 
 describe('start-params', () => {
@@ -31,7 +31,7 @@ describe('start-params', () => {
     it('应该正确识别预设的开始节点参数', () => {
       expect(isPresetStartParams(BOT_USER_INPUT)).toBe(true);
       expect(isPresetStartParams(USER_INPUT)).toBe(true);
-      expect(isPresetStartParams(CONVERSATION_NAME)).toBe(true);
+      expect(isPresetStartParams(CONVERSATION_ID)).toBe(true);
     });
 
     it('应该正确识别非预设的开始节点参数', () => {
@@ -52,7 +52,7 @@ describe('start-params', () => {
     });
 
     it('应该正确识别非用户输入的开始节点参数', () => {
-      expect(isUserInputStartParams(CONVERSATION_NAME)).toBe(false);
+      expect(isUserInputStartParams(CONVERSATION_ID)).toBe(false);
       expect(isUserInputStartParams('other_param')).toBe(false);
       expect(isUserInputStartParams('custom_input')).toBe(false);
     });

@@ -156,97 +156,15 @@ const getConversationInfo = async ({
     | 'lastSectionId'
   >
 > => {
-  let conversationId: string = conversationIdIn || '';
-  let sectionId: string = sectionIdIn || '';
-  if (!conversationId) {
-    const { data: conversationRes } = (await newcozeApiSdk.get(
-      '/v1/conversations',
-      {
-        bot_id: botId,
-        connector_id: connectorId,
-        page_num: 1,
-        page_size: 1,
-        user_id: IS_OPEN_SOURCE ? userInfo?.id : undefined,
-      },
-    )) as {
-      data: {
-        conversations: {
-          id: string;
-          last_section_id: string;
-        }[];
-      };
-    };
-    let { id: conversationIdNew, last_section_id: sectionIdNew } =
-      conversationRes?.conversations?.[0] || {};
-    if (!conversationIdNew) {
-      const historyMessage = messageConverterToSdk.convertMessageListResponse(
-        defaultHistoryMessage,
-      );
-
-      try {
-        const { id: conversationIdCreated, last_section_id: sectionIdCreated } =
-          await newcozeApiSdk.conversations.create(
-            {
-              bot_id: botId,
-              messages: historyMessage,
-              // @ts-expect-error: connector_id is not in the type
-              connector_id: connectorId,
-              user_id: IS_OPEN_SOURCE ? userInfo?.id : undefined,
-            },
-            {
-              headers: {
-                'Accept-Language': i18n.language === 'zh-CN' ? 'zh' : 'en',
-              },
-            },
-          );
-        conversationIdNew = conversationIdCreated;
-        sectionIdNew = sectionIdCreated || '';
-
-        onDefaultHistoryClear?.();
-      } catch (err) {
-        ///historyMessage 可能导致失败，兜底一下
-        const { id: conversationIdCreated, last_section_id: sectionIdCreated } =
-          await newcozeApiSdk.conversations.create(
-            {
-              bot_id: botId,
-              // @ts-expect-error: connector_id is not in the type
-              connector_id: connectorId,
-              user_id: IS_OPEN_SOURCE ? userInfo?.id : undefined,
-            },
-            {
-              headers: {
-                'Accept-Language': i18n.language === 'zh-CN' ? 'zh' : 'en',
-              },
-            },
-          );
-        conversationIdNew = conversationIdCreated;
-        sectionIdNew = sectionIdCreated || '';
-      }
-    }
-    conversationId = conversationIdNew;
-    sectionId = sectionIdNew;
-  }
-
-  const resMessage = await newcozeApiSdk.conversations.messages.list(
-    conversationId,
-    {
-      limit: messageGetLimit,
-    },
-  );
-  const {
-    message_list: messageList,
-    hasmore: hasMore,
-    cursor,
-    next_cursor: nextCursor,
-  } = messageConverterToNewcoze.convertMessageListResponse(resMessage, botId);
-
+  const conversationId: string = conversationIdIn || '';
+  const sectionId: string = sectionIdIn || '';
   return {
     lastSectionId: sectionId,
     conversationId,
-    messageList,
-    hasMore,
-    cursor,
-    next_cursor: nextCursor,
+    messageList: defaultHistoryMessage || [],
+    hasMore: false,
+    cursor: '',
+    next_cursor: '',
   };
 };
 const getCustomInitInfo = async ({

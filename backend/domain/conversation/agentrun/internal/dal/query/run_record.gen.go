@@ -49,7 +49,6 @@ func newRunRecord(db *gorm.DB, opts ...gen.DOOption) runRecord {
 	_runRecord.ConversationID = field.NewInt64(tableName, "conversation_id")
 	_runRecord.SectionID = field.NewInt64(tableName, "section_id")
 	_runRecord.ApiKeyID = field.NewInt64(tableName, "api_key_id")
-	_runRecord.CreatorID = field.NewInt64(tableName, "creator_id")
 	_runRecord.Source = field.NewInt32(tableName, "source")
 	_runRecord.Status = field.NewString(tableName, "status")
 	_runRecord.CreatedAt = field.NewInt64(tableName, "created_at")
@@ -77,7 +76,6 @@ type runRecord struct {
 	ConversationID field.Int64  // conversation id
 	SectionID      field.Int64  // section ID
 	ApiKeyID       field.Int64  // api_key_id
-	CreatorID      field.Int64  // creator id
 	Source         field.Int32  // Execute source 0 API
 	Status         field.String // status,0 Unknown, 1-Created,2-InProgress,3-Completed,4-Failed,5-Expired,6-Cancelled,7-RequiresAction
 	CreatedAt      field.Int64  // Create Time in Milliseconds
@@ -110,7 +108,6 @@ func (r *runRecord) updateTableName(table string) *runRecord {
 	r.ConversationID = field.NewInt64(table, "conversation_id")
 	r.SectionID = field.NewInt64(table, "section_id")
 	r.ApiKeyID = field.NewInt64(table, "api_key_id")
-	r.CreatorID = field.NewInt64(table, "creator_id")
 	r.Source = field.NewInt32(table, "source")
 	r.Status = field.NewString(table, "status")
 	r.CreatedAt = field.NewInt64(table, "created_at")
@@ -137,14 +134,13 @@ func (r *runRecord) GetFieldByName(fieldName string) (field.OrderExpr, bool) {
 }
 
 func (r *runRecord) fillFieldMap() {
-	r.fieldMap = make(map[string]field.Expr, 17)
+	r.fieldMap = make(map[string]field.Expr, 16)
 	r.fieldMap["id"] = r.ID
 	r.fieldMap["space_id"] = r.SpaceID
 	r.fieldMap["workflow_id"] = r.WorkflowID
 	r.fieldMap["conversation_id"] = r.ConversationID
 	r.fieldMap["section_id"] = r.SectionID
 	r.fieldMap["api_key_id"] = r.ApiKeyID
-	r.fieldMap["creator_id"] = r.CreatorID
 	r.fieldMap["source"] = r.Source
 	r.fieldMap["status"] = r.Status
 	r.fieldMap["created_at"] = r.CreatedAt

@@ -60,14 +60,15 @@ type OAuthInfo struct {
 
 type OAuthState struct {
 	ClientName OAuthProvider `json:"client_name"`
-	UserID     string        `json:"user_id"`
+	SpaceID    int64         `json:"space_id"`
+	UserID     string        `json:"user_id,omitempty"`
 	PluginID   int64         `json:"plugin_id"`
 	IsDraft    bool          `json:"is_draft"`
 	Nonce      string        `json:"nonce"`
 }
 
 type AuthorizationCodeMeta struct {
-	UserID   string
+	SpaceID  int64
 	PluginID int64
 	IsDraft  bool
 }

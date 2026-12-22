@@ -29,7 +29,7 @@ import { TestFormFieldName } from '@newcoze-workflow/test-run-next';
 import { ResizablePanel } from '@newcoze-workflow/test-run';
 import { useValidationService } from '@newcoze-workflow/base/services';
 import { NodeExeStatus } from '@newcoze-workflow/base/api';
-import { CONVERSATION_NAME } from '@newcoze-workflow/base';
+import { CONVERSATION_ID } from '@newcoze-workflow/base';
 import {
   PremiumPaywallBanner,
   PremiumPaywallBannerScene,
@@ -178,10 +178,10 @@ const TestNodeFormCore: React.FC<TestNodeFormBaseProps> = ({
       botId = (related?.[FieldName.Bot] as any)?.id || related?.[FieldName.Bot];
       const conversation = related?.[TestFormFieldName.Conversation];
       /** Although the session selector has a value, it is not used. Historical design issues, expect to be optimized later */
-      if (conversation && conversationInfo?.label) {
+      if (conversation && conversationInfo?.value) {
         input = {
           ...input,
-          [CONVERSATION_NAME]: conversationInfo?.label,
+          [CONVERSATION_ID]: conversationInfo?.value,
         };
       }
     }

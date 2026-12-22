@@ -29,7 +29,7 @@ import { StandardNodeType } from '@newcoze-workflow/base/types';
 import {
   isPresetStartParams,
   WorkflowMode,
-  CONVERSATION_NAME,
+  CONVERSATION_ID,
 } from '@newcoze-workflow/base';
 import { I18n } from '@newcoze-arch/i18n';
 
@@ -173,8 +173,8 @@ export const useGenerateTestFormFieldsMap = () => {
 
       const inputData = formData?.inputs?.inputParameters || {};
       const inputParameters = inputDefs
-        // CONVERSATION_NAME parameters in chatflow do not need to be extracted, and a dedicated session selection component is required
-        .filter(i => (_isChatflow ? i.name !== CONVERSATION_NAME : true))
+        // CONVERSATION_ID parameter in chatflow is injected at runtime
+        .filter(i => (_isChatflow ? i.name !== CONVERSATION_ID : true))
         .map(i => ({
           input: inputData[i.name],
           name: i.name,

@@ -53,10 +53,11 @@ export const CreateWorkflowBtn: FC<
   }
   const { createModalVisible, setCreateModalVisible, bindBizType } = context;
 
-  // If it is a Douyin doppelganger scene, only one [Create Workflow] button will be displayed at this time.
+  // Ordinary workflow sub-workflow pickers only allow creating ordinary workflows (not chatflows).
   const showSingleButton =
     bindBizType === BindBizType.DouYinBot ||
-    from === WorkflowModalFrom.WorkflowAgent;
+    from === WorkflowModalFrom.WorkflowAgent ||
+    context.flowMode === WorkflowMode.Workflow;
 
   /** Open the process details page */
   const menuConfig = [

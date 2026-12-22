@@ -40,8 +40,8 @@ func TestMessageCRUDWithPostgres(t *testing.T) {
 	m := &model.Message{
 		RunID:          1,
 		ConversationID: 2,
-		UserID:         "user-1",
-		AgentID:        3,
+		SpaceID:        10,
+		WorkflowID:     3,
 		Role:           "user",
 		ContentType:    "text",
 		Content:        "hello pg",

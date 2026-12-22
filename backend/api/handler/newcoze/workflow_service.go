@@ -21,9 +21,7 @@ package newcoze
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
-	"net/url"
 	"strconv"
 
 	"github.com/cloudwego/eino/schema"
@@ -34,7 +32,6 @@ import (
 	"github.com/newcoze/newcoze/backend/api/model/workflow"
 	appworkflow "github.com/newcoze/newcoze/backend/application/workflow"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
-	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
 	"github.com/newcoze/newcoze/backend/pkg/sonic"
 )
@@ -546,85 +543,6 @@ func SignImageURL(ctx context.Context, c *app.RequestContext) {
 	c.JSON(consts.StatusOK, resp)
 }
 
-// CreateProjectConversationDef .
-// @router /api/workflow_api/project_conversation/create [POST]
-func CreateProjectConversationDef(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req workflow.CreateProjectConversationDefRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-
-	resp, err := appworkflow.SVC.CreateApplicationConversationDef(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-
-	c.JSON(consts.StatusOK, resp)
-}
-
-// UpdateProjectConversationDef .
-// @router /api/workflow_api/project_conversation/update [POST]
-func UpdateProjectConversationDef(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req workflow.UpdateProjectConversationDefRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-	resp, err := appworkflow.SVC.UpdateApplicationConversationDef(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-
-	c.JSON(consts.StatusOK, resp)
-}
-
-// DeleteProjectConversationDef .
-// @router /api/workflow_api/project_conversation/delete [POST]
-func DeleteProjectConversationDef(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req workflow.DeleteProjectConversationDefRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-
-	resp, err := appworkflow.SVC.DeleteApplicationConversationDef(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-
-	c.JSON(consts.StatusOK, resp)
-}
-
-// ListProjectConversationDef .
-// @router /api/workflow_api/project_conversation/list [GET]
-func ListProjectConversationDef(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req workflow.ListProjectConversationRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-
-	resp, err := appworkflow.SVC.ListApplicationConversationDef(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-
-	c.JSON(consts.StatusOK, resp)
-}
-
 // ListRootSpans .
 // @router /api/workflow_api/list_spans [POST]
 func ListRootSpans(ctx context.Context, c *app.RequestContext) {
@@ -824,128 +742,132 @@ func GetWorkflowUploadAuthToken(ctx context.Context, c *app.RequestContext) {
 	c.JSON(consts.StatusOK, resp)
 }
 
-func preprocessWorkflowRequestBody(_ context.Context, c *app.RequestContext) error {
-	// Read the raw request body
-	rawData, err := c.Request.BodyE()
+func parseInt32Query(c *app.RequestContext, key string, def int32) (int32, error) {
+	v := c.Query(key)
+	if v == "" {
+		return def, nil
+	}
+	n, err := strconv.ParseInt(v, 10, 32)
 	if err != nil {
-		return fmt.Errorf("failed to read request body: %w", err)
+		return 0, err
 	}
-
-	// Unmarshal into a temporary map
-	var bodyData map[string]interface{}
-	if err = sonic.Unmarshal(rawData, &bodyData); err != nil {
-		return fmt.Errorf("failed to unmarshal request body: %w", err)
-	}
-
-	// Process 'parameters' field
-	if parameters, ok := bodyData["parameters"]; ok {
-		if _, isString := parameters.(string); !isString {
-			// It's not a string, needs modification.
-			paramsBytes, marshalErr := sonic.Marshal(parameters)
-			if marshalErr != nil {
-				return fmt.Errorf("failed to marshal parameters: %w", marshalErr)
-			}
-			bodyData["parameters"] = string(paramsBytes)
-
-			newRawData, err := sonic.Marshal(bodyData)
-			if err != nil {
-				return fmt.Errorf("failed to marshal modified body: %w", err)
-			}
-			c.Request.SetBodyRaw(newRawData)
-			return nil
-		}
-	}
-
-	return nil
+	return int32(n), nil
 }
 
-// OpenAPIRunFlow .
-// @router /v1/workflow/run [POST]
-func OpenAPIRunFlow(ctx context.Context, c *app.RequestContext) {
-	var err error
+func parseBoolQuery(c *app.RequestContext, key string, def bool) (bool, error) {
+	v := c.Query(key)
+	if v == "" {
+		return def, nil
+	}
+	return strconv.ParseBool(v)
+}
 
-	if err = preprocessWorkflowRequestBody(ctx, c); err != nil {
-		invalidParamRequestResponse(c, err.Error())
+// OpenAPIListWorkflows .
+// @router /v1/workflows [GET]
+func OpenAPIListWorkflows(ctx context.Context, c *app.RequestContext) {
+	pageNum, err := parseInt32Query(c, "page_num", 1)
+	if err != nil {
+		invalidParamRequestResponse(c, "invalid page_num: "+err.Error())
+		return
+	}
+	pageSize, err := parseInt32Query(c, "page_size", 20)
+	if err != nil {
+		invalidParamRequestResponse(c, "invalid page_size: "+err.Error())
 		return
 	}
 
-	var req workflow.OpenAPIRunFlowRequest
-	err = c.BindAndValidate(&req)
+	resp, err := appworkflow.SVC.OpenAPIListWorkflows(ctx, &appworkflow.OpenAPIListWorkflowsRequest{
+		WorkflowMode:  c.Query("workflow_mode"),
+		PublishStatus: c.Query("publish_status"),
+		PageNum:       pageNum,
+		PageSize:      pageSize,
+	})
 	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-
-	resp, err := appworkflow.SVC.OpenAPIRun(ctx, &req)
-	if err != nil {
-		var se vo.WorkflowError
-		if errors.As(err, &se) {
-			resp = new(workflow.OpenAPIRunFlowResponse)
-			resp.Code = int64(se.OpenAPICode())
-			resp.Msg = ptr.Of(se.Msg())
-			debugURL := se.DebugURL()
-			if debugURL != "" {
-				resp.DebugUrl = ptr.Of(debugURL)
-			}
-			c.JSON(consts.StatusOK, resp)
-			return
-		}
-
 		internalServerErrorResponse(ctx, c, err)
 		return
 	}
-
 	c.JSON(consts.StatusOK, resp)
 }
 
-type streamRunData struct {
-	Content       *string        `json:"content,omitempty"`
-	ContentType   *string        `json:"content_type,omitempty"`
-	NodeSeqID     *string        `json:"node_seq_id,omitempty"`
-	NodeID        *string        `json:"node_id,omitempty"`
-	NodeIsFinish  *bool          `json:"node_is_finish,omitempty"`
-	NodeType      *string        `json:"node_type,omitempty"`
-	NodeTitle     *string        `json:"node_title,omitempty"`
-	Token         *int64         `json:"token,omitempty"`
-	DebugURL      *string        `json:"debug_url,omitempty"`
-	ErrorCode     *int64         `json:"error_code,omitempty"`
-	ErrorMessage  *string        `json:"error_message,omitempty"`
-	InterruptData *interruptData `json:"interrupt_data,omitempty"`
+// OpenAPIGetWorkflowInfo .
+// @router /v1/workflows/:workflow_id [GET]
+func OpenAPIGetWorkflowInfo(ctx context.Context, c *app.RequestContext) {
+	includeIO, err := parseBoolQuery(c, "include_input_output", false)
+	if err != nil {
+		invalidParamRequestResponse(c, "invalid include_input_output: "+err.Error())
+		return
+	}
+	isDebug, err := parseBoolQuery(c, "is_debug", false)
+	if err != nil {
+		invalidParamRequestResponse(c, "invalid is_debug: "+err.Error())
+		return
+	}
+
+	resp, err := appworkflow.SVC.OpenAPIGetWorkflowInfoV1(ctx, &appworkflow.OpenAPIGetWorkflowInfoV1Request{
+		WorkflowID:         c.Param("workflow_id"),
+		IncludeInputOutput: includeIO,
+		IsDebug:            isDebug,
+	})
+	if err != nil {
+		internalServerErrorResponse(ctx, c, err)
+		return
+	}
+	c.JSON(consts.StatusOK, resp)
 }
 
-type interruptData struct {
-	EventID string `json:"event_id"`
-	Type    int64  `json:"type"`
-	Data    string `json:"data"`
-}
+// OpenAPIRunFlow .
+// @router /v1/workflows/run [POST]
+func OpenAPIRunFlow(ctx context.Context, c *app.RequestContext) {
+	var req appworkflow.OpenAPIRunRequest
+	if err := c.BindJSON(&req); err != nil {
+		invalidParamRequestResponse(c, err.Error())
+		return
+	}
 
-func convertStreamRunData(msg *workflow.OpenAPIStreamRunFlowResponse) *streamRunData {
-	var ie *interruptData
-	if msg.InterruptData != nil {
-		ie = &interruptData{
-			EventID: msg.InterruptData.EventID,
-			Type:    int64(msg.InterruptData.Type),
-			Data:    msg.InterruptData.InData,
+	resp, err := appworkflow.SVC.OpenAPIRunV1(ctx, &req)
+	if err != nil {
+		var se vo.WorkflowError
+		if errors.As(err, &se) {
+			c.JSON(consts.StatusOK, &appworkflow.OpenAPIRunResponse{
+				Code:     int64(se.OpenAPICode()),
+				Msg:      se.Msg(),
+				DebugURL: se.DebugURL(),
+			})
+			return
 		}
+		internalServerErrorResponse(ctx, c, err)
+		return
 	}
-
-	return &streamRunData{
-		Content:       msg.Content,
-		ContentType:   msg.ContentType,
-		NodeSeqID:     msg.NodeSeqID,
-		NodeID:        msg.NodeID,
-		NodeIsFinish:  msg.NodeIsFinish,
-		NodeType:      msg.NodeType,
-		NodeTitle:     msg.NodeTitle,
-		Token:         msg.Token,
-		DebugURL:      msg.DebugUrl,
-		ErrorCode:     msg.ErrorCode,
-		ErrorMessage:  msg.ErrorMessage,
-		InterruptData: ie,
-	}
+	c.JSON(consts.StatusOK, resp)
 }
 
-func sendStreamRunSSE(ctx context.Context, w *sse.Writer, sr *schema.StreamReader[*workflow.OpenAPIStreamRunFlowResponse]) {
+// OpenAPIResumeFlow .
+// @router /v1/workflows/resume [POST]
+func OpenAPIResumeFlow(ctx context.Context, c *app.RequestContext) {
+	var req appworkflow.OpenAPIResumeRequest
+	if err := c.BindJSON(&req); err != nil {
+		invalidParamRequestResponse(c, err.Error())
+		return
+	}
+
+	resp, err := appworkflow.SVC.OpenAPIResumeV1(ctx, &req)
+	if err != nil {
+		var se vo.WorkflowError
+		if errors.As(err, &se) {
+			c.JSON(consts.StatusOK, &appworkflow.OpenAPIRunResponse{
+				Code:     int64(se.OpenAPICode()),
+				Msg:      se.Msg(),
+				DebugURL: se.DebugURL(),
+			})
+			return
+		}
+		internalServerErrorResponse(ctx, c, err)
+		return
+	}
+	c.JSON(consts.StatusOK, resp)
+}
+
+func sendStreamRunSSEV1(ctx context.Context, w *sse.Writer, sr *schema.StreamReader[*appworkflow.OpenAPIStreamEvent]) {
 	defer func() {
 		_ = w.Close()
 		sr.Close()
@@ -955,26 +877,22 @@ func sendStreamRunSSE(ctx context.Context, w *sse.Writer, sr *schema.StreamReade
 		msg, err := sr.Recv()
 		if err != nil {
 			if errors.Is(err, io.EOF) {
-				// finish
 				break
 			}
-
 			event := &sse.Event{
-				Type: "error",
+				Type: "Error",
 				Data: []byte(err.Error()),
 			}
-
 			if err = w.Write(event); err != nil {
 				logs.CtxErrorf(ctx, "publish stream event failed, err:%v", err)
 			}
 			return
 		}
 
-		converted := convertStreamRunData(msg)
-		msgBytes, err := sonic.Marshal(converted)
+		msgBytes, err := sonic.Marshal(msg)
 		if err != nil {
 			event := &sse.Event{
-				Type: "error",
+				Type: "Error",
 				Data: []byte(err.Error()),
 			}
 			if err = w.Write(event); err != nil {
@@ -988,7 +906,6 @@ func sendStreamRunSSE(ctx context.Context, w *sse.Writer, sr *schema.StreamReade
 			Type: msg.Event,
 			Data: msgBytes,
 		}
-
 		if err = w.Write(event); err != nil {
 			logs.CtxErrorf(ctx, "publish stream event failed, err:%v", err)
 			return
@@ -997,112 +914,91 @@ func sendStreamRunSSE(ctx context.Context, w *sse.Writer, sr *schema.StreamReade
 }
 
 // OpenAPIStreamRunFlow .
-// @router /v1/workflow/stream_run [POST]
+// @router /v1/workflows/stream_run [POST]
 func OpenAPIStreamRunFlow(ctx context.Context, c *app.RequestContext) {
-	var err error
-
-	if err = preprocessWorkflowRequestBody(ctx, c); err != nil {
+	var req appworkflow.OpenAPIRunRequest
+	if err := c.BindJSON(&req); err != nil {
 		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
-	var req workflow.OpenAPIRunFlowRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-
-	w := sse.NewWriter(c)
-
-	c.SetContentType("text/event-stream; charset=utf-8")
-	c.Response.Header.Set("Cache-Control", "no-cache")
-	c.Response.Header.Set("Connection", "keep-alive")
-	c.Response.Header.Set("Access-Control-Allow-Origin", "*")
-
-	sr, err := appworkflow.SVC.OpenAPIStreamRun(ctx, &req)
+	sr, err := appworkflow.SVC.OpenAPIStreamRunV1(ctx, &req)
 	if err != nil {
 		internalServerErrorResponse(ctx, c, err)
 		return
 	}
 
-	sendStreamRunSSE(ctx, w, sr)
+	w := sse.NewWriter(c)
+	c.SetContentType("text/event-stream; charset=utf-8")
+	c.Response.Header.Set("Cache-Control", "no-cache")
+	c.Response.Header.Set("Connection", "keep-alive")
+	c.Response.Header.Set("Access-Control-Allow-Origin", "*")
+
+	sendStreamRunSSEV1(ctx, w, sr)
 }
 
 // OpenAPIStreamResumeFlow .
-// @router /v1/workflow/stream_resume [POST]
+// @router /v1/workflows/stream_resume [POST]
 func OpenAPIStreamResumeFlow(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req workflow.OpenAPIStreamResumeFlowRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
+	var req appworkflow.OpenAPIResumeRequest
+	if err := c.BindJSON(&req); err != nil {
 		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
-	w := sse.NewWriter(c)
+	sr, err := appworkflow.SVC.OpenAPIStreamResumeV1(ctx, &req)
+	if err != nil {
+		internalServerErrorResponse(ctx, c, err)
+		return
+	}
 
+	w := sse.NewWriter(c)
 	c.SetContentType("text/event-stream; charset=utf-8")
 	c.Response.Header.Set("Cache-Control", "no-cache")
 	c.Response.Header.Set("Connection", "keep-alive")
 	c.Response.Header.Set("Access-Control-Allow-Origin", "*")
 
-	sr, err := appworkflow.SVC.OpenAPIStreamResume(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-
-	sendStreamRunSSE(ctx, w, sr)
+	sendStreamRunSSEV1(ctx, w, sr)
 }
 
 // OpenAPIGetWorkflowRunHistory .
-// @router /v1/workflow/get_run_history [GET]
+// @router /v1/workflows/:workflow_id/run_histories/:execute_id [GET]
 func OpenAPIGetWorkflowRunHistory(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req workflow.GetWorkflowRunHistoryRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
+	wfID := c.Param("workflow_id")
+	execID := c.Param("execute_id")
+	if wfID == "" || execID == "" {
+		invalidParamRequestResponse(c, "workflow_id and execute_id are required")
 		return
 	}
 
-	if req.GetExecuteID() == "" {
-		invalidParamRequestResponse(c, "execute_id is required")
-		return
-	}
-
-	resp, err := appworkflow.SVC.OpenAPIGetWorkflowRunHistory(ctx, &req)
+	resp, err := appworkflow.SVC.OpenAPIGetWorkflowRunHistoryV1(ctx, wfID, execID)
 	if err != nil {
 		var se vo.WorkflowError
 		if errors.As(err, &se) {
-			resp = new(workflow.GetWorkflowRunHistoryResponse)
-			resp.Code = ptr.Of(int64(se.OpenAPICode()))
-			resp.Msg = ptr.Of(se.Msg())
-			c.JSON(consts.StatusOK, resp)
+			c.JSON(consts.StatusOK, &appworkflow.OpenAPIRunHistoryResponse{
+				Code: int64(se.OpenAPICode()),
+				Msg:  se.Msg(),
+			})
 			return
 		}
-
 		internalServerErrorResponse(ctx, c, err)
 		return
 	}
-
 	c.JSON(consts.StatusOK, resp)
 }
 
 // OpenAPIChatFlowRun .
 // @router /v1/workflows/chat [POST]
 func OpenAPIChatFlowRun(ctx context.Context, c *app.RequestContext) {
-	var err error
-	if err = preprocessWorkflowRequestBody(ctx, c); err != nil {
+	var req appworkflow.OpenAPIChatRequest
+	if err := c.BindJSON(&req); err != nil {
 		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
-	var req workflow.ChatFlowRunRequest
-	err = c.BindAndValidate(&req)
+	sr, err := appworkflow.SVC.OpenAPIChatFlowRunV1(ctx, &req)
 	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
+		internalServerErrorResponse(ctx, c, err)
 		return
 	}
 
@@ -1112,16 +1008,10 @@ func OpenAPIChatFlowRun(ctx context.Context, c *app.RequestContext) {
 	c.Response.Header.Set("Connection", "keep-alive")
 	c.Response.Header.Set("Access-Control-Allow-Origin", "*")
 
-	sr, err := appworkflow.SVC.OpenAPIChatFlowRun(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-	sendChatFlowStreamRunSSE(ctx, w, sr)
-
+	sendChatFlowStreamRunSSEV1(ctx, w, sr)
 }
 
-func sendChatFlowStreamRunSSE(ctx context.Context, w *sse.Writer, sr *schema.StreamReader[[]*workflow.ChatFlowRunResponse]) {
+func sendChatFlowStreamRunSSEV1(ctx context.Context, w *sse.Writer, sr *schema.StreamReader[[]*appworkflow.OpenAPIChatSSEEvent]) {
 	defer func() {
 		_ = w.Close()
 		sr.Close()
@@ -1129,18 +1019,14 @@ func sendChatFlowStreamRunSSE(ctx context.Context, w *sse.Writer, sr *schema.Str
 	seq := int64(1)
 	for {
 		respList, err := sr.Recv()
-
 		if err != nil {
 			if errors.Is(err, io.EOF) {
-				// finish
 				break
 			}
-
 			event := &sse.Event{
 				Type: "error",
 				Data: []byte(err.Error()),
 			}
-
 			if err = w.Write(event); err != nil {
 				logs.CtxErrorf(ctx, "publish stream event failed, err:%v", err)
 			}
@@ -1153,58 +1039,30 @@ func sendChatFlowStreamRunSSE(ctx context.Context, w *sse.Writer, sr *schema.Str
 				Type: resp.Event,
 				Data: []byte(resp.Data),
 			}
-
 			if err = w.Write(event); err != nil {
 				logs.CtxErrorf(ctx, "publish stream event failed, err:%v", err)
 				return
 			}
 			seq++
 		}
-
 	}
 }
 
-// OpenAPIGetWorkflowInfo .
-// @router /v1/workflows/:workflow_id [GET]
-func OpenAPIGetWorkflowInfo(ctx context.Context, c *app.RequestContext) {
-	var err error
-
-	if err = processOpenAPIGetWorkflowInfoRequest(ctx, c); err != nil {
+// OpenAPIClearChatFlowContext .
+// @router /v1/workflows/chat/clear [POST]
+func OpenAPIClearChatFlowContext(ctx context.Context, c *app.RequestContext) {
+	var req appworkflow.OpenAPIClearChatContextRequest
+	if err := c.BindJSON(&req); err != nil {
 		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
-	var req workflow.OpenAPIGetWorkflowInfoRequest
-
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-
-	resp, err := appworkflow.SVC.OpenAPIGetWorkflowInfo(ctx, &req)
+	resp, err := appworkflow.SVC.OpenAPIClearChatFlowContextV1(ctx, &req)
 	if err != nil {
 		internalServerErrorResponse(ctx, c, err)
 		return
 	}
-
 	c.JSON(consts.StatusOK, resp)
-}
-
-func processOpenAPIGetWorkflowInfoRequest(_ context.Context, c *app.RequestContext) error {
-	queryString := c.Request.QueryString()
-
-	values, err := url.ParseQuery(string(queryString))
-	if err != nil {
-		return fmt.Errorf("parse query parameter failed, err:%v", err)
-	}
-	isDebug := values.Get("is_debug")
-	if len(isDebug) == 0 {
-		values.Set("is_debug", "false")
-	}
-	c.Request.SetQueryString(values.Encode())
-
-	return nil
 }
 
 // GetHistorySchema .
@@ -1239,25 +1097,6 @@ func GetExampleWorkFlowList(ctx context.Context, c *app.RequestContext) {
 	}
 
 	resp, err := appworkflow.SVC.GetExampleWorkFlowList(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-
-	c.JSON(consts.StatusOK, resp)
-}
-
-// OpenAPICreateConversation .
-// @router /v1/workflow/conversation/create [POST]
-func OpenAPICreateConversation(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req workflow.CreateConversationRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
-		return
-	}
-	resp, err := appworkflow.SVC.OpenAPICreateConversation(ctx, &req)
 	if err != nil {
 		internalServerErrorResponse(ctx, c, err)
 		return

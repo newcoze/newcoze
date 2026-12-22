@@ -18,25 +18,16 @@ package conversation
 
 import (
 	"context"
-	"errors"
-	"fmt"
-
-	"github.com/newcoze/newcoze/backend/api/model/conversation/common"
+	"strconv"
 
 	crossconversation "github.com/newcoze/newcoze/backend/crossdomain/conversation"
-	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
 	conventity "github.com/newcoze/newcoze/backend/domain/conversation/conversation/entity"
-
-	"github.com/newcoze/newcoze/backend/domain/workflow"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/convert"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/execute"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/nodes"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/schema"
-	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
-	"github.com/newcoze/newcoze/backend/pkg/lang/ternary"
-	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
 type CreateConversationConfig struct{}
@@ -67,69 +58,15 @@ func (c *CreateConversationConfig) Build(_ context.Context, ns *schema.NodeSchem
 }
 
 func (c *CreateConversation) Invoke(ctx context.Context, input map[string]any) (map[string]any, error) {
+	execCtx := execute.GetExeCtx(ctx)
+	conversationName, _ := input["conversationName"].(string)
 
-	var (
-		execCtx                 = execute.GetExeCtx(ctx)
-		env                     = ternary.IFElse(execCtx.ExeCfg.Mode == workflowModel.ExecuteModeRelease, vo.Online, vo.Draft)
-		appID                   = execCtx.ExeCfg.AppID
-		agentID                 = execCtx.ExeCfg.AgentID
-		version                 = execCtx.ExeCfg.Version
-		connectorID             = execCtx.ExeCfg.ConnectorID
-		userID                  = execCtx.ExeCfg.Operator
-		conversationIDGenerator = workflow.ConversationIDGenerator(func(ctx context.Context, appID int64, userID, connectorID int64) (*conventity.Conversation, error) {
-			return crossconversation.DefaultSVC().CreateConversation(ctx, &conventity.CreateMeta{
-				SpaceID:    execCtx.ExeCfg.SpaceID,
-				WorkflowID: appID,
-				CreatorID:  userID,
-				ApiKeyID:   execCtx.ExeCfg.APIKeyID,
-				Scene:      common.Scene_SceneWorkflow,
-			})
-		})
-	)
-	if agentID != nil {
-		return nil, vo.WrapError(errno.ErrConversationNodesNotAvailable, fmt.Errorf("in the agent scenario, create conversation is not available"))
-	}
-
-	if appID == nil {
-		return nil, vo.WrapError(errno.ErrConversationNodesNotAvailable, errors.New("create conversation node, app id is required"))
-	}
-
-	conversationName, ok := input["conversationName"].(string)
-	if !ok {
-		return nil, vo.WrapError(errno.ErrInvalidParameter, errors.New("conversation name is required"))
-	}
-
-	template, existed, err := workflow.GetRepository().GetConversationTemplate(ctx, env, vo.GetConversationTemplatePolicy{
-		AppID:   appID,
-		Name:    ptr.Of(conversationName),
-		Version: ptr.Of(version),
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	if existed {
-		cID, _, existed, err := workflow.GetRepository().GetOrCreateStaticConversation(ctx, env, conversationIDGenerator, &vo.CreateStaticConversation{
-			BizID:       ptr.From(appID),
-			TemplateID:  template.TemplateID,
-			UserID:      userID,
-			ConnectorID: connectorID,
-		})
-		if err != nil {
-			return nil, err
-		}
-		return map[string]any{
-			"isSuccess":      true,
-			"conversationId": cID,
-			"isExisted":      existed,
-		}, nil
-	}
-
-	cID, _, existed, err := workflow.GetRepository().GetOrCreateDynamicConversation(ctx, env, conversationIDGenerator, &vo.CreateDynamicConversation{
-		BizID:       ptr.From(appID),
-		UserID:      userID,
-		ConnectorID: connectorID,
-		Name:        conversationName,
+	conv, err := crossconversation.DefaultSVC().CreateConversation(ctx, &conventity.CreateMeta{
+		SpaceID:    execCtx.ExeCfg.SpaceID,
+		WorkflowID: execCtx.ExeCfg.ID,
+		Env:        execEnvString(execCtx.ExeCfg.Mode),
+		Name:       conversationName,
+		ApiKeyID:   execCtx.ExeCfg.APIKeyID,
 	})
 	if err != nil {
 		return nil, err
@@ -137,8 +74,7 @@ func (c *CreateConversation) Invoke(ctx context.Context, input map[string]any) (
 
 	return map[string]any{
 		"isSuccess":      true,
-		"conversationId": cID,
-		"isExisted":      existed,
+		"conversationId": strconv.FormatInt(conv.ID, 10),
+		"isExisted":      false,
 	}, nil
-
 }

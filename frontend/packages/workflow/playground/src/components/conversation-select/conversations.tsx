@@ -18,10 +18,9 @@ import React, { useEffect, useState, useMemo } from 'react';
 
 import { debounce } from 'lodash-es';
 import { useService } from '@flowgram-adapter/free-layout-editor';
-import { CONVERSATION_NAME, workflowApi } from '@newcoze-workflow/base';
+import { CONVERSATION_ID } from '@newcoze-workflow/base';
 import { I18n } from '@newcoze-arch/i18n';
 import { Typography, Select } from '@coze-arch/coze-design';
-import { CreateMethod, CreateEnv } from '@newcoze-arch/bot-api/workflow_api';
 
 import { ChatflowService } from '@/services';
 
@@ -126,11 +125,11 @@ export const Conversations: React.FC<ConversationsProps> = ({
     // Get the data from the start node to set the initial value
     if (startNode && !value) {
       const outputs = getStartNodeOutputs();
-      const defaultName =
-        outputs.find(output => output.name === CONVERSATION_NAME)
+      const defaultId =
+        outputs.find(output => output.name === CONVERSATION_ID)
           ?.defaultValue || '';
-      const findItem = list.find(item => item.label === defaultName);
-      // The conversation_name of the start node is selected by default, if not, Default default session is selected by default
+      const findItem = list.find(item => item.label === defaultId);
+      // Select the start node conversation_id if present, otherwise first available item
       handleChange(findItem?.value || list[0]?.value, findItem || list[0]);
     }
   };
@@ -158,50 +157,14 @@ export const Conversations: React.FC<ConversationsProps> = ({
     }
   }, [value, staticList, dynamicList]);
 
-  const fetchList = async (query?: string) => {
+  const fetchList = async (_query?: string) => {
     setIsLoading(true);
-    let staticRes: ConversationItem[] = [];
-    let dynamicRes: ConversationItem[] = [];
     setFetchingProjectId(projectId);
-
-    if (enableTypes.includes('static')) {
-      const staticListRes = await workflowApi.ListProjectConversationDef({
-        space_id: globalState.spaceId,
-        project_id: projectId,
-        project_version: globalState.projectCommitVersion,
-        create_method: CreateMethod.ManualCreate,
-        create_env: CreateEnv.Draft,
-        nameLike: query ?? search,
-        limit: MAX_LIMIT,
-      });
-      staticRes =
-        staticListRes.data?.map(item => ({
-          value: item.unique_id || '',
-          label: item.conversation_name || '',
-          conversationId: item.conversation_id || '',
-        })) || [];
-      setStaticList(staticRes);
-    }
-    if (enableTypes.includes('dynamic')) {
-      const dynamicListRes = await workflowApi.ListProjectConversationDef({
-        space_id: globalState.spaceId || '',
-        project_id: projectId,
-        project_version: globalState.projectCommitVersion,
-        create_method: CreateMethod.NodeCreate,
-        create_env: CreateEnv.Draft,
-        nameLike: query ?? search,
-        limit: MAX_LIMIT,
-      });
-      dynamicRes =
-        dynamicListRes.data?.map(item => ({
-          value: item.unique_id || '',
-          label: item.conversation_name || '',
-          conversationId: item.conversation_id || '',
-        })) || [];
-      setDynamicList(dynamicRes);
-    }
+    // Project conversation templates have been removed; conversations are managed per chatflow runtime.
+    setStaticList([]);
+    setDynamicList([]);
     setIsLoading(false);
-    return [...staticRes, ...dynamicRes];
+    return [] as ConversationItem[];
   };
 
   const handleSearch = query => {

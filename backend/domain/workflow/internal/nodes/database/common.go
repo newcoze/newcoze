@@ -417,16 +417,7 @@ func isDebugExecute(ctx context.Context) bool {
 }
 
 func getExecUserID(ctx context.Context) string {
-	execCtx := execute.GetExeCtx(ctx)
-	if execCtx == nil {
-		panic(fmt.Errorf("unable to get exe context"))
-	}
-	if execCtx.RootCtx.ExeCfg.ConnectorUID != "" {
-		return execCtx.RootCtx.ExeCfg.ConnectorUID
-	}
-
-	uIDStr := strconv.FormatInt(execCtx.RootCtx.ExeCfg.Operator, 10)
-	return uIDStr
+	return ""
 }
 
 func getConnectorID(ctx context.Context) int64 {

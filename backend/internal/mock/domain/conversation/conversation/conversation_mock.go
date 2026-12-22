@@ -101,21 +101,6 @@ func (mr *MockConversationMockRecorder) GetByID(ctx, id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetByID", reflect.TypeOf((*MockConversation)(nil).GetByID), ctx, id)
 }
 
-// GetCurrentConversation mocks base method.
-func (m *MockConversation) GetCurrentConversation(ctx context.Context, req *entity.GetCurrent) (*entity.Conversation, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetCurrentConversation", ctx, req)
-	ret0, _ := ret[0].(*entity.Conversation)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GetCurrentConversation indicates an expected call of GetCurrentConversation.
-func (mr *MockConversationMockRecorder) GetCurrentConversation(ctx, req any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetCurrentConversation", reflect.TypeOf((*MockConversation)(nil).GetCurrentConversation), ctx, req)
-}
-
 // List mocks base method.
 func (m *MockConversation) List(ctx context.Context, req *entity.ListMeta) ([]*entity.Conversation, bool, error) {
 	m.ctrl.T.Helper()

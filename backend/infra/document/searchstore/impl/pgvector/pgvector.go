@@ -213,7 +213,7 @@ func (s *pgStore) Store(ctx context.Context, docs []*schema.Document, opts ...in
 		}
 		creatorID, cerr := document.GetDocumentCreatorID(doc)
 		if cerr != nil {
-			return nil, fmt.Errorf("[pgvector] doc %s creator_id invalid: %w", doc.ID, cerr)
+			creatorID = 0
 		}
 
 		meta := map[string]any{metadataCKeyID: creatorID}

@@ -25,7 +25,6 @@ import (
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/model"
 	"github.com/newcoze/newcoze/backend/domain/permission"
 	"github.com/newcoze/newcoze/backend/domain/plugin/dto"
-	"github.com/newcoze/newcoze/backend/domain/plugin/entity"
 	"github.com/newcoze/newcoze/backend/domain/star"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
@@ -164,12 +163,4 @@ func (p *PluginApplicationService) CopyPlugin(ctx context.Context, req *dto.Copy
 	}
 
 	return resp, nil
-}
-
-func (p *PluginApplicationService) MoveAPPPluginToLibrary(ctx context.Context, pluginID int64) (plugin *entity.PluginInfo, err error) {
-	plugin, err = p.DomainSVC.MoveAPPPluginToLibrary(ctx, pluginID)
-	if err != nil {
-		return nil, errorx.Wrapf(err, "MoveAPPPluginToLibrary failed, pluginID=%d", pluginID)
-	}
-	return plugin, nil
 }

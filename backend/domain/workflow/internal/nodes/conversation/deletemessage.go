@@ -19,23 +19,18 @@ package conversation
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strconv"
 
 	crossmessage "github.com/newcoze/newcoze/backend/crossdomain/message"
-	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
 	msgentity "github.com/newcoze/newcoze/backend/domain/conversation/message/entity"
-	"github.com/newcoze/newcoze/backend/pkg/errorx"
-
-	wf "github.com/newcoze/newcoze/backend/domain/workflow"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/convert"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/execute"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/nodes"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/schema"
+	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
-	"github.com/newcoze/newcoze/backend/pkg/lang/ternary"
 	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
@@ -67,27 +62,8 @@ func (d *DeleteMessageConfig) Build(_ context.Context, ns *schema.NodeSchema, _ 
 }
 
 func (d *DeleteMessage) Invoke(ctx context.Context, input map[string]any) (map[string]any, error) {
-	var (
-		execCtx     = execute.GetExeCtx(ctx)
-		env         = ternary.IFElse(execCtx.ExeCfg.Mode == workflowModel.ExecuteModeRelease, vo.Online, vo.Draft)
-		appID       = execCtx.ExeCfg.AppID
-		agentID     = execCtx.ExeCfg.AgentID
-		version     = execCtx.ExeCfg.Version
-		connectorID = execCtx.ExeCfg.ConnectorID
-		userID      = execCtx.ExeCfg.Operator
+	execCtx := execute.GetExeCtx(ctx)
 
-		successMap = map[string]any{
-			"isSuccess": true,
-		}
-		failedMap = map[string]any{
-			"isSuccess": false,
-		}
-	)
-
-	conversationName, ok := input["conversationName"].(string)
-	if !ok {
-		return nil, vo.WrapError(errno.ErrInvalidParameter, errors.New("conversationName is required"))
-	}
 	messageStr, ok := input["messageId"].(string)
 	if !ok {
 		return nil, vo.WrapError(errno.ErrInvalidParameter, errors.New("messageId is required"))
@@ -97,66 +73,20 @@ func (d *DeleteMessage) Invoke(ctx context.Context, input map[string]any) (map[s
 		return nil, vo.WrapError(errno.ErrInvalidParameter, err)
 	}
 
-	if appID == nil {
-		if conversationName != "Default" {
-			return nil, vo.WrapError(errno.ErrOnlyDefaultConversationAllowInAgentScenario, fmt.Errorf("only default conversation allow in agent scenario"))
-		}
-
-		if agentID == nil || execCtx.ExeCfg.ConversationID == nil {
-			return failedMap, nil
-		}
-
-		err = crossmessage.DefaultSVC().Delete(ctx, &msgentity.DeleteMeta{MessageIDs: []int64{messageID}, ConversationID: execCtx.ExeCfg.ConversationID})
-		if err != nil {
-			return nil, vo.WrapError(errno.ErrMessageNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-		}
-
-		return successMap, nil
+	cInfo, err := resolveOwnedConversation(ctx, execCtx, input)
+	if err != nil {
+		return nil, err
+	}
+	if cInfo == nil {
+		return map[string]any{"isSuccess": false}, nil
 	}
 
-	t, existed, err := wf.GetRepository().GetConversationTemplate(ctx, env, vo.GetConversationTemplatePolicy{
-		AppID:   appID,
-		Name:    ptr.Of(conversationName),
-		Version: ptr.Of(version),
-	})
-	if err != nil {
+	if err = crossmessage.DefaultSVC().Delete(ctx, &msgentity.DeleteMeta{
+		MessageIDs:     []int64{messageID},
+		ConversationID: ptr.Of(cInfo.ID),
+	}); err != nil {
 		return nil, vo.WrapError(errno.ErrMessageNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
 	}
 
-	if existed {
-		sc, existed, err := wf.GetRepository().GetStaticConversationByTemplateID(ctx, env, userID, connectorID, t.TemplateID)
-		if err != nil {
-			return nil, vo.WrapError(errno.ErrMessageNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-		}
-
-		if !existed {
-			return failedMap, nil
-		}
-
-		err = crossmessage.DefaultSVC().Delete(ctx, &msgentity.DeleteMeta{MessageIDs: []int64{messageID}, ConversationID: ptr.Of(sc.ConversationID)})
-		if err != nil {
-			return nil, vo.WrapError(errno.ErrMessageNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-		}
-
-		return successMap, nil
-
-	} else {
-		dc, existed, err := wf.GetRepository().GetDynamicConversationByName(ctx, env, *appID, connectorID, userID, conversationName)
-		if err != nil {
-			return nil, vo.WrapError(errno.ErrMessageNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-		}
-
-		if !existed {
-			return failedMap, nil
-		}
-
-		err = crossmessage.DefaultSVC().Delete(ctx, &msgentity.DeleteMeta{MessageIDs: []int64{messageID}, ConversationID: ptr.Of(dc.ConversationID)})
-		if err != nil {
-			return nil, vo.WrapError(errno.ErrMessageNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-		}
-
-		return successMap, nil
-
-	}
-
+	return map[string]any{"isSuccess": true}, nil
 }

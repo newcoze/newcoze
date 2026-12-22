@@ -29,7 +29,6 @@ import (
 	context "context"
 	reflect "reflect"
 
-	conversation "github.com/newcoze/newcoze/backend/crossdomain/conversation/model"
 	conversation0 "github.com/newcoze/newcoze/backend/crossdomain/conversation"
 	entity "github.com/newcoze/newcoze/backend/domain/conversation/conversation/entity"
 	gomock "go.uber.org/mock/gomock"
@@ -104,17 +103,47 @@ func (mr *MockConversationMockRecorder) GetByID(ctx, id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetByID", reflect.TypeOf((*MockConversation)(nil).GetByID), ctx, id)
 }
 
-// GetCurrentConversation mocks base method.
-func (m *MockConversation) GetCurrentConversation(ctx context.Context, req *conversation.GetCurrent) (*conversation.Conversation, error) {
+// Update mocks base method.
+func (m *MockConversation) Update(ctx context.Context, req *entity.UpdateMeta) (*entity.Conversation, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetCurrentConversation", ctx, req)
-	ret0, _ := ret[0].(*conversation.Conversation)
+	ret := m.ctrl.Call(m, "Update", ctx, req)
+	ret0, _ := ret[0].(*entity.Conversation)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// GetCurrentConversation indicates an expected call of GetCurrentConversation.
-func (mr *MockConversationMockRecorder) GetCurrentConversation(ctx, req any) *gomock.Call {
+// Update indicates an expected call of Update.
+func (mr *MockConversationMockRecorder) Update(ctx, req any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetCurrentConversation", reflect.TypeOf((*MockConversation)(nil).GetCurrentConversation), ctx, req)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Update", reflect.TypeOf((*MockConversation)(nil).Update), ctx, req)
+}
+
+// Delete mocks base method.
+func (m *MockConversation) Delete(ctx context.Context, id int64) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Delete", ctx, id)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Delete indicates an expected call of Delete.
+func (mr *MockConversationMockRecorder) Delete(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Delete", reflect.TypeOf((*MockConversation)(nil).Delete), ctx, id)
+}
+
+// List mocks base method.
+func (m *MockConversation) List(ctx context.Context, req *entity.ListMeta) ([]*entity.Conversation, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "List", ctx, req)
+	ret0, _ := ret[0].([]*entity.Conversation)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// List indicates an expected call of List.
+func (mr *MockConversationMockRecorder) List(ctx, req any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "List", reflect.TypeOf((*MockConversation)(nil).List), ctx, req)
 }

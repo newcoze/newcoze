@@ -29,8 +29,6 @@ import (
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	workflowEntity "github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
-	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
-	"github.com/newcoze/newcoze/backend/pkg/lang/slices"
 )
 
 var defaultSVC crossworkflow.Workflow
@@ -51,10 +49,6 @@ func (i *impl) WorkflowAsModelTool(ctx context.Context, policies []*vo.GetPolicy
 	return i.DomainSVC.WorkflowAsModelTool(ctx, policies)
 }
 
-func (i *impl) ReleaseApplicationWorkflows(ctx context.Context, appID int64, config *vo.ReleaseWorkflowConfig) ([]*vo.ValidateIssue, error) {
-	return i.DomainSVC.ReleaseApplicationWorkflows(ctx, appID, config)
-}
-
 func (i *impl) WithResumeToolWorkflow(resumingEvent *workflowEntity.ToolInterruptEvent, resumeData string, allInterruptEvents map[string]*workflowEntity.ToolInterruptEvent) einoCompose.Option {
 	return i.DomainSVC.WithResumeToolWorkflow(resumingEvent, resumeData, allInterruptEvents)
 }
@@ -73,27 +67,8 @@ func (i *impl) StreamExecute(ctx context.Context, config workflowModel.ExecuteCo
 	return i.DomainSVC.StreamExecute(ctx, config, input)
 }
 
-func (i *impl) InitApplicationDefaultConversationTemplate(ctx context.Context, spaceID int64, appID int64, userID int64) error {
-	return i.DomainSVC.InitApplicationDefaultConversationTemplate(ctx, spaceID, appID, userID)
-}
-
 func (i *impl) WithMessagePipe() (compose.Option, *schema.StreamReader[*entity.Message], func()) {
 	return i.DomainSVC.WithMessagePipe()
-}
-
-func (i *impl) GetWorkflowIDsByAppID(ctx context.Context, appID int64) ([]int64, error) {
-	metas, _, err := i.DomainSVC.MGet(ctx, &vo.MGetPolicy{
-		MetaQuery: vo.MetaQuery{
-			AppID: ptr.Of(appID),
-		},
-		MetaOnly: true,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return slices.Transform(metas, func(a *workflowEntity.Workflow) int64 {
-		return a.ID
-	}), err
 }
 
 func (i *impl) MGet(ctx context.Context, policy *vo.MGetPolicy) ([]*entity.Workflow, int64, error) {

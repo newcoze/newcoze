@@ -78,9 +78,9 @@ export const ChatHistory = ({
 
   if (
     !projectOrBotInfo?.id ||
-    !activateChat?.conversation_name ||
-    (activateChat?.conversation_id === DISABLED_CONVERSATION &&
-      isEmpty(workflowInfo))
+    (isEmpty(workflowInfo) &&
+      (!activateChat?.conversation_name ||
+        activateChat?.conversation_id === DISABLED_CONVERSATION))
   ) {
     // Workflow scenes do not show empty states
     if (!isEmpty(workflowInfo)) {
@@ -122,7 +122,7 @@ export const ChatHistory = ({
           onGetChatFlowExecuteId,
         }}
         areaUi={{
-          isNeedClearContext: false,
+          isNeedClearContext: true,
           isNeedClearMessage: true,
           input: {
             isShow: showInputArea,

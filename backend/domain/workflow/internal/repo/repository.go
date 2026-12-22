@@ -38,6 +38,7 @@ import (
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/adaptor"
+	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/validate"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/compose"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/execute"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/repo/dal/model"
@@ -52,10 +53,6 @@ import (
 	"github.com/newcoze/newcoze/backend/pkg/safego"
 	"github.com/newcoze/newcoze/backend/pkg/sonic"
 	"github.com/newcoze/newcoze/backend/types/errno"
-)
-
-const (
-	batchCreateSize = 10
 )
 
 type RepositoryImpl struct {
@@ -775,43 +772,6 @@ func (r *RepositoryImpl) GetVersion(ctx context.Context, id int64, version strin
 	}, true, nil
 }
 
-func (r *RepositoryImpl) GetVersionListByConnectorAndWorkflowID(ctx context.Context, _ int64, workflowID int64, limit int) (_ []string, err error) {
-	if limit <= 0 {
-		return nil, vo.WrapError(errno.ErrInvalidParameter, errors.New("limit must be greater than 0"))
-	}
-
-	wfVer := r.query.WorkflowVersion
-	vl, err := wfVer.WithContext(ctx).
-		Where(wfVer.WorkflowID.Eq(workflowID)).
-		Order(wfVer.CreatedAt.Desc()).
-		Limit(limit).
-		Find()
-	if err != nil {
-		return nil, vo.WrapError(errno.ErrDatabaseError, err)
-	}
-	var versionList []string
-	for _, v := range vl {
-		versionList = append(versionList, v.Version)
-	}
-	return versionList, nil
-}
-
-func (r *RepositoryImpl) IsApplicationConnectorWorkflowVersion(ctx context.Context, _ int64, workflowID int64, version string) (b bool, err error) {
-	wfVer := r.query.WorkflowVersion
-	_, err = wfVer.WithContext(ctx).
-		Where(wfVer.WorkflowID.Eq(workflowID),
-			wfVer.Version.Eq(version)).
-		First()
-
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return false, nil
-		}
-		return false, vo.WrapError(errno.ErrDatabaseError, err)
-	}
-	return true, nil
-}
-
 func (r *RepositoryImpl) DraftV2(ctx context.Context, id int64, commitID string) (_ *vo.DraftInfo, err error) {
 	defer func() {
 		if err != nil {
@@ -1421,6 +1381,15 @@ func (r *RepositoryImpl) WorkflowAsTool(ctx context.Context, policy vo.GetPolicy
 	if err = sonic.UnmarshalString(wfEntity.Canvas, &canvas); err != nil {
 		return nil, vo.WrapError(errno.ErrSerializationDeserializationFail, err)
 	}
+	if wfEntity.Mode == workflow3.WorkflowMode_Workflow {
+		issues, cErr := validate.CheckCanvasNoChatFlow(ctx, r, &canvas)
+		if cErr != nil {
+			return nil, cErr
+		}
+		if len(issues) > 0 {
+			return nil, vo.NewError(errno.ErrWorkflowCannotEmbedChatFlow, errorx.KV("cause", issues[0].Message))
+		}
+	}
 
 	name := fmt.Sprintf("ts_%s_%s", wfEntity.Name, wfEntity.Name)
 	desc := wfEntity.Desc
@@ -1664,53 +1633,6 @@ func (r *RepositoryImpl) CopyWorkflow(ctx context.Context, workflowID int64, pol
 	}
 
 	return copiedWorkflow, nil
-}
-
-func (r *RepositoryImpl) GetDraftWorkflowsByAppID(_ context.Context, _ int64) (
-	_ map[int64]*vo.DraftInfo, _ map[int64]string, err error) {
-	return map[int64]*vo.DraftInfo{}, map[int64]string{}, nil
-}
-
-// PublishWorkflowConversationTemplates clones draft rows (version='') in workflow_conversation_template
-// to the specified published version for a standalone Chatflow.
-func (r *RepositoryImpl) PublishWorkflowConversationTemplates(ctx context.Context, spaceID, workflowID int64, version string) error {
-	if version == "" {
-		return nil
-	}
-	t := r.query.WorkflowConversationTemplate
-	drafts, err := t.WithContext(ctx).
-		Where(t.SpaceID.Eq(spaceID), t.WorkflowID.Eq(workflowID), t.Version.Eq("")).
-		Find()
-	if err != nil {
-		return vo.WrapError(errno.ErrDatabaseError, err)
-	}
-	if len(drafts) == 0 {
-		return nil
-	}
-	ids, err := r.GenMultiIDs(ctx, len(drafts))
-	if err != nil {
-		return vo.WrapError(errno.ErrIDGenError, err)
-	}
-	rows := make([]*model.WorkflowConversationTemplate, 0, len(drafts))
-	for i, d := range drafts {
-		rows = append(rows, &model.WorkflowConversationTemplate{
-			ID:         ids[i],
-			SpaceID:    d.SpaceID,
-			WorkflowID: d.WorkflowID,
-			Name:       d.Name,
-			Version:    version,
-			CreatorID:  d.CreatorID,
-		})
-	}
-	if err := t.WithContext(ctx).CreateInBatches(rows, batchCreateSize); err != nil {
-		return vo.WrapError(errno.ErrDatabaseError, err)
-	}
-	return nil
-}
-
-func (r *RepositoryImpl) BatchCreateConnectorWorkflowVersion(_ context.Context, _, _ int64, _ []int64, _ string) error {
-	// connector_workflow_version table removed in greenfield schema; versions live in workflow_version.
-	return nil
 }
 
 func (r *RepositoryImpl) GetKnowledgeRecallChatModel() modelbuilder.BaseChatModel {

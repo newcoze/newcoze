@@ -18,17 +18,10 @@ package agentrun
 
 import (
 	"context"
-	"runtime/debug"
-	"time"
-
-	"github.com/cloudwego/eino/schema"
 
 	"github.com/newcoze/newcoze/backend/domain/conversation/agentrun/entity"
-	"github.com/newcoze/newcoze/backend/domain/conversation/agentrun/internal"
 	"github.com/newcoze/newcoze/backend/domain/conversation/agentrun/repository"
 	"github.com/newcoze/newcoze/backend/infra/imagex"
-	"github.com/newcoze/newcoze/backend/pkg/logs"
-	"github.com/newcoze/newcoze/backend/pkg/safego"
 )
 
 type runImpl struct {
@@ -46,33 +39,6 @@ func NewService(c *Components) Run {
 	}
 }
 
-func (c *runImpl) AgentRun(ctx context.Context, arm *entity.AgentRunMeta) (*schema.StreamReader[*entity.AgentRunResponse], error) {
-	sr, sw := schema.Pipe[*entity.AgentRunResponse](20)
-
-	defer func() {
-		if pe := recover(); pe != nil {
-			logs.CtxErrorf(ctx, "panic recover: %v\n, [stack]:%v", pe, string(debug.Stack()))
-			return
-		}
-	}()
-
-	art := &internal.AgentRuntime{
-		StartTime:     time.Now(),
-		RunMeta:       arm,
-		SW:            sw,
-		MessageEvent:  internal.NewMessageEvent(),
-		RunProcess:    internal.NewRunProcess(c.RunRecordRepo),
-		RunRecordRepo: c.RunRecordRepo,
-		ImagexClient:  c.ImagexSVC,
-	}
-	safego.Go(ctx, func() {
-		defer sw.Close()
-		_ = art.Run(ctx)
-	})
-
-	return sr, nil
-}
-
 func (c *runImpl) Delete(ctx context.Context, runID []int64) error {
 	return c.RunRecordRepo.Delete(ctx, runID)
 }
@@ -84,6 +50,7 @@ func (c *runImpl) List(ctx context.Context, meta *entity.ListRunRecordMeta) ([]*
 func (c *runImpl) Create(ctx context.Context, runRecord *entity.AgentRunMeta) (*entity.RunRecordMeta, error) {
 	return c.RunRecordRepo.Create(ctx, runRecord)
 }
+
 func (c *runImpl) Cancel(ctx context.Context, req *entity.CancelRunMeta) (*entity.RunRecordMeta, error) {
 	return c.RunRecordRepo.Cancel(ctx, req)
 }

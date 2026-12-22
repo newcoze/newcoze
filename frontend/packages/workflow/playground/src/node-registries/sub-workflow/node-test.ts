@@ -17,7 +17,7 @@
 import { FlowNodeFormData } from '@flowgram-adapter/free-layout-editor';
 import { WorkflowNodeData } from '@newcoze-workflow/nodes';
 import {
-  CONVERSATION_NAME,
+  CONVERSATION_ID,
   type StandardNodeType,
   ValueExpression,
 } from '@newcoze-workflow/base';
@@ -41,14 +41,14 @@ export const test: NodeTestMeta = {
       .getData(FlowNodeFormData)
       .formModel.getFormItemValueByPath('/');
     const inputData = formData?.inputs?.inputParameters || {};
-    const conversationName = inputData?.[CONVERSATION_NAME];
-    /** Session name with reference */
-    const isConversationNameRef =
-      conversationName && ValueExpression.isRef(conversationName);
+    const conversationId = inputData?.[CONVERSATION_ID];
+    /** Session ID with reference */
+    const isConversationIdRef =
+      conversationId && ValueExpression.isRef(conversationId);
     if (isInProject) {
       return generateEnvToRelatedContextProperties({
         isNeedBot: false,
-        isNeedConversation: isChatflowNode && isConversationNameRef,
+        isNeedConversation: isChatflowNode && isConversationIdRef,
       });
     }
     const related = await getRelatedInfo({ workflowId, spaceId });
@@ -91,8 +91,8 @@ export const test: NodeTestMeta = {
 
     const inputData = formData?.inputs?.inputParameters || {};
     const inputParameters = inputDefs
-      // CONVERSATION_NAME parameters in chatflow do not need to be extracted, and a dedicated session selection component is required
-      .filter(i => (isChatflowNode ? i.name !== CONVERSATION_NAME : true))
+      // CONVERSATION_ID parameter in chatflow is injected at runtime
+      .filter(i => (isChatflowNode ? i.name !== CONVERSATION_ID : true))
       .map(i => ({
         input: inputData[i.name],
         name: i.name,

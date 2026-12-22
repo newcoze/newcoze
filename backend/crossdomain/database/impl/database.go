@@ -24,12 +24,10 @@ import (
 	"github.com/spf13/cast"
 
 	"github.com/newcoze/newcoze/backend/api/model/data/database/table"
-	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
 	crossdatabase "github.com/newcoze/newcoze/backend/crossdomain/database"
 	model "github.com/newcoze/newcoze/backend/crossdomain/database/model"
 	"github.com/newcoze/newcoze/backend/domain/memory/database/service"
 	database "github.com/newcoze/newcoze/backend/domain/memory/database/service"
-	"github.com/newcoze/newcoze/backend/pkg/lang/conv"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ternary"
 )
@@ -52,28 +50,12 @@ func (c *databaseImpl) ExecuteSQL(ctx context.Context, req *model.ExecuteSQLRequ
 	return c.DomainSVC.ExecuteSQL(ctx, req)
 }
 
-func (c *databaseImpl) PublishDatabase(ctx context.Context, req *model.PublishDatabaseRequest) (resp *model.PublishDatabaseResponse, err error) {
-	return c.DomainSVC.PublishDatabase(ctx, req)
-}
-
 func (c *databaseImpl) DeleteDatabase(ctx context.Context, req *model.DeleteDatabaseRequest) error {
 	return c.DomainSVC.DeleteDatabase(ctx, req)
 }
 
-func (c *databaseImpl) BindDatabase(ctx context.Context, req *model.BindDatabaseToAgentRequest) error {
-	return c.DomainSVC.BindDatabase(ctx, req)
-}
-
-func (c *databaseImpl) UnBindDatabase(ctx context.Context, req *model.UnBindDatabaseToAgentRequest) error {
-	return c.DomainSVC.UnBindDatabase(ctx, req)
-}
-
 func (c *databaseImpl) MGetDatabase(ctx context.Context, req *model.MGetDatabaseRequest) (*model.MGetDatabaseResponse, error) {
 	return c.DomainSVC.MGetDatabase(ctx, req)
-}
-
-func (c *databaseImpl) GetAllDatabaseByAppID(ctx context.Context, req *model.GetAllDatabaseByAppIDRequest) (*model.GetAllDatabaseByAppIDResponse, error) {
-	return c.DomainSVC.GetAllDatabaseByAppID(ctx, req)
 }
 
 func (d *databaseImpl) Execute(ctx context.Context, request *model.CustomSQLRequest) (*model.Response, error) {
@@ -231,13 +213,6 @@ func (d *databaseImpl) Update(ctx context.Context, request *model.UpdateRequest)
 		OperateType: model.OperateType_Update,
 		SQLParams:   make([]*model.SQLParamVal, 0),
 		TableType:   tableType,
-		UserID:      request.UserID,
-		ConnectorID: ptr.Of(request.ConnectorID),
-	}
-
-	uid := ctxutil.GetUIDFromCtx(ctx)
-	if uid != nil {
-		req.UserID = conv.Int64ToStr(*uid)
 	}
 	req.UpsertRows, req.SQLParams, err = resolveUpsertRow(request.Fields)
 	if err != nil {

@@ -18,22 +18,16 @@ package conversation
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strconv"
 
 	crossmessage "github.com/newcoze/newcoze/backend/crossdomain/message"
-	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
-	"github.com/newcoze/newcoze/backend/domain/workflow"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/convert"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/execute"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/nodes"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/schema"
-	"github.com/newcoze/newcoze/backend/pkg/errorx"
-	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
-	"github.com/newcoze/newcoze/backend/pkg/lang/ternary"
 	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
@@ -64,87 +58,14 @@ func (m *MessageListConfig) Build(_ context.Context, ns *schema.NodeSchema, _ ..
 	return &MessageList{}, nil
 }
 
-func (m *MessageList) getConversationIDByName(ctx context.Context, env vo.Env, appID *int64, version, conversationName string, userID, connectorID int64) (int64, error) {
-	template, isExist, err := workflow.GetRepository().GetConversationTemplate(ctx, env, vo.GetConversationTemplatePolicy{
-		AppID:   appID,
-		Name:    ptr.Of(conversationName),
-		Version: ptr.Of(version),
-	})
-
-	if err != nil {
-		return 0, vo.WrapError(errno.ErrMessageNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-	}
-
-	var conversationID int64
-	if isExist {
-		sc, _, err := workflow.GetRepository().GetStaticConversationByTemplateID(ctx, env, userID, connectorID, template.TemplateID)
-		if err != nil {
-			return 0, vo.WrapError(errno.ErrMessageNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-		}
-		if sc != nil {
-			conversationID = sc.ConversationID
-		}
-	} else {
-		dc, _, err := workflow.GetRepository().GetDynamicConversationByName(ctx, env, *appID, connectorID, userID, conversationName)
-		if err != nil {
-			return 0, vo.WrapError(errno.ErrMessageNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-		}
-		if dc != nil {
-			conversationID = dc.ConversationID
-		}
-	}
-
-	return conversationID, nil
-}
-
 func (m *MessageList) Invoke(ctx context.Context, input map[string]any) (map[string]any, error) {
-	var (
-		execCtx     = execute.GetExeCtx(ctx)
-		env         = ternary.IFElse(execCtx.ExeCfg.Mode == workflowModel.ExecuteModeRelease, vo.Online, vo.Draft)
-		appID       = execCtx.ExeCfg.AppID
-		agentID     = execCtx.ExeCfg.AgentID
-		version     = execCtx.ExeCfg.Version
-		connectorID = execCtx.ExeCfg.ConnectorID
-		userID      = execCtx.ExeCfg.Operator
-	)
+	execCtx := execute.GetExeCtx(ctx)
 
-	conversationName, ok := input["conversationName"].(string)
-	if !ok {
-		return nil, vo.WrapError(errno.ErrConversationNodeInvalidOperation, errors.New("ConversationName is required"))
+	cInfo, err := resolveOwnedConversation(ctx, execCtx, input)
+	if err != nil {
+		return nil, err
 	}
-
-	var conversationID int64
-	var err error
-	var bizID int64
-	if appID == nil {
-		if conversationName != "Default" {
-			return nil, vo.WrapError(errno.ErrOnlyDefaultConversationAllowInAgentScenario, errors.New("conversation node only allow in application"))
-		}
-		if agentID == nil || execCtx.ExeCfg.ConversationID == nil {
-			return map[string]any{
-				"messageList": []any{},
-				"firstId":     "0",
-				"lastId":      "0",
-				"hasMore":     false,
-			}, nil
-		}
-		conversationID = *execCtx.ExeCfg.ConversationID
-		bizID = *agentID
-	} else {
-		conversationID, err = m.getConversationIDByName(ctx, env, appID, version, conversationName, userID, connectorID)
-		if err != nil {
-			return nil, err
-		}
-		bizID = *appID
-	}
-
-	req := &crossmessage.MessageListRequest{
-		UserID:         userID,
-		BizID:          bizID,
-		ConversationID: conversationID,
-	}
-
-	if req.ConversationID == 0 {
+	if cInfo == nil {
 		return map[string]any{
 			"messageList": []any{},
 			"firstId":     "0",
@@ -153,29 +74,22 @@ func (m *MessageList) Invoke(ctx context.Context, input map[string]any) (map[str
 		}, nil
 	}
 
-	limit, ok := input["limit"].(int64)
-	if ok {
-		if limit > 0 && limit <= 50 {
-			req.Limit = limit
-		} else {
-			req.Limit = 50
-		}
-	} else {
-		req.Limit = 50
+	req := &crossmessage.MessageListRequest{
+		BizID:          execCtx.ExeCfg.ID,
+		ConversationID: cInfo.ID,
+		Limit:          50,
 	}
-	beforeID, ok := input["beforeId"].(string)
-	if ok {
-
+	if limit, ok := input["limit"].(int64); ok && limit > 0 && limit <= 50 {
+		req.Limit = limit
+	}
+	if beforeID, ok := input["beforeId"].(string); ok && beforeID != "" {
 		req.BeforeID = &beforeID
 	}
-	afterID, ok := input["afterId"].(string)
-	if ok {
-
+	if afterID, ok := input["afterId"].(string); ok && afterID != "" {
 		req.AfterID = &afterID
 	}
-
-	if beforeID != "" && afterID != "" {
-		return nil, vo.WrapError(errno.ErrInvalidParameter, fmt.Errorf("BeforeID and AfterID cannot be set at the same time"))
+	if req.BeforeID != nil && req.AfterID != nil {
+		return nil, vo.WrapError(errno.ErrInvalidParameter, fmt.Errorf("beforeId and afterId cannot be set at the same time"))
 	}
 
 	ml, err := crossmessage.DefaultSVC().MessageList(ctx, req)
@@ -183,7 +97,7 @@ func (m *MessageList) Invoke(ctx context.Context, input map[string]any) (map[str
 		return nil, err
 	}
 
-	var messageList []any
+	messageList := make([]any, 0, len(ml.Messages))
 	for _, msg := range ml.Messages {
 		content, err := nodes.ConvertMessageToString(ctx, msg)
 		if err != nil {
@@ -203,5 +117,4 @@ func (m *MessageList) Invoke(ctx context.Context, input map[string]any) (map[str
 		"lastId":      ml.LastID,
 		"hasMore":     ml.HasMore,
 	}, nil
-
 }

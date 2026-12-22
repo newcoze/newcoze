@@ -22,7 +22,6 @@ import (
 	"net/url"
 	"os"
 
-	botOpenAPI "github.com/newcoze/newcoze/backend/api/model/app/bot_open_api"
 	developerAPI "github.com/newcoze/newcoze/backend/api/model/app/developer_api"
 	pluginAPI "github.com/newcoze/newcoze/backend/api/model/plugin_develop"
 	common "github.com/newcoze/newcoze/backend/api/model/plugin_develop/common"
@@ -33,7 +32,6 @@ import (
 	"github.com/newcoze/newcoze/backend/domain/plugin/dto"
 	"github.com/newcoze/newcoze/backend/domain/plugin/encrypt"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
-	"github.com/newcoze/newcoze/backend/pkg/lang/conv"
 	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
@@ -65,7 +63,17 @@ func (p *PluginApplicationService) GetOAuthStatus(ctx context.Context, req *plug
 	return resp, nil
 }
 
-func (p *PluginApplicationService) OauthAuthorizationCode(ctx context.Context, req *botOpenAPI.OauthAuthorizationCodeReq) (resp *botOpenAPI.OauthAuthorizationCodeResp, err error) {
+type OauthAuthorizationCodeReq struct {
+	Code  string `query:"code" json:"code"`
+	State string `query:"state" json:"state"`
+}
+
+type OauthAuthorizationCodeResp struct {
+	Code int64  `json:"code"`
+	Msg  string `json:"msg"`
+}
+
+func (p *PluginApplicationService) OauthAuthorizationCode(ctx context.Context, req *OauthAuthorizationCodeReq) (resp *OauthAuthorizationCodeResp, err error) {
 	stateStr, err := url.QueryUnescape(req.State)
 	if err != nil {
 		return nil, errorx.WrapByCode(err, errno.ErrPluginOAuthFailed, errorx.KV(errno.PluginMsgKey, "invalid state"))
@@ -92,60 +100,19 @@ func (p *PluginApplicationService) OauthAuthorizationCode(ctx context.Context, r
 		return nil, errorx.WrapByCode(err, errno.ErrPluginOAuthFailed, errorx.KV(errno.PluginMsgKey, "authorize failed"))
 	}
 
-	resp = &botOpenAPI.OauthAuthorizationCodeResp{}
-
-	return resp, nil
-}
-
-func (p *PluginApplicationService) GetQueriedOAuthPluginList(ctx context.Context, req *pluginAPI.GetQueriedOAuthPluginListRequest) (resp *pluginAPI.GetQueriedOAuthPluginListResponse, err error) {
-	userID := ctxutil.GetUIDFromCtx(ctx)
-	if userID == nil {
-		return nil, errorx.New(errno.ErrPluginPermissionCode, errorx.KV(errno.PluginMsgKey, "session is required"))
-	}
-	if req.BotID <= 0 {
-		return &pluginAPI.GetQueriedOAuthPluginListResponse{
-			OauthPluginList: []*pluginAPI.OAuthPluginInfo{},
-		}, nil
-	}
-
-	status, err := p.DomainSVC.GetAgentPluginsOAuthStatus(ctx, *userID, req.BotID)
-	if err != nil {
-		return nil, errorx.Wrapf(err, "GetAgentPluginsOAuthStatus failed, userID=%d, agentID=%d", *userID, req.BotID)
-	}
-
-	if len(status) == 0 {
-		return &pluginAPI.GetQueriedOAuthPluginListResponse{
-			OauthPluginList: []*pluginAPI.OAuthPluginInfo{},
-		}, nil
-	}
-
-	oauthPluginList := make([]*pluginAPI.OAuthPluginInfo, 0, len(status))
-	for _, s := range status {
-		oauthPluginList = append(oauthPluginList, &pluginAPI.OAuthPluginInfo{
-			PluginID:   s.PluginID,
-			Status:     s.Status,
-			Name:       s.PluginName,
-			PluginIcon: s.PluginIconURL,
-		})
-	}
-
-	resp = &pluginAPI.GetQueriedOAuthPluginListResponse{
-		OauthPluginList: oauthPluginList,
-	}
-
-	return resp, nil
+	return &OauthAuthorizationCodeResp{}, nil
 }
 
 func (p *PluginApplicationService) RevokeAuthToken(ctx context.Context, req *pluginAPI.RevokeAuthTokenRequest) (resp *pluginAPI.RevokeAuthTokenResponse, err error) {
-	userID := ctxutil.GetUIDFromCtx(ctx)
-	if userID == nil {
-		return nil, errorx.New(errno.ErrPluginPermissionCode, errorx.KV(errno.PluginMsgKey, "session is required"))
+	pl, err := p.validateDraftPluginAccess(ctx, req.PluginID, permission.ActionWrite, 0)
+	if err != nil {
+		return nil, err
 	}
 
 	err = p.DomainSVC.RevokeAccessToken(ctx, &dto.AuthorizationCodeMeta{
-		UserID:   conv.Int64ToStr(*userID),
+		SpaceID:  pl.SpaceID,
 		PluginID: req.PluginID,
-		IsDraft:  req.GetBotID() == 0,
+		IsDraft:  true,
 	})
 	if err != nil {
 		return nil, errorx.Wrapf(err, "RevokeAccessToken failed, pluginID=%d", req.PluginID)

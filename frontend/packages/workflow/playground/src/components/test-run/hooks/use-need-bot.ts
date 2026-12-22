@@ -29,7 +29,7 @@ import {
   CONVERSATION_HISTORY_NODES,
   WorkflowMode,
   ValueExpression,
-  CONVERSATION_NAME,
+  CONVERSATION_ID,
 } from '@newcoze-workflow/base';
 
 import { TestFormType } from '../constants';
@@ -114,12 +114,12 @@ function checkNodeIsChatflow(node: FlowNodeEntity) {
  * @returns
  */
 function checkHasConversationNameRef(workflowJson: NodeData) {
-  const conversationNameItem = (
+  const conversationIdItem = (
     get(workflowJson, 'data.inputs.inputParameters') || []
-  ).find(v => v?.name === CONVERSATION_NAME);
+  ).find(v => v?.name === CONVERSATION_ID);
 
-  const isConversationNameRef = conversationNameItem
-    ? ValueExpression.isRef(conversationNameItem?.input?.value)
+  const isConversationNameRef = conversationIdItem
+    ? ValueExpression.isRef(conversationIdItem?.input?.value)
     : false;
 
   return isConversationNameRef;

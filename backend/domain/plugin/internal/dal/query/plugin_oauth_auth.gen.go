@@ -44,7 +44,7 @@ func newPluginOauthAuth(db *gorm.DB, opts ...gen.DOOption) pluginOauthAuth {
 	tableName := _pluginOauthAuth.pluginOauthAuthDo.TableName()
 	_pluginOauthAuth.ALL = field.NewAsterisk(tableName)
 	_pluginOauthAuth.ID = field.NewInt64(tableName, "id")
-	_pluginOauthAuth.UserID = field.NewString(tableName, "user_id")
+	_pluginOauthAuth.SpaceID = field.NewInt64(tableName, "space_id")
 	_pluginOauthAuth.PluginID = field.NewInt64(tableName, "plugin_id")
 	_pluginOauthAuth.IsDraft = field.NewBool(tableName, "is_draft")
 	_pluginOauthAuth.OauthConfig = field.NewField(tableName, "oauth_config")
@@ -67,7 +67,7 @@ type pluginOauthAuth struct {
 
 	ALL                field.Asterisk
 	ID                 field.Int64  // Primary Key
-	UserID             field.String // User ID
+	SpaceID            field.Int64  // Space ID
 	PluginID           field.Int64  // Plugin ID
 	IsDraft            field.Bool   // Is Draft Plugin
 	OauthConfig        field.Field  // Authorization Code OAuth Config
@@ -95,7 +95,7 @@ func (p pluginOauthAuth) As(alias string) *pluginOauthAuth {
 func (p *pluginOauthAuth) updateTableName(table string) *pluginOauthAuth {
 	p.ALL = field.NewAsterisk(table)
 	p.ID = field.NewInt64(table, "id")
-	p.UserID = field.NewString(table, "user_id")
+	p.SpaceID = field.NewInt64(table, "space_id")
 	p.PluginID = field.NewInt64(table, "plugin_id")
 	p.IsDraft = field.NewBool(table, "is_draft")
 	p.OauthConfig = field.NewField(table, "oauth_config")
@@ -124,7 +124,7 @@ func (p *pluginOauthAuth) GetFieldByName(fieldName string) (field.OrderExpr, boo
 func (p *pluginOauthAuth) fillFieldMap() {
 	p.fieldMap = make(map[string]field.Expr, 12)
 	p.fieldMap["id"] = p.ID
-	p.fieldMap["user_id"] = p.UserID
+	p.fieldMap["space_id"] = p.SpaceID
 	p.fieldMap["plugin_id"] = p.PluginID
 	p.fieldMap["is_draft"] = p.IsDraft
 	p.fieldMap["oauth_config"] = p.OauthConfig

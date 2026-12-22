@@ -18,22 +18,16 @@ package conversation
 
 import (
 	"context"
-	"fmt"
 	"strconv"
 
-	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
-
-	"github.com/newcoze/newcoze/backend/domain/workflow"
+	crossconversation "github.com/newcoze/newcoze/backend/crossdomain/conversation"
+	conventity "github.com/newcoze/newcoze/backend/domain/conversation/conversation/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/convert"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/execute"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/nodes"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/schema"
-	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
-	"github.com/newcoze/newcoze/backend/pkg/lang/slices"
-	"github.com/newcoze/newcoze/backend/pkg/lang/ternary"
-	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
 type ConversationList struct{}
@@ -63,91 +57,29 @@ func (c *ConversationListConfig) Build(_ context.Context, ns *schema.NodeSchema,
 	return &ConversationList{}, nil
 }
 
-type conversationInfo struct {
-	conversationName string
-	conversationId   string
-}
-
 func (c *ConversationList) Invoke(ctx context.Context, _ map[string]any) (map[string]any, error) {
-	var (
-		execCtx     = execute.GetExeCtx(ctx)
-		env         = ternary.IFElse(execCtx.ExeCfg.Mode == workflowModel.ExecuteModeRelease, vo.Online, vo.Draft)
-		appID       = execCtx.ExeCfg.AppID
-		agentID     = execCtx.ExeCfg.AgentID
-		connectorID = execCtx.ExeCfg.ConnectorID
-		userID      = execCtx.ExeCfg.Operator
-		version     = execCtx.ExeCfg.Version
-	)
-	if agentID != nil {
-		return nil, vo.WrapError(errno.ErrConversationNodesNotAvailable, fmt.Errorf("in the agent scenario, query conversation list is not available"))
-	}
-	if appID == nil {
-		return nil, vo.WrapError(errno.ErrConversationNodesNotAvailable, fmt.Errorf("query conversation list node, app id is required"))
-	}
+	execCtx := execute.GetExeCtx(ctx)
 
-	templates, err := workflow.GetRepository().ListConversationTemplate(ctx, env, &vo.ListConversationTemplatePolicy{
-		AppID:   *appID,
-		Version: ptr.Of(version),
+	convs, _, err := crossconversation.DefaultSVC().List(ctx, &conventity.ListMeta{
+		SpaceID:    execCtx.ExeCfg.SpaceID,
+		WorkflowID: execCtx.ExeCfg.ID,
+		Env:        execEnvString(execCtx.ExeCfg.Mode),
+		Limit:      100,
+		Page:       1,
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	templateIds := make([]int64, 0, len(templates))
-	for _, template := range templates {
-		templateIds = append(templateIds, template.TemplateID)
-	}
-
-	staticConversations, err := workflow.GetRepository().MGetStaticConversation(ctx, env, userID, connectorID, templateIds)
-	if err != nil {
-		return nil, err
-	}
-
-	templateIDToConvID := slices.ToMap(staticConversations, func(conv *entity.StaticConversation) (int64, int64) {
-		return conv.TemplateID, conv.ConversationID
-	})
-
-	var conversationList []conversationInfo
-
-	for _, template := range templates {
-		convID, ok := templateIDToConvID[template.TemplateID]
-		if !ok {
-			convID = 0
-		}
-		conversationList = append(conversationList, conversationInfo{
-			conversationName: template.Name,
-			conversationId:   strconv.FormatInt(convID, 10),
-		})
-	}
-
-	dynamicConversations, err := workflow.GetRepository().ListDynamicConversation(ctx, env, &vo.ListConversationPolicy{
-		ListConversationMeta: vo.ListConversationMeta{
-			APPID:       *appID,
-			UserID:      userID,
-			ConnectorID: connectorID,
-		},
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	for _, conv := range dynamicConversations {
-		conversationList = append(conversationList, conversationInfo{
-			conversationName: conv.Name,
-			conversationId:   strconv.FormatInt(conv.ConversationID, 10),
-		})
-	}
-
-	resultList := make([]any, len(conversationList))
-	for i, v := range conversationList {
+	resultList := make([]any, len(convs))
+	for i, conv := range convs {
 		resultList[i] = map[string]any{
-			"conversationName": v.conversationName,
-			"conversationId":   v.conversationId,
+			"conversationName": conv.Name,
+			"conversationId":   strconv.FormatInt(conv.ID, 10),
 		}
 	}
 
 	return map[string]any{
 		"conversationList": resultList,
 	}, nil
-
 }

@@ -30,7 +30,6 @@ type RunRecord struct {
 	ConversationID int64           `gorm:"column:conversation_id;not null;comment:conversation id" json:"conversation_id"`
 	SectionID      int64           `gorm:"column:section_id;not null;comment:section ID" json:"section_id"`
 	ApiKeyID       int64           `gorm:"column:api_key_id;not null;default:0;comment:api_key_id" json:"api_key_id"`
-	CreatorID      int64           `gorm:"column:creator_id;not null;default:0;comment:creator id" json:"creator_id"`
 	Source         int32           `gorm:"column:source;not null;comment:Execute source 0 API" json:"source"`
 	Status         string          `gorm:"column:status;not null;comment:status,0 Unknown, 1-Created,2-InProgress,3-Completed,4-Failed,5-Expired,6-Cancelled,7-RequiresAction" json:"status"`
 	CreatedAt      int64           `gorm:"column:created_at;not null;autoCreateTime:milli;comment:Create Time in Milliseconds" json:"created_at"`

@@ -18,20 +18,15 @@ package conversation
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
-	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
-
-	"github.com/newcoze/newcoze/backend/domain/workflow"
+	crossconversation "github.com/newcoze/newcoze/backend/crossdomain/conversation"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/convert"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/execute"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/nodes"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/schema"
-	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
-	"github.com/newcoze/newcoze/backend/pkg/lang/ternary"
 	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
@@ -63,56 +58,17 @@ func (d *DeleteConversationConfig) Build(_ context.Context, ns *schema.NodeSchem
 }
 
 func (d *DeleteConversation) Invoke(ctx context.Context, in map[string]any) (map[string]any, error) {
+	execCtx := execute.GetExeCtx(ctx)
 
-	var (
-		execCtx     = execute.GetExeCtx(ctx)
-		env         = ternary.IFElse(execCtx.ExeCfg.Mode == workflowModel.ExecuteModeRelease, vo.Online, vo.Draft)
-		appID       = execCtx.ExeCfg.AppID
-		agentID     = execCtx.ExeCfg.AgentID
-		version     = execCtx.ExeCfg.Version
-		connectorID = execCtx.ExeCfg.ConnectorID
-		userID      = execCtx.ExeCfg.Operator
-	)
-
-	if agentID != nil {
-		return nil, vo.WrapError(errno.ErrConversationNodesNotAvailable, fmt.Errorf("in the agent scenario, delete conversation is not available"))
-	}
-
-	if appID == nil {
-		return nil, vo.WrapError(errno.ErrConversationNodesNotAvailable, errors.New("delete conversation node, app id is required"))
-	}
-
-	cName, ok := in["conversationName"]
-	if !ok {
-		return nil, vo.WrapError(errno.ErrInvalidParameter, errors.New("conversation name is required"))
-	}
-
-	conversationName := cName.(string)
-
-	_, existed, err := workflow.GetRepository().GetConversationTemplate(ctx, env, vo.GetConversationTemplatePolicy{
-		AppID:   appID,
-		Name:    ptr.Of(conversationName),
-		Version: ptr.Of(version),
-	})
+	cInfo, err := resolveOwnedConversation(ctx, execCtx, in)
 	if err != nil {
 		return nil, err
 	}
-
-	if existed {
-		return nil, vo.WrapError(errno.ErrConversationNodeInvalidOperation, fmt.Errorf("only conversation created through nodes are allowed to be modified or deleted"))
+	if cInfo == nil {
+		return nil, vo.WrapError(errno.ErrConversationOfAppNotFound, fmt.Errorf("conversation not found"))
 	}
 
-	dyConversation, existed, err := workflow.GetRepository().GetDynamicConversationByName(ctx, env, *appID, connectorID, userID, conversationName)
-	if err != nil {
-		return nil, err
-	}
-
-	if !existed {
-		return nil, vo.WrapError(errno.ErrConversationOfAppNotFound, fmt.Errorf("the conversation name does not exist: '%v'", conversationName))
-	}
-
-	_, err = workflow.GetRepository().DeleteDynamicConversation(ctx, env, dyConversation.ID)
-	if err != nil {
+	if err = crossconversation.DefaultSVC().Delete(ctx, cInfo.ID); err != nil {
 		return nil, err
 	}
 

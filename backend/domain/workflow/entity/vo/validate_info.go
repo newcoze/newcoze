@@ -16,10 +16,13 @@
 
 package vo
 
+import "github.com/newcoze/newcoze/backend/api/model/workflow"
+
 type ValidateTreeConfig struct {
 	CanvasSchema string
 	AppID        *int64
 	AgentID      *int64
+	WorkflowMode workflow.WorkflowMode
 }
 
 type ValidateIssue struct {

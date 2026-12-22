@@ -44,6 +44,7 @@ func validateWorkflowTree(ctx context.Context, config vo.ValidateTreeConfig) ([]
 		Canvas:              c,
 		AppID:               config.AppID,
 		AgentID:             config.AgentID,
+		WorkflowMode:        config.WorkflowMode,
 		VariablesMetaGetter: variable.GetVariablesMetaGetter(),
 	})
 	if err != nil {
@@ -94,6 +95,14 @@ func validateWorkflowTree(ctx context.Context, config vo.ValidateTreeConfig) ([]
 	issues, err = validator.CheckSubWorkFlowTerminatePlanType(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to check sub workflow terminate plan type: %w", err)
+	}
+	if len(issues) > 0 {
+		return issues, nil
+	}
+
+	issues, err = validator.CheckSubWorkflowMode(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to check sub workflow mode: %w", err)
 	}
 	if len(issues) > 0 {
 		return issues, nil

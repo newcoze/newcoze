@@ -19,13 +19,10 @@ package conversation
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strconv"
 
 	crossmessage "github.com/newcoze/newcoze/backend/crossdomain/message"
 	model "github.com/newcoze/newcoze/backend/crossdomain/message/model"
-	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
-	"github.com/newcoze/newcoze/backend/domain/workflow"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/convert"
@@ -33,8 +30,6 @@ import (
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/nodes"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/schema"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
-	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
-	"github.com/newcoze/newcoze/backend/pkg/lang/ternary"
 	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
@@ -66,33 +61,12 @@ func (e *EditMessageConfig) Build(_ context.Context, ns *schema.NodeSchema, _ ..
 }
 
 func (e *EditMessage) Invoke(ctx context.Context, input map[string]any) (map[string]any, error) {
-	var (
-		execCtx     = execute.GetExeCtx(ctx)
-		env         = ternary.IFElse(execCtx.ExeCfg.Mode == workflowModel.ExecuteModeRelease, vo.Online, vo.Draft)
-		appID       = execCtx.ExeCfg.AppID
-		agentID     = execCtx.ExeCfg.AgentID
-		version     = execCtx.ExeCfg.Version
-		connectorID = execCtx.ExeCfg.ConnectorID
-		userID      = execCtx.ExeCfg.Operator
-
-		successMap = map[string]any{
-			"isSuccess": true,
-		}
-		failedMap = map[string]any{
-			"isSuccess": false,
-		}
-	)
-
-	conversationName, ok := input["conversationName"].(string)
-	if !ok {
-		return nil, vo.WrapError(errno.ErrInvalidParameter, errors.New("conversationName is required"))
-	}
+	execCtx := execute.GetExeCtx(ctx)
 
 	messageStr, ok := input["messageId"].(string)
 	if !ok {
 		return nil, vo.WrapError(errno.ErrInvalidParameter, errors.New("messageId is required"))
 	}
-
 	messageID, err := strconv.ParseInt(messageStr, 10, 64)
 	if err != nil {
 		return nil, vo.WrapError(errno.ErrMessageNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
@@ -103,78 +77,32 @@ func (e *EditMessage) Invoke(ctx context.Context, input map[string]any) (map[str
 		return nil, vo.WrapError(errno.ErrInvalidParameter, errors.New("newContent is required"))
 	}
 
-	if appID == nil {
-		if conversationName != "Default" {
-			return nil, vo.WrapError(errno.ErrOnlyDefaultConversationAllowInAgentScenario, fmt.Errorf("only default conversation allow in agent scenario"))
-		}
-
-		if agentID == nil || execCtx.ExeCfg.ConversationID == nil {
-			return failedMap, nil
-		}
-
-		_, err = crossmessage.DefaultSVC().Edit(ctx, &model.Message{ConversationID: *execCtx.ExeCfg.ConversationID, ID: messageID, Content: newContent})
-		if err != nil {
-			return nil, vo.WrapError(errno.ErrMessageNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-		}
-		return successMap, err
+	cInfo, err := resolveOwnedConversation(ctx, execCtx, input)
+	if err != nil {
+		return nil, err
+	}
+	if cInfo == nil {
+		return map[string]any{"isSuccess": false}, nil
 	}
 
 	msg, err := crossmessage.DefaultSVC().GetMessageByID(ctx, messageID)
 	if err != nil {
 		return nil, err
 	}
-
-	if msg == nil {
+	if msg == nil || msg.ConversationID != cInfo.ID {
 		return nil, vo.NewError(errno.ErrMessageNodeOperationFail, errorx.KV("cause", "message not found"))
 	}
-
 	if msg.Content == newContent {
-		return successMap, nil
+		return map[string]any{"isSuccess": true}, nil
 	}
 
-	t, existed, err := workflow.GetRepository().GetConversationTemplate(ctx, env, vo.GetConversationTemplatePolicy{
-		AppID:   appID,
-		Name:    ptr.Of(conversationName),
-		Version: ptr.Of(version),
-	})
-	if err != nil {
+	if _, err = crossmessage.DefaultSVC().Edit(ctx, &model.Message{
+		ConversationID: cInfo.ID,
+		ID:             messageID,
+		Content:        newContent,
+	}); err != nil {
 		return nil, vo.WrapError(errno.ErrMessageNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
 	}
 
-	if existed {
-		sts, existed, err := workflow.GetRepository().GetStaticConversationByTemplateID(ctx, env, userID, connectorID, t.TemplateID)
-		if err != nil {
-			return nil, vo.WrapError(errno.ErrMessageNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-		}
-
-		if !existed {
-			return failedMap, nil
-		}
-
-		_, err = crossmessage.DefaultSVC().Edit(ctx, &model.Message{ConversationID: sts.ConversationID, ID: messageID, Content: newContent})
-		if err != nil {
-			return nil, vo.WrapError(errno.ErrMessageNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-		}
-
-		return successMap, nil
-
-	} else {
-		dyConversation, existed, err := workflow.GetRepository().GetDynamicConversationByName(ctx, env, *appID, connectorID, userID, conversationName)
-		if err != nil {
-			return nil, vo.WrapError(errno.ErrMessageNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-		}
-
-		if !existed {
-			return failedMap, nil
-		}
-
-		_, err = crossmessage.DefaultSVC().Edit(ctx, &model.Message{ConversationID: dyConversation.ConversationID, ID: messageID, Content: newContent})
-		if err != nil {
-			return nil, vo.WrapError(errno.ErrMessageNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-		}
-
-		return successMap, nil
-
-	}
-
+	return map[string]any{"isSuccess": true}, nil
 }

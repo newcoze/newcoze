@@ -43,6 +43,7 @@ const (
 	ErrConversationNodeInvalidOperation            = 720702250
 	ErrOnlyDefaultConversationAllowInAgentScenario = 720712033
 	ErrConversationNodesNotAvailable               = 702093204
+	ErrWorkflowCannotEmbedChatFlow                 = 720702251
 )
 
 const (
@@ -87,6 +88,12 @@ func init() {
 	code.Register(
 		ErrWorkflowNotPublished,
 		"Workflow not published. The requested operation cannot be performed on an unpublished workflow. Please publish the workflow and try again.",
+		code.WithAffectStability(false),
+	)
+
+	code.Register(
+		ErrWorkflowCannotEmbedChatFlow,
+		"Workflow cannot embed chatflow: {cause}",
 		code.WithAffectStability(false),
 	)
 

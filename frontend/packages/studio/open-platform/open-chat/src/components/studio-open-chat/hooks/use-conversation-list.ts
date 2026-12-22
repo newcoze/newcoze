@@ -84,30 +84,15 @@ export const useConversationList = (
     Conversation,
     ExtendedListConversationReq
   >({
-    requestFn: async params => {
-      if (!newcozeApiSdk || !botId) {
-        return { data: [], has_more: false };
-      }
-      try {
-        const result = await newcozeApiSdk.conversations.list(params);
-        return {
-          data: result.conversations,
-          has_more: result.has_more,
-        };
-      } catch (e) {
-        console.error(e);
-        return { data: [], has_more: false };
-      }
-    },
+    requestFn: async () => ({ data: [], has_more: false }),
     requestParams: {
       bot_id: botId,
       connector_id: connectorId,
       sort_field: order,
-      user_id: IS_OPEN_SOURCE ? userInfo?.id : undefined,
     },
     pageSize,
     initialPageNum,
-    autoLoad: !!newcozeApiSdk && !!botId,
+    autoLoad: false,
   });
 
   useEffect(() => {

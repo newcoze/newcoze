@@ -27,7 +27,7 @@ import (
 // - Public: login, public config (docs_url, default_locale), OAuth callbacks.
 // - /api/admin/*: SessionAuthMW + AdminAuthMW (DB-verified is_admin = true).
 // - /api/*: SessionAuthMW + I18nMW (refreshes locale from live user session).
-// - /v1/* and /open_api/*: OpenapiAuthMW (active, unexpired space-bound API key).
+// - /v1/*: OpenapiAuthMW (active, unexpired space-bound API key).
 func Register(r *server.Hertz) {
 	root := r.Group("/")
 
@@ -115,18 +115,8 @@ func Register(r *server.Hertz) {
 		}
 		authAPI.POST("/developer/get_icon", newcoze.GetIcon)
 		authAPI.POST("/playground/upload/auth_token", newcoze.GetUploadAuthToken)
-		authAPI.POST("/bot/get_type_list", newcoze.GetTypeList) // model list helper kept for workflow model dropdown
-		authAPI.POST("/bot/upload_file", newcoze.BotUploadFile)
-
-		// Conversation history for Chatflow debugging
-		conv := authAPI.Group("/conversation")
-		{
-			conv.POST("/break_message", newcoze.BreakMessage)
-			conv.POST("/clear_message", newcoze.ClearConversationHistory)
-			conv.POST("/create_section", newcoze.ClearConversationCtx)
-			conv.POST("/delete_message", newcoze.DeleteMessage)
-			conv.POST("/get_message_list", newcoze.GetMessageList)
-		}
+		authAPI.POST("/model/get_type_list", newcoze.GetTypeList)
+		authAPI.POST("/common/upload_file", newcoze.BotUploadFile)
 
 		// Knowledge Base
 		knowledge := authAPI.Group("/knowledge")
@@ -187,7 +177,6 @@ func Register(r *server.Hertz) {
 		{
 			memory.GET("/doc_table_info", newcoze.GetDocumentTableInfo)
 			memory.GET("/sys_variable_conf", newcoze.GetSysVariableConf)
-			memory.GET("/table_mode_config", newcoze.GetModeConfig)
 			db := memory.Group("/database")
 			{
 				db.POST("/add", newcoze.AddDatabase)
@@ -242,7 +231,6 @@ func Register(r *server.Hertz) {
 			pluginAPI.POST("/get_plugin_apis", newcoze.GetPluginAPIs)
 			pluginAPI.POST("/get_plugin_info", newcoze.GetPluginInfo)
 			pluginAPI.POST("/get_plugin_next_version", newcoze.GetPluginNextVersion)
-			pluginAPI.POST("/get_queried_oauth_plugins", newcoze.GetQueriedOAuthPluginList)
 			pluginAPI.POST("/get_updated_apis", newcoze.GetUpdatedAPIs)
 			pluginAPI.POST("/get_user_authority", newcoze.GetUserAuthority)
 			pluginAPI.POST("/publish_plugin", newcoze.PublishPlugin)
@@ -295,51 +283,26 @@ func Register(r *server.Hertz) {
 			wf.POST("/chat_flow_role/create", newcoze.CreateChatFlowRole)
 			wf.POST("/chat_flow_role/delete", newcoze.DeleteChatFlowRole)
 			wf.GET("/chat_flow_role/get", newcoze.GetChatFlowRole)
-			wf.POST("/project_conversation/create", newcoze.CreateProjectConversationDef)
-			wf.POST("/project_conversation/delete", newcoze.DeleteProjectConversationDef)
-			wf.GET("/project_conversation/list", newcoze.ListProjectConversationDef)
-			wf.POST("/project_conversation/update", newcoze.UpdateProjectConversationDef)
 			wf.POST("/upload/auth_token", newcoze.GetWorkflowUploadAuthToken)
 		}
 	}
 
-	// ---------------- Space-Bound OpenAPI (Authorization: Bearer ncz_...) ----------------
-	openAPI := root.Group("/open_api", middleware.OpenapiAuthMW())
-	{
-		openAPI.POST("/knowledge/document/create", newcoze.CreateDocumentOpenAPI)
-		openAPI.POST("/knowledge/document/list", newcoze.ListDocumentOpenAPI)
-		openAPI.POST("/knowledge/document/update", newcoze.UpdateDocumentOpenAPI)
-	}
-
+	// ---------------- Space-Bound OpenAPI v1 (Authorization: Bearer ncz_...) ----------------
 	v1 := root.Group("/v1", middleware.OpenapiAuthMW())
 	{
-		// Workflows & Chatflows
-		v1.GET("/workflow/get_run_history", newcoze.OpenAPIGetWorkflowRunHistory)
-		v1.POST("/workflow/run", newcoze.OpenAPIRunFlow)
-		v1.POST("/workflow/stream_resume", newcoze.OpenAPIStreamResumeFlow)
-		v1.POST("/workflow/stream_run", newcoze.OpenAPIStreamRunFlow)
-		v1.POST("/workflow/conversation/create", newcoze.OpenAPICreateConversation)
-		v1.POST("/workflows/chat", newcoze.OpenAPIChatFlowRun)
+		// Workflows & Chatflows (9 endpoints)
+		v1.GET("/workflows", newcoze.OpenAPIListWorkflows)
 		v1.GET("/workflows/:workflow_id", newcoze.OpenAPIGetWorkflowInfo)
+		v1.POST("/workflows/run", newcoze.OpenAPIRunFlow)
+		v1.POST("/workflows/stream_run", newcoze.OpenAPIStreamRunFlow)
+		v1.POST("/workflows/resume", newcoze.OpenAPIResumeFlow)
+		v1.POST("/workflows/stream_resume", newcoze.OpenAPIStreamResumeFlow)
+		v1.GET("/workflows/:workflow_id/run_histories/:execute_id", newcoze.OpenAPIGetWorkflowRunHistory)
+		v1.POST("/workflows/chat", newcoze.OpenAPIChatFlowRun)
+		v1.POST("/workflows/chat/clear", newcoze.OpenAPIClearChatFlowContext)
 
-		// Conversations (Chatflow-scoped, no bot_id/user_id)
-		v1.GET("/conversations", newcoze.ListConversationsApi)
-		v1.DELETE("/conversations/:conversation_id", newcoze.DeleteConversationApi)
-		v1.PUT("/conversations/:conversation_id", newcoze.UpdateConversationApi)
-		v1.POST("/conversations/:conversation_id/clear", newcoze.ClearConversationApi)
-		v1.POST("/conversation/create", newcoze.CreateConversation)
-		v1.GET("/conversation/retrieve", newcoze.RetrieveConversationApi)
-		v1.POST("/conversation/message/list", newcoze.GetApiMessageList)
-
-		// Knowledge Datasets
+		// Knowledge Datasets (2 endpoints)
 		v1.GET("/datasets", newcoze.ListDatasetOpenAPI)
-		v1.POST("/datasets", newcoze.CreateDatasetOpenAPI)
-		v1.PUT("/datasets/:dataset_id", newcoze.UpdateDatasetOpenAPI)
-		v1.DELETE("/datasets/:dataset_id", newcoze.DeleteDatasetOpenAPI)
-		v1.GET("/datasets/:dataset_id/images", newcoze.ListPhotoDocumentOpenAPI)
-		v1.POST("/datasets/:dataset_id/process", newcoze.GetDocumentProgressOpenAPI)
-
-		// Files
-		v1.POST("/files/upload", newcoze.UploadFileOpen)
+		v1.POST("/datasets/retrieve", newcoze.RetrieveDatasetOpenAPI)
 	}
 }

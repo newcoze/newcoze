@@ -27,7 +27,7 @@ const TableNamePluginOauthAuth = "plugin_oauth_auth"
 // PluginOauthAuth Plugin OAuth Authorization Code Info
 type PluginOauthAuth struct {
 	ID                 int64                               `gorm:"column:id;primaryKey;comment:Primary Key" json:"id"`                                                        // Primary Key
-	UserID             string                              `gorm:"column:user_id;not null;comment:User ID" json:"user_id"`                                                    // User ID
+	SpaceID            int64                               `gorm:"column:space_id;not null;comment:Space ID" json:"space_id"`                                                 // Space ID
 	PluginID           int64                               `gorm:"column:plugin_id;not null;comment:Plugin ID" json:"plugin_id"`                                              // Plugin ID
 	IsDraft            bool                                `gorm:"column:is_draft;not null;comment:Is Draft Plugin" json:"is_draft"`                                          // Is Draft Plugin
 	OauthConfig        *model.OAuthAuthorizationCodeConfig `gorm:"column:oauth_config;comment:Authorization Code OAuth Config;serializer:json" json:"oauth_config"`           // Authorization Code OAuth Config

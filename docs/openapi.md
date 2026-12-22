@@ -1,0 +1,430 @@
+# Newcoze OpenAPI v1 规范
+
+本文档定义 Newcoze 对外开放的唯一权威 OpenAPI 契约，作为主服务后端、前端调试客户端以及全部多语言 SDK（Go / Python / JS & TS / Java / C）与 MCP Server 的统一对齐基准。
+
+## 设计原则
+
+- **职责分离**：资源编排、知识库文档/分片/图片管理与测试发布均在 Studio（`/api/*`）完成；OpenAPI（`/v1/*`）仅提供生产态**运行时调用**与**外部 AI 工具/MCP 参数自发现**能力。
+- **三大一等业务单元**：**工作流（Workflow）**、**对话流（ChatFlow）**、**知识库（Dataset）** 同等优先级，均归口统一复数 RESTful 路径 `/v1/workflows/*` 与 `/v1/datasets*`（无 `/open_api/*`、无单数 `/v1/workflow/*`、无独立会话/消息 CRUD 接口）。
+- **零 `bot_id` / 零 `user_id`**：鉴权采用空间绑定 API Key，服务端自动推导 `space_id`；所有请求/响应均不携带 `user_id`、`bot_id`、`app_id`、`connector_id`、`space_id`/`workspace_id`。
+- **64 位整数 ID 序列化**：所有资源 ID（`workflow_id`、`execute_id`、`conversation_id`、`section_id`、`dataset_id`、`document_id`、`slice_id`、`id`）在 JSON 中均以**字符串**表示，避免前端与跨语言精度丢失。
+
+---
+
+## 鉴权与通用约定
+
+### 鉴权 Header
+```http
+Authorization: Bearer ncz_<space_api_key>
+Content-Type: application/json
+```
+
+### 通用响应结构（非流式）
+```json
+{
+  "code": 0,
+  "msg": "",
+  "data": {},
+  "detail": {
+    "logid": "20261222051000ABCDEF"
+  }
+}
+```
+- `code = 0` 表示成功；非 `0` 表示失败，`msg` 为错误描述。
+- `detail.logid`（可选）用于链路排查。
+
+### 通用子对象
+
+#### `Usage`
+```json
+{
+  "input_count": 50,
+  "output_count": 100,
+  "token_count": 150
+}
+```
+
+#### `InterruptData`
+```json
+{
+  "event_id": "7404831988202520614/6302059919516746633",
+  "type": 2,
+  "data": "{\"content_type\":\"text\",\"content\":\"请输入您的姓名\"}",
+  "required_parameters": {
+    "name": {
+      "type": "string",
+      "required": true,
+      "description": "用户姓名"
+    }
+  }
+}
+```
+- `type`：`2` = 问答节点中断，`5` = 输入节点中断。
+
+---
+
+## 端点总览（共 11 个）
+
+| 业务单元 | # | Method | Path | 用途 |
+|---|---|---|---|---|
+| **工作流** | 1 | `GET` | `/v1/workflows` | 发现空间内工作流与对话流列表 |
+| | 2 | `GET` | `/v1/workflows/:workflow_id` | 查询详情及输入/输出参数 Schema |
+| | 3 | `POST` | `/v1/workflows/run` | 同步或异步执行工作流 |
+| | 4 | `POST` | `/v1/workflows/stream_run` | 流式执行工作流（SSE） |
+| | 5 | `POST` | `/v1/workflows/resume` | 非流式恢复中断的工作流 |
+| | 6 | `POST` | `/v1/workflows/stream_resume` | 流式恢复中断的工作流（SSE） |
+| | 7 | `GET` | `/v1/workflows/:workflow_id/run_histories/:execute_id` | 查询异步工作流执行结果 |
+| **对话流** | 8 | `POST` | `/v1/workflows/chat` | 流式执行对话流（SSE），自动建会话或复用会话 |
+| | 9 | `POST` | `/v1/workflows/chat/clear` | 清除指定会话上下文（重置 `section_id`） |
+| **知识库** | 10 | `GET` | `/v1/datasets` | 发现空间内可用知识库列表 |
+| | 11 | `POST` | `/v1/datasets/retrieve` | 知识库 RAG 检索召回 |
+
+---
+
+## 一、工作流（Workflows）
+
+### 1. 查询工作流/对话流列表
+`GET /v1/workflows`
+
+**Query 参数**
+| 参数 | 类型 | 必选 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `workflow_mode` | string | 否 | 空（全部） | `workflow` \| `chatflow` |
+| `publish_status` | string | 否 | `published_online` | `published_online` \| `unpublished_draft` \| `all` |
+| `page_num` | integer | 否 | `1` | 页码（≥ 1） |
+| `page_size` | integer | 否 | `20` | 每页数量（1 ~ 100） |
+
+**响应 `data`**
+```json
+{
+  "items": [
+    {
+      "workflow_id": "7507120000000000001",
+      "workflow_name": "weather_query",
+      "workflow_mode": "workflow",
+      "description": "查询指定城市天气",
+      "icon_url": "https://example.com/icon.png",
+      "latest_version": "v0.0.1",
+      "created_at": 1752060786,
+      "updated_at": 1752060827
+    }
+  ],
+  "has_more": false
+}
+```
+
+---
+
+### 2. 查询工作流/对话流详情与参数 Schema
+`GET /v1/workflows/:workflow_id`
+
+**Query 参数**
+| 参数 | 类型 | 必选 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `include_input_output` | boolean | 否 | `false` | 为 `true` 时返回开始节点 `input` 与结束节点 `output` Schema，供外部 AI 工具自动构造调用参数 |
+| `is_debug` | boolean | 否 | `false` | Studio 内部试运行读取草稿及对话流角色配置（仅配合临时调试 Token 使用） |
+
+**响应 `data`**
+```json
+{
+  "workflow_detail": {
+    "workflow_id": "7507120000000000001",
+    "workflow_name": "customer_support",
+    "workflow_mode": "chatflow",
+    "description": "智能客服对话流",
+    "icon_url": "https://example.com/icon.png",
+    "latest_version": "v0.0.2",
+    "created_at": 1752060786,
+    "updated_at": 1752060827
+  },
+  "input": {
+    "parameters": {
+      "USER_INPUT": {
+        "type": "string",
+        "required": true,
+        "description": "用户输入"
+      },
+      "CONVERSATION_ID": {
+        "type": "string",
+        "required": false,
+        "description": "会话 ID（运行时由系统自动注入）"
+      },
+      "order_id": {
+        "type": "string",
+        "required": false,
+        "description": "订单号",
+        "default_value": ""
+      }
+    }
+  },
+  "output": {
+    "terminate_plan": "return_variables",
+    "parameters": {
+      "reply": { "type": "string" }
+    },
+    "content": ""
+  },
+  "chat_flow_role": {}
+}
+```
+> `input` 与 `output` 仅在 `include_input_output=true` 时返回；`chat_flow_role` 仅在对话流配置了角色/开场白时返回。
+
+---
+
+### 3. 执行工作流（同步 / 异步）
+`POST /v1/workflows/run`
+
+**Request Body**
+| 参数 | 类型 | 必选 | 说明 |
+|---|---|---|---|
+| `workflow_id` | string | 是 | 已发布的工作流 ID |
+| `parameters` | object \| string | 否 | 开始节点输入参数（支持 JSON 对象或 JSON 字符串） |
+| `is_async` | boolean | 否 | 默认 `false`（同步）；`true` 为异步执行，立即返回 `execute_id` |
+| `workflow_version` | string | 否 | 指定已发布版本号；省略则执行最新已发布版本 |
+
+**响应**
+```json
+{
+  "code": 0,
+  "msg": "",
+  "data": "{\"output\":\"杭州今天小雨\"}",
+  "execute_id": "7431040978805850001",
+  "debug_url": "https://host/work_flow?execute_id=...&space_id=...&workflow_id=...",
+  "usage": { "input_count": 50, "output_count": 100, "token_count": 150 },
+  "interrupt_data": null,
+  "detail": { "logid": "..." }
+}
+```
+- 异步模式下 `data` 为空，通过 `GET /v1/workflows/:workflow_id/run_histories/:execute_id` 轮询结果。
+- 同步模式触发中断时，返回 `interrupt_data`（调用 `POST /v1/workflows/resume` 恢复）。
+
+---
+
+### 4. 执行工作流（流式响应）
+`POST /v1/workflows/stream_run`
+
+**Request Body**
+| 参数 | 类型 | 必选 | 说明 |
+|---|---|---|---|
+| `workflow_id` | string | 是 | 已发布的工作流 ID |
+| `parameters` | object \| string | 否 | 开始节点输入参数 |
+| `workflow_version` | string | 否 | 指定已发布版本号 |
+
+**SSE 响应事件（`text/event-stream`）**
+| `event` | `data` JSON 结构 |
+|---|---|
+| `Message` | `{"content":"...","content_type":"text","node_id":"...","node_title":"...","node_type":"...","node_seq_id":"0","node_is_finish":false,"usage":{...}}` |
+| `Interrupt` | `{"interrupt_data":{"event_id":"...","type":2,"data":"...","required_parameters":{...}}}` |
+| `Error` | `{"error_code":4000,"error_message":"...","debug_url":"..."}` |
+| `Done` | `{"debug_url":"..."}` |
+
+---
+
+### 5. 恢复运行工作流（非流式）
+`POST /v1/workflows/resume`
+
+**Request Body**
+| 参数 | 类型 | 必选 | 说明 |
+|---|---|---|---|
+| `workflow_id` | string | 是 | 工作流 ID |
+| `event_id` | string | 是 | 中断事件 ID（来自 `interrupt_data.event_id`） |
+| `resume_data` | string | 是 | 恢复输入数据 |
+| `interrupt_type` | integer | 是 | 中断类型（来自 `interrupt_data.type`） |
+
+**响应**：与 `POST /v1/workflows/run` 结构完全一致（原执行为同步则同步返回，原执行为异步则异步返回 `execute_id`）。
+
+---
+
+### 6. 恢复运行工作流（流式响应）
+`POST /v1/workflows/stream_resume`
+
+**Request Body**：与 `POST /v1/workflows/resume` 相同。  
+**SSE 响应事件**：与 `POST /v1/workflows/stream_run` 相同。
+
+---
+
+### 7. 查询工作流异步执行结果
+`GET /v1/workflows/:workflow_id/run_histories/:execute_id`
+
+**响应 `data`**（数组，兼容标准历史结构）
+```json
+{
+  "code": 0,
+  "msg": "",
+  "data": [
+    {
+      "execute_id": "7431040978805850001",
+      "workflow_id": "7507120000000000001",
+      "execute_status": "Success",
+      "run_mode": 2,
+      "create_time": 1752060786,
+      "update_time": 1752060790,
+      "input": "{\"city\":\"杭州\"}",
+      "output": "{\"output\":\"杭州今天小雨\"}",
+      "usage": { "input_count": 50, "output_count": 100, "token_count": 150 },
+      "debug_url": "...",
+      "error_code": "",
+      "error_message": "",
+      "logid": "..."
+    }
+  ],
+  "detail": { "logid": "..." }
+}
+```
+- `execute_status`：`Running` \| `Success` \| `Fail` \| `Interrupted`。
+- `run_mode`：`0` = Sync，`1` = Stream，`2` = Async。
+
+---
+
+## 二、对话流（ChatFlows）
+
+对话流复用上述 `GET /v1/workflows?workflow_mode=chatflow` 与 `GET /v1/workflows/:workflow_id?include_input_output=true` 进行自发现与参数探测。所有对话均直接从 `POST /v1/workflows/chat` 发起，服务端自动管理会话生命周期与编排上下文。
+
+### 8. 执行对话流（流式响应）
+`POST /v1/workflows/chat`
+
+**Request Body**
+| 参数 | 类型 | 必选 | 说明 |
+|---|---|---|---|
+| `workflow_id` | string | 是 | 对话流 ID（须为 `chatflow` 模式） |
+| `message` | object | 是 | 本轮单条用户输入：`{"content":"你好","content_type":"text","meta_data":{}}`。`content_type` 默认 `"text"`，也支持 `"object_string"`（JSON 数组，项含 `type`、`text` 或 `file_url`） |
+| `conversation_id` | string | 否 | 省略则自动新建会话并在 SSE 事件中返回 `conversation_id`；传入则校验归属该空间与对话流并复用上下文 |
+| `parameters` | object \| string | 否 | 除 `USER_INPUT`、`CONVERSATION_ID` 外的自定义开始节点入参 |
+| `workflow_version` | string | 否 | 指定已发布版本号；省略则执行最新已发布版本 |
+| `execute_mode` | string | 否 | 内部调试保留字段（`"DEBUG"` 表示试运行草稿） |
+| `suggest_reply_info` | object | 否 | 推荐回复配置（`suggest_reply_mode`、`customized_suggest_prompt`） |
+
+> 服务端自动将 `message` 注入开始节点 `USER_INPUT`，并将新建或复用的 `conversation_id` 注入开始节点 `CONVERSATION_ID`。若该会话处于中断等待恢复状态，再次调用本接口将自动恢复中断执行。
+
+**SSE 响应事件（`text/event-stream`）**
+| `event` | `data` JSON 示例 |
+|---|---|
+| `conversation.chat.created` | `{"id":"<run_id>","conversation_id":"<conv_id>","workflow_id":"<wf_id>","section_id":"<sec_id>","execute_id":"<exec_id>","status":"created"}` |
+| `conversation.chat.in_progress` | `{"id":"<run_id>","conversation_id":"<conv_id>","workflow_id":"<wf_id>","section_id":"<sec_id>","execute_id":"<exec_id>","status":"in_progress"}` |
+| `conversation.message.delta` | `{"id":"<msg_id>","chat_id":"<run_id>","conversation_id":"<conv_id>","workflow_id":"<wf_id>","section_id":"<sec_id>","role":"assistant","type":"answer","content":"你","content_type":"text"}` |
+| `conversation.message.completed` | `{"id":"<msg_id>","chat_id":"<run_id>","conversation_id":"<conv_id>","workflow_id":"<wf_id>","section_id":"<sec_id>","role":"assistant","type":"answer","content":"你好！","content_type":"text"}`（推荐回复时 `type="follow_up"`） |
+| `conversation.chat.requires_action` | `{"id":"<run_id>","conversation_id":"<conv_id>","workflow_id":"<wf_id>","section_id":"<sec_id>","execute_id":"<exec_id>","status":"requires_action"}` |
+| `conversation.chat.completed` | `{"id":"<run_id>","conversation_id":"<conv_id>","workflow_id":"<wf_id>","section_id":"<sec_id>","execute_id":"<exec_id>","status":"completed","usage":{"input_count":50,"output_count":100,"token_count":150}}` |
+| `conversation.chat.failed` | `{"id":"<run_id>","conversation_id":"<conv_id>","workflow_id":"<wf_id>","section_id":"<sec_id>","execute_id":"<exec_id>","status":"failed"}` |
+| `error` | `{"code":"4000","msg":"...","debug_url":"..."}` |
+| `done` | `{"debug_url":"..."}` |
+
+---
+
+### 9. 清除对话流会话上下文
+`POST /v1/workflows/chat/clear`
+
+为指定会话生成新的 `section_id`，使后续多轮编排节点不再携带之前的历史上下文。
+
+**Request Body**
+| 参数 | 类型 | 必选 | 说明 |
+|---|---|---|---|
+| `conversation_id` | string | 是 | 待清除上下文的会话 ID |
+| `workflow_id` | string | 否 | 若传入，额外校验该会话归属于此对话流 |
+
+**响应**
+```json
+{
+  "code": 0,
+  "msg": "",
+  "data": {
+    "id": "7563957783431749999",
+    "conversation_id": "7563957783431741441",
+    "workflow_id": "7507120000000000001"
+  },
+  "detail": { "logid": "..." }
+}
+```
+- `data.id` 为新生成的 `section_id`。
+
+---
+
+## 三、知识库（Datasets）
+
+知识库文档、分片、图片等维护操作在 Studio 中完成；OpenAPI 仅提供运行时自发现与 RAG 检索召回接口。
+
+### 10. 查询知识库列表
+`GET /v1/datasets`
+
+**Query 参数**
+| 参数 | 类型 | 必选 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `name` | string | 否 | 空 | 按名称模糊搜索 |
+| `format_type` | integer | 否 | 空（全部） | `0` = 文本，`1` = 表格，`2` = 图片 |
+| `page_num` | integer | 否 | `1` | 页码（≥ 1） |
+| `page_size` | integer | 否 | `20` | 每页数量（1 ~ 100） |
+
+**响应 `data`**
+```json
+{
+  "dataset_list": [
+    {
+      "dataset_id": "7446689358658300001",
+      "name": "产品手册",
+      "description": "面向客户的产品使用指南",
+      "format_type": 0,
+      "status": 1,
+      "doc_count": 12,
+      "slice_count": 340,
+      "created_at": 1752060786,
+      "updated_at": 1752060827
+    }
+  ],
+  "total_count": 1
+}
+```
+
+---
+
+### 11. 知识库检索召回（RAG Retrieve）
+`POST /v1/datasets/retrieve`
+
+支持跨单库或多库执行语义检索、全文检索或混合检索（含可选重排），返回按相关度排序的分片列表。
+
+**Request Body**
+| 参数 | 类型 | 必选 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `dataset_ids` | string[] | 是 | - | 待检索的知识库 ID 列表（1 个或多个，须均归属当前 API Key 所在空间） |
+| `query` | string | 是 | - | 检索查询语句 |
+| `search_type` | string | 否 | `"hybrid"` | `semantic`（语义） \| `full_text`（全文） \| `hybrid`（混合） |
+| `top_k` | integer | 否 | `5` | 最多返回分片数（1 ~ 50） |
+| `min_score` | number | 否 | `0.5` | 最低相似度阈值（0.0 ~ 1.0） |
+| `enable_rerank` | boolean | 否 | `false` | 是否启用重排模型 |
+| `document_ids` | string[] | 否 | 空 | 限定在指定文档 ID 集合内检索 |
+
+**响应 `data`**
+```json
+{
+  "chunks": [
+    {
+      "slice_id": "7500000000000000101",
+      "document_id": "7500000000000000010",
+      "document_name": "快速入门.md",
+      "dataset_id": "7446689358658300001",
+      "content": "通过空间 API Key 即可调用 /v1/workflows/chat 发起对话……",
+      "score": 0.892,
+      "extra": {}
+    }
+  ]
+}
+```
+
+---
+
+## SDK 方法映射约定
+
+各语言 SDK（Go / Python / JS & TS / Java / C）均仅保留 `TokenAuth` 鉴权，并按以下一致结构映射全部 11 个端点：
+
+| 端点 | Go (`CozeAPI`) | Python (`Coze` / `AsyncCoze`) | JS/TS (`CozeAPI`) | Java (`CozeAPI`) | C (`coze_*`) | MCP Tool |
+|---|---|---|---|---|---|---|
+| `GET /v1/workflows` | `Workflows.List` | `workflows.list` | `workflows.list` | `workflows().list` | `coze_workflows_list` | `list_workflows` |
+| `GET /v1/workflows/:id` | `Workflows.Retrieve` | `workflows.retrieve` | `workflows.retrieve` | `workflows().retrieve` | `coze_workflows_retrieve` | `get_workflow_info` |
+| `POST /v1/workflows/run` | `Workflows.Runs.Create` | `workflows.runs.create` | `workflows.runs.create` | `workflows().runs().create` | `coze_workflows_runs_create` | `run_workflow` |
+| `POST /v1/workflows/stream_run` | `Workflows.Runs.Stream` | `workflows.runs.stream` | `workflows.runs.stream` | `workflows().runs().stream` | `coze_workflows_runs_stream` | - |
+| `POST /v1/workflows/resume` | `Workflows.Runs.Resume` | `workflows.runs.resume` | `workflows.runs.resume` | `workflows().runs().resume` | `coze_workflows_runs_resume` | - |
+| `POST /v1/workflows/stream_resume` | `Workflows.Runs.StreamResume` | `workflows.runs.stream_resume` | `workflows.runs.streamResume` | `workflows().runs().streamResume` | `coze_workflows_runs_stream_resume` | - |
+| `GET /v1/workflows/:id/run_histories/:exec` | `Workflows.Runs.Histories.Retrieve` | `workflows.runs.run_histories.retrieve` | `workflows.runs.history` | `workflows().runs().histories().retrieve` | `coze_workflows_runs_history` | - |
+| `POST /v1/workflows/chat` | `Workflows.Chat.Stream` | `workflows.chat.stream` | `workflows.chat.stream` | `workflows().chat().stream` | `coze_workflows_chat_stream` | `chat_with_workflow` |
+| `POST /v1/workflows/chat/clear` | `Workflows.Chat.Clear` | `workflows.chat.clear` | `workflows.chat.clear` | `workflows().chat().clear` | `coze_workflows_chat_clear` | `clear_chat_context` |
+| `GET /v1/datasets` | `Datasets.List` | `datasets.list` | `datasets.list` | `datasets().list` | `coze_datasets_list` | `list_datasets` |
+| `POST /v1/datasets/retrieve` | `Datasets.Retrieve` | `datasets.retrieve` | `datasets.retrieve` | `datasets().retrieve` | `coze_datasets_retrieve` | `retrieve_dataset` |

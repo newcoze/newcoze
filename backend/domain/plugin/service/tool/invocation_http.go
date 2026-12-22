@@ -381,10 +381,6 @@ func (h *httpCallImpl) buildHTTPRequestHeader(ctx context.Context, args *Invocat
 
 	logId, _ := ctx.Value(consts.CtxLogIDKey).(string)
 	header.Set("X-Tt-Logid", logId)
-	header.Set("X-Aiplugin-Connector-Identifier", args.UserID)
-	if args.ProjectInfo != nil {
-		header.Set("X-AIPlugin-Bot-ID", conv.Int64ToStr(args.ProjectInfo.ProjectID))
-	}
 	if h.ConversationID > 0 {
 		header.Set("X-AIPlugin-Conversation-ID", conv.Int64ToStr(h.ConversationID))
 	}

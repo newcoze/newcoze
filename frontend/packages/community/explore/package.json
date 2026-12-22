@@ -28,7 +28,6 @@
     "@newcoze-foundation/space-ui-adapter": "workspace:*",
     "@newcoze/api-schema": "workspace:*",
     "@newcoze/components": "workspace:*",
-    "@newcoze/entity-adapter": "workspace:*",
     "ahooks": "^3.11.0",
     "classnames": "^2.5.1",
     "query-string": "^8.2.0",

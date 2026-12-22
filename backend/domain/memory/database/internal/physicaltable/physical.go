@@ -40,11 +40,6 @@ func CreatePhysicalTable(ctx context.Context, db rdb.RDB, columns []*entity3.Col
 		Type:    entity3.PrimaryKey,
 		Columns: []string{database.DefaultIDColName},
 	})
-	indexes = append(indexes, &entity3.Index{
-		Name:    "idx_uid",
-		Type:    entity3.NormalKey,
-		Columns: []string{database.DefaultUidColName, database.DefaultCidColName},
-	})
 	table.Indexes = indexes
 
 	physicalTableRes, err := db.CreateTable(ctx, &rdb.CreateTableRequest{Table: table})
@@ -93,16 +88,6 @@ func getDefaultColumns() []*entity3.Column {
 			DataType:      entity3.TypeBigInt,
 			NotNull:       true,
 			AutoIncrement: true,
-		},
-		{
-			Name:     database.DefaultUidColName,
-			DataType: entity3.TypeVarchar,
-			NotNull:  true,
-		},
-		{
-			Name:     database.DefaultCidColName,
-			DataType: entity3.TypeVarchar,
-			NotNull:  true,
 		},
 		{
 			Name:         database.DefaultCreateTimeColName,
@@ -271,30 +256,6 @@ func GetCreateTimeField() *database.FieldItem {
 	}
 }
 
-func GetUidField() *database.FieldItem {
-	return &database.FieldItem{
-		Name:          database.DefaultUidColName,
-		Desc:          "user id",
-		Type:          table.FieldItemType_Text,
-		MustRequired:  false,
-		IsSystemField: true,
-		AlterID:       101,
-		PhysicalName:  database.DefaultUidColName,
-	}
-}
-
-func GetConnectIDField() *database.FieldItem {
-	return &database.FieldItem{
-		Name:          database.DefaultCidColName,
-		Desc:          "connector id",
-		Type:          table.FieldItemType_Text,
-		MustRequired:  false,
-		IsSystemField: true,
-		AlterID:       104,
-		PhysicalName:  database.DefaultCidColName,
-	}
-}
-
 func GetIDField() *database.FieldItem {
 	return &database.FieldItem{
 		Name:          database.DefaultIDColName,
@@ -316,18 +277,6 @@ func GetDisplayCreateTimeField() *database.FieldItem {
 		IsSystemField: true,
 		AlterID:       103,
 		PhysicalName:  database.DefaultCreateTimeDisplayColName,
-	}
-}
-
-func GetDisplayUidField() *database.FieldItem {
-	return &database.FieldItem{
-		Name:          database.DefaultUidDisplayColName,
-		Desc:          "user id",
-		Type:          table.FieldItemType_Text,
-		MustRequired:  false,
-		IsSystemField: true,
-		AlterID:       101,
-		PhysicalName:  database.DefaultUidDisplayColName,
 	}
 }
 

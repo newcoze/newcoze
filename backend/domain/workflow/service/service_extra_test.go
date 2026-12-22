@@ -20,16 +20,12 @@ import (
 	"context"
 	"testing"
 
-	"github.com/bytedance/mockey"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
 	"github.com/newcoze/newcoze/backend/api/model/workflow"
-	crossconversation "github.com/newcoze/newcoze/backend/crossdomain/conversation"
-	"github.com/newcoze/newcoze/backend/crossdomain/conversation/conversationmock"
 	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
-	conventity "github.com/newcoze/newcoze/backend/domain/conversation/conversation/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/validate"
@@ -109,88 +105,74 @@ func TestAsToolImpl(t *testing.T) {
 	assert.Len(t, tools, 1)
 }
 
-func TestConversationImpl(t *testing.T) {
+func TestWorkflowCannotEmbedChatFlow_SavePublishUpdateMeta(t *testing.T) {
 	ctx := context.Background()
+	canvasWithSubChatFlow := `{"nodes":[{"id":"100001","type":"1","data":{"nodeMeta":{"title":"Start"}}},{"id":"100002","type":"9","data":{"nodeMeta":{"title":"SubCF"},"inputs":{"workflowId":"200"}}}],"edges":[]}`
 
-	mockey.PatchConvey("conversationImpl CRUD and helpers", t, func() {
+	t.Run("Save rejects chatflow embedded in ordinary workflow", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		defer ctrl.Finish()
 		mockRepo := mockWorkflow.NewMockRepository(ctrl)
-		mockConv := conversationmock.NewMockConversation(ctrl)
-		mockey.Mock(crossconversation.DefaultSVC).Return(mockConv).Build()
+		svc := &impl{repo: mockRepo}
 
-		c := &conversationImpl{repo: mockRepo}
+		mockRepo.EXPECT().GetMeta(ctx, int64(100)).Return(&vo.Meta{Mode: workflow.WorkflowMode_Workflow}, nil)
+		mockRepo.EXPECT().GetMeta(ctx, int64(200)).Return(&vo.Meta{Name: "my_chatflow", Mode: workflow.WorkflowMode_ChatFlow}, nil)
 
-		// CreateDraftConversationTemplate (success and duplicate)
-		mockRepo.EXPECT().GetDynamicConversationByName(ctx, vo.Draft, int64(1), gomock.Any(), int64(2), "Default").Return(nil, false, nil)
-		mockRepo.EXPECT().GetConversationTemplate(ctx, vo.Draft, vo.GetConversationTemplatePolicy{AppID: ptr.Of(int64(1)), Name: ptr.Of("Default")}).Return(nil, false, nil)
-		mockRepo.EXPECT().CreateDraftConversationTemplate(ctx, gomock.Any()).Return(int64(100), nil)
-		id, err := c.CreateDraftConversationTemplate(ctx, &vo.CreateConversationTemplateMeta{SpaceID: 1, AppID: 1, Name: "Default", UserID: 2})
-		require.NoError(t, err)
-		assert.Equal(t, int64(100), id)
+		err := svc.Save(ctx, 100, canvasWithSubChatFlow)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "my_chatflow")
+	})
 
-		mockRepo.EXPECT().GetDynamicConversationByName(ctx, vo.Draft, int64(1), gomock.Any(), int64(2), "Dup").Return(&entity.DynamicConversation{}, true, nil)
-		_, err = c.CreateDraftConversationTemplate(ctx, &vo.CreateConversationTemplateMeta{AppID: 1, Name: "Dup", UserID: 2})
-		assert.Error(t, err)
+	t.Run("Publish rejects chatflow embedded in ordinary workflow", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		defer ctrl.Finish()
+		mockRepo := mockWorkflow.NewMockRepository(ctrl)
+		svc := &impl{repo: mockRepo}
 
-		// ReleaseConversationTemplate (empty vs non-empty)
-		mockRepo.EXPECT().ListConversationTemplate(ctx, vo.Draft, gomock.Any()).Return(nil, nil)
-		require.NoError(t, c.ReleaseConversationTemplate(ctx, 1, "v1"))
+		mockRepo.EXPECT().GetMeta(ctx, int64(100)).Return(&vo.Meta{Mode: workflow.WorkflowMode_Workflow}, nil)
+		mockRepo.EXPECT().DraftV2(ctx, int64(100), "c1").Return(&vo.DraftInfo{
+			DraftMeta: &vo.DraftMeta{TestRunSuccess: true},
+			Canvas:    canvasWithSubChatFlow,
+			CommitID:  "c1",
+		}, nil)
+		mockRepo.EXPECT().GetMeta(ctx, int64(200)).Return(&vo.Meta{Name: "my_chatflow", Mode: workflow.WorkflowMode_ChatFlow}, nil)
 
-		tmpls := []*entity.ConversationTemplate{{TemplateID: 10, Name: "T1"}}
-		mockRepo.EXPECT().ListConversationTemplate(ctx, vo.Draft, gomock.Any()).Return(tmpls, nil)
-		mockRepo.EXPECT().BatchCreateOnlineConversationTemplate(ctx, tmpls, "v1").Return(nil)
-		require.NoError(t, c.ReleaseConversationTemplate(ctx, 1, "v1"))
+		err := svc.Publish(ctx, &vo.PublishPolicy{ID: 100, Version: "v0.0.1", CommitID: "c1"})
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "my_chatflow")
+	})
 
-		// InitApplicationDefaultConversationTemplate
-		mockRepo.EXPECT().CreateDraftConversationTemplate(ctx, gomock.Any()).Return(int64(1), nil)
-		require.NoError(t, c.InitApplicationDefaultConversationTemplate(ctx, 1, 2, 3))
+	t.Run("UpdateMeta blocks Workflow->ChatFlow if referenced by ordinary Workflow", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		defer ctrl.Finish()
+		mockRepo := mockWorkflow.NewMockRepository(ctrl)
+		svc := &impl{repo: mockRepo}
 
-		// GetOrCreateConversation (static)
-		mockRepo.EXPECT().GetConversationTemplate(ctx, vo.Draft, gomock.Any()).Return(&entity.ConversationTemplate{TemplateID: 9}, true, nil)
-		mockRepo.EXPECT().GetOrCreateStaticConversation(ctx, vo.Draft, gomock.Any(), gomock.Any()).Return(int64(50), int64(60), true, nil)
-		cID, sID, err := c.GetOrCreateConversation(ctx, vo.Draft, 1, 2, 3, "Default")
-		require.NoError(t, err)
-		assert.Equal(t, int64(50), cID)
-		assert.Equal(t, int64(60), sID)
+		mockRepo.EXPECT().GetMeta(ctx, int64(200)).Return(&vo.Meta{Name: "sub_wf", Mode: workflow.WorkflowMode_Workflow}, nil)
+		mockRepo.EXPECT().MGetReferences(ctx, gomock.Any()).Return([]*entity.WorkflowReference{
+			{WorkflowReferenceKey: entity.WorkflowReferenceKey{ReferredID: 200, ReferringID: 100}},
+		}, nil)
+		mockRepo.EXPECT().MGetMetas(ctx, gomock.Any()).Return(map[int64]*vo.Meta{
+			100: {Name: "parent_wf", Mode: workflow.WorkflowMode_Workflow},
+		}, int64(1), nil)
 
-		// UpdateConversation (static)
-		mockRepo.EXPECT().GetConversationTemplate(ctx, vo.Draft, gomock.Any()).Return(&entity.ConversationTemplate{TemplateID: 9}, true, nil)
-		mockConv.EXPECT().CreateConversation(ctx, gomock.Any()).Return(&conventity.Conversation{ID: 77}, nil)
-		mockRepo.EXPECT().UpdateStaticConversation(ctx, vo.Draft, int64(9), int64(2), int64(3), int64(77)).Return(nil)
-		newID, err := c.UpdateConversation(ctx, vo.Draft, 1, 2, 3, "Default")
-		require.NoError(t, err)
-		assert.Equal(t, int64(77), newID)
+		err := svc.UpdateMeta(ctx, 200, &vo.MetaUpdate{WorkflowMode: ptr.Of(workflow.WorkflowMode_ChatFlow)})
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "parent_wf")
+	})
 
-		// GetConversationNameByID (static then dynamic then missing)
-		mockRepo.EXPECT().GetStaticConversationByID(ctx, vo.Draft, int64(1), int64(2), int64(50)).Return("Static", true, nil)
-		name, ok, err := c.GetConversationNameByID(ctx, vo.Draft, 1, 2, 50)
-		require.NoError(t, err)
-		assert.True(t, ok)
-		assert.Equal(t, "Static", name)
+	t.Run("UpdateMeta blocks ChatFlow->Workflow if draft embeds a ChatFlow", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		defer ctrl.Finish()
+		mockRepo := mockWorkflow.NewMockRepository(ctrl)
+		svc := &impl{repo: mockRepo}
 
-		mockRepo.EXPECT().GetStaticConversationByID(ctx, vo.Draft, int64(1), int64(2), int64(51)).Return("", false, nil)
-		mockRepo.EXPECT().GetDynamicConversationByID(ctx, vo.Draft, int64(1), int64(2), int64(51)).Return(&entity.DynamicConversation{Name: "Dyn"}, true, nil)
-		name, ok, err = c.GetConversationNameByID(ctx, vo.Draft, 1, 2, 51)
-		require.NoError(t, err)
-		assert.True(t, ok)
-		assert.Equal(t, "Dyn", name)
+		mockRepo.EXPECT().GetMeta(ctx, int64(100)).Return(&vo.Meta{Name: "parent_cf", Mode: workflow.WorkflowMode_ChatFlow}, nil)
+		mockRepo.EXPECT().DraftV2(ctx, int64(100), "").Return(&vo.DraftInfo{Canvas: canvasWithSubChatFlow}, nil)
+		mockRepo.EXPECT().GetMeta(ctx, int64(200)).Return(&vo.Meta{Name: "child_cf", Mode: workflow.WorkflowMode_ChatFlow}, nil)
 
-		// DeleteDraftConversationTemplate (no replace map)
-		mockRepo.EXPECT().DeleteDraftConversationTemplate(ctx, int64(9)).Return(int64(1), nil)
-		rows, err := c.DeleteDraftConversationTemplate(ctx, 9, nil)
-		require.NoError(t, err)
-		assert.Equal(t, int64(1), rows)
-
-		// UpdateDraftConversationTemplateName returns error when template does not exist
-		mockRepo.EXPECT().GetConversationTemplate(ctx, vo.Draft, vo.GetConversationTemplatePolicy{TemplateID: ptr.Of(int64(404))}).Return(nil, false, nil)
-		err = c.UpdateDraftConversationTemplateName(ctx, 1, 2, 404, "NewName")
-		assert.Error(t, err)
-
-		// Suggest
-		mockRepo.EXPECT().Suggest(ctx, gomock.Any()).Return([]string{"q1"}, nil)
-		sugs, err := c.Suggest(ctx, &vo.SuggestInfo{})
-		require.NoError(t, err)
-		assert.Equal(t, []string{"q1"}, sugs)
+		err := svc.UpdateMeta(ctx, 100, &vo.MetaUpdate{WorkflowMode: ptr.Of(workflow.WorkflowMode_Workflow)})
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "child_cf")
 	})
 }

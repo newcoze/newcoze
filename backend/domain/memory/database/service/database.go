@@ -34,8 +34,6 @@ type Database interface {
 	MGetDatabase(ctx context.Context, req *MGetDatabaseRequest) (*MGetDatabaseResponse, error)
 	ListDatabase(ctx context.Context, req *ListDatabaseRequest) (*ListDatabaseResponse, error)
 	GetDraftDatabaseByOnlineID(ctx context.Context, req *GetDraftDatabaseByOnlineIDRequest) (*GetDraftDatabaseByOnlineIDResponse, error)
-	DeleteDatabaseByAppID(ctx context.Context, req *DeleteDatabaseByAppIDRequest) (*DeleteDatabaseByAppIDResponse, error)
-	GetAllDatabaseByAppID(ctx context.Context, req *GetAllDatabaseByAppIDRequest) (*GetAllDatabaseByAppIDResponse, error)
 
 	GetDatabaseTemplate(ctx context.Context, req *GetDatabaseTemplateRequest) (*GetDatabaseTemplateResponse, error)
 	GetDatabaseTableSchema(ctx context.Context, req *GetDatabaseTableSchemaRequest) (*GetDatabaseTableSchemaResponse, error)
@@ -49,13 +47,6 @@ type Database interface {
 	ListDatabaseRecord(ctx context.Context, req *ListDatabaseRecordRequest) (*ListDatabaseRecordResponse, error)
 
 	ExecuteSQL(ctx context.Context, req *ExecuteSQLRequest) (*ExecuteSQLResponse, error)
-
-	BindDatabase(ctx context.Context, req *BindDatabaseToAgentRequest) error
-	UnBindDatabase(ctx context.Context, req *UnBindDatabaseToAgentRequest) error
-	MGetDatabaseByAgentID(ctx context.Context, req *MGetDatabaseByAgentIDRequest) (*MGetDatabaseByAgentIDResponse, error)
-	MGetRelationsByAgentID(ctx context.Context, req *MGetRelationsByAgentIDRequest) (*MGetRelationsByAgentIDResponse, error)
-
-	PublishDatabase(ctx context.Context, req *PublishDatabaseRequest) (*PublishDatabaseResponse, error)
 }
 
 type CreateDatabaseRequest struct {
@@ -151,35 +142,8 @@ type ExecuteSQLRequest = database.ExecuteSQLRequest
 
 type ExecuteSQLResponse = database.ExecuteSQLResponse
 
-type BindDatabaseToAgentRequest = database.BindDatabaseToAgentRequest
-
-type UnBindDatabaseToAgentRequest = database.UnBindDatabaseToAgentRequest
-
-type MGetDatabaseByAgentIDRequest struct {
-	AgentID       int64
-	TableType     table.TableType
-	NeedSysFields bool
-}
-
-type MGetDatabaseByAgentIDResponse struct {
-	Databases []*entity.Database
-}
-
-type PublishDatabaseRequest = database.PublishDatabaseRequest
-
-type PublishDatabaseResponse = database.PublishDatabaseResponse
-
 type DeleteDatabaseRequest = database.DeleteDatabaseRequest
 
-type MGetRelationsByAgentIDRequest struct {
-	AgentID       int64
-	TableType     table.TableType
-	NeedSysFields bool
-}
-
-type MGetRelationsByAgentIDResponse struct {
-	Relations []*database.AgentToDatabase
-}
 type GetDatabaseTableSchemaRequest struct {
 	TableSheet    entity.TableSheet
 	TableDataType table.TableDataType

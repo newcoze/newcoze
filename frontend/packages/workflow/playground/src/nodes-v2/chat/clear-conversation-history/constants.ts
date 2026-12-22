@@ -18,12 +18,12 @@ import { nanoid } from 'nanoid';
 import { ValueExpressionType, ViewVariableType } from '@newcoze-workflow/variable';
 import { I18n } from '@newcoze-arch/i18n';
 
-import { CONVERSATION_NAME } from '../constants';
+import { CONVERSATION_ID } from '../constants';
 
 export const FIELD_CONFIG = {
-  conversationName: {
+  conversationId: {
     description: I18n.t('wf_chatflow_24'),
-    name: CONVERSATION_NAME,
+    name: CONVERSATION_ID,
     required: true,
     type: 'string',
   },
@@ -31,7 +31,7 @@ export const FIELD_CONFIG = {
 
 export const DEFAULT_CONVERSATION_VALUE = [
   {
-    name: CONVERSATION_NAME,
+    name: CONVERSATION_ID,
     input: {
       type: ValueExpressionType.REF,
     },

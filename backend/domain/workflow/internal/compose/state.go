@@ -376,6 +376,7 @@ func statePreHandlerForVars(s *schema2.NodeSchema) compose.StatePreHandler[map[s
 		if exeCtx = execute.GetExeCtx(ctx); exeCtx != nil {
 			exeCfg := execute.GetExeCtx(ctx).RootCtx.ExeCfg
 			opts = append(opts, variable.WithStoreInfo(variable.StoreInfo{
+				WorkflowID:   exeCfg.ID,
 				AgentID:      exeCfg.AgentID,
 				AppID:        exeCfg.AppID,
 				ConnectorID:  exeCfg.ConnectorID,
@@ -455,6 +456,7 @@ func streamStatePreHandlerForVars(s *schema2.NodeSchema) compose.StreamStatePreH
 		if exeCtx = execute.GetExeCtx(ctx); exeCtx != nil {
 			exeCfg := exeCtx.RootCtx.ExeCfg
 			opts = append(opts, variable.WithStoreInfo(variable.StoreInfo{
+				WorkflowID:   exeCfg.ID,
 				AgentID:      exeCfg.AgentID,
 				AppID:        exeCfg.AppID,
 				ConnectorID:  exeCfg.ConnectorID,
@@ -588,6 +590,7 @@ func statePostHandlerForVars(s *schema2.NodeSchema) compose.StatePostHandler[map
 		if exeCtx = execute.GetExeCtx(ctx); exeCtx != nil {
 			exeCfg := execute.GetExeCtx(ctx).RootCtx.ExeCfg
 			opts = append(opts, variable.WithStoreInfo(variable.StoreInfo{
+				WorkflowID:   exeCfg.ID,
 				AgentID:      exeCfg.AgentID,
 				AppID:        exeCfg.AppID,
 				ConnectorID:  exeCfg.ConnectorID,
@@ -667,6 +670,7 @@ func streamStatePostHandlerForVars(s *schema2.NodeSchema) compose.StreamStatePos
 		if exeCtx = execute.GetExeCtx(ctx); exeCtx != nil {
 			exeCfg := execute.GetExeCtx(ctx).RootCtx.ExeCfg
 			opts = append(opts, variable.WithStoreInfo(variable.StoreInfo{
+				WorkflowID:   exeCfg.ID,
 				AgentID:      exeCfg.AgentID,
 				AppID:        exeCfg.AppID,
 				ConnectorID:  exeCfg.ConnectorID,

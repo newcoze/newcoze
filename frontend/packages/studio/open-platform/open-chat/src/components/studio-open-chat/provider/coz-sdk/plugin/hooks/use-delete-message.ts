@@ -59,10 +59,6 @@ export const useDeleteMessage = () => {
     const { deleteMessageById } = useMessagesStore.getState();
 
     try {
-      await newcozeApiSdk?.conversations.messages.delete(
-        conversationId,
-        newcozeApiMessageId,
-      );
       deleteMessageById(messageId);
       if (isLast) {
         clearSuggestions();

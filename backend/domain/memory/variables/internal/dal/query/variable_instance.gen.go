@@ -51,8 +51,6 @@ func newVariableInstance(db *gorm.DB, opts ...gen.DOOption) variableInstance {
 	_variableInstance.Keyword = field.NewString(tableName, "keyword")
 	_variableInstance.Type = field.NewInt32(tableName, "type")
 	_variableInstance.Content = field.NewString(tableName, "content")
-	_variableInstance.ApiKeyID = field.NewInt64(tableName, "api_key_id")
-	_variableInstance.CreatorID = field.NewInt64(tableName, "creator_id")
 	_variableInstance.CreatedAt = field.NewInt64(tableName, "created_at")
 	_variableInstance.UpdatedAt = field.NewInt64(tableName, "updated_at")
 
@@ -74,8 +72,6 @@ type variableInstance struct {
 	Keyword   field.String // Keyword to Memory
 	Type      field.Int32  // Memory type 1 KV 2 list
 	Content   field.String // content
-	ApiKeyID  field.Int64  // api key id
-	CreatorID field.Int64  // creator id
 	CreatedAt field.Int64  // Create Time in Milliseconds
 	UpdatedAt field.Int64  // Update Time in Milliseconds
 
@@ -102,8 +98,6 @@ func (v *variableInstance) updateTableName(table string) *variableInstance {
 	v.Keyword = field.NewString(table, "keyword")
 	v.Type = field.NewInt32(table, "type")
 	v.Content = field.NewString(table, "content")
-	v.ApiKeyID = field.NewInt64(table, "api_key_id")
-	v.CreatorID = field.NewInt64(table, "creator_id")
 	v.CreatedAt = field.NewInt64(table, "created_at")
 	v.UpdatedAt = field.NewInt64(table, "updated_at")
 
@@ -122,7 +116,7 @@ func (v *variableInstance) GetFieldByName(fieldName string) (field.OrderExpr, bo
 }
 
 func (v *variableInstance) fillFieldMap() {
-	v.fieldMap = make(map[string]field.Expr, 12)
+	v.fieldMap = make(map[string]field.Expr, 10)
 	v.fieldMap["id"] = v.ID
 	v.fieldMap["space_id"] = v.SpaceID
 	v.fieldMap["biz_type"] = v.BizType
@@ -131,8 +125,6 @@ func (v *variableInstance) fillFieldMap() {
 	v.fieldMap["keyword"] = v.Keyword
 	v.fieldMap["type"] = v.Type
 	v.fieldMap["content"] = v.Content
-	v.fieldMap["api_key_id"] = v.ApiKeyID
-	v.fieldMap["creator_id"] = v.CreatorID
 	v.fieldMap["created_at"] = v.CreatedAt
 	v.fieldMap["updated_at"] = v.UpdatedAt
 }

@@ -112,33 +112,19 @@ export const ConversationList = forwardRef<
       if (!currentConversationInfo) {
         return;
       }
-      try {
-        const res = await newcozeApi?.conversations.create({
-          bot_id: botId,
-          // @ts-expect-error: 有这个属性，但是 openapi 没有暴露
-          connector_id: connectorId,
-          user_id: IS_OPEN_SOURCE ? userInfo?.id : undefined,
-        });
-        if (res?.id) {
-          conversationRef.current = {
-            ...currentConversationInfo,
-            id: res.id,
-            last_section_id: res.last_section_id,
-          };
-          updateConversations([res], 'add');
-          updateCurrentConversationInfo({
-            ...currentConversationInfo,
-            ...res,
-            name: '',
-          });
-          Toast.info({
-            content: I18n.t('web_sdk_create_conversation', {}, '已创建新会话'),
-            showClose: false,
-          });
-        }
-      } catch (error) {
-        console.error(error);
-      }
+      // Conversations are auto-created lazily by POST /v1/workflows/chat when conversation_id is omitted.
+      const nextConv = {
+        ...currentConversationInfo,
+        id: '',
+        last_section_id: '',
+        name: '',
+      };
+      conversationRef.current = nextConv;
+      updateCurrentConversationInfo(nextConv);
+      Toast.info({
+        content: I18n.t('web_sdk_create_conversation', {}, '已创建新会话'),
+        showClose: false,
+      });
     };
 
     const handleConversationChange = (conversation: Conversation) => {
@@ -160,14 +146,6 @@ export const ConversationList = forwardRef<
 
     const handleDeleteConversation = async (conversation: Conversation) => {
       try {
-        const res = (await newcozeApi?.delete(
-          `/v1/conversations/${conversation.id}`,
-        )) as {
-          code: number;
-        };
-        if (res.code !== 0) {
-          return false;
-        }
         await updateConversations([conversation], 'remove');
         return true;
       } catch (error) {

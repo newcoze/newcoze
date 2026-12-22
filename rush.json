@@ -163,16 +163,6 @@
       "tags": ["team-arch", "level-1"]
     },
     {
-      "packageName": "@newcoze-data/database-creator",
-      "projectFolder": "frontend/packages/data/memory/database-creator",
-      "tags": ["team-data", "level-3"]
-    },
-    {
-      "packageName": "@newcoze-data/database",
-      "projectFolder": "frontend/packages/data/memory/database",
-      "tags": ["team-data", "level-3"]
-    },
-    {
       "packageName": "@newcoze-data/reporter",
       "projectFolder": "frontend/packages/data/common/reporter",
       "tags": ["team-data", "level-2"]
@@ -353,26 +343,6 @@
       "tags": ["team-devops", "level-3"]
     },
     {
-      "packageName": "@newcoze-devops/common-modules",
-      "projectFolder": "frontend/packages/devops/common-modules",
-      "tags": ["team-devops", "level-3"]
-    },
-    {
-      "packageName": "@newcoze-devops/debug-panel",
-      "projectFolder": "frontend/packages/devops/debug/debug-panel",
-      "tags": ["team-devops", "level-3"]
-    },
-    {
-      "packageName": "@newcoze-arch/load-remote-worker",
-      "projectFolder": "frontend/packages/arch/load-remote-worker",
-      "tags": ["team-arch", "level-2"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/onboarding",
-      "projectFolder": "frontend/packages/agent-ide/onboarding",
-      "tags": ["team-studio", "level-3"]
-    },
-    {
       "packageName": "@newcoze-agent-ide/model-manager",
       "projectFolder": "frontend/packages/agent-ide/model-manager",
       "tags": ["team-studio", "level-3"]
@@ -418,11 +388,6 @@
       "tags": ["team-studio", "level-3"]
     },
     {
-      "packageName": "@newcoze-agent-ide/chat-background",
-      "projectFolder": "frontend/packages/agent-ide/chat-background",
-      "tags": ["team-studio", "level-3"]
-    },
-    {
       "packageName": "@newcoze-data/llmPlugins",
       "projectFolder": "frontend/packages/data/memory/llm-plugins",
       "tags": ["level-3"]
@@ -450,11 +415,6 @@
     {
       "packageName": "@newcoze-common/mouse-pad-selector",
       "projectFolder": "frontend/packages/components/mouse-pad-selector",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/space-bot",
-      "projectFolder": "frontend/packages/agent-ide/space-bot",
       "tags": ["level-3"]
     },
     {
@@ -505,11 +465,6 @@
     {
       "packageName": "@newcoze-workflow/playground-adapter",
       "projectFolder": "frontend/packages/workflow/adapter/playground",
-      "tags": ["team-automation", "level-3"]
-    },
-    {
-      "packageName": "@newcoze-workflow/nodes-adapter",
-      "projectFolder": "frontend/packages/workflow/adapter/nodes",
       "tags": ["team-automation", "level-3"]
     },
     {
@@ -570,24 +525,9 @@
       "tags": ["team-arch", "level-1"]
     },
     {
-      "packageName": "@newcoze-common/chat-area-plugin-resume",
-      "projectFolder": "frontend/packages/common/chat-area/plugin-resume",
-      "tags": ["team-studio", "level-3"]
-    },
-    {
       "packageName": "@newcoze-agent-ide/bot-input-length-limit",
       "projectFolder": "frontend/packages/agent-ide/bot-input-length-limit",
       "tags": ["team-studio", "level-2"]
-    },
-    {
-      "packageName": "@newcoze/bot-audit-adapter",
-      "projectFolder": "frontend/packages/agent-ide/bot-audit-adapter",
-      "tags": ["team-studio", "level-3"]
-    },
-    {
-      "packageName": "@newcoze/bot-audit-base",
-      "projectFolder": "frontend/packages/agent-ide/bot-audit-base",
-      "tags": ["level-3"]
     },
     {
       "packageName": "@newcoze-arch/bot-monaco-editor",
@@ -608,16 +548,6 @@
       "packageName": "@newcoze-foundation/browser-upgrade-banner",
       "projectFolder": "frontend/packages/foundation/browser-upgrade-banner",
       "tags": ["team-studio", "level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/space-bot-publish-to-base",
-      "projectFolder": "frontend/packages/agent-ide/publish-to-base",
-      "tags": ["team-studio", "level-3"]
-    },
-    {
-      "packageName": "@newcoze-arch/utils",
-      "projectFolder": "frontend/packages/arch/utils",
-      "tags": ["team-arch", "level-1"]
     },
     {
       "packageName": "@newcoze-arch/foundation-sdk",
@@ -670,36 +600,6 @@
       "tags": ["team-studio", "level-2"]
     },
     {
-      "packageName": "@newcoze-agent-ide/chat-area-plugin-debug-common",
-      "projectFolder": "frontend/packages/agent-ide/chat-area-plugin-debug-common",
-      "tags": ["team-studio", "level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/chat-debug-area",
-      "projectFolder": "frontend/packages/agent-ide/chat-debug-area",
-      "tags": ["team-studio", "level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/navigate",
-      "projectFolder": "frontend/packages/agent-ide/navigate",
-      "tags": ["team-studio", "level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/layout",
-      "projectFolder": "frontend/packages/agent-ide/layout",
-      "tags": ["team-studio", "level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/bot-creator",
-      "projectFolder": "frontend/packages/agent-ide/entry",
-      "tags": ["team-studio", "level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/workflow",
-      "projectFolder": "frontend/packages/agent-ide/workflow",
-      "tags": ["team-studio", "level-3"]
-    },
-    {
       "packageName": "@newcoze-workflow/fabric-canvas",
       "projectFolder": "frontend/packages/workflow/fabric-canvas",
       "tags": ["team-automation", "level-3"]
@@ -710,69 +610,9 @@
       "tags": ["team-studio", "level-3"]
     },
     {
-      "packageName": "@newcoze-devops/json-link-preview",
-      "projectFolder": "frontend/packages/devops/json-link-preview",
-      "tags": ["team-devops", "level-3"]
-    },
-    {
       "packageName": "@newcoze/bot-utils",
       "projectFolder": "frontend/packages/studio/bot-utils",
       "tags": ["level-2"]
-    },
-    {
-      "packageName": "@newcoze-project-ide/base-adapter",
-      "projectFolder": "frontend/packages/project-ide/base-adapter",
-      "tags": ["team-automation", "level-3"]
-    },
-    {
-      "packageName": "@newcoze-project-ide/ui-adapter",
-      "projectFolder": "frontend/packages/project-ide/ui-adapter",
-      "tags": ["team-automation", "level-3"]
-    },
-    {
-      "packageName": "@newcoze-project-ide/base-interface",
-      "projectFolder": "frontend/packages/project-ide/base-interface",
-      "tags": ["team-automation", "level-1"]
-    },
-    {
-      "packageName": "@newcoze-project-ide/view",
-      "projectFolder": "frontend/packages/project-ide/view",
-      "tags": ["team-automation", "level-3"]
-    },
-    {
-      "packageName": "@newcoze-project-ide/core",
-      "projectFolder": "frontend/packages/project-ide/core",
-      "tags": ["team-automation", "level-3"]
-    },
-    {
-      "packageName": "@newcoze-project-ide/client",
-      "projectFolder": "frontend/packages/project-ide/client",
-      "tags": ["team-automation", "level-3"]
-    },
-    {
-      "packageName": "@newcoze-project-ide/main",
-      "projectFolder": "frontend/packages/project-ide/main",
-      "tags": ["team-automation", "level-3"]
-    },
-    {
-      "packageName": "@newcoze-project-ide/framework",
-      "projectFolder": "frontend/packages/project-ide/framework",
-      "tags": ["team-automation", "level-3"]
-    },
-    {
-      "packageName": "@newcoze-project-ide/biz-workflow",
-      "projectFolder": "frontend/packages/project-ide/biz-workflow",
-      "tags": ["team-automation", "level-3"]
-    },
-    {
-      "packageName": "@newcoze-project-ide/biz-plugin",
-      "projectFolder": "frontend/packages/project-ide/biz-plugin",
-      "tags": ["team-automation", "level-3"]
-    },
-    {
-      "packageName": "@newcoze-project-ide/biz-components",
-      "projectFolder": "frontend/packages/project-ide/biz-components",
-      "tags": ["team-automation", "level-3"]
     },
     {
       "packageName": "@newcoze/workspace-base",
@@ -783,11 +623,6 @@
       "packageName": "@newcoze-foundation/local-storage",
       "projectFolder": "frontend/packages/foundation/local-storage",
       "tags": ["team-studio", "level-1"]
-    },
-    {
-      "packageName": "@newcoze-common/newcoze-mitt",
-      "projectFolder": "frontend/packages/common/newcoze-mitt",
-      "tags": ["level-3"]
     },
     {
       "packageName": "@newcoze-agent-ide/bot-plugin-export",
@@ -830,31 +665,6 @@
       "tags": ["level-3"]
     },
     {
-      "packageName": "@newcoze/project-entity-base",
-      "projectFolder": "frontend/packages/studio/workspace/project-entity-base",
-      "tags": ["team-studio", "level-3"]
-    },
-    {
-      "packageName": "@newcoze/project-entity-adapter",
-      "projectFolder": "frontend/packages/studio/workspace/project-entity-adapter",
-      "tags": ["team-studio", "level-3"]
-    },
-    {
-      "packageName": "@newcoze-project-ide/biz-data",
-      "projectFolder": "frontend/packages/project-ide/biz-data",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze/project-publish",
-      "projectFolder": "frontend/packages/studio/workspace/project-publish",
-      "tags": ["team-studio", "level-3"]
-    },
-    {
-      "packageName": "@newcoze-data/knowledge-data-set-for-agent",
-      "projectFolder": "frontend/packages/data/knowledge/knowledge-data-set-for-agent",
-      "tags": ["team-data", "level-3"]
-    },
-    {
       "packageName": "@newcoze-data/database-v2",
       "projectFolder": "frontend/packages/data/memory/database-v2-main",
       "tags": ["level-3"]
@@ -867,11 +677,6 @@
     {
       "packageName": "@newcoze-agent-ide/bot-creator-context",
       "projectFolder": "frontend/packages/agent-ide/context",
-      "tags": ["team-studio", "level-3"]
-    },
-    {
-      "packageName": "@newcoze/publish-manage-hooks",
-      "projectFolder": "frontend/packages/studio/publish-manage-hooks",
       "tags": ["team-studio", "level-3"]
     },
     {
@@ -960,11 +765,6 @@
       "tags": ["level-3"]
     },
     {
-      "packageName": "@newcoze-agent-ide/agent-ide-commons",
-      "projectFolder": "frontend/packages/agent-ide/commons",
-      "tags": ["level-3"]
-    },
-    {
       "packageName": "@newcoze-arch/idl-parser",
       "projectFolder": "frontend/infra/idl/idl-parser",
       "tags": ["level-2"]
@@ -995,18 +795,8 @@
       "tags": ["level-2"]
     },
     {
-      "packageName": "@newcoze-agent-ide/layout-adapter",
-      "projectFolder": "frontend/packages/agent-ide/layout-adapter",
-      "tags": ["level-3"]
-    },
-    {
       "packageName": "@newcoze/open-chat",
       "projectFolder": "frontend/packages/studio/open-platform/open-chat",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze/chat-app-sdk",
-      "projectFolder": "frontend/packages/studio/open-platform/chat-app-sdk",
       "tags": ["level-3"]
     },
     {
@@ -1035,31 +825,6 @@
       "tags": ["level-3"]
     },
     {
-      "packageName": "@newcoze/entity-adapter",
-      "projectFolder": "frontend/packages/studio/entity-adapter",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/entry-adapter",
-      "projectFolder": "frontend/packages/agent-ide/entry-adapter",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/prompt",
-      "projectFolder": "frontend/packages/agent-ide/prompt",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/prompt-adapter",
-      "projectFolder": "frontend/packages/agent-ide/prompt-adapter",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze/workspace-adapter",
-      "projectFolder": "frontend/packages/studio/workspace/entry-adapter",
-      "tags": ["level-3"]
-    },
-    {
       "packageName": "@newcoze-agent-ide/plugin-shared",
       "projectFolder": "frontend/packages/agent-ide/plugin-shared",
       "tags": ["level-3"]
@@ -1070,53 +835,8 @@
       "tags": ["level-3"]
     },
     {
-      "packageName": "@newcoze-agent-ide/plugin-setting",
-      "projectFolder": "frontend/packages/agent-ide/plugin-setting",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/plugin-content",
-      "projectFolder": "frontend/packages/agent-ide/plugin-content",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/plugin-setting-adapter",
-      "projectFolder": "frontend/packages/agent-ide/plugin-setting-adapter",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/plugin-content-adapter",
-      "projectFolder": "frontend/packages/agent-ide/plugin-content-adapter",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/plugin-area-adapter",
-      "projectFolder": "frontend/packages/agent-ide/plugin-area-adapter",
-      "tags": ["level-3"]
-    },
-    {
       "packageName": "@newcoze-data/knowledge-ide-base",
       "projectFolder": "frontend/packages/data/knowledge/knowledge-ide-base",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/workflow-item",
-      "projectFolder": "frontend/packages/agent-ide/workflow-item",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/workflow-card-adapter",
-      "projectFolder": "frontend/packages/agent-ide/workflow-card-adapter",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/workflow-as-agent-adapter",
-      "projectFolder": "frontend/packages/agent-ide/workflow-as-agent-adapter",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/workflow-modal",
-      "projectFolder": "frontend/packages/agent-ide/workflow-modal",
       "tags": ["level-3"]
     },
     {
@@ -1135,36 +855,6 @@
       "tags": ["level-3"]
     },
     {
-      "packageName": "@newcoze-agent-ide/chat-background-shared",
-      "projectFolder": "frontend/packages/agent-ide/chat-background-shared",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/chat-background-config-content",
-      "projectFolder": "frontend/packages/agent-ide/chat-background-config-content",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/chat-background-config-content-adapter",
-      "projectFolder": "frontend/packages/agent-ide/chat-background-config-content-adapter",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/debug-tool-list",
-      "projectFolder": "frontend/packages/agent-ide/debug-tool-list",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/memory-tool-pane-adapter",
-      "projectFolder": "frontend/packages/agent-ide/memory-tool-pane-adapter",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/skills-pane-adapter",
-      "projectFolder": "frontend/packages/agent-ide/skills-pane-adapter",
-      "tags": ["level-3"]
-    },
-    {
       "packageName": "@newcoze-workflow/code-editor-adapter",
       "projectFolder": "frontend/packages/workflow/adapter/code-editor",
       "tags": ["level-3"]
@@ -1180,28 +870,8 @@
       "tags": ["level-3"]
     },
     {
-      "packageName": "@newcoze-agent-ide/chat-area-provider",
-      "projectFolder": "frontend/packages/agent-ide/chat-area-provider",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/chat-area-provider-adapter",
-      "projectFolder": "frontend/packages/agent-ide/chat-area-provider-adapter",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/chat-answer-action-adapter",
-      "projectFolder": "frontend/packages/agent-ide/chat-answer-action-adapter",
-      "tags": ["level-3"]
-    },
-    {
       "packageName": "@newcoze-common/chat-uikit-shared",
       "projectFolder": "frontend/packages/common/chat-area/chat-uikit-shared",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/chat-components-adapter",
-      "projectFolder": "frontend/packages/agent-ide/chat-components-adapter",
       "tags": ["level-3"]
     },
     {
@@ -1260,21 +930,6 @@
       "tags": ["level-3"]
     },
     {
-      "packageName": "@newcoze-agent-ide/agent-publish",
-      "projectFolder": "frontend/packages/agent-ide/agent-publish",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/bot-config-area-adapter",
-      "projectFolder": "frontend/packages/agent-ide/bot-config-area-adapter",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/bot-config-area",
-      "projectFolder": "frontend/packages/agent-ide/bot-config-area",
-      "tags": ["level-3"]
-    },
-    {
       "packageName": "@newcoze/plugin-tool-columns",
       "projectFolder": "frontend/packages/studio/plugin-tool-columns",
       "tags": ["level-3"]
@@ -1288,16 +943,6 @@
       "packageName": "@newcoze-common/websocket-manager-adapter",
       "projectFolder": "frontend/packages/common/websocket-manager-adapter",
       "tags": ["team-studio", "level-2"]
-    },
-    {
-      "packageName": "@newcoze-project-ide/biz-plugin-registry-adapter",
-      "projectFolder": "frontend/packages/project-ide/biz-plugin-registry-adapter",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze-data/variable",
-      "projectFolder": "frontend/packages/data/memory/variables",
-      "tags": ["level-3"]
     },
     {
       "packageName": "@newcoze-data/knowledge-ide-adapter",
@@ -1322,11 +967,6 @@
     {
       "packageName": "@newcoze-data/knowledge-common-components",
       "projectFolder": "frontend/packages/data/knowledge/common/components",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze-agent-ide/onboarding-message-adapter",
-      "projectFolder": "frontend/packages/agent-ide/onboarding-message-adapter",
       "tags": ["level-3"]
     },
     {

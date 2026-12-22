@@ -134,9 +134,15 @@ export class MessageParser {
       !dataValue.chat_id || dataValue.chat_id === '0' ? '' : dataValue.chat_id;
     dataValue.id = !dataValue.id || dataValue.id === '0' ? '' : dataValue.id;
 
+    if (dataValue.conversation_id) {
+      this.conversationId = dataValue.conversation_id;
+    }
+    const senderId =
+      (dataValue as unknown as { workflow_id?: string }).workflow_id ||
+      this.botId;
     const message = messageConverterToNewcoze.convertMessage(
       dataValue,
-      this.botId,
+      senderId,
     );
     if (!message) {
       return;
@@ -162,11 +168,21 @@ export class MessageParser {
   }
   private createAckMessage(data: string) {
     const messageType = 'ack';
-    const dataValue = catchParse<CreateChatData & { execute_id?: string }>(
-      data,
-    );
+    const dataValue = catchParse<
+      CreateChatData & {
+        execute_id?: string;
+        conversation_id?: string;
+        section_id?: string;
+      }
+    >(data);
     if (!dataValue) {
       return;
+    }
+    if (dataValue.conversation_id) {
+      this.conversationId = dataValue.conversation_id;
+    }
+    if (dataValue.section_id) {
+      this.sectionId = dataValue.section_id;
     }
     const chatId = dataValue?.id === '0' || !dataValue?.id ? '' : dataValue?.id;
     const replyId = chatId || `--custom-replyId--${nanoid()}`;

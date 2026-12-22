@@ -80,6 +80,7 @@ func (v *Handler) Init(ctx context.Context) context.Context {
 }
 
 type StoreInfo struct {
+	WorkflowID   int64
 	AppID        *int64
 	AgentID      *int64
 	ConnectorID  int64

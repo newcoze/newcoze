@@ -40,7 +40,7 @@ func parseBearerAuthToken(authHeader string) string {
 }
 
 // OpenapiAuthMW enforces a valid active, unexpired space-bound API key (Authorization: Bearer ncz_...).
-// Attach directly to /v1 and /open_api route groups (fail-closed, zero path allowlists).
+// Attach directly to the /v1 route group (fail-closed, zero path allowlists).
 func OpenapiAuthMW() app.HandlerFunc {
 	return func(ctx context.Context, c *app.RequestContext) {
 		authHeader := c.Request.Header.Get(HeaderAuthorizationKey)

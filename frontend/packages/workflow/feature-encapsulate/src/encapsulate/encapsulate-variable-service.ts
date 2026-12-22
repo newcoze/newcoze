@@ -454,14 +454,14 @@ export class EncapsulateVariableService {
    * 3. Case 3: The imported parameters of all nodes in the box selection range contain one of USER_INPUT and CONVERSATION_NAME. At this time, the encapsulated sub-process is workflow, the sub-process start does not have default parameters, and the new parameters USER_INPUT_1 or CONVERSATION_NAME_1 to establish a reference relationship with the parent process
    */
   protected generateChatVariableMap(variablesMap: VariableMap): VariableMap {
-    if (variablesMap.USER_INPUT && !variablesMap.CONVERSATION_NAME) {
+    if (variablesMap.USER_INPUT && !variablesMap.CONVERSATION_ID) {
       variablesMap.USER_INPUT_1 = variablesMap.USER_INPUT;
       delete variablesMap.USER_INPUT;
     }
 
-    if (variablesMap.CONVERSATION_NAME && !variablesMap.USER_INPUT) {
-      variablesMap.CONVERSATION_NAME_1 = variablesMap.CONVERSATION_NAME;
-      delete variablesMap.CONVERSATION_NAME;
+    if (variablesMap.CONVERSATION_ID && !variablesMap.USER_INPUT) {
+      variablesMap.CONVERSATION_ID_1 = variablesMap.CONVERSATION_ID;
+      delete variablesMap.CONVERSATION_ID;
     }
 
     return variablesMap;

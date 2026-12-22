@@ -54,12 +54,6 @@ var path2Table2Columns2Model = map[string]map[string]map[string]any{
 			"openapi_doc": &plugin.Openapi3T{},
 			"ext":         map[string]any{},
 		},
-		"agent_tool_draft": {
-			"operation": &plugin.Openapi3Operation{},
-		},
-		"agent_tool_version": {
-			"operation": &plugin.Openapi3Operation{},
-		},
 		"tool": {
 			"operation": &plugin.Openapi3Operation{},
 			"ext":       map[string]any{},
@@ -113,17 +107,14 @@ var path2Table2Columns2Model = map[string]map[string]map[string]any{
 	// 	},
 	// },
 	"domain/workflow/internal/repo/dal/query": {
-		"workflow_meta":              {},
-		"workflow_draft":             {},
-		"workflow_version":           {},
-		"workflow_reference":         {},
-		"workflow_execution":         {},
-		"node_execution":             {},
-		"workflow_snapshot":          {},
-		"connector_workflow_version": {},
-
-		"chat_flow_role_config":          {},
-		"workflow_conversation_template": {},
+		"workflow_meta":       {},
+		"workflow_draft":      {},
+		"workflow_version":    {},
+		"workflow_reference":  {},
+		"workflow_execution":  {},
+		"node_execution":      {},
+		"workflow_snapshot":   {},
+		"chat_flow_role_config": {},
 	},
 
 	"domain/openauth/openapiauth/internal/dal/query": {
