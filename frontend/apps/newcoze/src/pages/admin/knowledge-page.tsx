@@ -26,6 +26,13 @@ import {
 } from '@coze-arch/coze-design';
 
 import { adminFetch } from './api';
+import {
+  AdminField,
+  AdminFieldGrid,
+  AdminFormActions,
+  AdminFormSection,
+  AdminPageShell,
+} from './admin-form-ui';
 
 export const AdminKnowledgePage = () => {
   const [rawCfg, setRawCfg] = useState<any>({});
@@ -97,59 +104,80 @@ export const AdminKnowledgePage = () => {
   };
 
   return (
-    <div className="flex flex-col gap-[16px]">
-      <div>
-        <h2 className="text-[20px] font-semibold m-0">知识库</h2>
-        <p className="text-[13px] coz-fg-secondary mt-[4px] mb-0">
-          配置知识库 Embedding 向量模型，保存时自动执行一次探针请求校验维度。
-        </p>
-      </div>
+    <AdminPageShell
+      title="知识库"
+      description="配置知识库 Embedding 向量模型，保存时自动执行一次探针请求校验维度。"
+    >
       <Banner
         type="info"
         description="PGVECTOR_DIM 由部署环境变量与数据库 vector 列共同约束（只读），此处设置的模型维度必须与 PGVECTOR_DIM 一致。"
       />
-      <div className="coz-bg-max rounded-[12px] border border-solid coz-stroke-primary p-[20px] flex flex-col gap-[14px] max-w-[680px]">
-        <div>
-          <div className="text-[13px] mb-[4px]">Embedding 类型</div>
-          <Select
-            value={provider}
-            onChange={v => setProvider(Number(v))}
-            optionList={[
-              { label: 'OpenAI 兼容 (OpenAI / vLLM / OneAPI)', value: 1 },
-              { label: 'ARK (火山方舟)', value: 0 },
-              { label: 'Ollama', value: 2 },
-              { label: 'HTTP', value: 4 },
-            ]}
-            className="w-full"
-          />
-        </div>
-        <div>
-          <div className="text-[13px] mb-[4px]">Base URL</div>
-          <Input className="w-full" value={baseUrl} onChange={setBaseUrl} placeholder="https://api.openai.com/v1" />
-        </div>
-        <div>
-          <div className="text-[13px] mb-[4px]">模型名称</div>
-          <Input className="w-full" value={model} onChange={setModel} placeholder="text-embedding-3-small" />
-        </div>
-        <div>
-          <div className="text-[13px] mb-[4px]">API Key（留空保留原密钥）</div>
-          <Input className="w-full" mode="password" value={apiKey} onChange={setApiKey} />
-        </div>
-        <div>
-          <div className="text-[13px] mb-[4px]">向量维度 (与 PGVECTOR_DIM 匹配)</div>
-          <InputNumber className="w-full" value={dims} onChange={v => setDims(Number(v) || 1536)} />
-        </div>
-        <div>
-          <Button
-            color="hgltplus"
-            className="!bg-[#2B5CFF]"
-            loading={saving || loading}
-            onClick={handleSave}
+
+      <AdminFormSection
+        title="向量模型"
+        description="用于知识库文档切分后的向量化与检索，修改后立即对后续请求生效。"
+      >
+        <AdminFieldGrid>
+          <AdminField label="Embedding 类型">
+            <Select
+              value={provider}
+              onChange={v => setProvider(Number(v))}
+              optionList={[
+                { label: 'OpenAI 兼容 (OpenAI / vLLM / OneAPI)', value: 1 },
+                { label: 'ARK (火山方舟)', value: 0 },
+                { label: 'Ollama', value: 2 },
+                { label: 'HTTP', value: 4 },
+              ]}
+              className="w-full"
+            />
+          </AdminField>
+          <AdminField label="模型名称">
+            <Input
+              className="w-full"
+              value={model}
+              onChange={setModel}
+              placeholder="text-embedding-3-small"
+            />
+          </AdminField>
+          <AdminField label="Base URL" layout="stacked">
+            <Input
+              className="w-full"
+              value={baseUrl}
+              onChange={setBaseUrl}
+              placeholder="https://api.openai.com/v1"
+            />
+          </AdminField>
+          <AdminField
+            label="API Key"
+            hint="留空则保留已保存的密钥"
           >
-            测试并保存
-          </Button>
-        </div>
-      </div>
-    </div>
+            <Input
+              className="w-full"
+              mode="password"
+              value={apiKey}
+              onChange={setApiKey}
+            />
+          </AdminField>
+          <AdminField label="向量维度" hint="需与 PGVECTOR_DIM 一致">
+            <InputNumber
+              className="w-full"
+              value={dims}
+              onChange={v => setDims(Number(v) || 1536)}
+            />
+          </AdminField>
+        </AdminFieldGrid>
+      </AdminFormSection>
+
+      <AdminFormActions>
+        <Button
+          color="hgltplus"
+          className="!bg-[#2B5CFF]"
+          loading={saving || loading}
+          onClick={handleSave}
+        >
+          测试并保存
+        </Button>
+      </AdminFormActions>
+    </AdminPageShell>
   );
 };

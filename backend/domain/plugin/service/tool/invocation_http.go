@@ -39,7 +39,6 @@ import (
 	"github.com/newcoze/newcoze/backend/pkg/lang/conv"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
 	"github.com/newcoze/newcoze/backend/pkg/ssrf"
-	"github.com/newcoze/newcoze/backend/pkg/saasapi"
 	"github.com/newcoze/newcoze/backend/types/consts"
 
 	"github.com/newcoze/newcoze/backend/types/errno"
@@ -285,16 +284,6 @@ func (h *httpCallImpl) buildRequestBody(ctx context.Context, op *model.Openapi3O
 	}
 
 	return body, contentType, nil
-}
-
-func (h *httpCallImpl) injectNewcozeSaasAPIToken(ctx context.Context, httpReq *http.Request) (errMsg string, err error) {
-
-	saasapiClient := saasapi.NewNewcozeAPIClient()
-	if saasapiClient.APIKey == "" {
-		return "", fmt.Errorf("newcoze saas api token is empty")
-	}
-	httpReq.Header.Set("Authorization", "Bearer "+saasapiClient.APIKey)
-	return "", nil
 }
 
 func (h *httpCallImpl) injectServiceAPIToken(ctx context.Context, httpReq *http.Request, authInfo *model.AuthV2) (errMsg string, err error) {

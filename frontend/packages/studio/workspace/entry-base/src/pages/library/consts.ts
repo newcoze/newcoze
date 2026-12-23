@@ -73,7 +73,6 @@ export const eventLibraryType = {
   [ResType.Imageflow]: 'imageflow',
   [ResType.Knowledge]: 'knowledge',
   [ResType.UI]: 'ui',
-  [ResType.Prompt]: 'prompt',
   [ResType.Database]: 'database',
   [ResType.Variable]: 'variable',
   [ResType.Voice]: 'voice',

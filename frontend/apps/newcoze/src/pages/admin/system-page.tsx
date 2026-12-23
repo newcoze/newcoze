@@ -27,6 +27,13 @@ import {
 import { useCommonConfigStore } from '@newcoze-foundation/global-store';
 
 import { adminFetch, type SystemSettings } from './api';
+import {
+  AdminField,
+  AdminFieldGrid,
+  AdminFormActions,
+  AdminFormSection,
+  AdminPageShell,
+} from './admin-form-ui';
 
 export const AdminSystemPage = () => {
   const [settings, setSettings] = useState<SystemSettings | null>(null);
@@ -67,37 +74,36 @@ export const AdminSystemPage = () => {
   }
 
   return (
-    <div className="flex flex-col gap-[16px]">
-      <div>
-        <h2 className="text-[20px] font-semibold m-0">系统与安全</h2>
-        <p className="text-[13px] coz-fg-secondary mt-[4px] mb-0">
-          管理站点域名、文档链接、默认语言、会话有效期与出网 SSRF 白名单策略。数据库 / Redis / 监听端口 / 加密主密钥等基础设施配置仍由环境变量管理。
-        </p>
-      </div>
-      <div className="coz-bg-max rounded-[12px] border border-solid coz-stroke-primary p-[20px] flex flex-col gap-[14px] max-w-[680px]">
-        <div>
-          <div className="text-[13px] mb-[4px]">Server Host</div>
-          <Input
-            className="w-full"
-            value={settings.server_host}
-            onChange={v =>
-              setSettings(s => (s ? { ...s, server_host: v } : s))
-            }
-            placeholder="https://newcoze.example.com"
-          />
-        </div>
-        <div>
-          <div className="text-[13px] mb-[4px]">左下角「文档」链接地址</div>
-          <Input
-            className="w-full"
-            value={settings.docs_url}
-            onChange={v => setSettings(s => (s ? { ...s, docs_url: v } : s))}
-            placeholder="https://docs.example.com（留空则隐藏按钮）"
-          />
-        </div>
-        <div className="flex gap-[16px]">
-          <div className="flex-1 min-w-0">
-            <div className="text-[13px] mb-[4px]">系统默认语言</div>
+    <AdminPageShell
+      title="系统与安全"
+      description="管理站点域名、文档链接、默认语言、会话有效期与出网 SSRF 白名单策略。数据库 / Redis / 监听端口 / 加密主密钥等基础设施配置仍由环境变量管理。"
+    >
+      <AdminFormSection
+        title="基础设置"
+        description="影响全站访问地址、文档入口与默认语言。"
+      >
+        <AdminFieldGrid>
+          <AdminField label="Server Host" layout="stacked">
+            <Input
+              className="w-full"
+              value={settings.server_host}
+              onChange={v =>
+                setSettings(s => (s ? { ...s, server_host: v } : s))
+              }
+              placeholder="https://newcoze.example.com"
+            />
+          </AdminField>
+          <AdminField label="左下角「文档」链接地址" layout="stacked">
+            <Input
+              className="w-full"
+              value={settings.docs_url}
+              onChange={v =>
+                setSettings(s => (s ? { ...s, docs_url: v } : s))
+              }
+              placeholder="https://docs.example.com（留空则隐藏按钮）"
+            />
+          </AdminField>
+          <AdminField label="系统默认语言">
             <Select
               className="w-full"
               value={settings.default_locale}
@@ -109,9 +115,8 @@ export const AdminSystemPage = () => {
                 { label: 'English (en-US)', value: 'en-US' },
               ]}
             />
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="text-[13px] mb-[4px]">登录会话有效期（天）</div>
+          </AdminField>
+          <AdminField label="登录会话有效期（天）">
             <InputNumber
               className="w-full"
               min={1}
@@ -123,12 +128,20 @@ export const AdminSystemPage = () => {
                 )
               }
             />
-          </div>
-        </div>
+          </AdminField>
+        </AdminFieldGrid>
+      </AdminFormSection>
 
-        <div className="border-0 border-t-[1px] border-solid coz-stroke-primary pt-[14px] mt-[4px] flex flex-col gap-[12px]">
-          <div className="text-[14px] font-medium">出网 SSRF 安全策略</div>
-          <div className="flex items-center gap-[8px]">
+      <AdminFormSection
+        title="出网 SSRF 安全策略"
+        description="限制工作流 HTTP 请求、插件等能力访问内网与特殊地址。"
+        divided={false}
+      >
+        <AdminFieldGrid>
+          <AdminField
+            label="允许访问内网地址"
+            hint="云元数据 169.254.169.254 始终拦截"
+          >
             <Switch
               checked={settings.ssrf_allow_private_network}
               onChange={v =>
@@ -137,12 +150,8 @@ export const AdminSystemPage = () => {
                 )
               }
             />
-            <span className="text-[13px]">
-              允许访问内网地址（云元数据 169.254.169.254 始终拦截）
-            </span>
-          </div>
-          <div>
-            <div className="text-[13px] mb-[4px]">允许的主机白名单（逗号分隔）</div>
+          </AdminField>
+          <AdminField label="允许的主机白名单（逗号分隔）" layout="stacked">
             <Input
               className="w-full"
               value={settings.ssrf_allow_hosts}
@@ -151,9 +160,8 @@ export const AdminSystemPage = () => {
               }
               placeholder="internal.svc,api.local"
             />
-          </div>
-          <div>
-            <div className="text-[13px] mb-[4px]">允许的 CIDR 白名单（逗号分隔）</div>
+          </AdminField>
+          <AdminField label="允许的 CIDR 白名单（逗号分隔）" layout="stacked">
             <Input
               className="w-full"
               value={settings.ssrf_allow_cidrs}
@@ -162,20 +170,20 @@ export const AdminSystemPage = () => {
               }
               placeholder="10.0.0.0/8,172.16.0.0/12"
             />
-          </div>
-        </div>
+          </AdminField>
+        </AdminFieldGrid>
+      </AdminFormSection>
 
-        <div>
-          <Button
-            color="hgltplus"
-            className="!bg-[#2B5CFF]"
-            loading={saving}
-            onClick={handleSave}
-          >
-            保存系统设置
-          </Button>
-        </div>
-      </div>
-    </div>
+      <AdminFormActions>
+        <Button
+          color="hgltplus"
+          className="!bg-[#2B5CFF]"
+          loading={saving}
+          onClick={handleSave}
+        >
+          保存系统设置
+        </Button>
+      </AdminFormActions>
+    </AdminPageShell>
   );
 };

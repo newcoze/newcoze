@@ -113,7 +113,7 @@ export default function BotProjectVariableSelect({
         placeholder={I18n.t(
           'variable_binding_search_project',
           {},
-          '搜索智能体/应用',
+          '搜索工作流/对话流',
         )}
         optionList={[]}
         onSearch={onRelatedEntitiesSearch}

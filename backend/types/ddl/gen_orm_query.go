@@ -80,9 +80,6 @@ var path2Table2Columns2Model = map[string]map[string]map[string]any{
 	"domain/conversation/message/internal/dal/query": {
 		"message": {},
 	},
-	"domain/prompt/internal/dal/query": {
-		"prompt_resource": {},
-	},
 	// "domain/knowledge/internal/query": {
 	//	"knowledge":                {},
 	//	"knowledge_document":       {},

@@ -69,7 +69,7 @@ func TestOpenAPIV1WorkflowHandlers(t *testing.T) {
 			func(_ *appworkflow.ApplicationService, _ context.Context, req *appworkflow.OpenAPIListWorkflowsRequest) (*appworkflow.OpenAPIListWorkflowsResponse, error) {
 				called = true
 				assert.Equal(t, "chatflow", req.WorkflowMode)
-				assert.Equal(t, "published_online", req.PublishStatus)
+				assert.Equal(t, int32(2), req.PageNum)
 				assert.Equal(t, int32(2), req.PageNum)
 				assert.Equal(t, int32(10), req.PageSize)
 				return &appworkflow.OpenAPIListWorkflowsResponse{
@@ -83,7 +83,7 @@ func TestOpenAPIV1WorkflowHandlers(t *testing.T) {
 				}, nil
 			}).Build()
 
-		w := ut.PerformRequest(h.Engine, http.MethodGet, "/v1/workflows?workflow_mode=chatflow&publish_status=published_online&page_num=2&page_size=10", nil)
+		w := ut.PerformRequest(h.Engine, http.MethodGet, "/v1/workflows?workflow_mode=chatflow&page_num=2&page_size=10", nil)
 		require.Equal(t, http.StatusOK, w.Code)
 		assert.True(t, called)
 

@@ -207,12 +207,6 @@ export const useGenerateTestFormFieldsMap = () => {
         context,
         () => true,
       ),
-    [StandardNodeType.DatasetWrite]: (formData, context) =>
-      generateObjectInputParametersRequired(
-        formData?.inputs?.inputParameters,
-        context,
-        () => true,
-      ),
     [StandardNodeType.Question]: (formData, context) => {
       const inputFields = generateArrayInputParameters(
         formData?.inputParameters,

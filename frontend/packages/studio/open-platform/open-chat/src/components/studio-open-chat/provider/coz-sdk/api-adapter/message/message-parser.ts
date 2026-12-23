@@ -57,16 +57,24 @@ export class MessageParser {
   private sectionId = '';
   private botVersion = '';
   private userInfo?: OpenUserInfo;
+  private onConversationIdChange?: (
+    conversationId: string,
+    sectionId: string,
+  ) => void;
+  private notifiedConversationId = '';
   constructor({
     requestMessageRawBody,
     userInfo,
     sectionId,
+    onConversationIdChange,
   }: {
     requestMessageRawBody: Record<string, unknown>;
     userInfo?: OpenUserInfo;
     sectionId?: string;
+    onConversationIdChange?: (conversationId: string, sectionId: string) => void;
   }) {
     this.conversationId = requestMessageRawBody.conversation_id as string;
+    this.notifiedConversationId = this.conversationId || '';
     this.localMessageId = requestMessageRawBody.local_message_id as string;
     this.sendMessageContent = requestMessageRawBody.query as string;
     this.sendMessageContentType = requestMessageRawBody.content_type as string;
@@ -74,6 +82,22 @@ export class MessageParser {
     this.botVersion = requestMessageRawBody.bot_version as string;
     this.userInfo = userInfo;
     this.sectionId = sectionId || '';
+    this.onConversationIdChange = onConversationIdChange;
+  }
+  private syncConversationId(conversationId?: string, sectionId?: string) {
+    if (conversationId) {
+      this.conversationId = conversationId;
+    }
+    if (sectionId) {
+      this.sectionId = sectionId;
+    }
+    if (
+      this.conversationId &&
+      this.conversationId !== this.notifiedConversationId
+    ) {
+      this.notifiedConversationId = this.conversationId;
+      this.onConversationIdChange?.(this.conversationId, this.sectionId);
+    }
   }
   public parse(
     parseEvent: Partial<ParsedEvent>,
@@ -137,6 +161,7 @@ export class MessageParser {
     if (dataValue.conversation_id) {
       this.conversationId = dataValue.conversation_id;
     }
+    this.syncConversationId(dataValue.conversation_id, dataValue.section_id);
     const senderId =
       (dataValue as unknown as { workflow_id?: string }).workflow_id ||
       this.botId;
@@ -181,6 +206,7 @@ export class MessageParser {
     if (dataValue.conversation_id) {
       this.conversationId = dataValue.conversation_id;
     }
+    this.syncConversationId(dataValue.conversation_id, dataValue.section_id);
     if (dataValue.section_id) {
       this.sectionId = dataValue.section_id;
     }
@@ -234,15 +260,18 @@ export class MessageParser {
     requestMessageRawBody,
     userInfo,
     sectionId,
+    onConversationIdChange,
   }: {
     requestMessageRawBody: Record<string, unknown>;
     userInfo?: OpenUserInfo;
     sectionId?: string;
+    onConversationIdChange?: (conversationId: string, sectionId: string) => void;
   }): MessageParserFunc {
     let parser: MessageParser | undefined = new MessageParser({
       requestMessageRawBody,
       userInfo,
       sectionId,
+      onConversationIdChange,
     });
     const destroy = () => {
       parser = undefined;

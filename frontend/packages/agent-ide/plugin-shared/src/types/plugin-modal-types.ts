@@ -118,8 +118,6 @@ export interface PluginModalModeProps {
   ) => void;
   // Create a successful callback
   onCreateSuccess?: (val?: { spaceId?: string; pluginId?: string }) => void;
-  // Whether to display store plugins
-  isShowStorePlugin?: boolean;
   // Hide create button
   hideCreateBtn?: boolean;
   initQuery?: Partial<PluginQuery>;

@@ -126,13 +126,7 @@
       "path": "../../common/flowgram-adapter/free-layout-editor/tsconfig.build.json"
     },
     {
-      "path": "../../common/prompt-kit/adapter/tsconfig.build.json"
-    },
-    {
       "path": "../../common/prompt-kit/base/tsconfig.build.json"
-    },
-    {
-      "path": "../../common/prompt-kit/main/tsconfig.build.json"
     },
     {
       "path": "../../components/biz-tooltip-ui/tsconfig.build.json"

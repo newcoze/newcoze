@@ -29,6 +29,13 @@ import {
 } from '@coze-arch/coze-design';
 
 import { adminFetch, type StorageConfig } from './api';
+import {
+  AdminField,
+  AdminFieldGrid,
+  AdminFormActions,
+  AdminFormSection,
+  AdminPageShell,
+} from './admin-form-ui';
 
 const EMPTY_STORAGE: StorageConfig = {
   type: 'localfs',
@@ -115,162 +122,165 @@ export const AdminStoragePage = () => {
   };
 
   return (
-    <div className="flex flex-col gap-[16px]">
-      <div>
-        <h2 className="text-[20px] font-semibold m-0">对象存储</h2>
-        <p className="text-[13px] coz-fg-secondary mt-[4px] mb-0">
-          支持服务器本地目录或 S3 兼容对象存储（AWS S3 / MinIO / RustFS / OSS S3 协议等），保存后多实例通过 Redis 广播热切换。
-        </p>
-      </div>
+    <AdminPageShell
+      title="对象存储"
+      description="支持服务器本地目录或 S3 兼容对象存储（AWS S3 / MinIO / RustFS / OSS S3 协议等），保存后多实例通过 Redis 广播热切换。"
+    >
       <Banner
         type="warning"
         description="重要提示：切换存储类型或修改 Bucket/根目录不会自动迁移历史文件。"
       />
 
-      <div className="coz-bg-max rounded-[12px] border border-solid coz-stroke-primary p-[20px] flex flex-col gap-[14px] max-w-[680px]">
-        <div>
-          <div className="text-[13px] font-medium mb-[6px]">存储后端</div>
-          <RadioGroup
-            type="button"
-            value={form.type}
-            onChange={e =>
-              setForm(f => ({
-                ...f,
-                type: e.target.value as 'localfs' | 's3',
-              }))
-            }
-          >
-            <Radio value="localfs">服务器本地目录 (LocalFS)</Radio>
-            <Radio value="s3">S3 兼容对象存储</Radio>
-          </RadioGroup>
-        </div>
+      <AdminFormSection
+        title="存储后端"
+        description="选择文件实际落盘的位置。切换后端前请确认历史文件迁移方案。"
+      >
+        <AdminFieldGrid>
+          <AdminField label="存储后端">
+            <RadioGroup
+              type="button"
+              value={form.type}
+              onChange={e =>
+                setForm(f => ({
+                  ...f,
+                  type: e.target.value as 'localfs' | 's3',
+                }))
+              }
+            >
+              <Radio value="localfs">服务器本地目录 (LocalFS)</Radio>
+              <Radio value="s3">S3 兼容对象存储</Radio>
+            </RadioGroup>
+          </AdminField>
 
-        <div>
-          <div className="text-[13px] mb-[4px]">签名 URL 协议</div>
-          <Select
-            value={form.upload_http_scheme}
-            onChange={v =>
-              setForm(f => ({ ...f, upload_http_scheme: String(v) }))
-            }
-            optionList={[
-              { label: 'http', value: 'http' },
-              { label: 'https', value: 'https' },
-            ]}
-            className="w-full"
-          />
-        </div>
+          <AdminField label="签名 URL 协议">
+            <Select
+              value={form.upload_http_scheme}
+              onChange={v =>
+                setForm(f => ({ ...f, upload_http_scheme: String(v) }))
+              }
+              optionList={[
+                { label: 'http', value: 'http' },
+                { label: 'https', value: 'https' },
+              ]}
+              className="w-full"
+            />
+          </AdminField>
+        </AdminFieldGrid>
+      </AdminFormSection>
 
-        {form.type === 'localfs' ? (
-          <>
-            <div>
-              <div className="text-[13px] mb-[4px]">本地存储根目录 *</div>
+      {form.type === 'localfs' ? (
+        <AdminFormSection
+          title="本地目录配置"
+          description="文件将保存在服务器磁盘上，并通过签名 URL 前缀对外访问。"
+          divided={false}
+        >
+          <AdminFieldGrid>
+            <AdminField label="本地存储根目录" required layout="stacked">
               <Input
                 value={form.localfs_root}
                 onChange={v => setForm(f => ({ ...f, localfs_root: v }))}
                 placeholder="/app/data/storage"
               />
-            </div>
-            <div>
-              <div className="text-[13px] mb-[4px]">文件访问 URL 前缀</div>
+            </AdminField>
+            <AdminField label="文件访问 URL 前缀">
               <Input
                 value={form.localfs_url_base}
                 onChange={v => setForm(f => ({ ...f, localfs_url_base: v }))}
                 placeholder="/api/static"
               />
-            </div>
-            <div>
-              <div className="text-[13px] mb-[4px]">
-                HMAC 签名密钥
-                {form.has_localfs_secret ? '（已配置，留空保留）' : ''}
-              </div>
+            </AdminField>
+            <AdminField
+              label="HMAC 签名密钥"
+              hint={form.has_localfs_secret ? '已配置，留空保留' : undefined}
+            >
               <Input
                 mode="password"
                 value={localSecret}
                 onChange={setLocalSecret}
               />
-            </div>
-          </>
-        ) : (
-          <>
-            <div>
-              <div className="text-[13px] mb-[4px]">S3 Endpoint *</div>
+            </AdminField>
+          </AdminFieldGrid>
+        </AdminFormSection>
+      ) : (
+        <AdminFormSection
+          title="S3 连接配置"
+          description="兼容 AWS S3、MinIO、RustFS 以及支持 S3 协议的 OSS 服务。"
+          divided={false}
+        >
+          <AdminFieldGrid>
+            <AdminField label="S3 Endpoint" required layout="stacked">
               <Input
                 value={form.s3_endpoint}
                 onChange={v => setForm(f => ({ ...f, s3_endpoint: v }))}
                 placeholder="https://s3.amazonaws.com 或 http://minio:9000"
               />
-            </div>
-            <div className="flex gap-[12px]">
-              <div className="flex-1">
-                <div className="text-[13px] mb-[4px]">Region</div>
-                <Input
-                  value={form.s3_region}
-                  onChange={v => setForm(f => ({ ...f, s3_region: v }))}
-                />
-              </div>
-              <div className="flex-1">
-                <div className="text-[13px] mb-[4px]">Bucket *</div>
-                <Input
-                  value={form.s3_bucket}
-                  onChange={v => setForm(f => ({ ...f, s3_bucket: v }))}
-                />
-              </div>
-            </div>
-            <div>
-              <div className="text-[13px] mb-[4px]">Access Key *</div>
+            </AdminField>
+            <AdminField label="Region">
+              <Input
+                value={form.s3_region}
+                onChange={v => setForm(f => ({ ...f, s3_region: v }))}
+              />
+            </AdminField>
+            <AdminField label="Bucket" required>
+              <Input
+                value={form.s3_bucket}
+                onChange={v => setForm(f => ({ ...f, s3_bucket: v }))}
+              />
+            </AdminField>
+            <AdminField label="Access Key" required>
               <Input
                 value={form.s3_access_key}
                 onChange={v => setForm(f => ({ ...f, s3_access_key: v }))}
               />
-            </div>
-            <div>
-              <div className="text-[13px] mb-[4px]">
-                Secret Key
-                {form.has_s3_secret ? '（已配置，留空保留）' : ''}
-              </div>
+            </AdminField>
+            <AdminField
+              label="Secret Key"
+              hint={form.has_s3_secret ? '已配置，留空保留' : undefined}
+            >
               <Input
                 mode="password"
                 value={s3Secret}
                 onChange={setS3Secret}
               />
-            </div>
-            <div className="flex items-center gap-[24px]">
-              <div className="flex items-center gap-[8px]">
-                <Switch
-                  checked={form.s3_force_path_style}
-                  onChange={v =>
-                    setForm(f => ({ ...f, s3_force_path_style: v }))
-                  }
-                />
-                <span className="text-[13px]">Force Path Style</span>
-              </div>
-              <div className="flex items-center gap-[8px]">
-                <Switch
-                  checked={form.s3_skip_bucket_check}
-                  onChange={v =>
-                    setForm(f => ({ ...f, s3_skip_bucket_check: v }))
-                  }
-                />
-                <span className="text-[13px]">跳过 Bucket 自动创建/检查</span>
-              </div>
-            </div>
-          </>
-        )}
+            </AdminField>
+          </AdminFieldGrid>
+          <AdminFieldGrid>
+            <AdminField
+              label="Force Path Style"
+              hint="关闭后按 bucket.region.amazonaws.com 形式访问"
+            >
+              <Switch
+                checked={form.s3_force_path_style}
+                onChange={v =>
+                  setForm(f => ({ ...f, s3_force_path_style: v }))
+                }
+              />
+            </AdminField>
+            <AdminField label="跳过 Bucket 检查" hint="开启后不再自动创建或检查 Bucket">
+              <Switch
+                checked={form.s3_skip_bucket_check}
+                onChange={v =>
+                  setForm(f => ({ ...f, s3_skip_bucket_check: v }))
+                }
+              />
+            </AdminField>
+          </AdminFieldGrid>
+        </AdminFormSection>
+      )}
 
-        <div className="flex items-center gap-[12px] pt-[8px]">
-          <Button loading={testing} onClick={handleTest}>
-            测试连通性
-          </Button>
-          <Button
-            color="hgltplus"
-            className="!bg-[#2B5CFF]"
-            loading={saving}
-            onClick={handleSaveClick}
-          >
-            保存并生效
-          </Button>
-        </div>
-      </div>
-    </div>
+      <AdminFormActions>
+        <Button loading={testing} onClick={handleTest}>
+          测试连通性
+        </Button>
+        <Button
+          color="hgltplus"
+          className="!bg-[#2B5CFF]"
+          loading={saving}
+          onClick={handleSaveClick}
+        >
+          保存并生效
+        </Button>
+      </AdminFormActions>
+    </AdminPageShell>
   );
 };

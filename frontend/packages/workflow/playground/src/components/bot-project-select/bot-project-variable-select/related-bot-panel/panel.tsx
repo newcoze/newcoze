@@ -132,7 +132,7 @@ export default function Panel({
           {I18n.t(
             'variable_binding_please_bind_an_agent_or_app_first',
             {},
-            '请先绑定智能体或应用',
+            '请先绑定工作流或对话流',
           )}
         </div>
       ) : null}

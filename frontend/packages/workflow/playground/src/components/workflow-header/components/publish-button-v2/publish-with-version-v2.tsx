@@ -117,7 +117,7 @@ const VersionForm: React.FC<{
   const renderBtn = () => {
     if (forcePushVisible) {
       return (
-        <div className={'flex flex-row-reverse mt-12px'}>
+        <div className={'flex flex-row-reverse items-center gap-[8px] mt-[12px]'}>
           <Button
             color="highlight"
             onClick={onTestRun}
@@ -128,15 +128,13 @@ const VersionForm: React.FC<{
           <Button
             color="primary"
             onClick={handleForcePublish}
-            className={'mr-[8px]'}
             data-testid="workflow-force-publish-button"
           >
-            {I18n.t('workflow_publish_not_testrun_ insist')}
+            {I18n.t('workflow_publish_not_testrun_insist', {}, '继续发布')}
           </Button>
           <Button
             color="primary"
             onClick={onForceCancel}
-            className={'mr-[8px]'}
             data-testid="workflow-publish-cancel-button"
           >
             {I18n.t('workflow_list_create_modal_footer_cancel')}
@@ -146,7 +144,7 @@ const VersionForm: React.FC<{
     }
 
     return (
-      <div className={'flex flex-row-reverse mt-12px'}>
+      <div className={'flex flex-row-reverse items-center gap-[8px] mt-[12px]'}>
         <Button
           onClick={() => handleSubmit()}
           data-testid="workflow-publish-button"
@@ -157,7 +155,6 @@ const VersionForm: React.FC<{
         <Button
           color="primary"
           onClick={onCancel}
-          className={'mr-[8px]'}
           data-testid="workflow-publish-cancel-button"
         >
           {I18n.t('workflow_list_create_modal_footer_cancel')}

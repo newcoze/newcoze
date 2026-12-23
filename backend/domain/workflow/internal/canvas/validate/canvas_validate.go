@@ -151,6 +151,9 @@ func (cv *CanvasValidator) CheckRefVariable(_ context.Context) (issues []*Issue,
 
 		var inputBlockVerify func(node *vo.Node, ref *vo.BlockInput) error
 		inputBlockVerify = func(node *vo.Node, inputBlock *vo.BlockInput) error {
+			if inputBlock == nil || inputBlock.Value == nil {
+				return nil
+			}
 			if inputBlock.Value.Type != vo.BlockInputValueTypeRef {
 				return nil
 			}
@@ -796,7 +799,7 @@ func collectCanvasWorkflowRefs(nodes []*vo.Node) []subWorkflowRef {
 							version:    n.Data.Inputs.WorkflowVersion,
 						})
 					}
-				} else if n.Type == entity.NodeTypeLLM.IDStr() && n.Data.Inputs.FCParam != nil && n.Data.Inputs.FCParam.WorkflowFCParam != nil {
+				} else if n.Type == entity.NodeTypeLLM.IDStr() && n.Data.Inputs.LLM != nil && n.Data.Inputs.FCParam != nil && n.Data.Inputs.FCParam.WorkflowFCParam != nil {
 					for _, w := range n.Data.Inputs.FCParam.WorkflowFCParam.WorkflowList {
 						if w.WorkflowID == "" {
 							continue

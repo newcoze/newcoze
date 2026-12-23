@@ -32,7 +32,6 @@ const (
 	ResTypePlugin    int16 = 1
 	ResTypeWorkflow  int16 = 2 // shared by Workflow (mode=0) and Chatflow (mode=3) so mode switches preserve stars
 	ResTypeKnowledge int16 = 4
-	ResTypePrompt    int16 = 5
 	ResTypeDatabase  int16 = 6
 )
 
@@ -61,7 +60,7 @@ func Default() *Repo     { return defaultRepo }
 
 func IsValidResType(rt int16) bool {
 	switch rt {
-	case ResTypePlugin, ResTypeWorkflow, ResTypeKnowledge, ResTypePrompt, ResTypeDatabase:
+	case ResTypePlugin, ResTypeWorkflow, ResTypeKnowledge, ResTypeDatabase:
 		return true
 	default:
 		return false
@@ -139,8 +138,6 @@ func (r *Repo) assertResourceExistsInSpace(ctx context.Context, spaceID int64, r
 		err = r.db.WithContext(ctx).Raw("SELECT COUNT(*) FROM workflow_meta WHERE id = ? AND space_id = ? AND deleted_at IS NULL", resID, spaceID).Scan(&count).Error
 	case ResTypeKnowledge:
 		err = r.db.WithContext(ctx).Raw("SELECT COUNT(*) FROM knowledge WHERE id = ? AND space_id = ? AND deleted_at IS NULL", resID, spaceID).Scan(&count).Error
-	case ResTypePrompt:
-		err = r.db.WithContext(ctx).Raw("SELECT COUNT(*) FROM prompt_resource WHERE id = ? AND space_id = ?", resID, spaceID).Scan(&count).Error
 	case ResTypeDatabase:
 		err = r.db.WithContext(ctx).Raw("SELECT COUNT(*) FROM draft_database_info WHERE id = ? AND space_id = ? AND deleted_at IS NULL", resID, spaceID).Scan(&count).Error
 	default:

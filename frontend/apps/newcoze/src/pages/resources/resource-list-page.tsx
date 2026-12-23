@@ -47,7 +47,7 @@ export type { ResourceListItem };
 export { StarToggleButton };
 
 export type ResourceKind =
-  'workflows' | 'chatflows' | 'knowledge' | 'plugins' | 'prompts' | 'databases';
+  'workflows' | 'chatflows' | 'knowledge' | 'plugins' | 'databases';
 
 type ResourceView = 'all' | 'starred' | 'published' | 'unpublished';
 
@@ -119,13 +119,6 @@ const KIND_META: Record<
     createLabel: '新建插件',
     hasPublishFilter: true,
     detailPath: (sid, it) => `/space/${sid}/plugin/${it.res_id}`,
-  },
-  prompts: {
-    title: '提示词',
-    subtitle: '沉淀可复用的系统提示词模板，提升编排效率。',
-    createLabel: '新建提示词',
-    hasPublishFilter: false,
-    detailPath: () => '',
   },
   databases: {
     title: '数据库',
@@ -207,13 +200,6 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
   const [createDesc, setCreateDesc] = useState('');
   const [createSubType, setCreateSubType] = useState(0);
   const [creating, setCreating] = useState(false);
-
-  const [promptEdit, setPromptEdit] = useState<{
-    id?: string;
-    name: string;
-    description: string;
-    prompt_text: string;
-  } | null>(null);
 
   // Filters live in the URL query params (driven by the secondary
   // navigation), so switching space / resource type only resets the keyword
@@ -339,31 +325,6 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
   };
 
   const handleOpenItem = async (item: ResourceListItem) => {
-    if (kind === 'prompts') {
-      try {
-        const res = await fetch(
-          `/api/playground_api/get_prompt_resource_info?prompt_resource_id=${encodeURIComponent(item.res_id)}`,
-          {
-            method: 'GET',
-            credentials: 'include',
-          },
-        );
-        const json = await res.json();
-        if (!res.ok || (typeof json.code === 'number' && json.code !== 0)) {
-          throw new Error(json.msg || '获取提示词失败');
-        }
-        const data = json?.data;
-        setPromptEdit({
-          id: item.res_id,
-          name: data?.name || item.name,
-          description: data?.description || item.description,
-          prompt_text: data?.prompt_text || '',
-        });
-      } catch (e) {
-        Toast.error((e as Error).message);
-      }
-      return;
-    }
     const target = meta.detailPath(space_id, item);
     if (target) {
       navigate(target);
@@ -389,9 +350,6 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           } else if (kind === 'plugins') {
             url = '/api/plugin_api/del_plugin';
             body = { plugin_id: item.res_id };
-          } else if (kind === 'prompts') {
-            url = '/api/playground_api/delete_prompt_resource';
-            body = { prompt_resource_id: item.res_id };
           } else if (kind === 'databases') {
             url = '/api/memory/database/delete';
             body = { id: item.res_id };
@@ -478,43 +436,42 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
       setCreateName('');
       setCreateDesc('');
       Toast.success('创建成功');
+
+      // Jump straight into the new resource's editor / detail page instead of
+      // leaving the user on the list page.
+      //
+      // The create endpoints answer in two different shapes: the workflow /
+      // knowledge / plugin / database handlers return the id at the top
+      // level, while the self built admin endpoints wrap it in `data`.
+      const payload = json?.data ?? json ?? {};
+      let createdId = '';
+      if (kind === 'workflows' || kind === 'chatflows') {
+        createdId = payload.workflow_id ?? '';
+      } else if (kind === 'knowledge') {
+        createdId = payload.dataset_id ?? '';
+      } else if (kind === 'plugins') {
+        createdId = payload.plugin_id ?? '';
+      } else if (kind === 'databases') {
+        createdId =
+          payload.database_info?.draft_id ??
+          payload.database_info?.id ??
+          payload.id ??
+          '';
+      }
+      if (createdId) {
+        const target = meta.detailPath(space_id, {
+          res_id: String(createdId),
+        } as ResourceListItem);
+        if (target) {
+          navigate(target);
+          return;
+        }
+      }
       loadList();
     } catch (e) {
       Toast.error((e as Error).message);
     } finally {
       setCreating(false);
-    }
-  };
-
-  const handleSavePrompt = async () => {
-    if (!promptEdit || !promptEdit.name.trim()) {
-      Toast.warning('请填写提示词名称');
-      return;
-    }
-    try {
-      const res = await fetch('/api/playground_api/upsert_prompt_resource', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          prompt: {
-            id: promptEdit.id || undefined,
-            space_id,
-            name: promptEdit.name.trim(),
-            description: promptEdit.description.trim(),
-            prompt_text: promptEdit.prompt_text,
-          },
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok || (typeof json.code === 'number' && json.code !== 0)) {
-        throw new Error(json.msg || '保存失败');
-      }
-      setPromptEdit(null);
-      Toast.success('提示词已保存');
-      loadList();
-    } catch (e) {
-      Toast.error((e as Error).message);
     }
   };
 
@@ -536,14 +493,10 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           icon={<IconCozPlus />}
           disabled={!canEdit}
           onClick={() => {
-            if (kind === 'prompts') {
-              setPromptEdit({ name: '', description: '', prompt_text: '' });
-            } else {
-              setCreateName('');
-              setCreateDesc('');
-              setCreateSubType(0);
-              setCreateOpen(true);
-            }
+            setCreateName('');
+            setCreateDesc('');
+            setCreateSubType(0);
+            setCreateOpen(true);
           }}
           data-testid={`create-${kind}-button`}
         >
@@ -687,55 +640,6 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           return ok;
         }}
       />
-
-      <Modal
-        title={promptEdit?.id ? '编辑提示词' : '新建提示词'}
-        visible={Boolean(promptEdit)}
-        onCancel={() => setPromptEdit(null)}
-        onOk={handleSavePrompt}
-        okText={canEdit ? '保存' : '关闭'}
-        okButtonProps={!canEdit ? { disabled: true } : undefined}
-        width={640}
-      >
-        {promptEdit ? (
-          <div className="flex flex-col gap-[12px]">
-            <div>
-              <div className="text-[13px] mb-[4px]">名称 *</div>
-              <Input
-                disabled={!canEdit}
-                value={promptEdit.name}
-                onChange={v =>
-                  setPromptEdit(p => (p ? { ...p, name: v } : null))
-                }
-              />
-            </div>
-            <div>
-              <div className="text-[13px] mb-[4px]">描述</div>
-              <Input
-                disabled={!canEdit}
-                value={promptEdit.description}
-                onChange={v =>
-                  setPromptEdit(p => (p ? { ...p, description: v } : null))
-                }
-              />
-            </div>
-            <div>
-              <div className="text-[13px] mb-[4px]">提示词内容</div>
-              <textarea
-                disabled={!canEdit}
-                value={promptEdit.prompt_text}
-                onChange={e =>
-                  setPromptEdit(p =>
-                    p ? { ...p, prompt_text: e.target.value } : null,
-                  )
-                }
-                rows={10}
-                className="w-full rounded-[8px] border border-solid coz-stroke-primary p-[10px] text-[13px] resize-y"
-              />
-            </div>
-          </div>
-        ) : null}
-      </Modal>
     </div>
   );
 };

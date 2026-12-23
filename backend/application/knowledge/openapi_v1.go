@@ -59,10 +59,8 @@ type OpenAPIDatasetItem struct {
 	Description string `json:"description"`
 	FormatType  int32  `json:"format_type"`
 	Status      int32  `json:"status"`
-	DocCount    int32  `json:"doc_count"`
-	SliceCount  int32  `json:"slice_count"`
-	CreatedAt   int64  `json:"created_at"`
-	UpdatedAt   int64  `json:"updated_at"`
+	DocCount   int32 `json:"doc_count"`
+	SliceCount int32 `json:"slice_count"`
 }
 
 type OpenAPIListDatasetsData struct {
@@ -107,6 +105,11 @@ func (k *KnowledgeApplicationService) ListDatasetOpenAPIV1(ctx context.Context, 
 		return nil, err
 	}
 
+	// Only enabled knowledge bases are exposed to OpenAPI callers; disabled
+	// knowledge bases keep their data in the workspace but are not served
+	// externally until re-enabled.
+	listReq.Status = []int32{int32(model.KnowledgeStatusEnable)}
+
 	domainResp, err := k.DomainSVC.ListKnowledge(ctx, listReq)
 	if err != nil {
 		logs.CtxErrorf(ctx, "list knowledge failed, err: %v", err)
@@ -137,10 +140,8 @@ func (k *KnowledgeApplicationService) ListDatasetOpenAPIV1(ctx context.Context, 
 			Description: kn.Description,
 			FormatType:  int32(convertDocumentTypeEntity2Dataset(kn.Type)),
 			Status:      status,
-			DocCount:    int32(len(docResp.Documents)),
-			SliceCount:  sliceCount,
-			CreatedAt:   kn.CreatedAtMs / 1000,
-			UpdatedAt:   kn.UpdatedAtMs / 1000,
+			DocCount:   int32(len(docResp.Documents)),
+			SliceCount: sliceCount,
 		})
 	}
 
@@ -164,7 +165,6 @@ type OpenAPIRetrieveDatasetRequest struct {
 	TopK         *int64   `json:"top_k,omitempty"`
 	MinScore     *float64 `json:"min_score,omitempty"`
 	EnableRerank bool     `json:"enable_rerank,omitempty"`
-	DocumentIDs  []string `json:"document_ids,omitempty"`
 }
 
 type OpenAPIRetrieveChunk struct {
@@ -221,38 +221,11 @@ func (k *KnowledgeApplicationService) RetrieveDatasetOpenAPIV1(ctx context.Conte
 		if err = permission.AssertResourceInSpace(knResp.Knowledge.SpaceID, spaceID); err != nil {
 			return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", err.Error()))
 		}
+		if knResp.Knowledge.Status != model.KnowledgeStatusEnable {
+			return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", fmt.Sprintf("dataset %d is disabled", id)))
+		}
 		allowedDatasetSet[id] = struct{}{}
 		knowledgeIDs = append(knowledgeIDs, id)
-	}
-
-	var docIDs []int64
-	if len(req.DocumentIDs) > 0 {
-		docIDs = make([]int64, 0, len(req.DocumentIDs))
-		for _, rawID := range req.DocumentIDs {
-			id, pErr := strconv.ParseInt(strings.TrimSpace(rawID), 10, 64)
-			if pErr != nil || id <= 0 {
-				return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", fmt.Sprintf("invalid document_id %q", rawID)))
-			}
-			docIDs = append(docIDs, id)
-		}
-		docListResp, dErr := k.DomainSVC.ListDocument(ctx, &service.ListDocumentRequest{
-			DocumentIDs: docIDs,
-			SelectAll:   true,
-		})
-		if dErr != nil {
-			return nil, dErr
-		}
-		if len(docListResp.Documents) != len(docIDs) {
-			return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "document not found or permission denied"))
-		}
-		for _, doc := range docListResp.Documents {
-			if err = permission.AssertResourceInSpace(doc.SpaceID, spaceID); err != nil {
-				return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", err.Error()))
-			}
-			if _, ok := allowedDatasetSet[doc.KnowledgeID]; !ok {
-				return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", fmt.Sprintf("document %d does not belong to requested dataset_ids", doc.ID)))
-			}
-		}
 	}
 
 	searchType := model.SearchTypeHybrid
@@ -286,7 +259,6 @@ func (k *KnowledgeApplicationService) RetrieveDatasetOpenAPIV1(ctx context.Conte
 	retrieveResp, err := k.DomainSVC.Retrieve(ctx, &service.RetrieveRequest{
 		Query:        query,
 		KnowledgeIDs: knowledgeIDs,
-		DocumentIDs:  docIDs,
 		Strategy: &model.RetrievalStrategy{
 			TopK:         ptr.Of(topK),
 			MinScore:     ptr.Of(minScore),

@@ -33,6 +33,7 @@ import {
   type AdminUser,
   formatTimestamp,
 } from './api';
+import { AdminPageShell } from './admin-form-ui';
 
 export const AdminSpacesPage = () => {
   const [spaces, setSpaces] = useState<AdminSpace[]>([]);
@@ -200,14 +201,10 @@ export const AdminSpacesPage = () => {
     }));
 
   return (
-    <div className="flex flex-col gap-[16px]">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-[20px] font-semibold m-0">工作空间</h2>
-          <p className="text-[13px] coz-fg-secondary mt-[4px] mb-0">
-            系统不默认创建个人工作空间；管理员也不会天然加入所有工作空间，请在此显式添加成员并授予编辑或只读权限。
-          </p>
-        </div>
+    <AdminPageShell
+      title="工作空间"
+      description="系统不默认创建个人工作空间；管理员也不会天然加入所有工作空间，请在此显式添加成员并授予编辑或只读权限。"
+      extra={
         <Button
           color="hgltplus"
           className="!bg-[#2B5CFF]"
@@ -215,8 +212,8 @@ export const AdminSpacesPage = () => {
         >
           创建工作空间
         </Button>
-      </div>
-
+      }
+    >
       <div className="flex items-center gap-[8px]">
         <div className="w-[280px]">
           <Input
@@ -455,6 +452,6 @@ export const AdminSpacesPage = () => {
           />
         </div>
       </Modal>
-    </div>
+    </AdminPageShell>
   );
 };

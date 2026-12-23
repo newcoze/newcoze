@@ -6,7 +6,6 @@
   "author": "haozhenfei@bytedance.com",
   "maintainers": [],
   "exports": {
-    "./create-prompt": "./src/create-prompt/index.tsx",
     "./shared": "./src/shared/index.tsx",
     "./shared/types": "./src/shared/types/index.ts",
     "./shared/css": "./src/shared/css/index.css",
@@ -15,9 +14,6 @@
   "main": "src/index.tsx",
   "typesVersions": {
     "*": {
-      "create-prompt": [
-        "./src/create-prompt/index.tsx"
-      ],
       "shared": [
         "./src/shared/index.tsx"
       ],

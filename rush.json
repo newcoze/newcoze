@@ -655,11 +655,6 @@
       "tags": ["team-studio", "level-2"]
     },
     {
-      "packageName": "@newcoze-common/prompt-kit",
-      "projectFolder": "frontend/packages/common/prompt-kit/main",
-      "tags": ["level-3"]
-    },
-    {
       "packageName": "@newcoze-common/editor-plugins",
       "projectFolder": "frontend/packages/common/editor-plugins",
       "tags": ["level-3"]
@@ -820,11 +815,6 @@
       "tags": ["level-3"]
     },
     {
-      "packageName": "@newcoze-community/explore",
-      "projectFolder": "frontend/packages/community/explore",
-      "tags": ["level-3"]
-    },
-    {
       "packageName": "@newcoze-agent-ide/plugin-shared",
       "projectFolder": "frontend/packages/agent-ide/plugin-shared",
       "tags": ["level-3"]
@@ -872,11 +862,6 @@
     {
       "packageName": "@newcoze-common/chat-uikit-shared",
       "projectFolder": "frontend/packages/common/chat-area/chat-uikit-shared",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze-common/prompt-kit-adapter",
-      "projectFolder": "frontend/packages/common/prompt-kit/adapter",
       "tags": ["level-3"]
     },
     {

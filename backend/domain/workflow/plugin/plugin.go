@@ -25,7 +25,6 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"golang.org/x/exp/maps"
 
-	"github.com/newcoze/newcoze/backend/api/model/app/bot_common"
 	"github.com/newcoze/newcoze/backend/api/model/plugin_develop/common"
 	workflow3 "github.com/newcoze/newcoze/backend/api/model/workflow"
 	crossplugin "github.com/newcoze/newcoze/backend/crossdomain/plugin"
@@ -55,23 +54,6 @@ type pluginInfo struct {
 	LatestVersion *string
 }
 
-func getSaasPluginWithTools(ctx context.Context, pluginEntity *vo.PluginEntity, toolIDs []int64) (*pluginInfo, []*entity.ToolInfo, error) {
-	tools, plugin, err := crossplugin.DefaultSVC().BatchGetSaasPluginToolsInfo(ctx, []int64{pluginEntity.PluginID})
-	if err != nil {
-		return nil, nil, err
-	}
-	if len(tools) == 0 {
-		return nil, nil, vo.NewError(errno.ErrPluginIDNotFound, errorx.KV("id", strconv.FormatInt(pluginEntity.PluginID, 10)))
-	}
-	toolsInfo := make([]*entity.ToolInfo, 0, len(toolIDs))
-	for _, t := range tools[pluginEntity.PluginID] {
-		if slices.Contains(toolIDs, t.ID) {
-			toolsInfo = append(toolsInfo, t)
-		}
-	}
-	return &pluginInfo{PluginInfo: plugin[pluginEntity.PluginID]}, toolsInfo, nil
-}
-
 func getPluginsWithTools(ctx context.Context, pluginEntity *vo.PluginEntity, toolIDs []int64, isDraft bool) (
 	_ *pluginInfo, toolsInfo []*entity.ToolInfo, err error) {
 	defer func() {
@@ -83,10 +65,6 @@ func getPluginsWithTools(ctx context.Context, pluginEntity *vo.PluginEntity, too
 	var pluginsInfo []*model.PluginInfo
 	var latestPluginInfo *model.PluginInfo
 	pluginID := pluginEntity.PluginID
-
-	if ptr.From(pluginEntity.PluginFrom) == bot_common.PluginFrom_FromSaas {
-		return getSaasPluginWithTools(ctx, pluginEntity, toolIDs)
-	}
 
 	if isDraft {
 		plugins, err := crossplugin.DefaultSVC().MGetDraftPlugins(ctx, []int64{pluginID})
@@ -176,17 +154,7 @@ func GetPluginToolsInfo(ctx context.Context, req *ToolsInfoRequest) (_ *ToolsInf
 	var toolsInfo []*entity.ToolInfo
 	var pInfo *pluginInfo
 	var url string
-	if ptr.From(req.PluginEntity.PluginFrom) == bot_common.PluginFrom_FromSaas {
-		pInfo, toolsInfo, err = getSaasPluginWithTools(ctx, &vo.PluginEntity{PluginID: req.PluginEntity.PluginID, PluginVersion: req.PluginEntity.PluginVersion}, req.ToolIDs)
-		if err != nil {
-			return nil, err
-		}
-
-		if pInfo.IconURL != nil {
-			url = *pInfo.IconURL
-		}
-
-	} else {
+	{
 		isDraft := req.IsDraft || (req.PluginEntity.PluginVersion != nil && *req.PluginEntity.PluginVersion == "0")
 		pInfo, toolsInfo, err = getPluginsWithTools(ctx, &vo.PluginEntity{PluginID: req.PluginEntity.PluginID, PluginVersion: req.PluginEntity.PluginVersion}, req.ToolIDs, isDraft)
 		if err != nil {

@@ -51,8 +51,6 @@
     "@newcoze-arch/report-events": "workspace:*",
     "@newcoze-common/biz-components": "workspace:*",
     "@newcoze-common/chat-area-utils": "workspace:*",
-    "@newcoze-common/prompt-kit": "workspace:*",
-    "@newcoze-common/prompt-kit-adapter": "workspace:*",
     "@newcoze-community/components": "workspace:*",
     "@newcoze-data/database-v2": "workspace:*",
     "@newcoze-data/knowledge-ide-adapter": "workspace:*",

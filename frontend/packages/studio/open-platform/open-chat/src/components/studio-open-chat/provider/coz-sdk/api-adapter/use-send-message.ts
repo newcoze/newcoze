@@ -55,7 +55,12 @@ export const useSendMessageAdapter = (
         requestConfig => {
           const messageBody: Record<string, string> =
             catchParse(requestConfig.body) || {};
-          const url = `${openApiHostByRegionWithToken}/v3/chat?conversation_id=${messageBody.conversation_id}`;
+          const conversationId =
+            messageBody.conversation_id &&
+            messageBody.conversation_id !== 'undefined'
+              ? messageBody.conversation_id
+              : '';
+          const url = `${openApiHostByRegionWithToken}/v3/chat?conversation_id=${conversationId}`;
           const body = messageConverterToSdk.convertRequestBody({
             body: requestConfig.body,
             userInfo,
@@ -81,6 +86,17 @@ export const useSendMessageAdapter = (
           requestMessageRawBody,
           userInfo,
           sectionId: refChatFunc?.current?.getSectionId(),
+          onConversationIdChange: (conversationId, sectionId) => {
+            if (
+              conversationId &&
+              conversationId !== refChatFunc?.current?.getConversationId()
+            ) {
+              refChatFunc?.current?.setConversationId(
+                conversationId,
+                sectionId || refChatFunc?.current?.getSectionId() || '',
+              );
+            }
+          },
         }),
     },
   };

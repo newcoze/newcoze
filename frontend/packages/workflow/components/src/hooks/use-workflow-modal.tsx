@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { type ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { useBoolean } from 'ahooks';
 
@@ -23,7 +23,7 @@ import WorkflowModal from '../workflow-modal';
 
 interface UseWorkFlowListReturnValue {
   node: ReactNode;
-  open: () => void;
+  open: (overrideProps?: Partial<WorkFlowModalModeProps>) => void;
   close: () => void;
 }
 
@@ -33,15 +33,32 @@ export const useWorkflowModal = (
   const { onClose, ...restProps } = props || {};
   const [visible, { setTrue: showModal, setFalse: hideModal }] =
     useBoolean(false);
+  const [overrideProps, setOverrideProps] = useState<
+    Partial<WorkFlowModalModeProps>
+  >({});
   const closeModal = () => {
+    setOverrideProps({});
     onClose?.();
     hideModal();
   };
+  // Ignore undefined overrides so callers can pass optional props (e.g. flowMode)
+  // without wiping out the defaults configured on the hook.
+  const definedOverrideProps = Object.fromEntries(
+    Object.entries(overrideProps).filter(([, value]) => value !== undefined),
+  ) as Partial<WorkFlowModalModeProps>;
   return {
     node: visible ? (
-      <WorkflowModal visible onClose={closeModal} {...restProps} />
+      <WorkflowModal
+        visible
+        onClose={closeModal}
+        {...restProps}
+        {...definedOverrideProps}
+      />
     ) : null,
     close: closeModal,
-    open: showModal,
+    open: (nextProps?: Partial<WorkFlowModalModeProps>) => {
+      setOverrideProps(nextProps || {});
+      showModal();
+    },
   };
 };

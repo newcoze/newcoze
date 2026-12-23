@@ -72,6 +72,26 @@ export type {
   UICompositionModalProps,
   UseModalParams,
 } from './components/ui-modal';
+export {
+  RESOURCE_PICKER_CONDITIONS,
+  RESOURCE_PICKER_RES_TYPE,
+  RESOURCE_PICKER_GROUP_PREFIX,
+  RESOURCE_PICKER_SUB_PREFIX,
+  RESOURCE_PICKER_KIND_TITLES,
+  buildResourcePickerGroupValue,
+  buildResourcePickerSubTypeValue,
+  isResourcePickerGroup,
+  isResourcePickerSubType,
+  fetchResourcePickerFilterIds,
+  useResourcePickerFilterIds,
+  useResourcePickerGroups,
+  UIResourcePickerSider,
+} from './components/ui-modal/resource-picker';
+export type {
+  ResourcePickerCondition,
+  ResourcePickerGroup,
+  ResourcePickerKind,
+} from './components/ui-modal/resource-picker';
 export { SignFrame, SignPanel } from './components/ui-sign';
 export { UIEmpty, type UIEmptyProps } from './components/ui-empty';
 // export * from './components/ui-breadcrumb'; // TODO: ui-breadcrumb contains logic code, move it out of bot-semi

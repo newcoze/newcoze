@@ -181,6 +181,16 @@ type Config struct {
 }
 
 func (c *Config) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptOption) (*schema2.NodeSchema, error) {
+	if n == nil || n.Data == nil {
+		return nil, fmt.Errorf("llm node is empty")
+	}
+	if n.Data.Meta == nil {
+		return nil, fmt.Errorf("llm node's nodeMeta is nil")
+	}
+	if n.Data.Inputs == nil {
+		return nil, fmt.Errorf("llm node's inputs is nil")
+	}
+
 	ns := &schema2.NodeSchema{
 		Key:     vo.NodeKey(n.ID),
 		Type:    entity.NodeTypeLLM,
@@ -189,9 +199,8 @@ func (c *Config) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptOption) (*
 	}
 
 	param := n.Data.Inputs.LLMParam
-	if param == nil {
-		return nil, fmt.Errorf("llm node's llmParam is nil")
-	}
+	// A freshly added LLM node may not carry any param yet. That is not an
+	// error, the user fills the model / prompt in afterwards.
 
 	bs, _ := sonic.Marshal(param)
 	llmParam := make(vo.LLMParam, 0)
@@ -297,52 +306,116 @@ func (c *Config) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptOption) (*
 	return ns, nil
 }
 
+// llmParamContent safely reads the content of a LLM param.
+//
+// A freshly added LLM node has no `input` / `value` at all, so every level of
+// the chain has to be checked before the value is used. The previous code
+// dereferenced `param.Input.Value.Content` directly, which crashed the whole
+// workflow save with a nil pointer dereference.
+func llmParamContent(param *vo.Param) (any, bool) {
+	if param == nil || param.Input == nil || param.Input.Value == nil {
+		return nil, false
+	}
+	return param.Input.Value.Content, true
+}
+
+// llmParamString reads a LLM param that is expected to hold a string.
+func llmParamString(param *vo.Param) (string, bool) {
+	content, ok := llmParamContent(param)
+	if !ok {
+		return "", false
+	}
+	strVal, ok := content.(string)
+	return strVal, ok
+}
+
 func llmParamsToLLMParam(params vo.LLMParam) (*vo.LLMParams, error) {
 	p := &vo.LLMParams{}
 	for _, param := range params {
 		switch param.Name {
 		case "temperature":
-			strVal := param.Input.Value.Content.(string)
+			strVal, ok := llmParamString(param)
+			if !ok {
+				logs.Warnf("llm param %s has no value yet, skip it", param.Name)
+				continue
+			}
 			floatVal, err := strconv.ParseFloat(strVal, 64)
 			if err != nil {
 				return nil, err
 			}
 			p.Temperature = &floatVal
 		case "maxTokens":
-			strVal := param.Input.Value.Content.(string)
+			strVal, ok := llmParamString(param)
+			if !ok {
+				logs.Warnf("llm param %s has no value yet, skip it", param.Name)
+				continue
+			}
 			intVal, err := strconv.Atoi(strVal)
 			if err != nil {
 				return nil, err
 			}
 			p.MaxTokens = intVal
 		case "responseFormat":
-			strVal := param.Input.Value.Content.(string)
+			strVal, ok := llmParamString(param)
+			if !ok {
+				logs.Warnf("llm param %s has no value yet, skip it", param.Name)
+				continue
+			}
 			int64Val, err := strconv.ParseInt(strVal, 10, 64)
 			if err != nil {
 				return nil, err
 			}
 			p.ResponseFormat = vo.ResponseFormat(int64Val)
 		case "modleName":
-			strVal := param.Input.Value.Content.(string)
+			strVal, ok := llmParamString(param)
+			if !ok {
+				logs.Warnf("llm param %s has no value yet, skip it", param.Name)
+				continue
+			}
 			p.ModelName = strVal
 		case "modelType":
-			strVal := param.Input.Value.Content.(string)
+			strVal, ok := llmParamString(param)
+			if !ok {
+				logs.Warnf("llm param %s has no value yet, skip it", param.Name)
+				continue
+			}
 			int64Val, err := strconv.ParseInt(strVal, 10, 64)
 			if err != nil {
 				return nil, err
 			}
 			p.ModelType = int64Val
 		case "prompt":
-			strVal := param.Input.Value.Content.(string)
+			strVal, ok := llmParamString(param)
+			if !ok {
+				logs.Warnf("llm param %s has no value yet, skip it", param.Name)
+				continue
+			}
 			p.Prompt = strVal
 		case "enableChatHistory":
-			boolVar := param.Input.Value.Content.(bool)
+			content, ok := llmParamContent(param)
+			if !ok {
+				logs.Warnf("llm param %s has no value yet, skip it", param.Name)
+				continue
+			}
+			boolVar, ok := content.(bool)
+			if !ok {
+				logs.Warnf("llm param %s has an unexpected value type, skip it", param.Name)
+				continue
+			}
 			p.EnableChatHistory = boolVar
 		case "systemPrompt":
-			strVal := param.Input.Value.Content.(string)
+			strVal, ok := llmParamString(param)
+			if !ok {
+				logs.Warnf("llm param %s has no value yet, skip it", param.Name)
+				continue
+			}
 			p.SystemPrompt = strVal
 		case "chatHistoryRound":
-			strVal := param.Input.Value.Content.(string)
+			strVal, ok := llmParamString(param)
+			if !ok {
+				logs.Warnf("llm param %s has no value yet, skip it", param.Name)
+				continue
+			}
 			int64Val, err := strconv.ParseInt(strVal, 10, 64)
 			if err != nil {
 				return nil, err
@@ -351,15 +424,20 @@ func llmParamsToLLMParam(params vo.LLMParam) (*vo.LLMParams, error) {
 		case "generationDiversity", "frequencyPenalty", "presencePenalty":
 		// do nothing
 		case "topP":
-			strVal := param.Input.Value.Content.(string)
+			strVal, ok := llmParamString(param)
+			if !ok {
+				logs.Warnf("llm param %s has no value yet, skip it", param.Name)
+				continue
+			}
 			floatVar, err := strconv.ParseFloat(strVal, 64)
 			if err != nil {
 				return nil, err
 			}
 			p.TopP = &floatVar
 		default:
+			content, _ := llmParamContent(param)
 			logs.Warnf("encountered unknown param when converting LLM Params, name= %s, "+
-				"value= %v", param.Name, param.Input.Value.Content)
+				"value= %v", param.Name, content)
 		}
 	}
 

@@ -169,10 +169,9 @@ func parseRequiredInputParams(interruptData string) map[string]any {
 // ---------------- 1. GET /v1/workflows ----------------
 
 type OpenAPIListWorkflowsRequest struct {
-	WorkflowMode  string
-	PublishStatus string
-	PageNum       int32
-	PageSize      int32
+	WorkflowMode string
+	PageNum      int32
+	PageSize     int32
 }
 
 type OpenAPIWorkflowSummary struct {
@@ -180,10 +179,7 @@ type OpenAPIWorkflowSummary struct {
 	WorkflowName  string `json:"workflow_name"`
 	WorkflowMode  string `json:"workflow_mode"`
 	Description   string `json:"description"`
-	IconURL       string `json:"icon_url"`
 	LatestVersion string `json:"latest_version"`
-	CreatedAt     int64  `json:"created_at"`
-	UpdatedAt     int64  `json:"updated_at"`
 }
 
 type OpenAPIListWorkflowsData struct {
@@ -248,20 +244,9 @@ func (w *ApplicationService) OpenAPIListWorkflows(ctx context.Context, req *Open
 		return nil, vo.WrapError(errno.ErrInvalidParameter, fmt.Errorf("invalid workflow_mode %q: must be workflow or chatflow", req.WorkflowMode))
 	}
 
-	publishStatus := strings.ToLower(strings.TrimSpace(req.PublishStatus))
-	if publishStatus == "" {
-		publishStatus = "published_online"
-	}
-	switch publishStatus {
-	case "published_online":
-		mq.PublishStatus = ptr.Of(vo.HasPublished)
-	case "unpublished_draft":
-		mq.PublishStatus = ptr.Of(vo.UnPublished)
-	case "all":
-		// no status filter
-	default:
-		return nil, vo.WrapError(errno.ErrInvalidParameter, fmt.Errorf("invalid publish_status %q: must be published_online, unpublished_draft, or all", req.PublishStatus))
-	}
+	// Only published workflows are exposed to runtime API callers. Drafts stay
+	// private to the workspace editor regardless of query parameters.
+	mq.PublishStatus = ptr.Of(vo.HasPublished)
 
 	wfs, total, err := GetWorkflowDomainSVC().MGet(ctx, &vo.MGetPolicy{
 		MetaQuery: mq,
@@ -273,19 +258,12 @@ func (w *ApplicationService) OpenAPIListWorkflows(ctx context.Context, req *Open
 
 	items := make([]*OpenAPIWorkflowSummary, 0, len(wfs))
 	for _, wf := range wfs {
-		updatedAt := wf.CreatedAt.Unix()
-		if wf.UpdatedAt != nil {
-			updatedAt = wf.UpdatedAt.Unix()
-		}
 		items = append(items, &OpenAPIWorkflowSummary{
 			WorkflowID:    strconv.FormatInt(wf.ID, 10),
 			WorkflowName:  wf.Name,
 			WorkflowMode:  formatWorkflowMode(wf.Mode),
 			Description:   wf.Desc,
-			IconURL:       wf.IconURL,
 			LatestVersion: wf.GetLatestVersion(),
-			CreatedAt:     wf.CreatedAt.Unix(),
-			UpdatedAt:     updatedAt,
 		})
 	}
 
@@ -401,11 +379,11 @@ func extractCanvasIOSchema(wf *entity.Workflow) (*OpenAPIWorkflowInputSchema, *O
 						}
 					}
 				} else if n.Type == entity.NodeTypeExit.IDStr() && n.Data.Inputs != nil {
-					if n.Data.Inputs.TerminatePlan != nil && *n.Data.Inputs.TerminatePlan == vo.UseAnswerContent {
+					if n.Data.Inputs.Exit != nil && n.Data.Inputs.Exit.TerminatePlan != nil && *n.Data.Inputs.Exit.TerminatePlan == vo.UseAnswerContent {
 						outputSchema.TerminatePlan = "use_answer_content"
 					}
-					if n.Data.Inputs.Content != nil && n.Data.Inputs.Content.Value != nil {
-						if cStr, ok := n.Data.Inputs.Content.Value.Content.(string); ok {
+					if n.Data.Inputs.OutputEmitter != nil && n.Data.Inputs.OutputEmitter.Content != nil && n.Data.Inputs.OutputEmitter.Content.Value != nil {
+						if cStr, ok := n.Data.Inputs.OutputEmitter.Content.Value.Content.(string); ok {
 							outputSchema.Content = cStr
 						}
 					}
@@ -448,6 +426,9 @@ func (w *ApplicationService) OpenAPIGetWorkflowInfoV1(ctx context.Context, req *
 	if err = permission.AssertResourceInSpace(meta.SpaceID, apiKeyInfo.SpaceID); err != nil {
 		return nil, err
 	}
+	if !req.IsDebug && (meta.LatestPublishedVersion == nil || *meta.LatestPublishedVersion == "") {
+		return nil, vo.NewError(errno.ErrWorkflowNotPublished)
+	}
 
 	wf := meta
 	if req.IncludeInputOutput {
@@ -465,20 +446,13 @@ func (w *ApplicationService) OpenAPIGetWorkflowInfoV1(ctx context.Context, req *
 		wf = fullWf
 	}
 
-	updatedAt := wf.CreatedAt.Unix()
-	if wf.UpdatedAt != nil {
-		updatedAt = wf.UpdatedAt.Unix()
-	}
 	data := &OpenAPIGetWorkflowInfoData{
 		WorkflowDetail: &OpenAPIWorkflowSummary{
 			WorkflowID:    strconv.FormatInt(wf.ID, 10),
 			WorkflowName:  wf.Name,
 			WorkflowMode:  formatWorkflowMode(wf.Mode),
 			Description:   wf.Desc,
-			IconURL:       wf.IconURL,
 			LatestVersion: wf.GetLatestVersion(),
-			CreatedAt:     wf.CreatedAt.Unix(),
-			UpdatedAt:     updatedAt,
 		},
 	}
 

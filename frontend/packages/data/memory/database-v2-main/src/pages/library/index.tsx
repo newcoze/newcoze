@@ -91,7 +91,8 @@ export const DatabaseInner = ({
 
   const handleClose = () => {
     if (window.history.length === 1) {
-      navigate(`/space/${spaceId}/library`);
+      navigate(`/space/${spaceId}/databases`);
+      return;
     }
     navigate(-1);
   };

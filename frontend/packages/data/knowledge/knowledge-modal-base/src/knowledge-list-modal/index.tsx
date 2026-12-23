@@ -20,11 +20,15 @@ import classNames from 'classnames';
 import { FilterKnowledgeType } from '@newcoze-data/utils';
 import { type UnitType } from '@newcoze-data/knowledge-resource-processor-core';
 import { I18n } from '@newcoze-arch/i18n';
+import { useSpaceStore } from '@newcoze-arch/bot-studio-store';
 import {
   type UIModalProps,
+  RESOURCE_PICKER_CONDITIONS,
   UICompositionModal,
   UICompositionModalSider,
   UICompositionModalMain,
+  UIResourcePickerSider,
+  useResourcePickerFilterIds,
 } from '@newcoze-arch/bot-semi';
 import { type Dataset } from '@newcoze-arch/bot-api/knowledge';
 
@@ -34,7 +38,6 @@ import {
   useKnowledgeListModalContent,
   KnowledgeListModalContent,
 } from './use-content';
-import SiderCategory from './sider-category';
 
 import styles from './index.module.less';
 
@@ -78,15 +81,21 @@ export const useKnowledgeListModal = ({
   canCreate = true,
   defaultType,
   knowledgeTypeConfigList,
-  projectID,
-  hideCreate,
   createKnowledgeModal,
 }: UseKnowledgeListModalParams): UseKnowledgeListReturnValue => {
   const [visible, setVisible] = useState(false);
 
-  const [category, setCategory] = useState<'library' | 'project'>(
-    projectID ? 'project' : 'library',
+  // The picker navigation: condition groups (all / starred / published /
+  // unpublished / ungrouped) and the custom groups of the space.
+  const [pickerValue, setPickerValue] = useState<string>(
+    RESOURCE_PICKER_CONDITIONS.ALL,
   );
+  const spaceId = useSpaceStore(state => state.space?.id ?? '');
+  const { ids: filterIds } = useResourcePickerFilterIds({
+    spaceId,
+    kind: 'knowledge',
+    value: pickerValue,
+  });
 
   const handleClose = () => {
     setVisible(false);
@@ -96,22 +105,20 @@ export const useKnowledgeListModal = ({
     setVisible(true);
   };
 
-  const { renderContent, renderSearch, renderCreateBtn, renderFilters } =
-    useKnowledgeListModalContent({
-      hideHeader: true,
-      showFilters: ['scope-type', 'search-type'],
-      datasetList,
-      onDatasetListChange,
-      onClickAddKnowledge,
-      beforeCreate,
-      onClickKnowledgeDetail,
-      canCreate,
-      defaultType,
-      knowledgeTypeConfigList,
-      // Need to optimize attribute selection
-      projectID: category === 'project' ? projectID : '',
-      createKnowledgeModal,
-    });
+  const { renderContent, renderSearch } = useKnowledgeListModalContent({
+    hideHeader: true,
+    showFilters: [],
+    datasetList,
+    onDatasetListChange,
+    onClickAddKnowledge,
+    beforeCreate,
+    onClickKnowledgeDetail,
+    canCreate,
+    defaultType,
+    knowledgeTypeConfigList,
+    filterIds,
+    createKnowledgeModal,
+  });
 
   return {
     node: (
@@ -126,38 +133,16 @@ export const useKnowledgeListModal = ({
         )}
         centered
         onCancel={handleClose}
-        filter={
-          <div className="flex justify-between gap-[24px]">
-            {renderFilters()}
-          </div>
-        }
+        filter={<div className="w-[260px]">{renderSearch()}</div>}
         sider={
           <UICompositionModalSider className="!pt-[16px]">
-            <UICompositionModalSider.Header className="flex flex-col gap-[16px]">
-              {renderSearch()}
-              {hideCreate ? null : renderCreateBtn()}
-            </UICompositionModalSider.Header>
-            <UICompositionModalSider.Content className="flex flex-col gap-[4px] mt-[16px]">
-              <SiderCategory
-                label={I18n.t('project_resource_modal_library_resources', {
-                  resource: I18n.t('resource_type_knowledge'),
-                })}
-                onClick={() => {
-                  setCategory('library');
-                }}
-                selected={category === 'library'}
+            <UICompositionModalSider.Content>
+              <UIResourcePickerSider
+                spaceId={spaceId}
+                kind="knowledge"
+                value={pickerValue}
+                onChange={setPickerValue}
               />
-              {projectID ? (
-                <SiderCategory
-                  label={I18n.t('project_resource_modal_project_resources', {
-                    resource: I18n.t('resource_type_knowledge'),
-                  })}
-                  onClick={() => {
-                    setCategory('project');
-                  }}
-                  selected={category === 'project'}
-                />
-              ) : null}
             </UICompositionModalSider.Content>
           </UICompositionModalSider>
         }

@@ -29,6 +29,7 @@ import {
 } from '@coze-arch/coze-design';
 
 import { adminFetch } from './api';
+import { AdminPageShell } from './admin-form-ui';
 
 interface ModelRecord {
   id: string;
@@ -49,13 +50,13 @@ interface ModelRecord {
 }
 
 const MODEL_CLASS_OPTIONS = [
-  { label: 'OpenAI 兼容 (OpenAI / vLLM / OneAPI)', value: 2 },
-  { label: 'ARK (火山方舟)', value: 1 },
+  { label: 'OpenAI 兼容 (OpenAI / vLLM / OneAPI)', value: 1 },
+  { label: '豆包 / 火山方舟 (ARK)', value: 2 },
   { label: 'Claude', value: 3 },
-  { label: 'DeepSeek', value: 4 },
-  { label: 'Gemini', value: 5 },
-  { label: 'Ollama', value: 6 },
-  { label: 'Qwen', value: 7 },
+  { label: 'Gemini', value: 11 },
+  { label: 'DeepSeek', value: 19 },
+  { label: 'Qwen', value: 15 },
+  { label: 'Ollama / Llama', value: 20 },
 ];
 
 export const AdminModelsPage = () => {
@@ -95,7 +96,7 @@ export const AdminModelsPage = () => {
     for (const m of g.model_list || []) {
       rows.push({
         id: String(m.id),
-        model_class: g.provider?.model_class ?? m.model_class ?? 2,
+        model_class: g.provider?.model_class ?? m.model_class ?? 1,
         name:
           m.display_info?.name || m.name || m.model_name || String(m.id),
         display_name: g.provider?.name?.zh_cn || g.provider?.name?.en_us || '',
@@ -128,6 +129,7 @@ export const AdminModelsPage = () => {
         await adminFetch(`/api/admin/config/model/${editing.id}`, {
           method: 'PUT',
           body: JSON.stringify({
+            model_class: editing.model_class,
             model_name: editing.model_name.trim(),
             connection,
             max_tokens: editing.max_tokens,
@@ -181,20 +183,16 @@ export const AdminModelsPage = () => {
   };
 
   return (
-    <div className="flex flex-col gap-[16px]">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-[20px] font-semibold m-0">模型</h2>
-          <p className="text-[13px] coz-fg-secondary mt-[4px] mb-0">
-            统一管理 LLM 模型配置，API Key 使用主密钥加密落库，编辑时留空保留原密钥。
-          </p>
-        </div>
+    <AdminPageShell
+      title="模型"
+      description="统一管理 LLM 模型配置，API Key 使用主密钥加密落库，编辑时留空保留原密钥。"
+      extra={
         <Button
           color="hgltplus"
           className="!bg-[#2B5CFF]"
           onClick={() =>
             setEditing({
-              model_class: 2,
+              model_class: 1,
               model_name: '',
               base_url: '',
               model: '',
@@ -207,8 +205,8 @@ export const AdminModelsPage = () => {
         >
           新增模型
         </Button>
-      </div>
-
+      }
+    >
       <div className="coz-bg-max rounded-[12px] border border-solid coz-stroke-primary p-[12px]">
         <Table
           tableProps={{
@@ -287,19 +285,22 @@ export const AdminModelsPage = () => {
       >
         {editing ? (
           <div className="flex flex-col gap-[12px]">
-            {!editing.id ? (
-              <div>
-                <div className="text-[13px] mb-[4px]">模型类型</div>
-                <Select
-                  value={editing.model_class}
-                  onChange={v =>
-                    setEditing(p => (p ? { ...p, model_class: Number(v) } : p))
-                  }
-                  optionList={MODEL_CLASS_OPTIONS}
-                  className="w-full"
-                />
+            {editing.id ? (
+              <div className="text-[13px] coz-fg-secondary">
+                当前提供方：{MODEL_CLASS_OPTIONS.find(o => o.value === editing.model_class)?.label || `Class ${editing.model_class}`}
               </div>
             ) : null}
+            <div>
+              <div className="text-[13px] mb-[4px]">模型提供方 / 类型</div>
+              <Select
+                value={editing.model_class}
+                onChange={v =>
+                  setEditing(p => (p ? { ...p, model_class: Number(v) } : p))
+                }
+                optionList={MODEL_CLASS_OPTIONS}
+                className="w-full"
+              />
+            </div>
             <div>
               <div className="text-[13px] mb-[4px]">显示名称 *</div>
               <Input
@@ -372,6 +373,6 @@ export const AdminModelsPage = () => {
           </div>
         ) : null}
       </Modal>
-    </div>
+    </AdminPageShell>
   );
 };

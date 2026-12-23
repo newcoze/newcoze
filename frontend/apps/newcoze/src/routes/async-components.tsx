@@ -63,9 +63,6 @@ export const KnowledgePage = lazy(() =>
 export const PluginsPage = lazy(() =>
   import('../pages/resources').then(m => ({ default: m.PluginsPage })),
 );
-export const PromptsPage = lazy(() =>
-  import('../pages/resources').then(m => ({ default: m.PromptsPage })),
-);
 export const DatabasesPage = lazy(() =>
   import('../pages/resources').then(m => ({ default: m.DatabasesPage })),
 );
@@ -98,12 +95,6 @@ export const WorkflowPage = lazy(() =>
   })),
 );
 
-// search page
-export const SearchPage = lazy(() =>
-  import('@newcoze-community/explore').then(exps => ({
-    default: exps.SearchPage,
-  })),
-);
 
 // plugin resource page layout component
 export const PluginLayout = lazy(() => import('../pages/plugin/layout'));

@@ -28,41 +28,23 @@ import classNames from 'classnames';
 import { useInfiniteScroll } from 'ahooks';
 import { IllustrationNoContent } from '@douyinfe/semi-illustrations';
 import { IconSpin } from '@douyinfe/semi-icons';
-import { userStoreService } from '@newcoze/user-store';
-import { type DatabaseInfo as DatabaseInitInfo } from '@newcoze/bot-detail-store';
-import { DatabaseCreateTableModal } from '@newcoze-data/database-v2-adapter/components/create-table-modal';
-import { getUnReactiveLanguage, I18n } from '@newcoze-arch/i18n';
+import { I18n } from '@newcoze-arch/i18n';
 import {
-  Image,
+  RESOURCE_PICKER_CONDITIONS,
   UICompositionModal,
   UICompositionModalMain,
   UICompositionModalSider,
+  UIResourcePickerSider,
+  useResourcePickerFilterIds,
 } from '@newcoze-arch/bot-semi';
-import { IconCozArrowDown } from '@newcoze-arch/bot-icons';
 import {
-  BotTableRWMode,
   type DatabaseInfo,
   TableType,
   SortDirection,
-  type SingleDatabaseResponse,
 } from '@newcoze-arch/bot-api/memory';
-import { FormatType } from '@newcoze-arch/bot-api/knowledge';
-import { MemoryApi, KnowledgeApi } from '@newcoze-arch/bot-api';
-import {
-  Button,
-  Dropdown,
-  Input,
-  Tag,
-  Popover,
-  Spin,
-  Select,
-  Empty,
-} from '@coze-arch/coze-design';
+import { MemoryApi } from '@newcoze-arch/bot-api';
+import { Input, Spin, Empty } from '@coze-arch/coze-design';
 
-import { useLibraryCreateDatabaseModal } from '../../hooks/use-library-create-database-modal';
-import tipsTemplateEN from '../../assets/tips-template-en.png';
-import tipsTemplateCN from '../../assets/tips-template-cn.png';
-import SiderCategory from './sider-category';
 import { DatabaseListItem } from './items';
 
 import styles from './index.module.less';
@@ -73,7 +55,6 @@ interface SelectDatabaseModalProps {
   onAddDatabase: (id: string, addCallback?: () => void) => void;
   onRemoveDatabase?: (id: string, removeCallback?: () => void) => void;
   onClickDatabase: (id: string) => void;
-  onCreateDatabase?: (id: string, draftId: string) => void;
   enterFrom: string;
   botId?: string;
   workflowId?: string;
@@ -90,11 +71,6 @@ interface GetDatabaseListData {
   hasMore: boolean | undefined;
 }
 
-enum ModalMode {
-  CUSTOMIZE = 'customize',
-  TEMPLATE = 'template',
-}
-
 // eslint-disable-next-line @newcoze-arch/max-line-per-function, max-lines-per-function
 export const useSelectDatabaseModal = ({
   visible,
@@ -102,7 +78,6 @@ export const useSelectDatabaseModal = ({
   onAddDatabase,
   onRemoveDatabase,
   onClickDatabase,
-  onCreateDatabase,
   enterFrom,
   botId,
   spaceId,
@@ -110,36 +85,23 @@ export const useSelectDatabaseModal = ({
   projectID,
   tips,
 }: SelectDatabaseModalProps) => {
-  const language = getUnReactiveLanguage();
-  const userInfo = userStoreService.useUserInfo();
-
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  const [category, setCategory] = useState<'library' | 'project'>(
-    projectID ? 'project' : 'library',
+  // The picker navigation: condition groups (all / starred / published /
+  // unpublished / ungrouped) and the custom groups of the space.
+  const [pickerValue, setPickerValue] = useState<string>(
+    RESOURCE_PICKER_CONDITIONS.ALL,
   );
+  const { ids: filterIds } = useResourcePickerFilterIds({
+    spaceId,
+    kind: 'databases',
+    value: pickerValue,
+  });
 
-  // dropdown visible
-  const [dropdownVisible, setDropdownVisible] = useState<boolean>(false);
   // whether there is a shadow on th bottom
   const [showBottomShadow, setShowBottomShadow] = useState(true);
-  // filter creator
-  const [filterCreator, setFilterCreator] = useState<string>('all');
-  // sotr method
-  const [sort, setSort] = useState<string>('create_time');
   // search value
   const [keyword, setKeyword] = useState<string>('');
-  // create table init value
-  const [initValue, setInitValue] = useState<DatabaseInitInfo>({
-    tableId: '',
-    name: '',
-    desc: '',
-    icon_uri: '',
-    readAndWriteMode: BotTableRWMode.LimitedReadWrite,
-    tableMemoryList: [],
-  });
-  // modal visible
-  const [createVisible, setCreateVisible] = useState<boolean>(false);
 
   const fetchDatabaseList = async (reqParams: {
     key_word: string;
@@ -149,7 +111,7 @@ export const useSelectDatabaseModal = ({
   }) => {
     const { key_word, filter_creator, page_offset, sort_by } = reqParams;
     const res = await MemoryApi.ListDatabase({
-      ...(category === 'project' ? { project_id: projectID } : {}),
+      ...(projectID ? { project_id: projectID } : {}),
       bot_id: enterFrom === 'bot' ? botId : '0',
       space_id: spaceId,
       table_type:
@@ -178,15 +140,15 @@ export const useSelectDatabaseModal = ({
     (newData?: GetDatabaseListData): Promise<GetDatabaseListData> =>
       fetchDatabaseList({
         key_word: keyword,
-        filter_creator: filterCreator,
+        filter_creator: 'all',
         page_offset: newData?.nextOffset || 0,
-        sort_by: sort,
+        sort_by: 'create_time',
       }),
     {
       manual: true,
       // true meas there is more data
       isNoMore: newData => Boolean(!newData?.total || !newData.hasMore),
-      reloadDeps: [keyword, filterCreator, sort, category, projectID],
+      reloadDeps: [keyword, projectID],
       target: scrollRef,
     },
   );
@@ -225,89 +187,6 @@ export const useSelectDatabaseModal = ({
     }
   };
 
-  const openCreateTableModal = (mode: ModalMode) => {
-    if (mode === ModalMode.TEMPLATE) {
-      setInitValue({
-        ...initValue,
-        name: 'reading_notes',
-        desc: 'for saving reading notes',
-        readAndWriteMode: BotTableRWMode.LimitedReadWrite,
-        extra_info: {
-          prompt_disabled: 'true',
-        },
-        tableMemoryList: [
-          {
-            name: 'name',
-            desc: '',
-            type: 1,
-            must_required: true,
-          },
-          {
-            name: 'section',
-            desc: '',
-            type: 2,
-            must_required: true,
-          },
-          {
-            name: 'note',
-            desc: '',
-            type: 1,
-            must_required: true,
-          },
-        ],
-      });
-    } else {
-      setInitValue({
-        tableId: '',
-        name: '',
-        desc: '',
-        readAndWriteMode: BotTableRWMode.LimitedReadWrite,
-        tableMemoryList: [],
-      });
-    }
-    setCreateVisible(true);
-  };
-
-  const renderTemplateTips = () => (
-    <div className={styles['tips-wrapper']}>
-      <div className={styles['tip-title']}>{I18n.t('db2_018')}:</div>
-      <p className="my-[8px]">
-        💡 <em className={styles['tip-desc']}>{I18n.t('db2_019')}:</em>
-      </p>
-      <Image
-        height={136}
-        src={language === 'zh-CN' ? tipsTemplateCN : tipsTemplateEN}
-      />
-      <div className={styles['tip-title']}>{I18n.t('db2_020')}:</div>
-      <div className={styles['bot-bg']}>
-        <div className={classNames(styles['bot-item'], 'mb-[12px]')}>
-          <div className={classNames(styles['bot-img'], styles['img-user'])}>
-            {I18n.t('db2_021')}
-          </div>
-          <div
-            className={classNames(
-              styles['bot-content'],
-              styles['content-user'],
-            )}
-          >
-            {I18n.t('db2_022')}
-          </div>
-        </div>
-
-        <div className={styles['bot-item']}>
-          <div className={classNames(styles['bot-img'], styles['img-bot'])}>
-            {I18n.t('db2_023')}
-          </div>
-          <div
-            className={classNames(styles['bot-content'], styles['content-bot'])}
-          >
-            {I18n.t('db2_024')}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-
   const renderInput = () => (
     <Input
       placeholder={I18n.t('db2_014')}
@@ -321,53 +200,28 @@ export const useSelectDatabaseModal = ({
 
   const renderFilter = () => (
     <div className="flex flex-row items-center w-full justify-between pr-[12px]">
-      <div className={classNames(styles.select, 'flex flex-row flex-1')}>
-        <div className="flex flex-row items-center">
-          <Select
-            showArrow
-            size="default"
-            className="border-none ml-[4px] hover:border-none bg-transparent outline-none"
-            value={filterCreator}
-            onChange={v => setFilterCreator(v as string)}
-            insetLabel={<p className={styles.label}>{I18n.t('db2_009')}</p>}
-          >
-            <Select.Option value={'all'} label={I18n.t('db2_010')} />
-            {userInfo ? (
-              <Select.Option
-                value={userInfo.user_id_str}
-                label={userInfo.name}
-                key={userInfo.user_id_str}
-              />
-            ) : null}
-          </Select>
-        </div>
-        <div className="flex flex-row items-center ml-[12px]">
-          <Select
-            showArrow
-            size="default"
-            className="border-none ml-[4px] hover:border-none bg-transparent outline-none"
-            value={sort}
-            onChange={v => setSort(v as string)}
-            insetLabel={<p className={styles.label}>{I18n.t('db2_011')}</p>}
-          >
-            <Select.Option value="create_time" label={I18n.t('db2_012')} />
-            <Select.Option value="update_time" label={I18n.t('db2_013')} />
-          </Select>
-        </div>
-      </div>
+      <div className="w-[260px]">{renderInput()}</div>
     </div>
   );
+  const renderList = () => {
+    const list = filterIds
+      ? (data?.list ?? []).filter(
+          item =>
+            filterIds.includes(String(item.draft_id ?? '')) ||
+            filterIds.includes(String(item.id ?? '')),
+        )
+      : (data?.list ?? []);
 
-  const renderList = () => (
-    <div
-      className="overflow-y-auto relative h-full"
-      ref={scrollRef}
-      onScroll={handleScroll}
-    >
-      {/* FIXME: This needs to be rendered according to the actual situation. */}
-      {data?.list.map((item, index) => (
-        <DatabaseListItem
-          icon={item.icon_url}
+    return (
+      <div
+        className="overflow-y-auto relative h-full"
+        ref={scrollRef}
+        onScroll={handleScroll}
+      >
+        {/* FIXME: This needs to be rendered according to the actual situation. */}
+        {list.map((item, index) => (
+          <DatabaseListItem
+            icon={item.icon_url}
           title={item.table_name}
           description={item.table_desc}
           isAdd={
@@ -384,15 +238,16 @@ export const useSelectDatabaseModal = ({
           onRemove={() => handleRemoveDatabase(item)}
           key={index}
         />
-      ))}
-      {loadingMore ? (
-        <div className={styles['loading-more']}>
-          <IconSpin spin style={{ marginRight: '4px' }} />
-          <div>{I18n.t('Loading')}</div>
-        </div>
-      ) : null}
-    </div>
-  );
+        ))}
+        {loadingMore ? (
+          <div className={styles['loading-more']}>
+            <IconSpin spin style={{ marginRight: '4px' }} />
+            <div>{I18n.t('Loading')}</div>
+          </div>
+        ) : null}
+      </div>
+    );
+  };
 
   const renderEmpty = () => (
     <div className="overflow-y-auto relative w-full h-full flex justify-center items-center">
@@ -406,45 +261,11 @@ export const useSelectDatabaseModal = ({
     onClose();
   };
 
-  const handleJumpDatabase = (res: SingleDatabaseResponse) => {
-    handleClose();
-    const { id, draft_id } = res.database_info ?? {};
-    if (id && draft_id) {
-      onCreateDatabase?.(id, draft_id);
-    }
-  };
-
-  const fetchDefaultIcon = async () => {
-    const res = await KnowledgeApi.GetIcon({
-      format_type: FormatType.Database,
-    });
-    if (res.icon?.uri) {
-      setInitValue({
-        ...initValue,
-        icon_uri: res.icon?.uri,
-      });
-    }
-  };
-
   useEffect(() => {
     if (visible) {
       reload();
-      fetchDefaultIcon();
     }
   }, [visible]);
-
-  const {
-    modal: createDatabaseModal,
-    open: openCreateDatabaseModal,
-    close: closeCreateDatabaseModal,
-  } = useLibraryCreateDatabaseModal({
-    projectID,
-    enterFrom: 'library',
-    onFinish: (databaseID, draftId) => {
-      closeCreateDatabaseModal();
-      onCreateDatabase?.(databaseID, draftId);
-    },
-  });
 
   const renderContent = () => (
     <>
@@ -469,7 +290,6 @@ export const useSelectDatabaseModal = ({
 
   const renderDatabase = () => (
     <React.Fragment>
-      {createDatabaseModal}
       <UICompositionModal
         closable
         visible={visible}
@@ -478,90 +298,13 @@ export const useSelectDatabaseModal = ({
         filter={renderFilter()}
         sider={
           <UICompositionModalSider className="!pt-[16px]">
-            <UICompositionModalSider.Header className="mb-[16px] gap-[12px]">
-              {renderInput()}
-              <Dropdown
-                trigger="custom"
-                visible={dropdownVisible}
-                render={
-                  <Dropdown.Menu className="w-[196px]">
-                    <Dropdown.Item
-                      className="!pl-[8px]"
-                      onClick={() => {
-                        setDropdownVisible(false);
-                        openCreateDatabaseModal();
-                      }}
-                    >
-                      {I18n.t('db2_015')}
-                    </Dropdown.Item>
-                    <Dropdown.Item
-                      className="!pl-[8px] [&_.coz-item-text]:w-full"
-                      onClick={() => {
-                        setDropdownVisible(false);
-                        openCreateTableModal(ModalMode.TEMPLATE);
-                      }}
-                    >
-                      <div className="flex justify-between">
-                        <span>{I18n.t('db2_016')}</span>
-                        <Popover
-                          style={{
-                            maxWidth: '460px',
-                            backgroundColor: 'var(--Bg-COZ-bg-max, #363D4D)',
-                            boxShadow:
-                              '0 4px 12px 0 rgba(0, 0, 0, 8%), 0 8px 24px 0 rgba(0, 0, 0, 4%)',
-                          }}
-                          trigger="hover"
-                          content={renderTemplateTips()}
-                          zIndex={9999}
-                          showArrow
-                        >
-                          <Tag
-                            color="primary"
-                            size="small"
-                            className="ml-[8px]"
-                          >
-                            {I18n.t('db2_017')}
-                          </Tag>
-                        </Popover>
-                      </div>
-                    </Dropdown.Item>
-                  </Dropdown.Menu>
-                }
-                onClickOutSide={() => {
-                  setDropdownVisible(false);
-                }}
-              >
-                <Button
-                  color="brand"
-                  iconPosition="right"
-                  icon={<IconCozArrowDown />}
-                  onClick={() => setDropdownVisible(true)}
-                >
-                  {I18n.t('db_add_table_title')}
-                </Button>
-              </Dropdown>
-            </UICompositionModalSider.Header>
-            <UICompositionModalSider.Content className="flex flex-col gap-[4px]">
-              <SiderCategory
-                label={I18n.t('project_resource_modal_library_resources', {
-                  resource: I18n.t('resource_type_database'),
-                })}
-                onClick={() => {
-                  setCategory('library');
-                }}
-                selected={category === 'library'}
+            <UICompositionModalSider.Content>
+              <UIResourcePickerSider
+                spaceId={spaceId}
+                kind="databases"
+                value={pickerValue}
+                onChange={setPickerValue}
               />
-              {projectID ? (
-                <SiderCategory
-                  label={I18n.t('project_resource_modal_project_resources', {
-                    resource: I18n.t('resource_type_database'),
-                  })}
-                  onClick={() => {
-                    setCategory('project');
-                  }}
-                  selected={category === 'project'}
-                />
-              ) : null}
             </UICompositionModalSider.Content>
           </UICompositionModalSider>
         }
@@ -571,21 +314,6 @@ export const useSelectDatabaseModal = ({
           </UICompositionModalMain>
         }
       ></UICompositionModal>
-
-      <DatabaseCreateTableModal
-        visible={createVisible}
-        onClose={() => setCreateVisible(false)}
-        onReturn={() => setCreateVisible(false)}
-        onSubmit={handleJumpDatabase}
-        showDatabaseBaseInfo
-        onlyShowDatabaseInfoRWMode={false}
-        initValue={initValue}
-        extraParams={{
-          botId,
-          spaceId,
-          creatorId: userInfo?.user_id_str,
-        }}
-      />
     </React.Fragment>
   );
 

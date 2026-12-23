@@ -16,6 +16,34 @@
 
 import { StandardNodeType } from '@newcoze-workflow/base';
 
+/**
+ * Conversation / message nodes only make sense on a chatflow canvas.
+ * On a plain workflow canvas none of them should be offered.
+ */
+const WORKFLOW_HIDDEN_NODE_TYPES = new Set<StandardNodeType>([
+  StandardNodeType.CreateConversation,
+  StandardNodeType.UpdateConversation,
+  StandardNodeType.DeleteConversation,
+  StandardNodeType.QueryConversationList,
+  StandardNodeType.QueryConversationHistory,
+  StandardNodeType.ClearContext,
+  StandardNodeType.QueryMessageList,
+  StandardNodeType.CreateMessage,
+  StandardNodeType.UpdateMessage,
+  StandardNodeType.DeleteMessage,
+]);
+
+/**
+ * On a chatflow canvas conversations are created automatically by the runtime,
+ * so manual conversation-management nodes are intentionally hidden.
+ */
+const CHATFLOW_HIDDEN_NODE_TYPES = new Set<StandardNodeType>([
+  StandardNodeType.CreateConversation,
+  StandardNodeType.UpdateConversation,
+  StandardNodeType.DeleteConversation,
+  StandardNodeType.QueryConversationList,
+]);
+
 // All nodes are available by default and can be customized.
 export const getEnabledNodeTypes = (_params: {
   loopSelected: boolean;
@@ -23,8 +51,9 @@ export const getEnabledNodeTypes = (_params: {
   isSupportImageflowNodes: boolean;
   isSceneFlow: boolean;
   isBindDouyin: boolean;
+  isChatflow?: boolean;
 }) => {
-  const { loopSelected } = _params;
+  const { loopSelected, isChatflow = false } = _params;
   const nodesMap = {
     [StandardNodeType.LLM]: true,
     [StandardNodeType.Api]: true,
@@ -41,7 +70,7 @@ export const getEnabledNodeTypes = (_params: {
     [StandardNodeType.Continue]: loopSelected,
     [StandardNodeType.Loop]: true,
     [StandardNodeType.Intent]: true,
-    [StandardNodeType.DatasetWrite]: true,
+    // 知识库写入节点已整体移除：知识库不应在画布中被动态写入。
     [StandardNodeType.Batch]: true,
     [StandardNodeType.Input]: true,
     [StandardNodeType.Comment]: true,
@@ -65,8 +94,11 @@ export const getEnabledNodeTypes = (_params: {
     [StandardNodeType.UpdateMessage]: true,
     [StandardNodeType.DeleteMessage]: true,
   };
+  const hidden = isChatflow
+    ? CHATFLOW_HIDDEN_NODE_TYPES
+    : WORKFLOW_HIDDEN_NODE_TYPES;
   const enabledNodeTypes: StandardNodeType[] = Object.keys(nodesMap)
-    .filter(key => nodesMap[key])
+    .filter(key => nodesMap[key] && !hidden.has(key as StandardNodeType))
     .map(key => key as StandardNodeType);
 
   return enabledNodeTypes;

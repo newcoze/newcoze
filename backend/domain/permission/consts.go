@@ -39,7 +39,6 @@ const (
 	ResourceTypeServicePrincipal                 = 14
 	ResourceTypeEnterprise                       = 15
 	ResourceTypeMigrateTask                      = 16
-	ResourceTypePrompt                           = 17
 	ResourceTypeUI                               = 18
 	ResourceTypeProject                          = 19
 	ResourceTypeEvaluationDataset                = 20

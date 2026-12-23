@@ -12,13 +12,10 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
- *
- * This file has been modified by newcoze Authors ("newcoze Modifications").
- * All newcoze Modifications are Copyright 2026 newcoze Authors.
  */
 /* eslint-disable */
 /* prettier-ignore */
-// Automatically generated based on src/index.ts, do not modify manually 
+// Automatically generated based on src\index.ts, do not modify manually 
 declare const APP_ID: number;
 declare const APP_KEY: string;
 declare const AWEME_ORIGIN: string;

@@ -103,7 +103,7 @@ func (k *knowledgeSVC) HandleMessage(ctx context.Context, msg *eventbus.Message)
 
 func (k *knowledgeSVC) deleteKnowledgeDataEventHandler(ctx context.Context, event *entity.Event) error {
 	// Delete the data in each store of the knowledge base
-	for _, manager := range k.searchStoreManagers {
+	for _, manager := range k.getSearchStoreManagers() {
 		s, err := manager.GetSearchStore(ctx, getCollectionName(event.KnowledgeID))
 		if err != nil {
 			return errorx.New(errno.ErrKnowledgeSearchStoreCode, errorx.KV("msg", fmt.Sprintf("get search store failed, err: %v", err)))
@@ -385,9 +385,9 @@ func (k *knowledgeSVC) processDocumentChunks(ctx context.Context,
 
 	batchSize := 100
 	progressbar := progressbar.New(ctx, doc.ID,
-		int64(len(parseResult)*len(k.searchStoreManagers)), k.cacheCli, true)
+		int64(len(parseResult)*len(k.getSearchStoreManagers())), k.cacheCli, true)
 
-	if err := progressbar.AddN(int(cacheRecord.LastProcessedNumber) * len(k.searchStoreManagers)); err != nil {
+	if err := progressbar.AddN(int(cacheRecord.LastProcessedNumber) * len(k.getSearchStoreManagers())); err != nil {
 		return errorx.New(errno.ErrKnowledgeSystemCode,
 			errorx.KV("msg", fmt.Sprintf("add progress bar failed, err: %v", err)))
 	}
@@ -541,7 +541,7 @@ func (k *knowledgeSVC) cleanupPreviousProcessing(ctx context.Context, doc *entit
 			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", fmt.Sprintf("delete document slice failed, err: %v", err)))
 		}
 
-		for _, manager := range k.searchStoreManagers {
+		for _, manager := range k.getSearchStoreManagers() {
 			s, err := manager.GetSearchStore(ctx, collectionName)
 			if err != nil {
 				return errorx.New(errno.ErrKnowledgeSearchStoreCode, errorx.KV("msg", fmt.Sprintf("get search store failed, err: %v", err)))
@@ -697,7 +697,7 @@ func (k *knowledgeSVC) indexSlicesInSearchStores(ctx context.Context, doc *entit
 	}
 
 	// Index in each search store manager
-	for _, manager := range k.searchStoreManagers {
+	for _, manager := range k.getSearchStoreManagers() {
 		now := time.Now()
 		if err := manager.Create(ctx, &searchstore.CreateRequest{
 			CollectionName: collectionName,
@@ -844,7 +844,7 @@ func (k *knowledgeSVC) indexSlice(ctx context.Context, event *entity.Event) (err
 
 	indexingFields := getIndexingFields(fields)
 	collectionName := getCollectionName(slice.KnowledgeID)
-	for _, manager := range k.searchStoreManagers {
+	for _, manager := range k.getSearchStoreManagers() {
 		ss, err := manager.GetSearchStore(ctx, collectionName)
 		if err != nil {
 			return errorx.New(errno.ErrKnowledgeSearchStoreCode, errorx.KV("msg", fmt.Sprintf("get search store failed, err: %v", err)))

@@ -21,7 +21,6 @@ import { I18n } from '@newcoze-arch/i18n';
 import { UIIconButton, Tooltip } from '@newcoze-arch/bot-semi';
 import {
   IconCozExpand,
-  IconCozKnowledge,
   IconCozMinimize,
 } from '@coze-arch/coze-design/icons';
 
@@ -31,10 +30,8 @@ import { ExpandSheetEditor } from './expand-sheet-editor';
 
 import styles from './index.module.less';
 
-const DISABLED_OPICITY = 0.5;
-
 export const PromptKitBar = props => {
-  const { openPromptLibrary, readonly } = props;
+  const { readonly } = props;
   const { fullscreenPanel, setFullscreenPanel } = useNodeFormPanelState();
   const fullscreenPanelVisible = !!fullscreenPanel;
 
@@ -54,21 +51,6 @@ export const PromptKitBar = props => {
     <div
       className={`flex justify-between items-center gap-[8px] h-[28px] ${styles['kit-button-container']}`}
     >
-      <Tooltip content={I18n.t('workflow_prompt_editor_view_library')}>
-        <UIIconButton
-          onClick={e => {
-            e.stopPropagation();
-            openPromptLibrary();
-          }}
-          icon={
-            <IconCozKnowledge
-              color={`rgba(107, 109, 117, ${readonly ? DISABLED_OPICITY : 1})`}
-            />
-          }
-          disabled={readonly}
-        />
-      </Tooltip>
-
       <Tooltip
         content={I18n.t(
           fullscreenPanelVisible ? 'collapse' : 'workflow_prompt_editor_expand',

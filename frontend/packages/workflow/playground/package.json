@@ -79,8 +79,6 @@
     "@newcoze-common/json-viewer": "workspace:*",
     "@newcoze-common/loading-button": "workspace:*",
     "@newcoze-common/mouse-pad-selector": "workspace:*",
-    "@newcoze-common/prompt-kit": "workspace:*",
-    "@newcoze-common/prompt-kit-adapter": "workspace:*",
     "@newcoze-common/prompt-kit-base": "workspace:*",
     "@newcoze-common/resource-tree": "workspace:*",
     "@newcoze-data/database-v2": "workspace:*",

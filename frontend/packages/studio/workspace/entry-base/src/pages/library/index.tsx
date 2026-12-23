@@ -55,7 +55,6 @@ import s from './index.module.less';
 export { useDatabaseConfig } from './hooks/use-entity-configs/use-database-config';
 export { usePluginConfig } from './hooks/use-entity-configs/use-plugin-config';
 export { useWorkflowConfig } from './hooks/use-entity-configs/use-workflow-config';
-export { usePromptConfig } from './hooks/use-entity-configs/use-prompt-config';
 export { useKnowledgeConfig } from './hooks/use-entity-configs/use-knowledge-config';
 export { type LibraryEntityConfig } from './types';
 export { type UseEntityConfigHook } from './hooks/use-entity-configs/types';

@@ -634,7 +634,12 @@ export class InitService {
   }: {
     requestData: MixInitResponse;
   }) {
-    if (!requestData?.conversationId) {
+    // OpenAipSdk scenes create the conversation lazily on the first POST /v1/workflows/chat
+    // request, so an empty conversationId must be allowed here; the real conversation id is
+    // synced back into the store from the stream events.
+    const allowLazyConversation =
+      this.context.scene === Scene.OpenAipSdk && !requestData?.conversationId;
+    if (!requestData?.conversationId && !allowLazyConversation) {
       this.reporter.errorEvent({
         eventName: ReportEventNames.Init,
         error: new Error('Invalid Response without conversationId'),

@@ -163,7 +163,7 @@ func StarResource(ctx context.Context, c *app.RequestContext) {
 func ListSpaceResources(ctx context.Context, c *app.RequestContext) {
 	var req struct {
 		SpaceID       string `json:"space_id"`
-		Kind          string `json:"kind"` // workflows | chatflows | knowledge | plugins | prompts | databases
+		Kind          string `json:"kind"` // workflows | chatflows | knowledge | plugins | databases
 		Keyword       string `json:"keyword"`
 		PublishStatus int32  `json:"publish_status"` // 0=all, 1=unpublished, 2=published
 		SubType       *int32 `json:"sub_type"`       // knowledge format_type: 0/1/2
@@ -298,21 +298,6 @@ func ListSpaceResources(ctx context.Context, c *app.RequestContext) {
 			where = append(where, "t.developer_id = ?")
 			args = append(args, creatorFilter)
 		}
-	case "prompts":
-		resType = star.ResTypePrompt
-		updatedCol = "t.updated_at"
-		fromClause = fmt.Sprintf(`prompt_resource t LEFT JOIN space_resource_star s ON s.space_id = t.space_id AND s.res_type = %d AND s.res_id = t.id`, resType)
-		selCols = `t.id, t.name, t.description, '' AS icon_uri, 0 AS sub_type, 2 AS publish_status, t.status AS biz_status, t.creator_id, t.created_at, t.updated_at, (s.res_id IS NOT NULL) AS is_starred, COALESCE(s.starred_at_ms, 0) AS starred_at_ms, COALESCE(s.starred_by, 0) AS starred_by`
-		where = append(where, "t.space_id = ?")
-		args = append(args, spaceID)
-		if kw != "" {
-			where = append(where, "t.name ILIKE ?")
-			args = append(args, "%"+kw+"%")
-		}
-		if creatorFilter > 0 {
-			where = append(where, "t.creator_id = ?")
-			args = append(args, creatorFilter)
-		}
 	case "databases":
 		resType = star.ResTypeDatabase
 		updatedCol = "t.updated_at"
@@ -334,7 +319,7 @@ func ListSpaceResources(ctx context.Context, c *app.RequestContext) {
 			args = append(args, creatorFilter)
 		}
 	default:
-		errJSON(c, http.StatusBadRequest, "invalid kind (expected workflows|chatflows|knowledge|plugins|prompts|databases)")
+		errJSON(c, http.StatusBadRequest, "invalid kind (expected workflows|chatflows|knowledge|plugins|databases)")
 		return
 	}
 

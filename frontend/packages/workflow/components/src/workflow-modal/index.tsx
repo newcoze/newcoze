@@ -56,7 +56,10 @@ const WorkflowModal: FC<WorkflowModalProps> = ({
       onCancel={onClose}
       siderWrapperClassName={props.hideSider || isDouyinBot ? 'hidden' : ''}
       header={I18n.t(
-        WORKFLOW_MODAL_I18N_KEY_MAP[flowMode]?.[ModalI18nKey.Title],
+        WORKFLOW_MODAL_I18N_KEY_MAP[flowMode]?.[ModalI18nKey.Title] ||
+          WORKFLOW_MODAL_I18N_KEY_MAP[WorkflowMode.Workflow]?.[
+            ModalI18nKey.Title
+          ],
       )}
       className={classNames(
         styles['workflow-modal'],

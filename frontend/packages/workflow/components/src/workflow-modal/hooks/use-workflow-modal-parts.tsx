@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 
 import { useMount } from 'ahooks';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -27,6 +27,7 @@ import {
 } from '@newcoze-workflow/base/api';
 import { isGeneralWorkflow } from '@newcoze-workflow/base';
 import { I18n, type I18nKeysNoOptionsType } from '@newcoze-arch/i18n';
+import { RESOURCE_PICKER_CONDITIONS } from '@newcoze-arch/bot-semi';
 import {
   EVENT_NAMES,
   sendTeaEvent,
@@ -49,10 +50,8 @@ import {
   WorkflowModalFrom,
   WorkflowCategory,
 } from '../type';
-import { type WorkflowFilterRef } from '../sider/workflow-filter';
 import { WorkflowModalSider } from '../sider';
-import styles from '../index.module.less';
-import { WorkflowModalFilterForDouyin } from '../filter-douyin';
+import styles from '../index.module.less';import { WorkflowModalFilterForDouyin } from '../filter-douyin';
 import { WorkflowModalFilter } from '../filter';
 import { WorkflowModalContent } from '../content';
 import { reporter } from '../../utils';
@@ -76,7 +75,10 @@ export const useWorkflowModalParts = (props: WorkFlowModalModeProps) => {
   const { space_type: spaceType, id: spaceId } = useSpaceStore(
     state => state.space,
   );
-  const sideRef = useRef<WorkflowFilterRef>(null);
+  const defaultListFlowMode =
+    flowMode === WorkflowMode.ChatFlow
+      ? WorkflowMode.ChatFlow
+      : WorkflowMode.All;
   const [modalState, setModalState] = useState<WorkflowModalState>({
     status: initState?.status ?? WorkFlowListStatus.HadPublished,
     dataSourceType: initState?.dataSourceType ?? DataSourceType.Workflow,
@@ -89,7 +91,8 @@ export const useWorkflowModalParts = (props: WorkFlowModalModeProps) => {
       from === WorkflowModalFrom.ProjectWorkflowAddNode
         ? WorkflowCategory.Project
         : WorkflowCategory.Library,
-    listFlowMode: initState?.listFlowMode ?? WorkflowMode.All,
+    listFlowMode: initState?.listFlowMode ?? defaultListFlowMode,
+    pickerValue: initState?.pickerValue ?? RESOURCE_PICKER_CONDITIONS.ALL,
   });
 
   const updateModalState = useCallback(
@@ -119,7 +122,8 @@ export const useWorkflowModalParts = (props: WorkFlowModalModeProps) => {
         from === WorkflowModalFrom.ProjectWorkflowAddNode
           ? WorkflowCategory.Project
           : WorkflowCategory.Library,
-      listFlowMode: initState?.listFlowMode ?? WorkflowMode.All,
+      listFlowMode: initState?.listFlowMode ?? defaultListFlowMode,
+      pickerValue: initState?.pickerValue ?? RESOURCE_PICKER_CONDITIONS.ALL,
     });
 
     reporter.info({
@@ -166,7 +170,7 @@ export const useWorkflowModalParts = (props: WorkFlowModalModeProps) => {
   const sider = hideSidebar ? null : (
     <QueryClientProvider client={workflowQueryClient}>
       <WorkflowModalContext.Provider value={contextValue}>
-        <WorkflowModalSider ref={sideRef} {...props} />
+        <WorkflowModalSider {...props} />
       </WorkflowModalContext.Provider>
     </QueryClientProvider>
   );
@@ -201,7 +205,7 @@ export const useWorkflowModalParts = (props: WorkFlowModalModeProps) => {
                   ? FlowStoreType.workflow
                   : FlowStoreType.imageflow,
                 resource,
-                category_name: sideRef.current?.getCurrent()?.name || '',
+                category_name: '',
                 duplicate_type:
                   props.from === WorkflowModalFrom.BotSkills
                     ? FlowDuplicateType.toBot

@@ -31,6 +31,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -112,14 +113,29 @@ type knowledgeSVC struct {
 	idgen               idgen.IDGenerator
 	rdb                 rdb.RDB
 	producer            eventbus.Producer
-	searchStoreManagers []searchstore.Manager
-	parseManager        parser.Manager
+	searchStoreManagersMu sync.RWMutex
+	searchStoreManagers   []searchstore.Manager
+	parseManager          parser.Manager
 	rewriter            messages2query.MessagesToQuery
 	reranker            rerank.Reranker
 	storage             storage.Storage
 	nl2Sql              nl2sql.NL2SQL
 	cacheCli            cache.Cmdable
-	enableCompactTable  bool // Table data compression
+	enableCompactTable bool // Table data compression
+}
+
+func (k *knowledgeSVC) getSearchStoreManagers() []searchstore.Manager {
+	k.searchStoreManagersMu.RLock()
+	defer k.searchStoreManagersMu.RUnlock()
+	return k.searchStoreManagers
+}
+
+// SetSearchStoreManagers hot-swaps the vector/full-text managers after the
+// knowledge embedding configuration changes at runtime.
+func (k *knowledgeSVC) SetSearchStoreManagers(managers []searchstore.Manager) {
+	k.searchStoreManagersMu.Lock()
+	defer k.searchStoreManagersMu.Unlock()
+	k.searchStoreManagers = managers
 }
 
 func (k *knowledgeSVC) CreateKnowledge(ctx context.Context, request *CreateKnowledgeRequest) (response *CreateKnowledgeResponse, err error) {
@@ -234,7 +250,7 @@ func (k *knowledgeSVC) DeleteKnowledge(ctx context.Context, request *DeleteKnowl
 		}
 	}
 	collectionName := getCollectionName(request.KnowledgeID)
-	for _, mgr := range k.searchStoreManagers {
+	for _, mgr := range k.getSearchStoreManagers() {
 		if err = mgr.Drop(ctx, &searchstore.DropRequest{CollectionName: collectionName}); err != nil {
 			return errorx.New(errno.ErrKnowledgeSearchStoreCode, errorx.KV("msg", err.Error()))
 		}

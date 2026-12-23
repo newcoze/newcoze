@@ -30,6 +30,7 @@ import {
 } from '@coze-arch/coze-design/icons';
 import { userStoreService } from '@newcoze/user-store';
 import { useSpaceStore } from '@newcoze-foundation/space-store';
+import { buildDefaultSpacePath } from '@newcoze-foundation/space-ui-adapter';
 
 interface AdminNavItem {
   key: string;
@@ -58,7 +59,7 @@ export const AdminSubMenu = () => {
   return (
     <div className="w-full h-full flex flex-col gap-[16px]">
       <div className="px-[8px] pt-[6px] pb-[10px] border-0 border-b-[1px] border-solid coz-stroke-primary">
-        <div className="text-[15px] font-semibold coz-fg-plus">管理后台</div>
+        <div className="text-[15px] font-semibold coz-fg-plus">管理</div>
         <div className="text-[11px] coz-fg-secondary mt-[2px]">平台全局设置</div>
       </div>
       {groups.map(group => (
@@ -118,8 +119,8 @@ export const AdminLayout = () => {
       return;
     }
     if (!userInfo.is_admin) {
-      Toast.warning('仅系统管理员可访问管理后台');
-      navigate(firstSpaceId ? `/space/${firstSpaceId}/workflows` : '/space', {
+      Toast.warning('仅系统管理员可访问管理页面');
+      navigate(firstSpaceId ? buildDefaultSpacePath(firstSpaceId) : '/space', {
         replace: true,
       });
     }
@@ -132,9 +133,10 @@ export const AdminLayout = () => {
   return (
     // The admin console is rendered as a raised panel on a tinted
     // background, so switching between the admin console and the resource
-    // pages is immediately obvious.
+    // pages is immediately obvious. The panel fills the whole main area, so
+    // the pages never end up with a large empty margin on the left/right.
     <div className="h-full w-full overflow-y-auto bg-[var(--coz-bg-primary,#f4f5f7)] p-[16px]">
-      <div className="max-w-[1200px] mx-auto coz-bg-max rounded-[14px] border border-solid coz-stroke-primary p-[24px] min-h-[calc(100vh_-_96px)] shadow-[0_2px_8px_rgba(0,0,0,0.04)]">
+      <div className="w-full coz-bg-max rounded-[14px] border border-solid coz-stroke-primary p-[24px] min-h-[calc(100vh_-_96px)] shadow-[0_2px_8px_rgba(0,0,0,0.04)]">
         <Outlet />
       </div>
     </div>

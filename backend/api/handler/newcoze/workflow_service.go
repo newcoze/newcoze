@@ -777,10 +777,9 @@ func OpenAPIListWorkflows(ctx context.Context, c *app.RequestContext) {
 	}
 
 	resp, err := appworkflow.SVC.OpenAPIListWorkflows(ctx, &appworkflow.OpenAPIListWorkflowsRequest{
-		WorkflowMode:  c.Query("workflow_mode"),
-		PublishStatus: c.Query("publish_status"),
-		PageNum:       pageNum,
-		PageSize:      pageSize,
+		WorkflowMode: c.Query("workflow_mode"),
+		PageNum:      pageNum,
+		PageSize:     pageSize,
 	})
 	if err != nil {
 		internalServerErrorResponse(ctx, c, err)

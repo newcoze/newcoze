@@ -50,7 +50,7 @@ import {
   GroupNameModal,
 } from '../resource-group/modals';
 
-const DEFAULT_KIND = SpaceSubModuleEnum.WORKFLOWS;
+const DEFAULT_KIND = SpaceSubModuleEnum.CHATFLOWS;
 
 // Secondary navigation is a set of view filters applied to the current
 // resource type (selected in the primary navigation). The active view is

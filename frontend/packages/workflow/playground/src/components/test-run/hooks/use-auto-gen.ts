@@ -36,8 +36,6 @@ const nodeType2ComponentType = (nodeType: StandardNodeType) => {
       return ComponentType.NewcozeCodeNode;
     case StandardNodeType.Dataset:
       return ComponentType.NewcozeKnowledgeNode;
-    case StandardNodeType.DatasetWrite:
-      return ComponentType.NewcozeKnowledgeNode;
     case StandardNodeType.Api:
       return ComponentType.NewcozeToolNode;
     case StandardNodeType.Variable:

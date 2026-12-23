@@ -62,7 +62,6 @@ const ContentMap = {
   [StandardNodeType.Intent]: IntentContent,
   [StandardNodeType.SubWorkflow]: SubWorkflowContentV2,
   [StandardNodeType.Dataset]: DatasetContent,
-  [StandardNodeType.DatasetWrite]: DatasetContent,
   [StandardNodeType.Question]: QuestionContent,
   [StandardNodeType.Output]: OutputContent,
   [StandardNodeType.LLM]: LLMContent,

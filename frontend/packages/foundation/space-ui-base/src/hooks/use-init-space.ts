@@ -25,6 +25,8 @@ import { CustomError } from '@newcoze-arch/bot-error';
 import { localStorageService } from '@newcoze-foundation/local-storage';
 import { useSpaceStore } from '@newcoze-foundation/space-store';
 
+import { DEFAULT_SPACE_SUB_MENU } from '../const';
+
 const getFallbackWorkspaceURL = async (
   fallbackSpaceID: string,
   fallbackSpaceMenu: string,
@@ -33,15 +35,17 @@ const getFallbackWorkspaceURL = async (
   const targetSpaceId =
     (await localStorageService.getValueSync('workspace-spaceId')) ??
     fallbackSpaceID;
-  const targetSpaceSubMenu =
-    (await localStorageService.getValueSync('workspace-subMenu')) ??
-    fallbackSpaceMenu;
+
+  // The landing page is always the default page (the first entry of the
+  // primary navigation). The last visited resource type is deliberately not
+  // restored here, so logging in and clicking the logo behave the same.
+  const targetSpaceSubMenu = fallbackSpaceMenu;
 
   if (targetSpaceId && checkSpaceID(targetSpaceId)) {
     return `/space/${targetSpaceId}/${targetSpaceSubMenu}`;
   }
 
-  return `/space/${fallbackSpaceID}/${fallbackSpaceMenu}`;
+  return `/space/${fallbackSpaceID}/${targetSpaceSubMenu}`;
 };
 
 const ALLOWED_SUB_MENUS = new Set([
@@ -49,7 +53,6 @@ const ALLOWED_SUB_MENUS = new Set([
   'chatflows',
   'knowledge',
   'plugins',
-  'prompts',
   'databases',
 ]);
 
@@ -100,15 +103,14 @@ export const useInitSpace = ({
             navigate('/no-space', { replace: true });
             return;
           }
-          const cachedSub =
-            (await localStorageService.getValueSync('workspace-subMenu')) ??
-            'workflows';
+          // Always land on the default page, no matter which resource type
+          // was visited last.
+          const safeSub = ALLOWED_SUB_MENUS.has(DEFAULT_SPACE_SUB_MENU)
+            ? DEFAULT_SPACE_SUB_MENU
+            : 'chatflows';
           if (cancelled) {
             return;
           }
-          const safeSub = ALLOWED_SUB_MENUS.has(cachedSub)
-            ? cachedSub
-            : 'workflows';
           const targetURL = await getFallbackWorkspaceURL(
             firstSpaceID,
             safeSub,

@@ -657,9 +657,6 @@ func RegisterAllNodeAdaptors() {
 	nodes.RegisterNodeAdaptor(entity.NodeTypeLoop, func() nodes.NodeAdaptor {
 		return &loop.Config{}
 	})
-	nodes.RegisterNodeAdaptor(entity.NodeTypeKnowledgeIndexer, func() nodes.NodeAdaptor {
-		return &knowledge.IndexerConfig{}
-	})
 	nodes.RegisterNodeAdaptor(entity.NodeTypeKnowledgeRetriever, func() nodes.NodeAdaptor {
 		return &knowledge.RetrieveConfig{}
 	})

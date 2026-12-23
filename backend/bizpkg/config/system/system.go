@@ -52,9 +52,6 @@ type Settings struct {
 	SSRFAllowPrivateNetwork  bool   `json:"ssrf_allow_private_network"`
 	SSRFAllowHosts           string `json:"ssrf_allow_hosts"`
 	SSRFAllowCIDRs           string `json:"ssrf_allow_cidrs"`
-	SaasPluginEnabled        bool   `json:"saas_plugin_enabled"`
-	SaasPluginAPIBaseURL     string `json:"saas_plugin_api_base_url"`
-	SaasPluginAPITokenCipher string `json:"saas_plugin_api_token_cipher,omitempty"`
 }
 
 type VersionPayload struct {
@@ -81,7 +78,6 @@ func DefaultSettings() *Settings {
 		DocsURL:              DefaultDocsURL,
 		DefaultLocale:        DefaultLocaleZH,
 		SessionTTLDays:       DefaultSessionDays,
-		SaasPluginAPIBaseURL: "https://api.newcoze.com",
 	}
 }
 
@@ -122,9 +118,6 @@ func (s *Store) GetSettings(ctx context.Context) (*Settings, error) {
 	if cfg.SessionTTLDays <= 0 {
 		cfg.SessionTTLDays = DefaultSessionDays
 	}
-	if cfg.SaasPluginAPIBaseURL == "" {
-		cfg.SaasPluginAPIBaseURL = "https://api.newcoze.com"
-	}
 	s.cached.Store(cfg)
 	return cfg, nil
 }
@@ -137,13 +130,8 @@ func (s *Store) GetCachedSettings() *Settings {
 	return DefaultSettings()
 }
 
-// SaveSettings persists settings, encrypting SaasPluginAPIToken when non-empty.
-// If newToken is nil, the existing encrypted token is preserved.
-func (s *Store) SaveSettings(ctx context.Context, in *Settings, newToken *string) error {
-	existing, err := s.GetSettings(ctx)
-	if err != nil {
-		return err
-	}
+// SaveSettings persists system settings.
+func (s *Store) SaveSettings(ctx context.Context, in *Settings) error {
 	out := *in
 	if out.DocsURL == "" {
 		out.DocsURL = DefaultDocsURL
@@ -152,37 +140,12 @@ func (s *Store) SaveSettings(ctx context.Context, in *Settings, newToken *string
 	if out.SessionTTLDays <= 0 {
 		out.SessionTTLDays = DefaultSessionDays
 	}
-	if out.SaasPluginAPIBaseURL == "" {
-		out.SaasPluginAPIBaseURL = "https://api.newcoze.com"
-	}
-	if newToken == nil {
-		out.SaasPluginAPITokenCipher = existing.SaasPluginAPITokenCipher
-	} else if *newToken == "" {
-		out.SaasPluginAPITokenCipher = ""
-	} else {
-		enc, err := secretbox.Encrypt(*newToken)
-		if err != nil {
-			return fmt.Errorf("encrypt saas plugin token: %w", err)
-		}
-		out.SaasPluginAPITokenCipher = enc
-	}
 	if err := s.settingsKV.Save(ctx, Namespace, settingsKey, &out); err != nil {
 		return err
 	}
 	s.cached.Store(&out)
-	_, err = s.BumpVersion(ctx)
+	_, err := s.BumpVersion(ctx)
 	return err
-}
-
-func (s *Store) GetSaasPluginAPIToken(ctx context.Context) (string, error) {
-	cfg, err := s.GetSettings(ctx)
-	if err != nil {
-		return "", err
-	}
-	if cfg.SaasPluginAPITokenCipher == "" {
-		return "", nil
-	}
-	return secretbox.Decrypt(cfg.SaasPluginAPITokenCipher)
 }
 
 // GetStorageConfig loads object storage config from DB (decrypting secrets), falling back

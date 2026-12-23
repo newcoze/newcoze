@@ -21,13 +21,13 @@ import { Avatar, Dropdown, Space, Typography } from '@coze-arch/coze-design';
 import { IconCozWorkspace } from '@coze-arch/coze-design/icons';
 import { useSpaceStore } from '@newcoze-foundation/space-store';
 import { localStorageService } from '@newcoze-foundation/local-storage';
+import { DEFAULT_SPACE_SUB_MENU } from '@newcoze-foundation/space-ui-base';
 
 const RESOURCE_SUB_ROUTES = new Set([
   'workflows',
   'chatflows',
   'knowledge',
   'plugins',
-  'prompts',
   'databases',
 ]);
 
@@ -76,7 +76,9 @@ export const SpaceSwitcher = ({
 
     const parts = location.pathname.split('/').filter(Boolean);
     const maybeSub = parts[0] === 'space' && parts.length >= 3 ? parts[2] : '';
-    const subRoute = RESOURCE_SUB_ROUTES.has(maybeSub) ? maybeSub : 'workflows';
+    const subRoute = RESOURCE_SUB_ROUTES.has(maybeSub)
+      ? maybeSub
+      : DEFAULT_SPACE_SUB_MENU;
     navigate(`/space/${targetSpaceId}/${subRoute}`);
   };
 

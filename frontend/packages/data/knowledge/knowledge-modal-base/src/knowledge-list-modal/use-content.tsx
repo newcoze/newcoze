@@ -51,6 +51,11 @@ export interface DataSetModalContentProps {
   projectID?: string;
   showFilters?: DatasetFilterType[];
   hideHeader?: boolean;
+  /**
+   * The ids of the resources matching the selected condition / custom group.
+   * When it is `null` the list is not narrowed down at all.
+   */
+  filterIds?: string[] | null;
   createKnowledgeModal?: {
     modal: ReactNode;
     open: () => void;
@@ -70,6 +75,7 @@ const useKnowledgeListModalContent = ({
   projectID,
   showFilters = ['scope-type', 'search-type', 'query-input'],
   hideHeader,
+  filterIds,
   createKnowledgeModal,
 }: DataSetModalContentProps) => {
   const botId = useBotInfoStore(state => state.botId);
@@ -94,7 +100,13 @@ const useKnowledgeListModalContent = ({
         <KnowledgeCardListVertical
           searchType={searchType}
           noMore={noMore}
-          list={list}
+          list={
+            filterIds
+              ? list.filter(dataset =>
+                  filterIds.includes(String(dataset.dataset_id ?? '')),
+                )
+              : list
+          }
           loading={loading}
           onAdd={async dataset => {
             await onDatasetListChange([...datasetList, dataset]);

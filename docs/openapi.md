@@ -8,6 +8,7 @@
 - **三大一等业务单元**：**工作流（Workflow）**、**对话流（ChatFlow）**、**知识库（Dataset）** 同等优先级，均归口统一复数 RESTful 路径 `/v1/workflows/*` 与 `/v1/datasets*`（无 `/open_api/*`、无单数 `/v1/workflow/*`、无独立会话/消息 CRUD 接口）。
 - **零 `bot_id` / 零 `user_id`**：鉴权采用空间绑定 API Key，服务端自动推导 `space_id`；所有请求/响应均不携带 `user_id`、`bot_id`、`app_id`、`connector_id`、`space_id`/`workspace_id`。
 - **64 位整数 ID 序列化**：所有资源 ID（`workflow_id`、`execute_id`、`conversation_id`、`section_id`、`dataset_id`、`document_id`、`slice_id`、`id`）在 JSON 中均以**字符串**表示，避免前端与跨语言精度丢失。
+- **仅暴露可对外服务的资源**：OpenAPI 仅返回**已发布**（`published_online`）的工作流/对话流与**已启用**（`status=Enable`）的知识库；未发布草稿不出现在工作流列表且详情默认拒绝，禁用知识库不出现在知识库列表且检索返回错误。资源详情响应只返回必要业务字段，不返回 `icon_url`、`created_at`、`updated_at` 等展示/时间字段（运行记录中的执行时间字段除外）。
 
 ---
 
@@ -67,8 +68,8 @@ Content-Type: application/json
 
 | 业务单元 | # | Method | Path | 用途 |
 |---|---|---|---|---|
-| **工作流** | 1 | `GET` | `/v1/workflows` | 发现空间内工作流与对话流列表 |
-| | 2 | `GET` | `/v1/workflows/:workflow_id` | 查询详情及输入/输出参数 Schema |
+| **工作流** | 1 | `GET` | `/v1/workflows` | 发现空间内已发布的工作流与对话流列表 |
+| | 2 | `GET` | `/v1/workflows/:workflow_id` | 查询已发布工作流详情及输入/输出参数 Schema |
 | | 3 | `POST` | `/v1/workflows/run` | 同步或异步执行工作流 |
 | | 4 | `POST` | `/v1/workflows/stream_run` | 流式执行工作流（SSE） |
 | | 5 | `POST` | `/v1/workflows/resume` | 非流式恢复中断的工作流 |
@@ -76,7 +77,7 @@ Content-Type: application/json
 | | 7 | `GET` | `/v1/workflows/:workflow_id/run_histories/:execute_id` | 查询异步工作流执行结果 |
 | **对话流** | 8 | `POST` | `/v1/workflows/chat` | 流式执行对话流（SSE），自动建会话或复用会话 |
 | | 9 | `POST` | `/v1/workflows/chat/clear` | 清除指定会话上下文（重置 `section_id`） |
-| **知识库** | 10 | `GET` | `/v1/datasets` | 发现空间内可用知识库列表 |
+| **知识库** | 10 | `GET` | `/v1/datasets` | 发现空间内已启用的知识库列表 |
 | | 11 | `POST` | `/v1/datasets/retrieve` | 知识库 RAG 检索召回 |
 
 ---
@@ -90,7 +91,6 @@ Content-Type: application/json
 | 参数 | 类型 | 必选 | 默认值 | 说明 |
 |---|---|---|---|---|
 | `workflow_mode` | string | 否 | 空（全部） | `workflow` \| `chatflow` |
-| `publish_status` | string | 否 | `published_online` | `published_online` \| `unpublished_draft` \| `all` |
 | `page_num` | integer | 否 | `1` | 页码（≥ 1） |
 | `page_size` | integer | 否 | `20` | 每页数量（1 ~ 100） |
 
@@ -103,20 +103,21 @@ Content-Type: application/json
       "workflow_name": "weather_query",
       "workflow_mode": "workflow",
       "description": "查询指定城市天气",
-      "icon_url": "https://example.com/icon.png",
-      "latest_version": "v0.0.1",
-      "created_at": 1752060786,
-      "updated_at": 1752060827
+      "latest_version": "v0.0.1"
     }
   ],
   "has_more": false
 }
 ```
 
+> 列表**仅返回已发布（`published_online`）**的工作流/对话流；草稿、未发布工作流不会出现在列表中。列表不再支持 `publish_status` 参数（传入会被忽略），也不返回 `icon_url`、`created_at`、`updated_at`。
+
 ---
 
 ### 2. 查询工作流/对话流详情与参数 Schema
 `GET /v1/workflows/:workflow_id`
+
+仅可查询**已发布**的工作流/对话流；未发布工作流在非调试模式下返回业务错误（Workflow not published）。
 
 **Query 参数**
 | 参数 | 类型 | 必选 | 默认值 | 说明 |
@@ -132,10 +133,7 @@ Content-Type: application/json
     "workflow_name": "customer_support",
     "workflow_mode": "chatflow",
     "description": "智能客服对话流",
-    "icon_url": "https://example.com/icon.png",
-    "latest_version": "v0.0.2",
-    "created_at": 1752060786,
-    "updated_at": 1752060827
+    "latest_version": "v0.0.2"
   },
   "input": {
     "parameters": {
@@ -167,7 +165,8 @@ Content-Type: application/json
   "chat_flow_role": {}
 }
 ```
-> `input` 与 `output` 仅在 `include_input_output=true` 时返回；`chat_flow_role` 仅在对话流配置了角色/开场白时返回。
+> `input` 与 `output` 仅在 `include_input_output=true` 时返回；`chat_flow_role` 仅在对话流配置了角色/开场白时返回。详情响应不再返回 `icon_url`、`created_at`、`updated_at`。
+> `is_debug=true` 仅用于 Studio 内部试运行读取草稿，开放调用方应保持默认 `false`。
 
 ---
 
@@ -365,14 +364,16 @@ Content-Type: application/json
       "format_type": 0,
       "status": 1,
       "doc_count": 12,
-      "slice_count": 340,
-      "created_at": 1752060786,
-      "updated_at": 1752060827
+      "slice_count": 340
     }
   ],
   "total_count": 1
 }
 ```
+
+> 仅返回 `status=1`（启用/Enable）的知识库；初始化（`0`）或禁用（`3`）的知识库不会出现在列表中。列表不返回 `created_at`、`updated_at`。
+>
+> 当前知识库**没有独立的发布版本/快照**概念，采用「启用即对外」的轻量约定：只有启用状态的知识库可被 OpenAPI 发现和检索；在 Studio 工作区内增删文档、重新切片/重新向量化会实时影响对外检索结果，禁用后立即从对外列表隐藏且检索被拒绝。如需对外提供稳定发布态，需后续引入草稿/发布版本机制。
 
 ---
 
@@ -384,13 +385,14 @@ Content-Type: application/json
 **Request Body**
 | 参数 | 类型 | 必选 | 默认值 | 说明 |
 |---|---|---|---|---|
-| `dataset_ids` | string[] | 是 | - | 待检索的知识库 ID 列表（1 个或多个，须均归属当前 API Key 所在空间） |
+| `dataset_ids` | string[] | 是 | - | 待检索的知识库 ID 列表（1 个或多个，须均归属当前 API Key 所在空间且处于启用状态） |
 | `query` | string | 是 | - | 检索查询语句 |
 | `search_type` | string | 否 | `"hybrid"` | `semantic`（语义） \| `full_text`（全文） \| `hybrid`（混合） |
 | `top_k` | integer | 否 | `5` | 最多返回分片数（1 ~ 50） |
 | `min_score` | number | 否 | `0.5` | 最低相似度阈值（0.0 ~ 1.0） |
 | `enable_rerank` | boolean | 否 | `false` | 是否启用重排模型 |
-| `document_ids` | string[] | 否 | 空 | 限定在指定文档 ID 集合内检索 |
+
+> 不支持按文档 ID 限定检索范围（`document_ids` 已移除；调用方无法稳定获得内部文档 ID 集合），检索范围为 `dataset_ids` 指定知识库的全部分片。若 `dataset_ids` 中包含未启用/禁用知识库，返回业务错误 `dataset <id> is disabled`；包含非本空间知识库返回权限错误。
 
 **响应 `data`**
 ```json

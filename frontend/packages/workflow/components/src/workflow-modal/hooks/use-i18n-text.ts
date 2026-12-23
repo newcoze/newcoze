@@ -52,9 +52,30 @@ export type I18nKey = string | I18nKeyWithOptions;
 // The key to each i18n copy used to store workflow and imageflow
 export const WORKFLOW_MODAL_I18N_KEY_MAP: {
   [WorkflowMode.Workflow]: Record<ModalI18nKey, I18nKey>;
+  [WorkflowMode.ChatFlow]: Record<ModalI18nKey, I18nKey>;
   [WorkflowMode.Imageflow]: Record<ModalI18nKey, I18nKey>;
   [WorkflowMode.SceneFlow]: Record<ModalI18nKey, I18nKey>;
 } = {
+  [WorkflowMode.ChatFlow]: {
+    [ModalI18nKey.Title]: 'workflow_add_chatflow_title',
+    [ModalI18nKey.NavigationMy]: 'workflow_add_navigation_my',
+    [ModalI18nKey.NavigationTeam]: 'workflow_add_navigation_team',
+    [ModalI18nKey.NavigationExplore]: 'workflow_add_navigation_explore',
+    [ModalI18nKey.TabAll]: 'workflow_add_created_tab_all',
+    [ModalI18nKey.TabMine]: 'workflow_add_created_tab_mine',
+    [ModalI18nKey.ListEmptyTitle]: 'workflow_add_chatflow_list_empty_title',
+    [ModalI18nKey.CreatedListEmptyTitle]:
+      'workflow_add_chatflow_created_list_empty_title',
+    [ModalI18nKey.CreatedListEmptyDescription]:
+      'workflow_add_chatflow_created_list_empty_description',
+    [ModalI18nKey.NavigationCreate]: 'workflow_add_chatflow_create_library',
+    [ModalI18nKey.ListError]: 'workflow_add_list_added_id_empty',
+    [ModalI18nKey.ListItemRemove]: 'workflow_add_list_remove',
+    [ModalI18nKey.ListItemRemoveConfirmTitle]:
+      'workflow_add_remove_confirm_title',
+    [ModalI18nKey.ListItemRemoveConfirmDescription]:
+      'workflow_add_remove_confirm_content',
+  },
   [WorkflowMode.Workflow]: {
     [ModalI18nKey.Title]: 'workflow_add_title',
     [ModalI18nKey.NavigationMy]: 'workflow_add_navigation_my',

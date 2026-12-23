@@ -160,18 +160,6 @@ func Register(r *server.Hertz) {
 			knowledge.POST("/table_schema/validate", newcoze.ValidateTableSchema)
 		}
 
-		// Explore / Marketplace (Plugins & Workflow/Chatflow templates only; NO favorites)
-		product := authAPI.Group("/marketplace/product")
-		{
-			product.GET("/call_info", newcoze.PublicGetProductCallInfo)
-			product.GET("/detail", newcoze.PublicGetProductDetail)
-			product.POST("/duplicate", newcoze.PublicDuplicateProduct)
-			product.GET("/list", newcoze.PublicGetProductList)
-			product.GET("/search", newcoze.PublicSearchProduct)
-			product.GET("/search/suggest", newcoze.PublicSearchSuggest)
-			product.GET("/category/list", newcoze.PublicGetProductCategoryList)
-		}
-
 		// Memory / Database / Variables (Workflow-scoped, no bot bindings)
 		memory := authAPI.Group("/memory")
 		{
@@ -196,17 +184,13 @@ func Register(r *server.Hertz) {
 			memory.POST("/table_schema/validate", newcoze.ValidateDatabaseTableSchema)
 		}
 
-		// Playground API (Spaces, Prompts, User basic info, File URLs)
+		// Playground API (Spaces, User basic info, File URLs)
 		pg := authAPI.Group("/playground_api")
 		{
-			pg.POST("/delete_prompt_resource", newcoze.DeletePromptResource)
 			pg.POST("/get_file_list", newcoze.GetFileUrls)
 			pg.POST("/get_imagex_url", newcoze.GetImagexShortUrl)
-			pg.POST("/get_official_prompt_list", newcoze.GetOfficialPromptResourceList)
-			pg.GET("/get_prompt_resource_info", newcoze.GetPromptResourceInfo)
 			pg.POST("/mget_user_info", newcoze.MGetUserBasicInfo)
 			pg.POST("/report_user_behavior", newcoze.ReportUserBehavior)
-			pg.POST("/upsert_prompt_resource", newcoze.UpsertPromptResource)
 			pg.POST("/space/list", newcoze.GetSpaceListV2)
 		}
 

@@ -25,6 +25,13 @@ import {
 } from '@coze-arch/coze-design';
 
 import { adminFetch } from './api';
+import {
+  AdminField,
+  AdminFieldGrid,
+  AdminFormActions,
+  AdminFormSection,
+  AdminPageShell,
+} from './admin-form-ui';
 
 export const AdminSandboxPage = () => {
   const [rawCfg, setRawCfg] = useState<any>({});
@@ -71,61 +78,73 @@ export const AdminSandboxPage = () => {
   };
 
   return (
-    <div className="flex flex-col gap-[16px]">
-      <div>
-        <h2 className="text-[20px] font-semibold m-0">代码沙箱</h2>
-        <p className="text-[13px] coz-fg-secondary mt-[4px] mb-0">
-          配置工作流代码节点的执行引擎与资源限制，保存后热更新生效。
-        </p>
-      </div>
-      <div className="coz-bg-max rounded-[12px] border border-solid coz-stroke-primary p-[20px] flex flex-col gap-[14px] max-w-[600px]">
-        <div>
-          <div className="text-[13px] mb-[4px]">运行模式</div>
-          <Select
-            value={runnerType}
-            onChange={v => setRunnerType(Number(v))}
-            optionList={[
-              { label: '本地进程 (Local)', value: 0 },
-              { label: 'Deno 沙箱 (推荐)', value: 1 },
-            ]}
-            className="w-full"
-          />
-        </div>
-        <div>
-          <div className="text-[13px] mb-[4px]">执行超时（秒）</div>
-          <InputNumber
-            className="w-full"
-            min={1}
-            max={300}
-            value={timeoutSec}
-            onChange={v => setTimeoutSec(Number(v) || 30)}
-          />
-        </div>
-        <div>
-          <div className="text-[13px] mb-[4px]">内存上限（MB）</div>
-          <InputNumber
-            className="w-full"
-            min={32}
-            max={4096}
-            value={memMB}
-            onChange={v => setMemMB(Number(v) || 128)}
-          />
-        </div>
-        <div>
-          <div className="text-[13px] mb-[4px]">Server Host（只读回显）</div>
-          <Input className="w-full" value={rawCfg.server_host || window.location.origin} readOnly />
-        </div>
-        <div>
-          <Button
-            color="hgltplus"
-            className="!bg-[#2B5CFF]"
-            loading={saving}
-            onClick={handleSave}
-          >
-            保存配置
-          </Button>
-        </div>
-      </div>
-    </div>
+    <AdminPageShell
+      title="代码沙箱"
+      description="配置工作流代码节点的执行引擎与资源限制，保存后热更新生效。"
+    >
+      <AdminFormSection
+        title="执行引擎"
+        description="决定代码节点中的脚本在何种隔离环境中运行。"
+      >
+        <AdminFieldGrid>
+          <AdminField label="运行模式">
+            <Select
+              value={runnerType}
+              onChange={v => setRunnerType(Number(v))}
+              optionList={[
+                { label: '本地进程 (Local)', value: 0 },
+                { label: 'Deno 沙箱 (推荐)', value: 1 },
+              ]}
+              className="w-full"
+            />
+          </AdminField>
+          <AdminField label="Server Host" hint="只读回显" layout="stacked">
+            <Input
+              className="w-full"
+              value={rawCfg.server_host || window.location.origin}
+              readOnly
+            />
+          </AdminField>
+        </AdminFieldGrid>
+      </AdminFormSection>
+
+      <AdminFormSection
+        title="资源限制"
+        description="限制单次代码执行的时长与内存占用，防止异常脚本拖垮服务。"
+        divided={false}
+      >
+        <AdminFieldGrid>
+          <AdminField label="执行超时（秒）">
+            <InputNumber
+              className="w-full"
+              min={1}
+              max={300}
+              value={timeoutSec}
+              onChange={v => setTimeoutSec(Number(v) || 30)}
+            />
+          </AdminField>
+          <AdminField label="内存上限（MB）">
+            <InputNumber
+              className="w-full"
+              min={32}
+              max={4096}
+              value={memMB}
+              onChange={v => setMemMB(Number(v) || 128)}
+            />
+          </AdminField>
+        </AdminFieldGrid>
+      </AdminFormSection>
+
+      <AdminFormActions>
+        <Button
+          color="hgltplus"
+          className="!bg-[#2B5CFF]"
+          loading={saving}
+          onClick={handleSave}
+        >
+          保存配置
+        </Button>
+      </AdminFormActions>
+    </AdminPageShell>
   );
 };

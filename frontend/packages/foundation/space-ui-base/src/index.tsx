@@ -18,3 +18,8 @@ export { WorkspaceSubMenu } from './components/workspace-sub-menu';
 export { SpaceIdLayout } from './components/space-id-layout';
 
 export { useInitSpace } from './hooks/use-init-space';
+export {
+  DEFAULT_SPACE_SUB_MENU,
+  DEFAULT_SPACE_SUB_MENU_TITLE,
+  buildDefaultSpacePath,
+} from './const';

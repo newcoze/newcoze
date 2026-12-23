@@ -32,6 +32,7 @@ import {
   type AdminSpace,
   formatTimestamp,
 } from './api';
+import { AdminPageShell } from './admin-form-ui';
 
 export const AdminApiKeysPage = () => {
   const [keys, setKeys] = useState<AdminApiKey[]>([]);
@@ -152,14 +153,10 @@ export const AdminApiKeysPage = () => {
     spaces.find(s => s.id === id)?.name || id;
 
   return (
-    <div className="flex flex-col gap-[16px]">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-[20px] font-semibold m-0">API Key</h2>
-          <p className="text-[13px] coz-fg-secondary mt-[4px] mb-0">
-            API Key 仅绑定单个工作空间且由管理员统一签发与分发；明文密钥仅在创建时展示一次。
-          </p>
-        </div>
+    <AdminPageShell
+      title="API Key"
+      description="API Key 仅绑定单个工作空间且由管理员统一签发与分发；明文密钥仅在创建时展示一次。"
+      extra={
         <Button
           color="hgltplus"
           className="!bg-[#2B5CFF]"
@@ -167,8 +164,8 @@ export const AdminApiKeysPage = () => {
         >
           生成 API Key
         </Button>
-      </div>
-
+      }
+    >
       <div className="flex items-center gap-[8px]">
         <div className="w-[240px]">
           <Select
@@ -348,6 +345,6 @@ export const AdminApiKeysPage = () => {
           </Button>
         </div>
       </Modal>
-    </div>
+    </AdminPageShell>
   );
 };

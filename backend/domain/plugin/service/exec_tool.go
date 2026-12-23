@@ -28,7 +28,6 @@ import (
 	"github.com/bytedance/sonic"
 	"github.com/getkin/kin-openapi/openapi3"
 
-	"github.com/newcoze/newcoze/backend/api/model/app/bot_common"
 	common "github.com/newcoze/newcoze/backend/api/model/plugin_develop/common"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/consts"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/model"
@@ -178,27 +177,6 @@ func (p *pluginServiceImpl) buildToolExecutor(ctx context.Context, req *model.Ex
 
 func (p *pluginServiceImpl) getWorkflowPluginInfo(ctx context.Context, req *model.ExecuteToolRequest,
 	execOpt *model.ExecuteToolOption) (pl *entity.PluginInfo, tl *entity.ToolInfo, err error) {
-
-	if req.PluginFrom != nil && *req.PluginFrom == bot_common.PluginFrom_FromSaas {
-		tools, plugin, err := p.toolRepo.BatchGetSaasPluginToolsInfo(ctx, []int64{req.PluginID})
-		if err != nil {
-			return nil, nil, errorx.Wrapf(err, "BatchGetSaasPluginToolsInfo failed, pluginID=%d", req.PluginID)
-		}
-		if len(tools) == 0 {
-			return nil, nil, errorx.New(errno.ErrPluginRecordNotFound)
-		}
-		for _, tool := range tools[req.PluginID] {
-			if tool.ID == req.ToolID {
-				tl = tool
-				break
-			}
-		}
-		if plugin != nil {
-			pl = plugin[req.PluginID]
-		}
-
-		return pl, tl, nil
-	}
 
 	if req.ExecDraftTool {
 		var exist bool
@@ -470,11 +448,7 @@ func (t *toolExecutor) execute(ctx context.Context, argumentsInJson, accessToken
 	}
 
 	var requestStr, rawResp string
-	if t.plugin.Source != nil && *t.plugin.Source == bot_common.PluginFrom_FromSaas {
-		requestStr, rawResp, err = tool.NewSaasCallImpl().Do(ctx, invocation)
-	} else {
-		requestStr, rawResp, err = newToolInvocation(t).Do(ctx, invocation)
-	}
+	requestStr, rawResp, err = newToolInvocation(t).Do(ctx, invocation)
 
 	if err != nil {
 		return nil, err

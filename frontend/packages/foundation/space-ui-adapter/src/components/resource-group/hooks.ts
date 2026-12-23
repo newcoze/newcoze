@@ -24,7 +24,6 @@ export type GroupableKind =
   | 'chatflows'
   | 'knowledge'
   | 'plugins'
-  | 'prompts'
   | 'databases';
 
 /**
@@ -36,7 +35,6 @@ export const KIND_RES_TYPE: Record<GroupableKind, number> = {
   workflows: 2,
   chatflows: 2,
   knowledge: 4,
-  prompts: 5,
   databases: 6,
 };
 

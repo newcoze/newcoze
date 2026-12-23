@@ -23,8 +23,6 @@ import { type ExpressionEditorTreeNode } from '@newcoze-workflow/components';
 import { useNodeTestId } from '@newcoze-workflow/base';
 import { useEditor } from '@coze-editor/editor/react';
 import { type EditorAPI } from '@coze-editor/editor/preset-prompt';
-import { usePromptConfiguratorModal } from '@newcoze-common/prompt-kit-adapter/create-prompt';
-import { usePromptLibraryModal } from '@newcoze-common/prompt-kit';
 import {
   ContentSearchPopover,
   type ContentSearchPopoverProps,
@@ -83,7 +81,7 @@ export const EditorWithPromptKit: FC<EditorWithPromptKitProps> = props => {
   const { getNodeSetterId } = useNodeTestId();
   const dataTestID = getNodeSetterId(name);
 
-  const { spaceId, projectId, workflowId } = useGlobalState();
+  const { spaceId } = useGlobalState();
   const [isFocused, setIsFocused] = useState(false);
   const variableTree: ExpressionEditorTreeNode[] = useVariableTree();
   const editor = useEditor<EditorAPI>();
@@ -93,25 +91,6 @@ export const EditorWithPromptKit: FC<EditorWithPromptKitProps> = props => {
   const [FLAGS] = useFlags();
   // Support soon, so stay tuned.
   const isHitLLMPromptSkills = FLAGS['bot.automation.llm_prompt_skills'];
-
-  const { open, node: PromptLibrary } = usePromptLibraryModal({
-    spaceId,
-    getConversationId,
-    projectId,
-    workflowId,
-    getPromptContextInfo,
-    source: 'app_detail_page',
-    editor,
-    onInsertPrompt: (prompt, info) => props?.onChange(prompt),
-  });
-
-  const { open: openCreatePrompt, node: promptConfiguratorModal } =
-    usePromptConfiguratorModal({
-      spaceId,
-      source: 'app_detail_page',
-      projectId,
-      workflowId,
-    });
 
   const handleOnFocus = () => {
     setIsFocused(true);
@@ -137,9 +116,6 @@ export const EditorWithPromptKit: FC<EditorWithPromptKitProps> = props => {
             {...props}
             getConversationId={getConversationId}
             getPromptContextInfo={getPromptContextInfo}
-            onInsertPrompt={prompt => props?.onChange(prompt)}
-            openPromptLibrary={open}
-            openCreatePrompt={openCreatePrompt}
             onAddLibrary={onAddLibrary}
           />
         }
@@ -197,8 +173,6 @@ export const EditorWithPromptKit: FC<EditorWithPromptKitProps> = props => {
         getConversationId={getConversationId}
         getPromptContextInfo={getPromptContextInfo}
       />
-      {PromptLibrary}
-      {promptConfiguratorModal}
     </div>
   );
 };

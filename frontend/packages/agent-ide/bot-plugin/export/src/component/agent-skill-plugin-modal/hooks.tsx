@@ -22,6 +22,10 @@ import { useCollaborationStore } from '@newcoze/bot-detail-store/collaboration';
 import { useBotInfoStore } from '@newcoze/bot-detail-store/bot-info';
 import { useSpaceStore } from '@newcoze-arch/bot-studio-store';
 import {
+  RESOURCE_PICKER_CONDITIONS,
+  useResourcePickerFilterIds,
+} from '@newcoze-arch/bot-semi';
+import {
   PluginType,
   ProductEntityType,
   SortType,
@@ -39,17 +43,15 @@ import {
   type PluginModalModeProps,
   From,
 } from '@newcoze-agent-ide/plugin-shared';
-import { PluginModalFilter } from '@newcoze-agent-ide/plugin-modal-adapter';
-
 import { PluginModalSider } from './sider';
 import { PluginModalContent } from './content';
+import { PluginModalFilterHeader } from './filter';
 
 export interface UsePluginModalPartsProp extends PluginModalModeProps {
   pluginApiList: PluginApi[];
   onPluginApiListChange: (list: PluginApi[]) => void;
   agentId?: string;
   projectId?: string;
-  isShowStorePlugin?: boolean;
 }
 
 /**
@@ -89,14 +91,23 @@ export const usePluginModalParts = ({
   onCopyPluginCallback,
   projectId,
   clickProjectPluginCallback,
-  onCreateSuccess,
-  isShowStorePlugin,
-  hideCreateBtn,
   initQuery,
 }: UsePluginModalPartsProp) => {
   // Get devId
   const userInfo = userStoreService.useUserInfo();
   const spaceType = useSpaceStore(store => store.space.space_type);
+  const spaceId = useSpaceStore(store => store.space.id);
+
+  // The picker navigation: condition groups (all / starred / published /
+  // unpublished / ungrouped) and the custom groups of the space.
+  const [pickerValue, setPickerValue] = useState<string>(
+    RESOURCE_PICKER_CONDITIONS.ALL,
+  );
+  const { ids: filterIds } = useResourcePickerFilterIds({
+    spaceId,
+    kind: 'plugins',
+    value: pickerValue,
+  });
   const [query, setQuery] = useState<PluginQuery>({
     agentId,
     projectId,
@@ -149,16 +160,13 @@ export const usePluginModalParts = ({
 
   const sider = (
     <PluginModalSider
-      hideCreateBtn={hideCreateBtn}
-      query={query}
-      setQuery={updateQuery}
-      from={from}
-      onCreateSuccess={onCreateSuccess}
-      isShowStorePlugin={isShowStorePlugin}
+      spaceId={spaceId}
+      value={pickerValue}
+      onChange={setPickerValue}
     />
   );
   const filter = (
-    <PluginModalFilter from={from} query={query} setQuery={updateQuery} />
+    <PluginModalFilterHeader query={query} setQuery={updateQuery} />
   );
   const content = (
     <PluginModalContent
@@ -173,6 +181,7 @@ export const usePluginModalParts = ({
       showCopyPlugin={showCopyPlugin}
       onCopyPluginCallback={onCopyPluginCallback}
       clickProjectPluginCallback={clickProjectPluginCallback}
+      filterIds={filterIds}
     />
   );
 

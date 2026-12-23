@@ -26,9 +26,6 @@ import {
 import { type ExpressionEditorTreeNode } from '@newcoze-workflow/components';
 import { useNodeTestId } from '@newcoze-workflow/base';
 import { type EditorAPI, useEditor } from '@newcoze-common/prompt-kit-base/editor';
-import { usePromptConfiguratorModal } from '@newcoze-common/prompt-kit-adapter/create-prompt';
-import { RecommendPannel } from '@newcoze-common/prompt-kit/prompt-recommend';
-import { usePromptLibraryModal } from '@newcoze-common/prompt-kit';
 import {
   ContentSearchPopover,
   type ContentSearchPopoverProps,
@@ -46,12 +43,8 @@ import {
 import { InsertInputSlotAction } from '@newcoze-common/editor-plugins/actions';
 import { ActionBar } from '@newcoze-common/editor-plugins/action-bar';
 import { I18n } from '@newcoze-arch/i18n';
-import {
-  IconCozCrossFill,
-  IconCozLightbulb,
-  IconCozTrayArrowUp,
-} from '@coze-arch/coze-design/icons';
-import { Tooltip, IconButton, Button } from '@coze-arch/coze-design';
+import { IconCozCrossFill } from '@coze-arch/coze-design/icons';
+import { IconButton } from '@coze-arch/coze-design';
 
 import { focusToAnchor } from '@/nodes-v2/components/system-prompt/utils';
 import { useNodeFormPanelState } from '@/hooks/use-node-side-sheet-store';
@@ -74,7 +67,6 @@ interface ExpandSheetEditorProps
 }
 
 export const ExpandSheetEditor: FC<ExpandSheetEditorProps> = props => {
-  const { readonly } = props;
   const { getNodeSetterId } = useNodeTestId();
   const dataTestID = getNodeSetterId(props.name);
   const editor = useEditor<EditorAPI>();
@@ -90,8 +82,6 @@ export const ExpandSheetEditor: FC<ExpandSheetEditorProps> = props => {
 
   const {
     spaceId,
-    projectId,
-    workflowId,
     info: { name = '', desc = '' },
   } = useGlobalState();
   const isHitLLMPromptSkills = true;
@@ -110,26 +100,6 @@ export const ExpandSheetEditor: FC<ExpandSheetEditorProps> = props => {
     }),
     [name, desc, contextHistory],
   );
-  const prompt = editor?.getValue();
-
-  const { open, node: PromptLibrary } = usePromptLibraryModal({
-    spaceId,
-    getConversationId,
-    getPromptContextInfo,
-    source: 'app_detail_page',
-    projectId,
-    workflowId,
-    editor,
-    onInsertPrompt: (insertPrompt, info) => props?.onChange(insertPrompt),
-  });
-
-  const { open: openCreatePrompt, node: promptConfiguratorModal } =
-    usePromptConfiguratorModal({
-      spaceId,
-      projectId,
-      workflowId,
-      source: 'app_detail_page',
-    });
 
   return (
     <>
@@ -137,34 +107,11 @@ export const ExpandSheetEditor: FC<ExpandSheetEditorProps> = props => {
         id={'system-prompt-expand-editor'}
         closeButton={
           <div className="flex items-center gap-[8px]">
-            <Tooltip content={I18n.t('compare_tooltips_submit_to_the_prompt')}>
-              <Button
-                color="secondary"
-                icon={<IconCozTrayArrowUp />}
-                onClick={() =>
-                  openCreatePrompt({
-                    mode: 'create',
-                    defaultPrompt: editor?.getValue(),
-                  })
-                }
-              ></Button>
-            </Tooltip>
-
             {/* will support soon */}
             {IS_OPEN_SOURCE ? null : (
               <NLPromptButton disabled={props?.readonly} onlyIcon />
             )}
 
-            <Tooltip content={I18n.t('workflow_prompt_editor_view_library')}>
-              <IconButton
-                onClick={() => {
-                  open();
-                }}
-                icon={<IconCozLightbulb />}
-                color="secondary"
-                disabled={readonly}
-              />
-            </Tooltip>
             <IconButton
               onClick={() => setFullscreenPanel(null)}
               color="secondary"
@@ -235,37 +182,16 @@ export const ExpandSheetEditor: FC<ExpandSheetEditorProps> = props => {
               <Validation variableTree={variableTree} />
 
               {!props?.readonly && (
-                <>
-                  <ActionBar>
-                    <NlPromptAction />
-                    <InsertInputSlotAction />
-                  </ActionBar>
-                  {prompt?.length === 0 ? (
-                    <RecommendPannel
-                      tabs={['Recommended', 'Team']}
-                      importPromptWhenEmpty={props?.value}
-                      source="app_detail_page"
-                      projectId={projectId}
-                      workflowId={workflowId}
-                      spaceId={spaceId}
-                      getConversationId={getConversationId}
-                      getPromptContextInfo={getPromptContextInfo}
-                      onInsertPrompt={(insertPrompt, info) => {
-                        props?.onChange(insertPrompt);
-                      }}
-                      listContainerClassName="h-[211px]"
-                      cardClassName="w-[240xp]"
-                    />
-                  ) : null}
-                </>
+                <ActionBar>
+                  <NlPromptAction />
+                  <InsertInputSlotAction />
+                </ActionBar>
               )}
             </div>
             <NLPromptModal
               getConversationId={getConversationId}
               getPromptContextInfo={getPromptContextInfo}
             />
-            {PromptLibrary}
-            {promptConfiguratorModal}
           </>
         }
       />

@@ -21,6 +21,7 @@ import { Button, Empty } from '@coze-arch/coze-design';
 import { IconCozIllusAdd } from '@coze-arch/coze-design/illustrations';
 import { useIsSettled, useUserInfo } from '@newcoze-arch/foundation-sdk';
 import { useSpaceStore } from '@newcoze-foundation/space-store';
+import { buildDefaultSpacePath } from '@newcoze-foundation/space-ui-adapter';
 
 export const NoSpacePage = () => {
   const navigate = useNavigate();
@@ -38,7 +39,7 @@ export const NoSpacePage = () => {
       .then(res => {
         const firstId = res?.bot_space_list?.[0]?.id;
         if (firstId) {
-          navigate(`/space/${firstId}/workflows`, { replace: true });
+          navigate(buildDefaultSpacePath(firstId), { replace: true });
         } else if (userInfo?.is_admin) {
           // System admins are not auto-joined to any space. Skip the empty
           // "no space" page and take them straight to the admin console.
@@ -67,7 +68,7 @@ export const NoSpacePage = () => {
                 .then(res => {
                   const firstId = res?.bot_space_list?.[0]?.id;
                   if (firstId) {
-                    navigate(`/space/${firstId}/workflows`, { replace: true });
+                    navigate(buildDefaultSpacePath(firstId), { replace: true });
                   }
                 })
                 .catch(() => undefined);

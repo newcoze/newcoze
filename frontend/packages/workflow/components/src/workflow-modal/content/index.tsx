@@ -28,6 +28,7 @@ import {
   WorkFlowType,
   Tag,
   BindBizType,
+  WorkFlowListStatus,
 } from '@newcoze-workflow/base/api';
 import { isGeneralWorkflow, workflowApi } from '@newcoze-workflow/base';
 import { SearchNoResult } from '@newcoze/components/search-no-result';
@@ -35,6 +36,10 @@ import { I18n } from '@newcoze-arch/i18n';
 import { IconCozLoading } from '@coze-arch/coze-design/icons';
 import { Spin } from '@coze-arch/coze-design';
 import { UICompositionModalMain, UIEmpty } from '@newcoze-arch/bot-semi';
+import {
+  RESOURCE_PICKER_CONDITIONS,
+  useResourcePickerFilterIds,
+} from '@newcoze-arch/bot-semi';
 import {
   ProductEntityType,
   ProductListSource,
@@ -48,7 +53,6 @@ import {
   DataSourceType,
   MineActiveEnum,
   type ProductInfo,
-  WORKFLOW_LIST_STATUS_ALL,
   WorkflowCategory,
   type WorkflowInfo,
   WorkflowModalFrom,
@@ -126,11 +130,18 @@ const WorkflowModalContent: FC<WorkFlowModalModeProps> = props => {
       }
       let status: WorkflowModalState['status'] | undefined = undefined;
       if (modalState.isSpaceWorkflow) {
-        status =
-          // isAddProjectWorkflow: Add sub-workflow to the project, no release state concept, filter state pass undefined
-          modalState.status === WORKFLOW_LIST_STATUS_ALL || isAddProjectWorkflow
-            ? undefined
-            : modalState.status;
+        // The publish state is driven by the condition group selected in the
+        // left navigation instead of a separate filter in the header.
+        //
+        // Every group other than 已发布 / 未发布 does not filter by publish
+        // state at all, so no status is sent to the API: the field is a
+        // thrift enum and must never carry a non numeric value.
+        const pickerValue = modalState.pickerValue;
+        if (pickerValue === RESOURCE_PICKER_CONDITIONS.PUBLISHED) {
+          status = WorkFlowListStatus.HadPublished;
+        } else if (pickerValue === RESOURCE_PICKER_CONDITIONS.UNPUBLISHED) {
+          status = WorkFlowListStatus.UnPublished;
+        }
       }
       updateWorkflowPageParam({
         space_id: context.spaceId,
@@ -188,6 +199,26 @@ const WorkflowModalContent: FC<WorkFlowModalModeProps> = props => {
     })),
   );
 
+  // The condition group / custom group selected in the left navigation
+  // narrows the list down to the resources of that group.
+  const pickerKinds = useMemo<
+    ('workflows' | 'chatflows')[]
+  >(() => {
+    if (context?.flowMode === WorkflowMode.ChatFlow) {
+      return ['chatflows'];
+    }
+    if (context?.flowMode === WorkflowMode.All) {
+      return ['workflows', 'chatflows'];
+    }
+    return ['workflows'];
+  }, [context?.flowMode]);
+
+  const { ids: filterIds } = useResourcePickerFilterIds({
+    spaceId: context?.spaceId ?? '',
+    kind: pickerKinds,
+    value: context?.modalState.pickerValue ?? RESOURCE_PICKER_CONDITIONS.ALL,
+  });
+
   // Subprocess node map, e.g. {'workflowId': [node1, node2,...]}
   const workflowNodesMap = useMemo(() => {
     const subFlowNodes = nodes.filter(
@@ -201,13 +232,17 @@ const WorkflowModalContent: FC<WorkFlowModalModeProps> = props => {
   }, [nodes]);
 
   const targetWorkflowList = useMemo(() => {
-    if (!excludedWorkflowIds) {
-      return workflowList;
+    let list = workflowList;
+    if (excludedWorkflowIds) {
+      list = list.filter(
+        v => !excludedWorkflowIds.includes(v.workflow_id || ''),
+      );
     }
-    return workflowList.filter(
-      v => !excludedWorkflowIds.includes(v.workflow_id || ''),
-    );
-  }, [excludedWorkflowIds, workflowList]);
+    if (filterIds) {
+      list = list.filter(v => filterIds.includes(String(v.workflow_id ?? '')));
+    }
+    return list;
+  }, [excludedWorkflowIds, workflowList, filterIds]);
 
   /** Scroll container */
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);

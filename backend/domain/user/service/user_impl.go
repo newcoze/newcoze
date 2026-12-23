@@ -293,35 +293,71 @@ func (u *userImpl) Create(ctx context.Context, req *CreateUserRequest) (*userEnt
 }
 
 // EnsureInitialAdmin creates a single default administrator account ONLY when the user table is empty.
+// On greenfield boot it also creates a default workspace and adds the administrator as an editor.
+// For existing deployments where the default administrator belongs to no workspace yet, the
+// default workspace is created and assigned as well (idempotent, never duplicates).
 func (u *userImpl) EnsureInitialAdmin(ctx context.Context, email, password, name string) error {
 	count, err := u.UserRepo.CountUsers(ctx)
 	if err != nil {
 		return err
 	}
-	if count > 0 {
-		return nil
-	}
 	email = normalizeEmail(email)
 	if email == "" {
 		email = "admin@newcoze.local"
 	}
-	if password == "" {
-		password = "newcoze"
+	if count == 0 {
+		if password == "" {
+			password = "newcoze"
+		}
+		if strings.TrimSpace(name) == "" {
+			name = "管理员"
+		}
+		admin, err := u.Create(ctx, &CreateUserRequest{
+			Email:    email,
+			Password: password,
+			Name:     name,
+			Locale:   system.DefaultLocaleZH,
+			IsAdmin:  true,
+		})
+		if err != nil {
+			return err
+		}
+		logs.CtxWarnf(ctx, "[bootstrap] initialized default admin account email=%s (please change password in production)", email)
+		return u.ensureDefaultWorkspaceForAdmin(ctx, admin.UserID)
 	}
-	if strings.TrimSpace(name) == "" {
-		name = "管理员"
-	}
-	_, err = u.Create(ctx, &CreateUserRequest{
-		Email:    email,
-		Password: password,
-		Name:     name,
-		Locale:   system.DefaultLocaleZH,
-		IsAdmin:  true,
-	})
+
+	// Existing database: only backfill when the default admin has no workspace membership.
+	admin, exist, err := u.UserRepo.GetUsersByEmail(ctx, email)
 	if err != nil {
 		return err
 	}
-	logs.CtxWarnf(ctx, "[bootstrap] initialized default admin account email=%s (please change password in production)", email)
+	if !exist || admin == nil || !admin.IsAdmin {
+		return nil
+	}
+	return u.ensureDefaultWorkspaceForAdmin(ctx, admin.ID)
+}
+
+// ensureDefaultWorkspaceForAdmin creates a default workspace owned by / containing the given
+// admin when that admin is not a member of any workspace yet.
+func (u *userImpl) ensureDefaultWorkspaceForAdmin(ctx context.Context, adminID int64) error {
+	spaces, err := u.GetUserSpaceList(ctx, adminID)
+	if err != nil {
+		return err
+	}
+	if len(spaces) > 0 {
+		return nil
+	}
+	const defaultSpaceName = "默认工作空间"
+	sp, err := u.CreateSpace(ctx, adminID, defaultSpaceName, "系统初始化创建的默认工作空间")
+	if err != nil {
+		return err
+	}
+	if err := u.ReplaceSpaceMembers(ctx, sp.ID, []SpaceMemberInput{
+		{UserID: adminID, RoleType: userEntity.SpaceRoleEditor},
+	}); err != nil {
+		return err
+	}
+	logs.CtxWarnf(ctx, "[bootstrap] initialized default workspace space_id=%d for admin user_id=%d", sp.ID, adminID)
 	return nil
 }
 

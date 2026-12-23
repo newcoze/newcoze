@@ -73,7 +73,6 @@ export const PluginModal: React.FC<PluginModalProps> = ({
     projectId,
     clickProjectPluginCallback,
     onCreateSuccess: props?.onCreateSuccess,
-    isShowStorePlugin: props?.isShowStorePlugin,
     hideCreateBtn,
     initQuery,
   });

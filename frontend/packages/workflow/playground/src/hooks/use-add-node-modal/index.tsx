@@ -316,11 +316,13 @@ export const useAddNodeModal = (prevAddNodeRef: {
       closeOnAdd,
       onClose,
       modalProps,
+      flowMode,
     }: {
       onAdd?: AddNodeCallback;
       onClose?: (closeResult?: AddNodeModalCloseResult) => void;
       closeOnAdd?: boolean;
       modalProps?: T;
+      flowMode?: WorkflowMode;
     } = {}) => {
       if (onAdd) {
         addNodeCallbackRef.current = (...args) => {
@@ -342,7 +344,14 @@ export const useAddNodeModal = (prevAddNodeRef: {
         addNodeCallbackRef.current = undefined;
       }
       onCloseRef.current = onClose;
-      openFunc?.(modalProps);
+      openFunc?.(
+        flowMode === undefined
+          ? modalProps
+          : ({
+              ...(modalProps as Record<string, unknown>),
+              flowMode,
+            } as T),
+      );
     };
   };
   return {

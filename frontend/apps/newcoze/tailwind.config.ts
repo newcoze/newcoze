@@ -15,6 +15,7 @@
  */
 
 import type { Config } from 'tailwindcss';
+import path from 'node:path';
 import {
   designTokenToTailwindConfig,
   getTailwindContents,
@@ -22,7 +23,13 @@ import {
 import json from '@coze-arch/semi-theme-hand01/raw.json';
 import { SCREENS_TOKENS } from '@newcoze-arch/responsive-kit/constant';
 
-const contents = getTailwindContents('@newcoze/app');
+// The shared helper only collects the *dependencies* of the app, so the
+// app's own sources would never be scanned and every utility class used
+// inside `apps/newcoze/src` would silently disappear from the bundle.
+const contents = [
+  ...getTailwindContents('@newcoze/app'),
+  path.resolve(__dirname, 'src/**/*.{ts,tsx}'),
+];
 console.log(`Got ${contents.length} contents for tailwind`);
 
 export default {

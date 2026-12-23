@@ -30,13 +30,11 @@ import {
   ChatflowsPage,
   KnowledgePage,
   PluginsPage,
-  PromptsPage,
   DatabasesPage,
   Redirect,
   spaceSubMenu,
   adminSubMenu,
   WorkflowPage,
-  SearchPage,
   PluginLayout,
   PluginToolPage,
   PluginPage,
@@ -160,7 +158,7 @@ export const router: ReturnType<typeof createBrowserRouter> =
               children: [
                 {
                   index: true,
-                  element: <Navigate to="workflows" replace />,
+                  element: <Navigate to="chatflows" replace />,
                 },
                 {
                   path: 'workflows',
@@ -189,10 +187,18 @@ export const router: ReturnType<typeof createBrowserRouter> =
                     {
                       path: ':dataset_id',
                       element: <KnowledgePreview />,
+                      // The detail page takes over the whole window, exactly
+                      // like the workflow editor does.
+                      loader: () => ({
+                        hasSider: false,
+                      }),
                     },
                     {
                       path: ':dataset_id/upload',
                       element: <KnowledgeUpload />,
+                      loader: () => ({
+                        hasSider: false,
+                      }),
                     },
                   ],
                   loader: () => ({
@@ -205,13 +211,6 @@ export const router: ReturnType<typeof createBrowserRouter> =
                   Component: PluginsPage,
                   loader: () => ({
                     subMenuKey: SpaceSubModuleEnum.PLUGINS,
-                  }),
-                },
-                {
-                  path: 'prompts',
-                  Component: PromptsPage,
-                  loader: () => ({
-                    subMenuKey: SpaceSubModuleEnum.PROMPTS,
                   }),
                 },
                 {
@@ -228,6 +227,10 @@ export const router: ReturnType<typeof createBrowserRouter> =
                     {
                       path: ':table_id',
                       element: <DatabaseDetail />,
+                      // The detail page takes over the whole window.
+                      loader: () => ({
+                        hasSider: false,
+                      }),
                     },
                   ],
                   loader: () => ({
@@ -257,6 +260,8 @@ export const router: ReturnType<typeof createBrowserRouter> =
                   ],
                   loader: () => ({
                     subMenuKey: SpaceSubModuleEnum.PLUGINS,
+                    // The detail page takes over the whole window.
+                    hasSider: false,
                   }),
                 },
               ],
@@ -269,15 +274,6 @@ export const router: ReturnType<typeof createBrowserRouter> =
           Component: WorkflowPage,
           loader: () => ({
             hasSider: false,
-            requireAuth: true,
-          }),
-        },
-        // search
-        {
-          path: 'search/:word',
-          Component: SearchPage,
-          loader: () => ({
-            hasSider: true,
             requireAuth: true,
           }),
         },

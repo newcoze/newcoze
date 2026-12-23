@@ -196,12 +196,12 @@ export const usePluginSchame = (): UsePluginSchameReturnValue => {
         label: I18n.t('create_plugin_modal_Authorization_oauth'),
         value: 3,
         key: 'OAuth',
-        children: safeJSONParse(res.oauth_schema),
+        children: safeJSONParse(res?.oauth_schema || '[]', []),
       },
     ];
     setAuthOption(authOptions);
     const runtimeInfo = (
-      safeJSONParse(res.ide_conf, []) as IdeConfType[]
+      safeJSONParse(res?.ide_conf || '[]', []) as IdeConfType[]
     )?.find?.(item => item.key === 'code_runtime_enum');
     if (runtimeInfo) {
       const runtimeList = runtimeInfo.options.map(item => ({

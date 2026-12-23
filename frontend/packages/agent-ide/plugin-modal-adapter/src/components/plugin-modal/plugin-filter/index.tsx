@@ -13,18 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { type ReactNode } from 'react';
+
 import classNames from 'classnames';
 import { I18n } from '@newcoze-arch/i18n';
-import { IconCozDesktopFill } from '@coze-arch/coze-design/icons';
 import { useSpaceStore } from '@newcoze-arch/bot-studio-store';
-import { UICompositionModalSider } from '@newcoze-arch/bot-semi';
 import { IconMyTools, IconTeamTools } from '@newcoze-arch/bot-icons';
 import { type Int64, SpaceType } from '@newcoze-arch/bot-api/developer_api';
-import {
-  PluginFilterType,
-  From,
-  getDefaultPluginCategory,
-} from '@newcoze-agent-ide/plugin-shared';
+import { PluginFilterType, From } from '@newcoze-agent-ide/plugin-shared';
 
 import s from './plugin-filter.module.less';
 
@@ -34,7 +30,6 @@ export interface PluginFilterProps {
   onChange: (type: Int64) => void;
   projectId?: string;
   from?: From;
-  isShowStorePlugin?: boolean;
 }
 
 export const PluginFilter: React.FC<PluginFilterProps> = ({
@@ -43,10 +38,8 @@ export const PluginFilter: React.FC<PluginFilterProps> = ({
   onChange,
   projectId,
   from,
-  isShowStorePlugin = true,
 }) => {
   const spaceType = useSpaceStore(store => store.space.space_type);
-  const defaultId = getDefaultPluginCategory().id;
 
   const onChangeAfterDiff = (freshType: typeof type) => {
     // If you are searching, leave the search blank
@@ -60,50 +53,67 @@ export const PluginFilter: React.FC<PluginFilterProps> = ({
     onChange(freshType);
   };
 
+  const groups: Array<{
+    key: string;
+    type: Int64;
+    label: string;
+    icon: ReactNode;
+    dataTestId?: string;
+  }> = [
+    {
+      key: 'all',
+      type: '',
+      label: I18n.t('plugin_modal_group_all', {}, '全部工具'),
+      icon: <IconMyTools className={s['tool-tag-list-cell-icon']} />,
+      dataTestId: 'plugin.modal.filter.option.all',
+    },
+  ];
+
+  if (spaceType === SpaceType.Personal) {
+    groups.push({
+      key: 'mine',
+      type: PluginFilterType.Mine,
+      label: I18n.t('plugin_modal_group_mine', {}, '我的工具'),
+      icon: <IconMyTools className={s['tool-tag-list-cell-icon']} />,
+      dataTestId: 'plugin.modal.filter.option.mine',
+    });
+  }
+
+  if (spaceType === SpaceType.Team) {
+    groups.push({
+      key: 'team',
+      type: PluginFilterType.Team,
+      label: I18n.t('plugin_modal_group_team', {}, '空间工具'),
+      icon: <IconTeamTools className={s['tool-tag-list-cell-icon']} />,
+      dataTestId: 'plugin.modal.filter.option.team',
+    });
+  }
+
+  if (projectId && from === From.ProjectWorkflow) {
+    groups.push({
+      key: 'project',
+      type: PluginFilterType.Project,
+      label: I18n.t('plugin_modal_group_project', {}, '项目工具'),
+      icon: <IconTeamTools className={s['tool-tag-list-cell-icon']} />,
+      dataTestId: 'plugin.modal.filter.option.project',
+    });
+  }
+
   return (
     <div className={s['tool-tag-list']}>
-      {spaceType === SpaceType.Personal && (
+      {groups.map(group => (
         <div
-          data-testid="plugin.modal.filter.option.mine"
+          key={group.key}
+          data-testid={group.dataTestId}
           className={classNames(s['tool-tag-list-cell'], {
-            [s.active]: type === PluginFilterType.Mine,
+            [s.active]: type === group.type,
           })}
-          onClick={() => onChangeAfterDiff(PluginFilterType.Mine)}
+          onClick={() => onChangeAfterDiff(group.type)}
         >
-          <IconMyTools className={s['tool-tag-list-cell-icon']} />
-          {I18n.t('add_resource_modal_sidebar_library_tools')}
+          {group.icon}
+          {group.label}
         </div>
-      )}
-
-      {projectId && from === From.ProjectWorkflow ? (
-        <div
-          className={classNames(s['tool-tag-list-cell'], {
-            [s.active]: type === PluginFilterType.Project,
-          })}
-          onClick={() => onChangeAfterDiff(PluginFilterType.Project)}
-        >
-          <IconTeamTools className={s['tool-tag-list-cell-icon']} />
-          {I18n.t('add_resource_modal_sidebar_project_tools')}
-        </div>
-      ) : null}
-
-      {isShowStorePlugin ? (
-        <>
-          <UICompositionModalSider.Divider />
-
-          <div className={s['tool-content-area']}>
-            <div
-              className={classNames(s['tool-tag-list-cell'], {
-                [s.active]: type === defaultId,
-              })}
-              onClick={() => onChangeAfterDiff(defaultId)}
-            >
-              <IconCozDesktopFill className={s['tool-tag-list-cell-icon']} />
-              {I18n.t('explore_tools')}
-            </div>
-          </div>
-        </>
-      ) : null}
+      ))}
     </div>
   );
 };

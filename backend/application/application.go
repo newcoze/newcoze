@@ -30,7 +30,6 @@ import (
 	"github.com/newcoze/newcoze/backend/application/openauth"
 	"github.com/newcoze/newcoze/backend/application/permission"
 	"github.com/newcoze/newcoze/backend/application/plugin"
-	"github.com/newcoze/newcoze/backend/application/prompt"
 	"github.com/newcoze/newcoze/backend/application/template"
 	"github.com/newcoze/newcoze/backend/application/upload"
 	"github.com/newcoze/newcoze/backend/application/user"
@@ -93,7 +92,6 @@ func Init(ctx context.Context) error {
 		Idgen: infra.IDGenSVC,
 	})
 	openauth.InitService(infra.DB, infra.IDGenSVC)
-	prompt.InitService(infra.DB, infra.IDGenSVC)
 	modelmgr.InitService(infra.OSS)
 	connectorSVC := connector.InitService(infra.OSS)
 	userSVC := user.InitService(ctx, infra.DB, infra.OSS, infra.IDGenSVC, infra.RedisClient)

@@ -649,7 +649,7 @@ func AdminSaveSystemSettings(ctx context.Context, c *app.RequestContext) {
 	}
 	// The external plugin market configuration surface has been removed;
 	// settings are persisted without any market related fields.
-	if err := config.System().SaveSettings(ctx, in, nil); err != nil {
+	if err := config.System().SaveSettings(ctx, in); err != nil {
 		errJSON(c, http.StatusInternalServerError, err.Error())
 		return
 	}

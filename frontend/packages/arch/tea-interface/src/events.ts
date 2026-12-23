@@ -2196,8 +2196,8 @@ export interface ParamsTypeDefine {
     action: string;
   };
   [EVENT_NAMES.compare_mode_front]: {
-    compare_type: 'models' | 'prompts';
-    from?: 'prompt_resource' | 'compare_button' | 'restore';
+    compare_type: 'models';
+    from?: 'compare_button' | 'restore';
     source: string;
     action: 'start' | 'send_message' | 'select' | 'finish' | 'discard';
     space_id?: string;

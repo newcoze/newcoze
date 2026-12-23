@@ -205,8 +205,8 @@ func (k *knowledgeSVC) vectorRetrieveNode(ctx context.Context, req *RetrieveCont
 		return nil, nil
 	}
 	var manager searchstore.Manager
-	for i := range k.searchStoreManagers {
-		m := k.searchStoreManagers[i]
+	for i := range k.getSearchStoreManagers() {
+		m := k.getSearchStoreManagers()[i]
 		if m != nil && m.GetType() == searchstore.TypeVectorStore {
 			manager = m
 			break
@@ -229,8 +229,8 @@ func (k *knowledgeSVC) esRetrieveNode(ctx context.Context, req *RetrieveContext)
 		return nil, nil
 	}
 	var manager searchstore.Manager
-	for i := range k.searchStoreManagers {
-		m := k.searchStoreManagers[i]
+	for i := range k.getSearchStoreManagers() {
+		m := k.getSearchStoreManagers()[i]
 		if m != nil && m.GetType() == searchstore.TypeTextStore {
 			manager = m
 			break

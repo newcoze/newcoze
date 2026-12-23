@@ -18,19 +18,12 @@ package repository
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"runtime/debug"
-	"strconv"
-	"strings"
 
 	"gorm.io/gorm"
 
-	"github.com/newcoze/newcoze/backend/api/model/app/bot_common"
 	pluginCommon "github.com/newcoze/newcoze/backend/api/model/plugin_develop/common"
-	"github.com/newcoze/newcoze/backend/bizpkg/config"
-	"github.com/newcoze/newcoze/backend/crossdomain/plugin/consts"
-	"github.com/newcoze/newcoze/backend/crossdomain/plugin/convert/api"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/model"
 	pluginConf "github.com/newcoze/newcoze/backend/domain/plugin/conf"
 	"github.com/newcoze/newcoze/backend/domain/plugin/dto"
@@ -38,11 +31,8 @@ import (
 	"github.com/newcoze/newcoze/backend/domain/plugin/internal/dal"
 	"github.com/newcoze/newcoze/backend/domain/plugin/internal/dal/query"
 	"github.com/newcoze/newcoze/backend/infra/idgen"
-	"github.com/newcoze/newcoze/backend/pkg/errorx"
-	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 	"github.com/newcoze/newcoze/backend/pkg/lang/slices"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
-	"github.com/newcoze/newcoze/backend/pkg/saasapi"
 )
 
 type toolRepoImpl struct {
@@ -278,132 +268,6 @@ func (t *toolRepoImpl) MGetVersionTools(ctx context.Context, versionTools []mode
 	return tools, nil
 }
 
-// BatchGetSaasPluginToolsInfo retrieves tools information for SaaS plugins
-func (t *toolRepoImpl) BatchGetSaasPluginToolsInfo(ctx context.Context, pluginIDs []int64) (tools map[int64][]*entity.ToolInfo, plugins map[int64]*entity.PluginInfo, err error) {
-	if len(pluginIDs) == 0 {
-		return make(map[int64][]*entity.ToolInfo), make(map[int64]*entity.PluginInfo), nil
-	}
-
-	client := saasapi.NewNewcozeAPIClient()
-
-	var idStrings []string
-	for _, id := range pluginIDs {
-		idStrings = append(idStrings, strconv.FormatInt(id, 10))
-	}
-	idsStr := strings.Join(idStrings, ",")
-
-	queryParams := map[string]interface{}{
-		"ids": idsStr,
-	}
-
-	resp, err := client.GetWithQuery(ctx, "/v1/plugins/mget", queryParams)
-	if err != nil {
-		return nil, nil, errorx.Wrapf(err, "failed to call newcoze.com /v1/plugins/mget API")
-	}
-
-	var apiResp dto.SaasPluginToolsListResponse
-
-	if err := json.Unmarshal(resp.Data, &apiResp); err != nil {
-		return nil, nil, errorx.Wrapf(err, "failed to parse newcoze.com API response")
-	}
-
-	result := make(map[int64][]*entity.ToolInfo)
-	plugins = make(map[int64]*entity.PluginInfo)
-
-	for _, plugin := range apiResp.Items {
-
-		pluginID, err := strconv.ParseInt(plugin.PluginID, 10, 64)
-		if err != nil {
-			return nil, nil, errorx.Wrapf(err, "failed to parse plugin ID %s", plugin.PluginID)
-		}
-
-		pluginInfo := convertNewcozePluginToEntity(&plugin)
-		plugins[pluginID] = pluginInfo
-
-		toolInfos := make([]*entity.ToolInfo, 0, len(plugin.Tools))
-
-		for _, tool := range plugin.Tools {
-
-			openapi3Operation, err := api.APIParamsToOpenapiOperation(convertFromJsonSchema(tool.InputSchema), convertFromJsonSchema(tool.OutputSchema))
-			if err != nil {
-				return nil, nil, errorx.Wrapf(err, "failed to convert input schema to openapi operation parameters")
-			}
-			openapi3Operation.OperationID = tool.Name
-			openapi3Operation.Summary = tool.Description
-			operation := &model.Openapi3Operation{
-				Operation: openapi3Operation,
-			}
-			id, err := strconv.ParseInt(tool.ToolID, 10, 64)
-			if err != nil {
-				return nil, nil, errorx.Wrapf(err, "failed to parse tool ID %s", tool.ToolID)
-			}
-			toolInfo := &entity.ToolInfo{
-				ID:        id,
-				PluginID:  pluginID,
-				Operation: operation,
-				Source:    ptr.Of(bot_common.PluginFrom_FromSaas),
-				Version:   ptr.Of("0"),
-				Method:    ptr.Of("POST"),
-				SubURL:    ptr.Of(convertSaasToolSubUrl(pluginID)),
-			}
-
-			toolInfos = append(toolInfos, toolInfo)
-		}
-
-		result[pluginID] = toolInfos
-	}
-
-	return result, plugins, nil
-}
-
-func convertNewcozePluginToEntity(newcozePlugin *dto.SaasPluginToolsList) *entity.PluginInfo {
-	var pluginID int64
-	if id, err := strconv.ParseInt(newcozePlugin.PluginID, 10, 64); err == nil {
-		pluginID = id
-	}
-
-	manifest := &model.PluginManifest{
-		SchemaVersion:       "v1",
-		NameForModel:        newcozePlugin.Name,
-		NameForHuman:        newcozePlugin.Name,
-		DescriptionForModel: newcozePlugin.Description,
-		DescriptionForHuman: newcozePlugin.Description,
-		LogoURL:             newcozePlugin.IconURL,
-		Auth: &model.AuthV2{
-			Type: func() consts.AuthzType {
-				if !newcozePlugin.IsCallAvailable {
-					return consts.AuthTypeOfSaasInstalled
-				}
-				return consts.AuthzTypeOfNone
-			}(),
-		},
-		API: model.APIDesc{
-			Type: "openapi",
-		},
-	}
-
-	pluginInfo := &model.PluginInfo{
-		ID:          pluginID,
-		PluginType:  pluginCommon.PluginType_PLUGIN,
-		SpaceID:     0,
-		DeveloperID: 0,
-		APPID:       nil,
-		IconURL:     &newcozePlugin.IconURL,
-		ServerURL:   ptr.Of(config.System().GetCachedSettings().SaasPluginAPIBaseURL),
-		CreatedAt:   newcozePlugin.CreatedAt,
-		UpdatedAt:   newcozePlugin.UpdatedAt,
-		Manifest:    manifest,
-		Source:      ptr.Of(bot_common.PluginFrom_FromSaas),
-	}
-
-	return entity.NewPluginInfo(pluginInfo)
-}
-
-func convertSaasToolSubUrl(pluginID int64) string {
-	return fmt.Sprintf("/v1/plugins/%d/tools/call", pluginID)
-}
-
-// convertFromJsonSchema converts JSON schema to API parameters
 func convertFromJsonSchema(schema *dto.JsonSchema) []*pluginCommon.APIParameter {
 	if schema == nil {
 		return []*pluginCommon.APIParameter{}

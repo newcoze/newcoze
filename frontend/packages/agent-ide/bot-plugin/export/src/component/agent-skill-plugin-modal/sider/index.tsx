@@ -14,122 +14,39 @@
  * limitations under the License.
  */
 
-import { useState, type FC } from 'react';
+import { type FC } from 'react';
 
-import { useDebounceFn } from 'ahooks';
-import { UISearch } from '@newcoze/components';
-import { I18n } from '@newcoze-arch/i18n';
-import { useSpaceStore } from '@newcoze-arch/bot-studio-store';
-import { UIButton, UICompositionModalSider } from '@newcoze-arch/bot-semi';
-import { From, type PluginQuery } from '@newcoze-agent-ide/plugin-shared';
-import { PluginFilter } from '@newcoze-agent-ide/plugin-modal-adapter';
-
-import { CreateFormPluginModal } from '../../bot_edit';
+import {
+  UICompositionModalSider,
+  UIResourcePickerSider,
+} from '@newcoze-arch/bot-semi';
 
 import s from './index.module.less';
 
 export interface PluginModalSiderProp {
-  query: PluginQuery;
-  setQuery: (value: Partial<PluginQuery>, refreshPage?: boolean) => void;
-  from?: From;
-  onCreateSuccess?: (val?: { spaceId?: string; pluginId?: string }) => void;
-  isShowStorePlugin?: boolean;
-  hideCreateBtn?: boolean;
+  spaceId: string;
+  value: string;
+  onChange: (value: string) => void;
 }
-const MAX_SEARCH_LENGTH = 100;
 
+/**
+ * The left side of the plugin picker only shows the condition groups and the
+ * custom groups of the space. The search box lives in the header of the list
+ * and there is no create entry inside the picker.
+ */
 export const PluginModalSider: FC<PluginModalSiderProp> = ({
-  query,
-  setQuery,
-  from,
-  onCreateSuccess,
-  isShowStorePlugin,
-  hideCreateBtn,
-}) => {
-  const [showFormPluginModel, setShowFormPluginModel] = useState(false);
-  const id = useSpaceStore(item => item.space.id);
-  const updateSearchQuery = (search?: string) => {
-    setQuery({
-      search: search ?? '',
-    });
-  };
-  const { run: debounceChangeSearch, cancel } = useDebounceFn(
-    (search: string) => {
-      updateSearchQuery(search);
-    },
-    { wait: 300 },
-  );
-  return (
-    <>
-      {hideCreateBtn ? null : (
-        <CreateFormPluginModal
-          projectId={query.projectId}
-          isCreate={true}
-          visible={showFormPluginModel}
-          onSuccess={pluginID => {
-            onCreateSuccess?.({
-              spaceId: id,
-              pluginId: pluginID,
-            });
-          }}
-          onCancel={() => {
-            setShowFormPluginModel(false);
-          }}
-        />
-      )}
-      <UICompositionModalSider style={{ paddingTop: 16 }}>
-        <UICompositionModalSider.Header>
-          <UISearch
-            tabIndex={-1}
-            value={query.search}
-            maxLength={MAX_SEARCH_LENGTH}
-            onSearch={search => {
-              if (!search) {
-                // If the search is empty, update the query immediately
-                cancel();
-                updateSearchQuery(search);
-              } else {
-                // If search has a value, then anti-shake update
-                debounceChangeSearch(search);
-              }
-            }}
-            placeholder={I18n.t('Search')}
-            data-testid="plugin.modal.search"
-          />
-          {hideCreateBtn ? null : (
-            <UIButton
-              data-testid="plugin.modal.create.plugin"
-              className={s.addbtn}
-              theme="solid"
-              onClick={() => {
-                // TODO: Other scenes should also be created in a unified way. If the creation success callback exists, open the plugin modal, otherwise open a new tab.
-                if (
-                  onCreateSuccess &&
-                  (from === From.ProjectIde || from === From.ProjectWorkflow)
-                ) {
-                  setShowFormPluginModel(true);
-                  return;
-                }
-                window.open(`/space/${id}/library?type=1`);
-              }}
-            >
-              {I18n.t('plugin_create')}
-            </UIButton>
-          )}
-        </UICompositionModalSider.Header>
-        <UICompositionModalSider.Content>
-          <PluginFilter
-            isSearching={query.search !== ''}
-            type={query.type}
-            onChange={type => {
-              setQuery({ type });
-            }}
-            from={from}
-            projectId={query.projectId}
-            isShowStorePlugin={isShowStorePlugin}
-          />
-        </UICompositionModalSider.Content>
-      </UICompositionModalSider>
-    </>
-  );
-};
+  spaceId,
+  value,
+  onChange,
+}) => (
+  <UICompositionModalSider style={{ paddingTop: 0 }} className={s.sider}>
+    <UICompositionModalSider.Content>
+      <UIResourcePickerSider
+        spaceId={spaceId}
+        kind="plugins"
+        value={value}
+        onChange={onChange}
+      />
+    </UICompositionModalSider.Content>
+  </UICompositionModalSider>
+);

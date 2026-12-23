@@ -21,5 +21,4 @@ export const WorkflowsPage = () => <ResourceListPage kind="workflows" />;
 export const ChatflowsPage = () => <ResourceListPage kind="chatflows" />;
 export const KnowledgePage = () => <ResourceListPage kind="knowledge" />;
 export const PluginsPage = () => <ResourceListPage kind="plugins" />;
-export const PromptsPage = () => <ResourceListPage kind="prompts" />;
 export const DatabasesPage = () => <ResourceListPage kind="databases" />;

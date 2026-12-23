@@ -736,12 +736,19 @@ func (d databaseService) ListDatabaseRecord(ctx context.Context, req *ListDataba
 	physicalToFieldType := make(map[string]table.FieldItemType)
 
 	for _, field := range tableInfo.FieldList {
-		if field.AlterID > 0 {
-			physicalName := physicaltable.GetFieldPhysicsName(field.AlterID)
-			fieldNameToPhysical[field.Name] = physicalName
-			physicalToFieldName[physicalName] = field.Name
-			physicalToFieldType[physicalName] = field.Type
+		// Legacy tables may keep the first field with AlterID == 0; its physical
+		// column is still f_0. Prefer the persisted PhysicalName and fall back to
+		// the alter id based name so every field is mapped back to its logical name.
+		physicalName := field.PhysicalName
+		if physicalName == "" {
+			physicalName = physicaltable.GetFieldPhysicsName(field.AlterID)
 		}
+		if physicalName == "" {
+			continue
+		}
+		fieldNameToPhysical[field.Name] = physicalName
+		physicalToFieldName[physicalName] = field.Name
+		physicalToFieldType[physicalName] = field.Type
 	}
 
 	var complexCondition *rdb.ComplexCondition
@@ -903,12 +910,19 @@ func (d databaseService) ExecuteSQL(ctx context.Context, req *ExecuteSQLRequest)
 	physicalToFieldType := make(map[string]table.FieldItemType)
 
 	for _, field := range tableInfo.FieldList {
-		if field.AlterID > 0 {
-			physicalName := physicaltable.GetFieldPhysicsName(field.AlterID)
-			fieldNameToPhysical[field.Name] = physicalName
-			physicalToFieldName[physicalName] = field.Name
-			physicalToFieldType[physicalName] = field.Type
+		// Legacy tables may keep the first field with AlterID == 0; its physical
+		// column is still f_0. Prefer the persisted PhysicalName and fall back to
+		// the alter id based name so every field is mapped back to its logical name.
+		physicalName := field.PhysicalName
+		if physicalName == "" {
+			physicalName = physicaltable.GetFieldPhysicsName(field.AlterID)
 		}
+		if physicalName == "" {
+			continue
+		}
+		fieldNameToPhysical[field.Name] = physicalName
+		physicalToFieldName[physicalName] = field.Name
+		physicalToFieldType[physicalName] = field.Type
 	}
 	fieldNameToPhysical[database.DefaultIDDisplayColName] = database.DefaultIDColName
 	fieldNameToPhysical[database.DefaultCreateTimeDisplayColName] = database.DefaultCreateTimeColName

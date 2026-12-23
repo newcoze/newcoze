@@ -186,7 +186,9 @@ export const useInitChatArea = ({
 
     loadMoreClient.handleInitialLoadIndex(data);
 
-    if (!data?.conversationId) {
+    // OpenAipSdk scenes create the conversation lazily on the first chat request, so an empty
+    // conversationId is valid at init time (the real id is synced back from the SSE events).
+    if (!data?.conversationId && scene !== Scene.OpenAipSdk) {
       reporter.errorEvent({
         eventName: ReportEventNames.Init,
         error: new Error('Invalid Response without conversationId'),

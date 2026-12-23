@@ -31,6 +31,8 @@ import (
 	"github.com/cloudwego/hertz/pkg/protocol/consts"
 
 	"github.com/newcoze/newcoze/backend/api/model/admin/config"
+	"github.com/newcoze/newcoze/backend/api/model/app/developer_api"
+	knowledgeapp "github.com/newcoze/newcoze/backend/application/knowledge"
 	"github.com/newcoze/newcoze/backend/application/base/appinfra"
 	bizConf "github.com/newcoze/newcoze/backend/bizpkg/config"
 	"github.com/newcoze/newcoze/backend/bizpkg/config/modelmgr"
@@ -187,6 +189,42 @@ func UpdateKnowledgeConfig(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 
+	embConn := req.KnowledgeConfig.EmbeddingConfig.Connection
+	if embConn.BaseConnInfo == nil {
+		invalidParamRequestResponse(c, "BaseConnInfo is nil")
+		return
+	}
+	switch req.KnowledgeConfig.EmbeddingConfig.Type {
+	case config.EmbeddingType_Ark:
+		if embConn.Ark == nil {
+			invalidParamRequestResponse(c, "Connection.ark is required for Ark embedding")
+			return
+		}
+	case config.EmbeddingType_OpenAI:
+		if embConn.Openai == nil {
+			invalidParamRequestResponse(c, "Connection.openai is required for OpenAI embedding")
+			return
+		}
+	case config.EmbeddingType_Ollama:
+		if embConn.Ollama == nil {
+			invalidParamRequestResponse(c, "Connection.ollama is required for Ollama embedding")
+			return
+		}
+	case config.EmbeddingType_Gemini:
+		if embConn.Gemini == nil {
+			invalidParamRequestResponse(c, "Connection.gemini is required for Gemini embedding")
+			return
+		}
+	case config.EmbeddingType_HTTP:
+		if embConn.HTTP == nil {
+			invalidParamRequestResponse(c, "Connection.http is required for HTTP embedding")
+			return
+		}
+	default:
+		invalidParamRequestResponse(c, fmt.Sprintf("unsupported embedding type %d", req.KnowledgeConfig.EmbeddingConfig.Type))
+		return
+	}
+
 	merged, mergeErr := bizConf.Knowledge().MergeKnowledgeSecrets(ctx, req.KnowledgeConfig)
 	if mergeErr != nil {
 		invalidParamRequestResponse(c, fmt.Sprintf("merge knowledge secrets failed: %v", mergeErr))
@@ -240,6 +278,11 @@ func UpdateKnowledgeConfig(ctx context.Context, c *app.RequestContext) {
 	if err != nil {
 		internalServerErrorResponse(ctx, c, fmt.Errorf("save knowledge config failed: %w", err))
 		return
+	}
+	// Rebuild the runtime embedding/searchstore managers so the new config is
+	// used immediately by document processing and retrieval.
+	if rErr := knowledgeapp.KnowledgeSVC.ReloadSearchStoreManagers(ctx); rErr != nil {
+		logs.CtxWarnf(ctx, "reload knowledge searchstore managers failed, err: %v", rErr)
 	}
 
 	resp := new(config.UpdateKnowledgeConfigResp)
@@ -364,6 +407,7 @@ func AdminUpdateModel(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 	var req struct {
+		ModelClass      *int32             `json:"model_class"`
 		ModelName       string             `json:"model_name"`
 		Connection      *config.Connection `json:"connection"`
 		EnableBase64URL bool               `json:"enable_base64_url"`
@@ -374,7 +418,11 @@ func AdminUpdateModel(ctx context.Context, c *app.RequestContext) {
 		errJSON(c, consts.StatusBadRequest, err.Error())
 		return
 	}
-	err = bizConf.ModelConf().UpdateModel(ctx, modelID, req.ModelName, req.Connection, &modelmgr.ModelExtra{
+	var modelClass developer_api.ModelClass
+	if req.ModelClass != nil {
+		modelClass = developer_api.ModelClass(*req.ModelClass)
+	}
+	err = bizConf.ModelConf().UpdateModel(ctx, modelID, modelClass, req.ModelName, req.Connection, &modelmgr.ModelExtra{
 		EnableBase64URL: req.EnableBase64URL,
 		MaxTokens:       req.MaxTokens,
 		SkipTLSVerify:   req.SkipTLSVerify,

@@ -76,9 +76,6 @@
       "path": "../../packages/arch/web-context/tsconfig.build.json"
     },
     {
-      "path": "../../packages/community/explore/tsconfig.build.json"
-    },
-    {
       "path": "../../packages/foundation/account-adapter/tsconfig.build.json"
     },
     {

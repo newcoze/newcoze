@@ -20,9 +20,6 @@ import classNames from 'classnames';
 import { NLPromptModal } from '@newcoze-workflow/resources-adapter';
 import { type ExpressionEditorTreeNode } from '@newcoze-workflow/components';
 import { useNodeTestId } from '@newcoze-workflow/base';
-import { useEditor } from '@coze-editor/editor/react';
-import { type EditorAPI } from '@coze-editor/editor/preset-prompt';
-import { usePromptLibraryModal } from '@newcoze-common/prompt-kit';
 import { LibraryBlockWidget } from '@newcoze-common/editor-plugins/library-insert';
 import { InputSlotWidget } from '@newcoze-common/editor-plugins/input-slot';
 import {
@@ -67,24 +64,11 @@ export const EditorWithPromptKit: FC<EditorWithPromptKitProps> = props => {
   const { getNodeSetterId } = useNodeTestId();
   const dataTestID = getNodeSetterId(context.path);
 
-  const { spaceId, projectId, workflowId } = useGlobalState();
+  const { spaceId } = useGlobalState();
   const variableTree: ExpressionEditorTreeNode[] = useVariableTree();
   const [isFocused, setIsFocused] = useState(false);
 
-  const editor = useEditor<EditorAPI>();
-
   const promptValue = useRef<string>(value || '');
-
-  const { open, node: PromptLibrary } = usePromptLibraryModal({
-    spaceId,
-    getConversationId,
-    source: 'app_detail_page',
-    projectId,
-    workflowId,
-    editor,
-    getPromptContextInfo,
-    onInsertPrompt: prompt => props?.onChange(prompt),
-  });
 
   const handleOnFocus = () => {
     setIsFocused(true);
@@ -112,10 +96,6 @@ export const EditorWithPromptKit: FC<EditorWithPromptKitProps> = props => {
             {...props}
             getConversationId={getConversationId}
             getPromptContextInfo={getPromptContextInfo}
-            onInsertPrompt={prompt => {
-              props?.onChange(prompt);
-            }}
-            openPromptLibrary={open}
           />
         }
       >
@@ -141,7 +121,6 @@ export const EditorWithPromptKit: FC<EditorWithPromptKitProps> = props => {
         getConversationId={getConversationId}
         getPromptContextInfo={getPromptContextInfo}
       />
-      {PromptLibrary}
     </div>
   );
 };

@@ -31,7 +31,7 @@ export default function EmptyContent() {
         {I18n.t(
           'variable_binding_there_are_no_variables_in_this_project',
           {},
-          '该智能体下暂时没有定义变量',
+          '该对话流下暂时没有定义变量',
         )}
       </span>
     </div>

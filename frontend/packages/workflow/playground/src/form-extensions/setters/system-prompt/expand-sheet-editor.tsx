@@ -33,8 +33,6 @@ import {
   NlPromptShortcut,
 } from '@newcoze-workflow/resources-adapter';
 import { useNodeTestId } from '@newcoze-workflow/base';
-import { type EditorAPI, useEditor } from '@newcoze-common/prompt-kit-base/editor';
-import { RecommendPannel } from '@newcoze-common/prompt-kit/prompt-recommend';
 import { I18n } from '@newcoze-arch/i18n';
 import { UIIconButton } from '@newcoze-arch/bot-semi';
 import { IconCozCrossFill } from '@coze-arch/coze-design/icons';
@@ -54,8 +52,6 @@ export const ExpandSheetEditor: FC<ExpressionEditorProps> = props => {
   const dataTestID = getNodeSetterId(props.context.path);
 
   const variableTree: ExpressionEditorTreeNode[] = useVariableTree();
-  const editor = useEditor<EditorAPI>();
-  const prompt = editor?.getValue();
 
   const { setFullscreenPanel } = useNodeFormPanelState();
 
@@ -126,27 +122,10 @@ export const ExpandSheetEditor: FC<ExpressionEditorProps> = props => {
         <Validation variableTree={variableTree} />
 
         {!props?.readonly && (
-          <>
-            <ActionBar>
-              <NlPromptAction />
-              <InsertInputSlotAction />
-            </ActionBar>
-            {prompt?.length === 0 ? (
-              <RecommendPannel
-                source="app_detail_page"
-                tabs={['Recommended', 'Team']}
-                importPromptWhenEmpty={props?.value}
-                spaceId={spaceId}
-                getConversationId={getConversationId}
-                getPromptContextInfo={getPromptContextInfo}
-                onInsertPrompt={insertPrompt => {
-                  props?.onChange?.(insertPrompt);
-                }}
-                listContainerClassName="h-[211px]"
-                cardClassName="w-[240xp]"
-              />
-            ) : null}
-          </>
+          <ActionBar>
+            <NlPromptAction />
+            <InsertInputSlotAction />
+          </ActionBar>
         )}
       </div>
       <NLPromptModal

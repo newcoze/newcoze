@@ -101,7 +101,6 @@ func getBasicConfigurationFromOldConfig() *config.BasicConfiguration {
 		DisableUserRegistration: disableUserRegistration,
 		AllowRegistrationEmail:  os.Getenv(consts.AllowRegistrationEmail),
 		PluginConfiguration: &config.PluginConfiguration{
-			NewcozeSaasPluginEnabled: envkey.GetBoolD("NEWCOZE_SAAS_PLUGIN_ENABLED", false),
 			NewcozeAPIToken:          envkey.GetString("NEWCOZE_SAAS_API_KEY"),
 			NewcozeSaasAPIBaseURL:    envkey.GetStringD("NEWCOZE_SAAS_API_BASE_URL", "https://api.newcoze.com"),
 		},

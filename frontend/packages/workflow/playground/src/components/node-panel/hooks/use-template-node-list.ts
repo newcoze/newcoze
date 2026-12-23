@@ -24,9 +24,10 @@ import {
   useSupportImageflowNodesQuery,
 } from '@newcoze-workflow/base-adapter';
 import { StandardNodeType } from '@newcoze-workflow/base';
+import { I18n } from '@newcoze-arch/i18n';
 
 import { WorkflowPlaygroundContext } from '@/workflow-playground-context';
-import { type NodeCategory } from '@/typing';
+import { type NodeCategory, type NodeTemplate } from '@/typing';
 import { useGetWorkflowMode, useGlobalState } from '@/hooks';
 
 const getLoopSelected = (containerNode?: WorkflowNodeEntity) => {
@@ -54,7 +55,7 @@ export const useTemplateNodeList = (
     WorkflowPlaygroundContext,
   );
 
-  const { isSceneFlow } = useGetWorkflowMode();
+  const { isSceneFlow, isChatflow } = useGetWorkflowMode();
   const { projectId, isBindDouyin } = useGlobalState();
   const { isSupportImageflowNodes } = useSupportImageflowNodesQuery();
 
@@ -62,6 +63,7 @@ export const useTemplateNodeList = (
     getEnabledNodeTypes({
       loopSelected,
       isSceneFlow,
+      isChatflow,
       isProject: Boolean(projectId),
       isSupportImageflowNodes,
       isBindDouyin: Boolean(isBindDouyin),
@@ -69,5 +71,37 @@ export const useTemplateNodeList = (
     isSupportImageflowNodes,
   );
 
-  return nodeCategoryList;
+  if (!isChatflow) {
+    return nodeCategoryList;
+  }
+
+  // On a chatflow canvas we expose an extra "对话流" node card next to the
+  // regular "工作流" node so users can embed another chatflow directly.
+  const chatflowNodeName = I18n.t('wf_chatflow_76', {}, '对话流');
+  return nodeCategoryList.map(category => {
+    const subWorkflowIndex = category.nodeList.findIndex(
+      item => item.type === StandardNodeType.SubWorkflow,
+    );
+    if (subWorkflowIndex < 0) {
+      return category;
+    }
+    const source = category.nodeList[subWorkflowIndex] as NodeTemplate;
+    const chatflowNodeTemplate: NodeTemplate = {
+      ...source,
+      name: chatflowNodeName,
+      desc: I18n.t(
+        'workflow_add_chatflow_node_desc',
+        {},
+        '嵌入其他已发布的对话流，执行嵌套对话任务',
+      ),
+      icon_url: source.icon_url,
+      chatflowOnly: true,
+    };
+    const nextNodeList = [...category.nodeList];
+    nextNodeList.splice(subWorkflowIndex + 1, 0, chatflowNodeTemplate);
+    return {
+      ...category,
+      nodeList: nextNodeList,
+    };
+  });
 };

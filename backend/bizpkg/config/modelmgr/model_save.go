@@ -150,7 +150,7 @@ func applyExtraMaxTokens(m *model.ModelInstance, mt int64) {
 	})
 }
 
-func (c *ModelConfig) UpdateModel(ctx context.Context, modelID int64, modelShowName string, conn *config.Connection, extra *ModelExtra) error {
+func (c *ModelConfig) UpdateModel(ctx context.Context, modelID int64, modelClass developer_api.ModelClass, modelShowName string, conn *config.Connection, extra *ModelExtra) error {
 	if modelID <= 0 {
 		return fmt.Errorf("invalid model id")
 	}
@@ -168,11 +168,49 @@ func (c *ModelConfig) UpdateModel(ctx context.Context, modelID int64, modelShowN
 		if secretbox.IsMaskedOrEmpty(conn.BaseConnInfo.APIKey) && oldConn != nil && oldConn.BaseConnInfo != nil {
 			conn.BaseConnInfo.APIKey = oldConn.BaseConnInfo.APIKey
 		}
+		if modelClass > 0 {
+			// Apply class specific connection defaults when the provider changes
+			// (e.g. OpenAI compatible vs Ark/Doubao).
+			modelName := conn.BaseConnInfo.Model
+			if modelName == "" && oldConn != nil && oldConn.BaseConnInfo != nil {
+				modelName = oldConn.BaseConnInfo.Model
+			}
+			if modelMeta, mErr := modelMetaConf.GetModelMeta(modelClass, modelName); mErr == nil && modelMeta != nil && modelMeta.Connection != nil {
+				if modelMeta.Connection.Openai != nil {
+					conn.Openai = modelMeta.Connection.Openai
+				}
+				if modelMeta.Connection.Ark != nil {
+					conn.Ark = modelMeta.Connection.Ark
+				}
+				if modelMeta.Connection.Deepseek != nil {
+					conn.Deepseek = modelMeta.Connection.Deepseek
+				}
+				if modelMeta.Connection.Gemini != nil {
+					conn.Gemini = modelMeta.Connection.Gemini
+				}
+				if modelMeta.Connection.Qwen != nil {
+					conn.Qwen = modelMeta.Connection.Qwen
+				}
+				if modelMeta.Connection.Ollama != nil {
+					conn.Ollama = modelMeta.Connection.Ollama
+				}
+				if modelMeta.Connection.Claude != nil {
+					conn.Claude = modelMeta.Connection.Claude
+				}
+			}
+		}
 		encConn, err := encryptConn(ctx, conn)
 		if err != nil {
 			return err
 		}
 		existing.Connection = encConn
+	}
+	if modelClass > 0 && existing.Provider != nil && existing.Provider.ModelClass != modelClass {
+		provider, ok := GetModelProvider(modelClass)
+		if !ok {
+			return fmt.Errorf("model class %d not supported", modelClass)
+		}
+		existing.Provider = provider
 	}
 	if modelShowName != "" && existing.DisplayInfo != nil {
 		existing.DisplayInfo.Name = modelShowName

@@ -104,6 +104,11 @@ export interface WorkflowModalState {
   sortType?: SortType;
   /** The workflow type for list filtering in the pop-up window, the possible values are All, Workflow, Chatflow. Used for workflow type filtering in the list, at this time Imageflow has been merged into the Workflow type */
   listFlowMode: WorkflowMode;
+  /**
+   * The selected entry of the picker's left navigation: a condition group
+   * (all / starred / published / unpublished / ungrouped) or a custom group.
+   */
+  pickerValue: string;
 }
 
 /** process pop-up */

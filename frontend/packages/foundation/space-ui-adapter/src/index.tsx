@@ -17,6 +17,11 @@
 export { WorkspaceSubMenu } from './components/workspace-sub-menu';
 export { SpaceSwitcher } from './components/space-switcher';
 export { SpaceSubModuleEnum, RESOURCE_KIND_TITLES } from './const';
+export {
+  DEFAULT_SPACE_SUB_MENU,
+  DEFAULT_SPACE_SUB_MENU_TITLE,
+  buildDefaultSpacePath,
+} from '@newcoze-foundation/space-ui-base';
 export { SpaceLayout } from './components/space-layout';
 export { useInitSpace } from './hooks/use-init-space';
 export {

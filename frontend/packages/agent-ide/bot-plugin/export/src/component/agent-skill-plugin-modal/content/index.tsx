@@ -49,6 +49,11 @@ export interface PluginModalContentProps extends PluginModalModeProps {
   pluginApiList: PluginApi[];
   onPluginApiListChange: (list: PluginApi[]) => void;
   setQuery: (value: Partial<PluginQuery>, refreshPage?: boolean) => void;
+  /**
+   * The ids of the plugins matching the selected condition / custom group.
+   * When it is `null` the list is not narrowed down at all.
+   */
+  filterIds?: string[] | null;
 }
 export type PluginModalContentListItem = PluginInfoForPlayground & {
   // The current data belongs to the page of the list
@@ -66,7 +71,7 @@ const getEmptyConf = (spaceId, isMine, isTeam, isProject) => {
       },
       btn: {
         emptyClick: () => {
-          window.open(`/space/${spaceId}/library?type=1`);
+          window.open(`/space/${spaceId}/plugins`);
         },
         emptyText: I18n.t('plugin_create'),
       },
@@ -79,9 +84,9 @@ const getEmptyConf = (spaceId, isMine, isTeam, isProject) => {
     },
     btn: {
       emptyClick: () => {
-        window.open('/store/plugin');
+        window.open(`/space/${spaceId}/plugins`);
       },
-      emptyText: I18n.t('mkl_plugin_to_plugin_gallery'),
+      emptyText: I18n.t('plugin_empty_action', {}, '前往插件'),
     },
   };
 };
@@ -98,6 +103,7 @@ export const PluginModalContent: FC<PluginModalContentProps> = ({
   showCopyPlugin,
   onCopyPluginCallback,
   clickProjectPluginCallback,
+  filterIds,
 }) => {
   // Status hook
   const {
@@ -132,7 +138,13 @@ export const PluginModalContent: FC<PluginModalContentProps> = ({
     scrollContainer: scrollContainerRef,
     triggerService: fetchPlugin,
     onSetScrollData: scrollData => {
-      refInfiniteScroll.current?.mutate(scrollData);
+      refInfiniteScroll.current?.mutate(
+        filterIds
+          ? scrollData.filter(item =>
+              filterIds.includes(String(item?.pluginInfo?.id ?? '')),
+            )
+          : scrollData,
+      );
     },
   });
   const { nodes: workflowNodes } = useWorkflowStore(

@@ -22,11 +22,9 @@ import { PromptEditorProvider } from '@newcoze-common/prompt-kit-base/editor';
 import { I18n } from '@newcoze-arch/i18n';
 import {
   IconCozExpand,
-  IconCozLightbulb,
   IconCozMinimize,
-  IconCozTrayArrowUp,
 } from '@coze-arch/coze-design/icons';
-import { Tooltip, IconButton, Button } from '@coze-arch/coze-design';
+import { Tooltip } from '@coze-arch/coze-design';
 import { UIIconButton } from '@newcoze-arch/bot-semi';
 
 import { useNodeFormPanelState } from '@/hooks/use-node-side-sheet-store';
@@ -38,7 +36,7 @@ import { ExpandSheetEditor } from './expand-sheet-editor';
 import styles from './index.module.less';
 
 export const PromptKitBar = props => {
-  const { openPromptLibrary, readonly, value, openCreatePrompt } = props;
+  const { readonly, value } = props;
 
   const { updateLibraries } = useLibrariesStore(state => ({
     updateLibraries: state.updateLibraries,
@@ -68,30 +66,6 @@ export const PromptKitBar = props => {
       className={`flex justify-between items-center gap-[8px] h-[28px] ${styles['kit-button-container']}`}
     >
       {readonly ? <CopyButton value={value as string} /> : null}
-      <Tooltip content={I18n.t('compare_tooltips_submit_to_the_prompt')}>
-        <Button
-          color="secondary"
-          disabled={readonly}
-          icon={<IconCozTrayArrowUp />}
-          onClick={() =>
-            openCreatePrompt({
-              mode: 'create',
-              defaultPrompt: value,
-            })
-          }
-        ></Button>
-      </Tooltip>
-      <Tooltip content={I18n.t('workflow_prompt_editor_view_library')}>
-        <IconButton
-          onClick={e => {
-            e.stopPropagation();
-            openPromptLibrary();
-          }}
-          icon={<IconCozLightbulb />}
-          color="secondary"
-          disabled={readonly}
-        />
-      </Tooltip>
 
       <Tooltip
         content={I18n.t(

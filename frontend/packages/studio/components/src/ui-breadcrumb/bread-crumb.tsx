@@ -67,7 +67,19 @@ export const UIBreadcrumb: React.FC<BreadCrumbProps> = ({
   const params = useParams<DynamicParams>();
 
   const goBack = () => {
-    navigate(`/space/${id}/library`);
+    switch (spaceApp) {
+      case SpaceAppEnum.PLUGIN:
+        navigate(`/space/${id}/plugins`);
+        break;
+      case SpaceAppEnum.KNOWLEDGE:
+        navigate(`/space/${id}/knowledge`);
+        break;
+      case SpaceAppEnum.DATABASE:
+        navigate(`/space/${id}/databases`);
+        break;
+      default:
+        navigate(`/space/${id}/workflows`);
+    }
   };
   const goBackToDoc = () => {
     navigate(`/space/${id}/${spaceApp}/${params.dataset_id}`);

@@ -93,6 +93,8 @@ export interface SubWorkflowNodeTemplate {
 
 export type NodeTemplate = Omit<ServerNodeTemplate, 'type'> & {
   type: StandardNodeType;
+  /** Synthesised "对话流" card on chatflow canvas: only lists chatflows. */
+  chatflowOnly?: boolean;
 };
 
 export type UnionNodeTemplate =

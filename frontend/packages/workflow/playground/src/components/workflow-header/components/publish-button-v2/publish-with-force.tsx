@@ -55,7 +55,11 @@ export const PublishWithForce: React.FC<PublishWithForceProps> = ({
       visible={visible}
       title={I18n.t('workflow_publish_not_testrun_title')}
       description={I18n.t('workflow_publish_not_testrun_content')}
-      mainButtonText={I18n.t('workflow_publish_not_testrun_ insist')}
+      mainButtonText={I18n.t(
+        'workflow_publish_not_testrun_insist',
+        {},
+        '继续发布',
+      )}
       onCancel={onCancel}
       onOpenTestRun={onTestRun}
       onForcePush={() => {

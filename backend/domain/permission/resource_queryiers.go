@@ -21,7 +21,6 @@ import (
 	"fmt"
 
 	"github.com/newcoze/newcoze/backend/api/model/data/database/table"
-	"github.com/newcoze/newcoze/backend/application/base/appinfra"
 	"github.com/newcoze/newcoze/backend/crossdomain/database"
 	"github.com/newcoze/newcoze/backend/crossdomain/knowledge"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin"
@@ -32,34 +31,6 @@ import (
 	databaseModel "github.com/newcoze/newcoze/backend/crossdomain/database/model"
 	knowledgeModel "github.com/newcoze/newcoze/backend/crossdomain/knowledge/model"
 )
-
-type PromptResourceQueryer struct{}
-
-func NewPromptResourceQueryer() *PromptResourceQueryer { return &PromptResourceQueryer{} }
-
-func (q *PromptResourceQueryer) QueryResourceInfo(ctx context.Context, resourceIDs []int64, _ *bool) ([]*ResourceInfo, error) {
-	deps := appinfra.ActiveDeps()
-	if deps == nil || deps.DB == nil {
-		return nil, fmt.Errorf("db not initialized")
-	}
-	type row struct {
-		ID        int64 `gorm:"column:id"`
-		SpaceID   int64 `gorm:"column:space_id"`
-		CreatorID int64 `gorm:"column:creator_id"`
-	}
-	var rows []row
-	if err := deps.DB.WithContext(ctx).Raw("SELECT id, space_id, creator_id FROM prompt_resource WHERE id IN ?", resourceIDs).Scan(&rows).Error; err != nil {
-		return nil, err
-	}
-	res := make([]*ResourceInfo, 0, len(rows))
-	for _, r := range rows {
-		sid := r.SpaceID
-		res = append(res, &ResourceInfo{ID: r.ID, CreatorID: r.CreatorID, SpaceID: &sid})
-	}
-	return res, nil
-}
-
-func (q *PromptResourceQueryer) GetResourceType() ResourceType { return ResourceTypePrompt }
 
 type PluginResourceQueryer struct {
 	pluginService plugin.PluginService

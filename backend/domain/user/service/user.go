@@ -70,7 +70,6 @@ type SpaceSummary struct {
 }
 
 type User interface {
-	SaasUserProvider
 	Create(ctx context.Context, req *CreateUserRequest) (user *entity.User, err error)
 	EnsureInitialAdmin(ctx context.Context, email, password, name string) error
 	Login(ctx context.Context, email, password string) (user *entity.User, err error)
@@ -101,9 +100,4 @@ type User interface {
 	ListSpaceMembers(ctx context.Context, spaceID int64) ([]*entity.SpaceMember, error)
 	ReplaceSpaceMembers(ctx context.Context, spaceID int64, members []SpaceMemberInput) error
 	GetUserSpaceRolesMap(ctx context.Context, userIDs []int64) (map[int64][]*entity.Space, error)
-}
-
-type SaasUserProvider interface {
-	GetSaasUserInfo(ctx context.Context) (user *entity.SaasUserData, err error)
-	GetUserBenefit(ctx context.Context) (benefit *entity.UserBenefit, err error)
 }

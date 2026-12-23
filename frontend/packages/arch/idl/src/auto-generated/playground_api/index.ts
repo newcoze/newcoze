@@ -29,7 +29,6 @@ import * as model from './namespaces/model';
 import * as op from './namespaces/op';
 import * as open_api_playground from './namespaces/open_api_playground';
 import * as playground from './namespaces/playground';
-import * as prompt_resource from './namespaces/prompt_resource';
 import * as punish_center from './namespaces/punish_center';
 import * as resource from './namespaces/resource';
 import * as resource_common from './namespaces/resource_common';
@@ -49,7 +48,6 @@ export {
   op,
   open_api_playground,
   playground,
-  prompt_resource,
   punish_center,
   resource,
   resource_common,
@@ -68,7 +66,6 @@ export * from './namespaces/model';
 export * from './namespaces/op';
 export * from './namespaces/open_api_playground';
 export * from './namespaces/playground';
-export * from './namespaces/prompt_resource';
 export * from './namespaces/punish_center';
 export * from './namespaces/resource';
 export * from './namespaces/resource_common';
@@ -1539,42 +1536,6 @@ export default class PlaygroundApiService<T> {
     return this.request({ url, method, data }, options);
   }
 
-  /** GET /api/playground_api/get_prompt_resource_info */
-  GetPromptResourceInfo(
-    req: prompt_resource.GetPromptResourceInfoRequest,
-    options?: T,
-  ): Promise<prompt_resource.GetPromptResourceInfoResponse> {
-    const _req = req;
-    const url = this.genBaseURL('/api/playground_api/get_prompt_resource_info');
-    const method = 'GET';
-    const params = { prompt_resource_id: _req['prompt_resource_id'] };
-    return this.request({ url, method, params }, options);
-  }
-
-  /** POST /api/playground_api/upsert_prompt_resource */
-  UpsertPromptResource(
-    req: prompt_resource.UpsertPromptResourceRequest,
-    options?: T,
-  ): Promise<prompt_resource.UpsertPromptResourceResponse> {
-    const _req = req;
-    const url = this.genBaseURL('/api/playground_api/upsert_prompt_resource');
-    const method = 'POST';
-    const data = { prompt: _req['prompt'] };
-    return this.request({ url, method, data }, options);
-  }
-
-  /** POST /api/playground_api/delete_prompt_resource */
-  DeletePromptResource(
-    req: prompt_resource.DeletePromptResourceRequest,
-    options?: T,
-  ): Promise<prompt_resource.DeletePromptResourceResponse> {
-    const _req = req;
-    const url = this.genBaseURL('/api/playground_api/delete_prompt_resource');
-    const method = 'POST';
-    const data = { prompt_resource_id: _req['prompt_resource_id'] };
-    return this.request({ url, method, data }, options);
-  }
-
   /** POST /api/playground_api/get_prompt_reference_info */
   GetPromptReferenceInfo(
     req: playground.GetPromptReferenceInfoRequest,
@@ -1593,22 +1554,6 @@ export default class PlaygroundApiService<T> {
       project_id: _req['project_id'],
       avatar_bot_id: _req['avatar_bot_id'],
     };
-    return this.request({ url, method, data }, options);
-  }
-
-  /**
-   * POST /api/playground_api/get_official_prompt_list
-   *
-   * prompt resource
-   */
-  GetOfficialPromptResourceList(
-    req?: prompt_resource.GetOfficialPromptResourceListRequest,
-    options?: T,
-  ): Promise<prompt_resource.GetOfficialPromptResourceListResponse> {
-    const _req = req || {};
-    const url = this.genBaseURL('/api/playground_api/get_official_prompt_list');
-    const method = 'POST';
-    const data = { keyword: _req['keyword'] };
     return this.request({ url, method, data }, options);
   }
 

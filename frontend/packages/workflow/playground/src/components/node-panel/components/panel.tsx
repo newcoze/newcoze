@@ -31,7 +31,7 @@ import {
 } from '@flowgram-adapter/free-layout-editor';
 import { type WorkflowNodeJSON } from '@flowgram-adapter/free-layout-editor';
 import { WorkflowNodesService } from '@newcoze-workflow/nodes';
-import { StandardNodeType } from '@newcoze-workflow/base';
+import { StandardNodeType, WorkflowMode } from '@newcoze-workflow/base';
 import { reporter } from '@newcoze-arch/logger';
 import { handlePluginRiskWarning } from '@newcoze-agent-ide/plugin-risk-warning';
 import { Popover } from '@coze-arch/coze-design';
@@ -223,10 +223,19 @@ export const NodePanel: FC<NodePanelRenderProps> = props => {
             },
           },
         });
+      } else if (nodeType === StandardNodeType.SubWorkflow) {
+        const chatflowOnly = Boolean(
+          (nodeTemplate as { chatflowOnly?: boolean }).chatflowOnly,
+        );
+        openWorkflow?.({
+          onAdd,
+          onClose: onCloseModal,
+          closeOnAdd: !panelProps?.enableModalMultiAdd,
+          flowMode: chatflowOnly ? WorkflowMode.ChatFlow : undefined,
+        });
       } else {
         ({
           [StandardNodeType.Imageflow]: openImageflow,
-          [StandardNodeType.SubWorkflow]: openWorkflow,
         })[nodeType]?.({
           onAdd,
           onClose: onCloseModal,
