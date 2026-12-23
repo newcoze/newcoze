@@ -131,14 +131,10 @@ export const AdminLayout = () => {
   }
 
   return (
-    // The admin console is rendered as a raised panel on a tinted
-    // background, so switching between the admin console and the resource
-    // pages is immediately obvious. The panel fills the whole main area, so
-    // the pages never end up with a large empty margin on the left/right.
-    <div className="h-full w-full overflow-y-auto bg-[var(--coz-bg-primary,#f4f5f7)] p-[16px]">
-      <div className="w-full coz-bg-max rounded-[14px] border border-solid coz-stroke-primary p-[24px] min-h-[calc(100vh_-_96px)] shadow-[0_2px_8px_rgba(0,0,0,0.04)]">
-        <Outlet />
-      </div>
+    // Same page container as the other first-level pages (resources etc.):
+    // plain background, 24px padding, no extra raised panel.
+    <div className="h-full w-full overflow-y-auto p-[24px]">
+      <Outlet />
     </div>
   );
 };

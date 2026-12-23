@@ -23,7 +23,7 @@ import {
   Typography,
   Avatar,
   Breadcrumb as SemiBreadcrumb,
-  Button,
+  IconButton,
 } from '@coze-arch/coze-design';
 import { type DynamicParams } from '@newcoze-arch/bot-typings/teamspace';
 import { useSpaceStore } from '@newcoze-arch/bot-studio-store';
@@ -124,15 +124,15 @@ export const UIBreadcrumb: React.FC<BreadCrumbProps> = ({
       }
     }
     breadCrumbList = [
-      <Button
+      <IconButton
+        key="back"
         color="secondary"
-        icon={<IconCozArrowLeft />}
+        icon={<IconCozArrowLeft className="text-[16px]" />}
         onClick={() => {
           onBackClick();
         }}
-      >
-        {I18n.t('library_resource_detail_back')}
-      </Button>,
+        data-testid="plugin-back-button"
+      />,
     ];
     return breadCrumbList;
   };

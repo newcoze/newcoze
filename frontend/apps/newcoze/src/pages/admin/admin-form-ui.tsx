@@ -51,13 +51,13 @@ export const AdminPageShell = ({
   extra?: ReactNode;
   children: ReactNode;
 }) => (
-  <div className="flex flex-col gap-[20px] w-full min-w-0 pb-[32px]">
-    <div className="flex items-start justify-between gap-[16px]">
+  <div className="flex flex-col gap-[16px] w-full min-w-0 pb-[24px]">
+    <div className="flex items-center justify-between gap-[16px]">
       <div className="min-w-0">
-        <h2 className="text-[22px] font-semibold leading-[30px] m-0 coz-fg-plus">
+        <h1 className="text-[22px] font-semibold coz-fg-plus m-0">
           {title}
-        </h2>
-        <p className="text-[13px] leading-[20px] coz-fg-secondary mt-[6px] mb-0 max-w-[760px]">
+        </h1>
+        <p className="text-[13px] coz-fg-secondary mt-[4px] mb-0 max-w-[760px]">
           {description}
         </p>
       </div>
@@ -79,12 +79,11 @@ export const AdminFormSection = ({
   divided?: boolean;
 }) => (
   <section
-    className={`flex flex-col gap-[8px] ${
-      divided ? 'pb-[24px] border-0 border-b-[1px] border-solid coz-stroke-primary' : ''
-    }`}
+    data-divided={divided}
+    className="flex flex-col gap-[8px] rounded-[12px] border border-solid coz-stroke-primary coz-bg-max px-[20px] py-[16px]"
   >
     {title ? (
-      <div className="mb-[4px]">
+      <div className="mb-[4px] pb-[12px] border-0 border-b-[1px] border-solid coz-stroke-primary">
         <div className="text-[15px] font-semibold leading-[22px] coz-fg-plus">
           {title}
         </div>
@@ -178,7 +177,7 @@ export const AdminField = ({
 
   return (
     <div
-      className={`flex gap-[24px] py-[12px] border-0 border-b-[1px] border-solid coz-stroke-primary last:border-b-0 ${
+      className={`flex gap-[24px] py-[14px] border-0 border-b-[1px] border-solid coz-stroke-primary last:border-b-0 ${
         layout === 'inline' ? 'items-start flex-nowrap' : 'flex-col'
       }`}
     >
