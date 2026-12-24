@@ -26,6 +26,7 @@ import {
   Avatar,
 } from '@coze-arch/coze-design';
 import { IconCardSearchOutlined, IconEdit } from '@newcoze-arch/bot-icons';
+import { IconCozArrowLeft } from '@coze-arch/coze-design/icons';
 import {
   CreationMethod,
   type GetPluginInfoResponse,
@@ -45,25 +46,33 @@ const PluginHeader = ({
   canEdit,
   extraRight,
   onClickEdit,
+  onBack,
 }: {
   pluginInfo: GetPluginInfoResponse;
   loading: boolean;
   canEdit: boolean;
   extraRight?: ReactNode;
   onClickEdit?: () => void;
+  onBack?: () => void;
 }) => (
   <Space
     className={classNames(
       s['plugin-detail-info'],
       'w-full',
-      'px-[16px]',
-      'py-[16px]',
       'shrink-0',
       'grow-0',
     )}
     spacing={20}
   >
     <Space style={{ flex: 1 }} spacing={12}>
+      {onBack ? (
+        <IconButton
+          color="secondary"
+          icon={<IconCozArrowLeft className="text-[16px]" />}
+          onClick={onBack}
+          data-testid="plugin-back-button"
+        />
+      ) : null}
       <Avatar
         className={classNames(s['plugin-detail-avatar'])}
         size="medium"

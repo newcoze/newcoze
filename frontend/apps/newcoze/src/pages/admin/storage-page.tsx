@@ -175,8 +175,9 @@ export const AdminStoragePage = () => {
           divided={false}
         >
           <AdminFieldGrid>
-            <AdminField label="本地存储根目录" required layout="stacked">
+            <AdminField label="本地存储根目录" required>
               <Input
+                className="w-full"
                 value={form.localfs_root}
                 onChange={v => setForm(f => ({ ...f, localfs_root: v }))}
                 placeholder="/app/data/storage"
@@ -184,6 +185,7 @@ export const AdminStoragePage = () => {
             </AdminField>
             <AdminField label="文件访问 URL 前缀">
               <Input
+                className="w-full"
                 value={form.localfs_url_base}
                 onChange={v => setForm(f => ({ ...f, localfs_url_base: v }))}
                 placeholder="/api/static"
@@ -194,6 +196,7 @@ export const AdminStoragePage = () => {
               hint={form.has_localfs_secret ? '已配置，留空保留' : undefined}
             >
               <Input
+                className="w-full"
                 mode="password"
                 value={localSecret}
                 onChange={setLocalSecret}
@@ -208,8 +211,9 @@ export const AdminStoragePage = () => {
           divided={false}
         >
           <AdminFieldGrid>
-            <AdminField label="S3 Endpoint" required layout="stacked">
+            <AdminField label="S3 Endpoint" required>
               <Input
+                className="w-full"
                 value={form.s3_endpoint}
                 onChange={v => setForm(f => ({ ...f, s3_endpoint: v }))}
                 placeholder="https://s3.amazonaws.com 或 http://minio:9000"
@@ -217,18 +221,21 @@ export const AdminStoragePage = () => {
             </AdminField>
             <AdminField label="Region">
               <Input
+                className="w-full"
                 value={form.s3_region}
                 onChange={v => setForm(f => ({ ...f, s3_region: v }))}
               />
             </AdminField>
             <AdminField label="Bucket" required>
               <Input
+                className="w-full"
                 value={form.s3_bucket}
                 onChange={v => setForm(f => ({ ...f, s3_bucket: v }))}
               />
             </AdminField>
             <AdminField label="Access Key" required>
               <Input
+                className="w-full"
                 value={form.s3_access_key}
                 onChange={v => setForm(f => ({ ...f, s3_access_key: v }))}
               />
@@ -238,6 +245,7 @@ export const AdminStoragePage = () => {
               hint={form.has_s3_secret ? '已配置，留空保留' : undefined}
             >
               <Input
+                className="w-full"
                 mode="password"
                 value={s3Secret}
                 onChange={setS3Secret}

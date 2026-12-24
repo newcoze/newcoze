@@ -26,7 +26,6 @@ import { useRequest, useUpdateEffect } from 'ahooks';
 import { useGetToolColumnsAdapter } from '@newcoze/plugin-tool-columns-adapter';
 import { InitialAction } from '@newcoze/plugin-shared';
 import { BizPluginPublishPopover } from '@newcoze/plugin-publish-ui-adapter';
-import { UIBreadcrumb } from '@newcoze/components';
 import {
   usePluginCallbacks,
   usePluginHistoryController,
@@ -431,19 +430,6 @@ const PluginDetailPage = ({
         )}
         keepDocTitle={keepDocTitle}
       >
-        {isInLibraryScope ? (
-          <Layout.Header
-            className={s['layout-header']}
-            breadcrumb={
-              <UIBreadcrumb
-                showTooltip={{ width: '300px' }}
-                pluginInfo={pluginInfo?.meta_info}
-                compact={false}
-              />
-            }
-          />
-        ) : null}
-
         <Layout.Content className={s['layout-content']}>
           {/* Published and updated */}
           {pluginInfo?.status &&
@@ -477,6 +463,17 @@ const PluginDetailPage = ({
               loading={loading}
               canEdit={canEdit}
               onClickEdit={handleEditPlugin}
+              onBack={
+                isInLibraryScope
+                  ? () => {
+                      if (spaceID) {
+                        navigate(`/space/${spaceID}/plugins`);
+                      } else {
+                        navigate(-1);
+                      }
+                    }
+                  : undefined
+              }
               extraRight={
                 <>
                   {renderHeaderSlot?.({ pluginInfo })}

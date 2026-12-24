@@ -83,7 +83,7 @@ export const AdminSystemPage = () => {
         description="影响全站访问地址、文档入口与默认语言。"
       >
         <AdminFieldGrid>
-          <AdminField label="Server Host" layout="stacked">
+          <AdminField label="Server Host">
             <Input
               className="w-full"
               value={settings.server_host}
@@ -93,7 +93,7 @@ export const AdminSystemPage = () => {
               placeholder="https://newcoze.example.com"
             />
           </AdminField>
-          <AdminField label="左下角「文档」链接地址" layout="stacked">
+          <AdminField label="左下角「文档」链接地址">
             <Input
               className="w-full"
               value={settings.docs_url}
@@ -151,7 +151,7 @@ export const AdminSystemPage = () => {
               }
             />
           </AdminField>
-          <AdminField label="允许的主机白名单（逗号分隔）" layout="stacked">
+          <AdminField label="允许的主机白名单（逗号分隔）">
             <Input
               className="w-full"
               value={settings.ssrf_allow_hosts}
@@ -161,7 +161,7 @@ export const AdminSystemPage = () => {
               placeholder="internal.svc,api.local"
             />
           </AdminField>
-          <AdminField label="允许的 CIDR 白名单（逗号分隔）" layout="stacked">
+          <AdminField label="允许的 CIDR 白名单（逗号分隔）">
             <Input
               className="w-full"
               value={settings.ssrf_allow_cidrs}

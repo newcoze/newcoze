@@ -139,7 +139,7 @@ export const AdminKnowledgePage = () => {
               placeholder="text-embedding-3-small"
             />
           </AdminField>
-          <AdminField label="Base URL" layout="stacked">
+          <AdminField label="Base URL">
             <Input
               className="w-full"
               value={baseUrl}

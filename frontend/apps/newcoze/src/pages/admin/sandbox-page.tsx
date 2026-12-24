@@ -98,7 +98,7 @@ export const AdminSandboxPage = () => {
               className="w-full"
             />
           </AdminField>
-          <AdminField label="Server Host" hint="只读回显" layout="stacked">
+          <AdminField label="Server Host" hint="只读回显">
             <Input
               className="w-full"
               value={rawCfg.server_host || window.location.origin}
