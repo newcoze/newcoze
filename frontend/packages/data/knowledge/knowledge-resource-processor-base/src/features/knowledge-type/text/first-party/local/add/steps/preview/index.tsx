@@ -149,6 +149,12 @@ export const SegmentPreviewStep: FC<
 
   const { loading: saveLoading, run: saveDocumentReview } = useRequest(
     async () => {
+      if (!currentReviewID) {
+        // 预分片记录尚未创建成功（创建请求失败时 review_id 为空），此时带空 review_id 调用保存接口
+        // 只会得到后端的 "record not found"，这里直接给出可读提示并中断。
+        Toast.error('分段预览尚未就绪，请稍后重试');
+        return false;
+      }
       const res = await KnowledgeApi.SaveDocumentReview({
         review_id: currentReviewID,
         dataset_id: params.datasetID,

@@ -64,9 +64,6 @@ import { form } from './form';
 import { fileUpload } from './file-upload';
 import { expressionEditor } from './expression-editor';
 import { delimiterSelectorSetter } from './delimiter-selector';
-import { DatasetWriteParseSetter } from './dataset-write-parser';
-import { DatasetWriteIndexSetter } from './dataset-write-index';
-import { DatasetWriteChunkSetter } from './dataset-write-chunk';
 import { DatasetSettingSetter } from './dataset-setting';
 import { DatasetSelectSetter } from './dataset-select';
 import { DatabaseSelect } from './database-select';
@@ -108,7 +105,6 @@ export const setters: SetterExtension[] = [
   LoopOutputSelect,
   MutableVariableAssign,
   DatasetSelectSetter,
-  DatasetWriteIndexSetter,
   DatasetSettingSetter,
   valueExpressionInput,
   nodeInputName,
@@ -146,7 +142,5 @@ export const setters: SetterExtension[] = [
   localInputSelect,
   speakerMessageSetArray,
   { key: 'size-select', component: toStandardSetter(SizeSelect) },
-  DatasetWriteParseSetter,
-  DatasetWriteChunkSetter,
   settingOnErrorSetter,
 ];

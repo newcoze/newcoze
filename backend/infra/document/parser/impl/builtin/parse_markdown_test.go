@@ -20,6 +20,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/cloudwego/eino/components/document/parser"
@@ -72,4 +73,47 @@ func assertDoc(t *testing.T, doc *schema.Document) {
 	assert.NotNil(t, doc.MetaData)
 	assert.Equal(t, int64(123), doc.MetaData["document_id"].(int64))
 	assert.Equal(t, int64(456), doc.MetaData["knowledge_id"].(int64))
+}
+
+// TestParseMarkdownKeepsRawHTML makes sure that inline and block level raw HTML
+// is not silently dropped: goldmark parses it into RawHTML / HTMLBlock nodes
+// instead of Text nodes, and losing them removes user content from the chunk.
+func TestParseMarkdownKeepsRawHTML(t *testing.T) {
+	ctx := context.Background()
+	ctrl := gomock.NewController(t)
+	mockStorage := ms.NewMockStorage(ctrl)
+	mockStorage.EXPECT().PutObject(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+
+	pfn := ParseMarkdown(&contract.Config{
+		FileExtension: contract.FileExtensionMarkdown,
+		ParsingStrategy: &contract.ParsingStrategy{
+			ExtractImage: false,
+			ExtractTable: false,
+		},
+		ChunkingStrategy: &contract.ChunkingStrategy{
+			ChunkType: contract.ChunkTypeCustom,
+			ChunkSize: 800,
+			Separator: "\n",
+			Overlap:  0,
+		},
+	}, mockStorage, nil)
+
+	source := "# 标题\n\n使用 Authorization: Bearer <your-api-key> 调用接口。\n\n" +
+		"<div class=\"notice\">\n块级 HTML 也要保留\n</div>\n\n" +
+		"结尾段落。\n"
+
+	docs, err := pfn(ctx, strings.NewReader(source), parser.WithExtraMeta(map[string]any{
+		"document_id":  int64(123),
+		"knowledge_id": int64(456),
+	}))
+	assert.NoError(t, err)
+	assert.NotEmpty(t, docs)
+
+	var joined string
+	for _, doc := range docs {
+		joined += doc.Content
+	}
+	assert.Contains(t, joined, "<your-api-key>", "inline raw HTML must be kept in the chunk")
+	assert.Contains(t, joined, "notice", "block level raw HTML must be kept in the chunk")
+	assert.Contains(t, joined, "结尾段落")
 }

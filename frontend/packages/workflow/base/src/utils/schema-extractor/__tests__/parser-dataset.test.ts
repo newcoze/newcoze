@@ -34,10 +34,13 @@ it('extract schema with dataset param parser', () => {
                 name: 'datasetList',
                 input: {
                   type: 'list',
-                  schema: { type: 'string' },
+                  schema: { type: 'object' },
                   value: {
                     type: 'literal',
-                    content: ['7330215302133268524', '7330215302133268524'],
+                    content: [
+                      { id: '7330215302133268524', version: 'latest' },
+                      { id: '7330215302133268524', version: 'v1.0.0' },
+                    ],
                   },
                 },
               },
@@ -85,7 +88,10 @@ it('extract schema with dataset param parser', () => {
       nodeType: '6',
       properties: {
         datasetParam: {
-          datasetList: ['7330215302133268524', '7330215302133268524'],
+          datasetList: [
+            { id: '7330215302133268524', version: 'latest' },
+            { id: '7330215302133268524', version: 'v1.0.0' },
+          ],
         },
       },
     },

@@ -14,15 +14,10 @@
  * limitations under the License.
  */
 
-import { useCallback, useMemo, useState, useEffect, useRef } from 'react';
+import { useCallback, useMemo, useState, useRef } from 'react';
 
 import { BindBizType } from '@newcoze-workflow/base/api';
-import {
-  StandardNodeType,
-  useWorkflowNode,
-  useNodeTestId,
-} from '@newcoze-workflow/base';
-import { FilterKnowledgeType } from '@newcoze-data/knowledge-modal-base';
+import { useNodeTestId } from '@newcoze-workflow/base';
 import { useKnowledgeListModal } from '@newcoze-data/knowledge-modal-adapter';
 import { useBizWorkflowKnowledgeIDEFullScreenModal } from '@newcoze-data/knowledge-ide-adapter';
 import { I18n } from '@newcoze-arch/i18n';
@@ -52,13 +47,6 @@ export const DatasetSelect = ({
   const value = useMemo(() => _value?.filter?.(d => !!d) || [], [_value]);
 
   const { dataSets, cacheDataSetInfo } = useDataSetInfos({ ids: value });
-  const res = useWorkflowNode();
-  const { type } = res;
-  const isDatasetWrite = type === StandardNodeType.DatasetWrite;
-  const knowledgeType = isDatasetWrite
-    ? FilterKnowledgeType.TEXT
-    : FilterKnowledgeType.ALL;
-  const hiddenAddBtn = !!(isDatasetWrite && value?.length);
 
   const addKnowledge = useCallback(
     id => {
@@ -146,11 +134,6 @@ export const DatasetSelect = ({
       cacheDataSetInfo(list);
       onChange(list.map(l => l.dataset_id) as string[]);
     },
-    defaultType: knowledgeType,
-    // Pass undefined to display the full knowledge base
-    knowledgeTypeConfigList: isDatasetWrite
-      ? [FilterKnowledgeType.TEXT]
-      : undefined,
     projectID: projectId,
     beforeCreate: shouldUpload => {
       if (shouldUpload && !projectId) {
@@ -205,13 +188,6 @@ export const DatasetSelect = ({
     },
   });
 
-  useEffect(() => {
-    // The knowledge base writing node can only select one knowledge base and then close it, limiting multiple selection
-    if (isDatasetWrite && value?.length) {
-      close();
-    }
-  }, [value, close, isDatasetWrite]);
-
   return (
     <div className="relative">
       {/* Semi is mounted on the body by default, but it is overridden and mounted on the current node in workflow. You need to manually overwrite it to the body here, otherwise the knowledge pop-up window will not open. */}
@@ -249,12 +225,7 @@ export const DatasetSelect = ({
             knowledgePreviewModalOpen(id);
           }
         }}
-        emptyText={
-          isDatasetWrite
-            ? I18n.t('kl_write_003')
-            : I18n.t('workflow_knowledge_node_empty')
-        }
-        hideAddButton={hiddenAddBtn}
+        emptyText={I18n.t('workflow_knowledge_node_empty')}
         addButtonTestID={addButtonTestID}
         libraryCardTestID={libraryCardTestID}
       />

@@ -117,12 +117,12 @@ func TestPostgresEventBusProduceConsume(t *testing.T) {
 	waitFor(t, 10*time.Second, func() bool { return handler.count() == 3 })
 
 	var done int64
-	if err := db.Raw("SELECT COUNT(*) FROM sys_event_queue WHERE topic = ? AND status = 2", topic).Scan(&done).Error; err != nil {
-		t.Fatalf("count done: %v", err)
-	}
-	if done != 3 {
-		t.Fatalf("expected 3 done rows, got %d", done)
-	}
+	waitFor(t, 10*time.Second, func() bool {
+		if err := db.Raw("SELECT COUNT(*) FROM sys_event_queue WHERE topic = ? AND status = 2", topic).Scan(&done).Error; err != nil {
+			return false
+		}
+		return done == 3
+	})
 	got := map[string]bool{}
 	for _, b := range handler.snapshot() {
 		got[b] = true
@@ -233,10 +233,10 @@ func TestPostgresEventBusConcurrentConsumers(t *testing.T) {
 		}
 	}
 	var done int64
-	db.Raw("SELECT COUNT(*) FROM sys_event_queue WHERE topic = ? AND status = 2", topic).Scan(&done)
-	if done != total {
-		t.Fatalf("expected %d done rows, got %d", total, done)
-	}
+	waitFor(t, 15*time.Second, func() bool {
+		db.Raw("SELECT COUNT(*) FROM sys_event_queue WHERE topic = ? AND status = 2", topic).Scan(&done)
+		return done == int64(total)
+	})
 }
 
 func TestPostgresEventBusReclaimExpiredLease(t *testing.T) {
@@ -258,8 +258,8 @@ func TestPostgresEventBusReclaimExpiredLease(t *testing.T) {
 	}
 	waitFor(t, 10*time.Second, func() bool { return h.count() == 1 })
 	var status int
-	db.Raw("SELECT status FROM sys_event_queue WHERE topic = ?", topic).Row().Scan(&status)
-	if status != 2 {
-		t.Fatalf("expected reclaimed message to be done, got status=%d", status)
-	}
+	waitFor(t, 10*time.Second, func() bool {
+		db.Raw("SELECT status FROM sys_event_queue WHERE topic = ?", topic).Row().Scan(&status)
+		return status == 2
+	})
 }

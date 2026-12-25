@@ -18,13 +18,7 @@ import {
   type UploadBaseAction,
   type UploadBaseState,
 } from '@newcoze-data/knowledge-resource-processor-core';
-import {
-  type DocumentInfo,
-  type IndexStrategy,
-  type ParsingStrategy,
-  type StorageLocation,
-  type OpenSearchConfig,
-} from '@newcoze-arch/idl/knowledge';
+import { type DocumentInfo, type ParsingStrategy } from '@newcoze-arch/idl/knowledge';
 
 import type { SegmentMode, CustomSegmentRule } from '@/types';
 
@@ -32,8 +26,8 @@ export interface UploadTextState<T extends number> extends UploadBaseState<T> {
   segmentRule: CustomSegmentRule;
   segmentMode: SegmentMode;
   enableStorageStrategy: boolean;
-  storageLocation: StorageLocation;
-  openSearchConfig: OpenSearchConfig;
+  storageLocation: number;
+  openSearchConfig: Record<string, any>;
   testConnectionSuccess: boolean;
 }
 
@@ -42,8 +36,8 @@ export interface UploadTextAction<T extends number>
   setSegmentRule: (rule: CustomSegmentRule) => void;
   setSegmentMode: (mode: SegmentMode) => void;
   setEnableStorageStrategy: (enable: boolean) => void;
-  setStorageLocation: (location: StorageLocation) => void;
-  setOpenSearchConfig: (config: OpenSearchConfig) => void;
+  setStorageLocation: (location: number) => void;
+  setOpenSearchConfig: (config: Record<string, any>) => void;
   setTestConnectionSuccess: (testConnectionSuccess: boolean) => void;
 }
 
@@ -80,7 +74,7 @@ export interface LevelChunkStrategy {
 
 export interface LocalTextCustomResegmentState {
   parsingStrategy: ParsingStrategy;
-  indexStrategy: IndexStrategy;
+  indexStrategy: Record<string, any>;
   filterStrategy: PDFDocumentFilterValue[];
   levelChunkStrategy: LevelChunkStrategy;
 }
@@ -95,7 +89,7 @@ export interface TextCustomResegmentAction {
 
 export interface LocalTextCustomResegmentAction {
   setParsingStrategyByMerge: (strategy: ParsingStrategy) => void;
-  setIndexStrategyByMerge: (strategy: IndexStrategy) => void;
+  setIndexStrategyByMerge: (strategy: Record<string, any>) => void;
   setFilterStrategy: (strategy: PDFDocumentFilterValue[]) => void;
   setLevelChunkStrategy: (
     key: keyof LevelChunkStrategy,

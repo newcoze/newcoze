@@ -15,23 +15,19 @@
  */
 
 import { I18n } from '@newcoze-arch/i18n';
-import { DocumentUpdateType, FormatType } from '@newcoze-arch/bot-api/memory';
+import { DocumentUpdateType } from '@newcoze-arch/bot-api/memory';
 import { UnitType } from '@newcoze-data/knowledge-resource-processor-core';
 
 export const MAX_SEGMENT_TOTAL = 10000;
 export const CREATE_UNIT_DISABLE_UNIT_TYPES = [
-  UnitType.TABLE_GOOGLE_DRIVE,
-  UnitType.TABLE_FEISHU,
   UnitType.TEXT_FEISHU,
   UnitType.TEXT_LARK,
-  UnitType.TABLE_LARK,
   UnitType.TEXT_GOOGLE_DRIVE,
   UnitType.TEXT_DOC,
   UnitType.TEXT_URL,
   UnitType.TEXT_NOTION,
   UnitType.TEXT_CUSTOM,
 ];
-export const CREATE_UNIT_DISABLE_FORMAT_TYPES = [FormatType.Text];
 export enum ViewMode {
   ContentView,
   SegmentView,

@@ -17,12 +17,7 @@
 import { useMemo } from 'react';
 
 import { I18n } from '@newcoze-arch/i18n';
-import {
-  ChunkType,
-  DocumentSource,
-  FormatType,
-  type DocumentInfo,
-} from '@newcoze-arch/bot-api/knowledge';
+import { ChunkType, DocumentSource, type DocumentInfo } from '@newcoze-arch/bot-api/knowledge';
 import { Space, Tag } from '@coze-arch/coze-design';
 
 import { getSourceName } from '@/utils';
@@ -34,23 +29,15 @@ export interface DocTagProps {
   documentInfo?: DocumentInfo;
 }
 export const DocTag: React.FC<DocTagProps> = ({ documentInfo }) => {
-  const updateFrequencyStr = useMemo(() => {
-    let str: string = DOCUMENT_UPDATE_TYPE_MAP[documentInfo?.update_type ?? ''];
-    if (documentInfo?.update_interval) {
-      str = `${I18n.t('datasets_segment_tag_updateFrequency', {
-        num: documentInfo.update_interval,
-      })}`;
-    }
-    return str;
-  }, [documentInfo]);
+  const updateFrequencyStr = '';
 
   if (!documentInfo) {
     return null;
   }
 
   const renderSegmentTag = () => {
-    const { format_type, chunk_strategy } = documentInfo;
-    if (format_type !== FormatType.Text || !chunk_strategy) {
+    const { chunk_strategy } = documentInfo;
+    if (!chunk_strategy) {
       return null;
     }
     if (chunk_strategy.chunk_type === ChunkType.CustomChunk) {
@@ -79,7 +66,7 @@ export const DocTag: React.FC<DocTagProps> = ({ documentInfo }) => {
       <Tag color="primary" size="mini">
         {getSourceName(documentInfo)}
       </Tag>
-      {documentInfo.source_type === DocumentSource.Web && (
+      {documentInfo.source_type === (-1 as number) && (
         <Tag color="primary" size="mini">
           {updateFrequencyStr}
         </Tag>

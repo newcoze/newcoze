@@ -18,12 +18,7 @@ import { useRequest } from 'ahooks';
 import { useKnowledgeParams } from '@newcoze-data/knowledge-stores';
 import { DataNamespace, dataReporter } from '@newcoze-data/reporter';
 import { REPORT_EVENTS } from '@newcoze-arch/report-events';
-import type {
-  CreateDocumentRequest,
-  CreateDocumentResponse,
-  ListDocumentResponse,
-  ListDocumentRequest,
-} from '@newcoze-arch/bot-api/knowledge';
+import type { CreateDocumentRequest, CreateDocumentResponse, ListDocumentResponse, ListDocumentRequest } from '@newcoze-arch/bot-api/knowledge';
 import { KnowledgeApi } from '@newcoze-arch/bot-api';
 
 export const useListDocumentReq = (

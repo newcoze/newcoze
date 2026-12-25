@@ -36,8 +36,7 @@ import (
 	cacheredis "github.com/newcoze/newcoze/backend/infra/cache/impl/redis"
 	coderunner "github.com/newcoze/newcoze/backend/infra/coderunner/impl"
 	messages2query "github.com/newcoze/newcoze/backend/infra/document/messages2query/impl"
-	nl2sql "github.com/newcoze/newcoze/backend/infra/document/nl2sql/impl"
-	ocr "github.com/newcoze/newcoze/backend/infra/document/ocr/impl"
+		ocr "github.com/newcoze/newcoze/backend/infra/document/ocr/impl"
 	parser "github.com/newcoze/newcoze/backend/infra/document/parser/impl"
 	rerank "github.com/newcoze/newcoze/backend/infra/document/rerank/impl"
 	searchstore "github.com/newcoze/newcoze/backend/infra/document/searchstore/impl"
@@ -70,7 +69,6 @@ type AppDependencies struct {
 	SearchStoreManagers      []searchstore.Manager
 	Reranker                 rerank.Reranker
 	Rewriter                 messages2query.MessagesToQuery
-	NL2SQL                   nl2sql.NL2SQL
 	WorkflowBuildInChatModel modelbuilder.BaseChatModel
 }
 
@@ -208,12 +206,8 @@ func Init(ctx context.Context) (*AppDependencies, error) {
 	if err != nil {
 		return nil, fmt.Errorf("init rewriter failed, err=%w", err)
 	}
-	deps.NL2SQL, err = nl2sql.New(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("init nl2sql failed, err=%w", err)
-	}
 
-	dynRunner := coderunner.NewDynamic(basicConfig)
+dynRunner := coderunner.NewDynamic(basicConfig)
 	deps.DynamicCodeRunner = dynRunner
 	deps.CodeRunner = dynRunner
 

@@ -16,12 +16,8 @@
 
 import { type ReactNode } from 'react';
 
-import {
-  type UnitType,
-  type UnitItem,
-} from '@newcoze-data/knowledge-resource-processor-core';
+import { type UnitItem } from '@newcoze-data/knowledge-resource-processor-core';
 import { type UIActionItemProps } from '@newcoze-arch/bot-semi';
-import { type FormatType } from '@newcoze-arch/bot-api/memory';
 
 export interface UploadStateProps {
   record: UnitItem;
@@ -39,7 +35,6 @@ export interface UnitNameProps {
   edit?: boolean;
   disabled?: boolean;
   inModal?: boolean;
-  formatType: FormatType;
   onChange: (value: string) => void;
   record: UnitItem;
 }
@@ -68,11 +63,9 @@ export type HandleChange = (
 export interface ColumnInfo {
   subText?: ReactNode;
   actions?: ReactNode[];
-  formatType?: FormatType;
 }
 
 export interface UploadUnitTableProps {
-  type: UnitType;
   unitList: UnitItem[];
   onChange: HandleChange;
   edit: boolean;
@@ -84,9 +77,7 @@ export interface UploadUnitTableProps {
   inModal?: boolean;
   getColumns?: (record: UnitItem, index: number) => ColumnInfo;
 }
-export interface GetColumnsParams extends UploadUnitTableProps {
-  formatType: FormatType;
-}
+export interface GetColumnsParams extends UploadUnitTableProps {}
 
 export interface RenderColumnsProps {
   params: UploadUnitTableProps;

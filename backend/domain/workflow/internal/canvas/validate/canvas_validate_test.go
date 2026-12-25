@@ -439,7 +439,7 @@ func TestCanvasValidator_CheckSubWorkFlowTerminatePlanType(t *testing.T) {
 					ID:   "sub1",
 					Type: entity.NodeTypeSubWorkflow.IDStr(),
 					Data: &vo.Data{
-						Meta:   &vo.NodeMetaFE{Title: "SubDraft"},
+						Meta: &vo.NodeMetaFE{Title: "SubDraft"},
 						Inputs: &vo.Inputs{
 							SubWorkflow: &vo.SubWorkflow{WorkflowID: "11", TerminationType: 0},
 						},
@@ -449,7 +449,7 @@ func TestCanvasValidator_CheckSubWorkFlowTerminatePlanType(t *testing.T) {
 					ID:   "sub2",
 					Type: entity.NodeTypeSubWorkflow.IDStr(),
 					Data: &vo.Data{
-						Meta:   &vo.NodeMetaFE{Title: "SubVer"},
+						Meta: &vo.NodeMetaFE{Title: "SubVer"},
 						Inputs: &vo.Inputs{
 							SubWorkflow: &vo.SubWorkflow{WorkflowID: "22", WorkflowVersion: "v1.0.0", TerminationType: 1},
 						},

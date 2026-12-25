@@ -33,12 +33,7 @@ import {
   Popover,
 } from '@newcoze-arch/bot-semi';
 import { IconNote } from '@newcoze-arch/bot-icons';
-import {
-  OrderField,
-  type Dataset,
-  DatasetStatus,
-  StorageLocation,
-} from '@newcoze-arch/bot-api/knowledge';
+import { OrderField, type Dataset, DatasetStatus } from '@newcoze-arch/bot-api/knowledge';
 import { SpaceType } from '@newcoze-arch/bot-api/developer_api';
 
 import { getEllipsisCount, formatBytes } from '../../utils';
@@ -134,9 +129,7 @@ const SpaceTags = (item: Dataset) => (
         })}
       </UITag>
     )}
-    {item.storage_location === StorageLocation.OpenSearch ? (
-      <UITag color="cyan">{I18n.t('knowledge_es_001')}</UITag>
-    ) : null}
+
   </Space>
 );
 
@@ -203,21 +196,7 @@ export const KnowledgeCardListVertical: FC<DatasetCardListVerticalProps> = ({
               <SpaceTags {...item}></SpaceTags>
 
               <div className={styles.info}>
-                {!isPersonal && (
-                  <>
-                    <Avatar
-                      src={item.avatar_url}
-                      style={{ width: 14, height: 14 }}
-                    />
-                    <Text
-                      className={cs(styles.creator)}
-                      ellipsis={{ showTooltip: true }}
-                    >
-                      {item.creator_name || ''}
-                    </Text>
-                    <span className={styles['border-right']}></span>
-                  </>
-                )}
+
                 {searchType === OrderField.CreateTime ? (
                   <span className={styles.creator}>
                     {I18n.t('dataset_bot_create_time_knowledge', {

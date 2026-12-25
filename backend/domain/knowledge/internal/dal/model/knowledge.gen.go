@@ -12,17 +12,22 @@ const TableNameKnowledge = "knowledge"
 
 // Knowledge knowledge tabke
 type Knowledge struct {
-	ID          int64          `gorm:"column:id;primaryKey;comment:id" json:"id"`                                                       // id
-	Name        string         `gorm:"column:name;not null;comment:knowledge's name" json:"name"`                                       // knowledge's name
-	CreatorID   int64          `gorm:"column:creator_id;not null;comment:creator id" json:"creator_id"`                                 // creator id
-	SpaceID     int64          `gorm:"column:space_id;not null;comment:space id" json:"space_id"`                                       // space id
-	CreatedAt   int64          `gorm:"column:created_at;not null;comment:Create Time in Milliseconds" json:"created_at"`                // Create Time in Milliseconds
-	UpdatedAt   int64          `gorm:"column:updated_at;not null;comment:Update Time in Milliseconds" json:"updated_at"`                // Update Time in Milliseconds
-	DeletedAt   gorm.DeletedAt `gorm:"column:deleted_at;comment:Delete Time" json:"deleted_at"`                                         // Delete Time
-	Status      int32          `gorm:"column:status;not null;default:1;comment:0 initialization, 1 effective, 2 invalid" json:"status"` // 0 initialization, 1 effective, 2 invalid
-	Description string         `gorm:"column:description;comment:description" json:"description"`                                       // description
-	IconURI     string         `gorm:"column:icon_uri;comment:icon uri" json:"icon_uri"`                                                // icon uri
-	FormatType  int32          `gorm:"column:format_type;not null;comment:0: Text 1: Table 2: Images" json:"format_type"`               // 0: Text 1: Table 2: Images
+	ID                 int64          `gorm:"column:id;primaryKey;comment:id" json:"id"`                                                       // id
+	Name               string         `gorm:"column:name;not null;comment:knowledge's name" json:"name"`                                       // knowledge's name
+	CreatorID          int64          `gorm:"column:creator_id;not null;comment:creator id" json:"creator_id"`                                 // creator id
+	SpaceID            int64          `gorm:"column:space_id;not null;comment:space id" json:"space_id"`                                       // space id
+	CreatedAt          int64          `gorm:"column:created_at;not null;comment:Create Time in Milliseconds" json:"created_at"`                // Create Time in Milliseconds
+	UpdatedAt          int64          `gorm:"column:updated_at;not null;comment:Update Time in Milliseconds" json:"updated_at"`                // Update Time in Milliseconds
+	DeletedAt          gorm.DeletedAt `gorm:"column:deleted_at;comment:Delete Time" json:"deleted_at"`                                         // Delete Time
+	Status             int32          `gorm:"column:status;not null;default:1;comment:0 initialization, 1 effective, 2 invalid" json:"status"` // 0 initialization, 1 effective, 2 invalid
+	Description        string         `gorm:"column:description;comment:description" json:"description"`                                       // description
+	IconURI            string         `gorm:"column:icon_uri;comment:icon uri" json:"icon_uri"`                                                // icon uri
+	EmbeddingProfileID int64          `gorm:"column:embedding_profile_id;not null;default:0"`
+	DraftRev           int64          `gorm:"column:draft_rev;not null;default:0"`
+	LatestReleaseID    int64          `gorm:"column:latest_release_id;not null;default:0"`
+	LastReleaseVersion string         `gorm:"column:last_release_version;size:32;not null;default:''"`
+	ChunkStrategy      string         `gorm:"column:chunk_strategy;type:jsonb;not null;default:'{}'"`
+	GateConfig         string         `gorm:"column:gate_config;type:jsonb;not null"`
 }
 
 // TableName Knowledge's table name

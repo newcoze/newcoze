@@ -27,7 +27,7 @@ import {
   type DocTableColumn,
   TableDataType,
 } from '@newcoze-arch/bot-api/memory';
-import { ColumnType } from '@newcoze-arch/bot-api/knowledge';
+import { ColumnType } from '@newcoze-arch/bot-api/memory';
 import { FieldItemType } from '@newcoze-arch/bot-api/developer_api';
 import { MemoryApi } from '@newcoze-arch/bot-api';
 import { Spin } from '@coze-arch/coze-design';

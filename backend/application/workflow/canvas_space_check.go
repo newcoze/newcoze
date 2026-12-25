@@ -49,43 +49,7 @@ func validateCanvasSpaceReferences(ctx context.Context, spaceID int64, canvasJSO
 		return nil // structural validation is handled separately by ValidateTree
 	}
 
-	wfIDs := map[int64]struct{}{}
-	dsIDs := map[int64]struct{}{}
-	pluginIDs := map[int64]struct{}{}
-	dbIDs := map[int64]struct{}{}
-
-	var walk func(v any, keyHint string)
-	walk = func(v any, keyHint string) {
-		switch x := v.(type) {
-		case map[string]any:
-			for k, val := range x {
-				walk(val, strings.ToLower(k))
-			}
-		case []any:
-			for _, elem := range x {
-				walk(elem, keyHint)
-			}
-		case string:
-			id, err := strconv.ParseInt(strings.TrimSpace(x), 10, 64)
-			if err != nil || id <= 0 {
-				return
-			}
-			switch keyHint {
-			case "workflowid", "workflow_id":
-				wfIDs[id] = struct{}{}
-			case "datasetid", "dataset_id", "knowledgeid", "knowledge_id":
-				dsIDs[id] = struct{}{}
-			case "pluginid", "plugin_id":
-				pluginIDs[id] = struct{}{}
-			case "databaseinfolist", "database_id", "databaseid":
-				dbIDs[id] = struct{}{}
-			}
-		}
-	}
-
-	for _, n := range parsed.Nodes {
-		walk(n, "")
-	}
+	wfIDs, dsIDs, pluginIDs, dbIDs := collectCanvasSpaceRefIDs(parsed.Nodes)
 
 	checkTable := func(table, label string, idSet map[int64]struct{}) error {
 		if len(idSet) == 0 {
@@ -107,6 +71,9 @@ func validateCanvasSpaceReferences(ctx context.Context, spaceID int64, canvasJSO
 		}
 		for _, r := range rows {
 			if r.SpaceID != spaceID {
+				if label == "knowledge" {
+					return errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", "referenced knowledge dataset not found in this space"))
+				}
 				return fmt.Errorf("%w: referenced %s %d belongs to another space", permission.ErrSpaceMismatch, label, r.ID)
 			}
 		}
@@ -152,4 +119,71 @@ func requireWorkflowAccess(ctx context.Context, userID, spaceID, workflowID int6
 		return vo.WrapError(errno.ErrWorkflowNotFound, fmt.Errorf("workflow %d not found", workflowID), errorx.KV("id", strconv.FormatInt(workflowID, 10)))
 	}
 	return permission.AssertResourceInSpace(wfSpaceID, spaceID)
+}
+
+func collectCanvasSpaceRefIDs(nodes []map[string]any) (wfIDs, dsIDs, pluginIDs, dbIDs map[int64]struct{}) {
+	wfIDs = map[int64]struct{}{}
+	dsIDs = map[int64]struct{}{}
+	pluginIDs = map[int64]struct{}{}
+	dbIDs = map[int64]struct{}{}
+	var walk func(v any, keyHint string, kbCtx bool)
+	walk = func(v any, keyHint string, kbCtx bool) {
+		addInt := func(id int64) {
+			if id <= 0 {
+				return
+			}
+			switch keyHint {
+			case "workflowid", "workflow_id":
+				wfIDs[id] = struct{}{}
+			case "datasetid", "dataset_id", "knowledgeid", "knowledge_id", "datasetlist", "knowledgelist":
+				dsIDs[id] = struct{}{}
+			case "id":
+				if kbCtx {
+					dsIDs[id] = struct{}{}
+				}
+			case "pluginid", "plugin_id":
+				pluginIDs[id] = struct{}{}
+			case "databaseinfolist", "database_id", "databaseid":
+				dbIDs[id] = struct{}{}
+			}
+		}
+		switch x := v.(type) {
+		case map[string]any:
+			// 参数列表元素（datasetParam 项）的 name 为 datasetList / knowledgeList 时，其整个 input.value.content 子树都是知识库引用。
+			paramIsKBList := false
+			if nv, ok := x["name"].(string); ok {
+				lnv := strings.ToLower(strings.TrimSpace(nv))
+				if lnv == "datasetlist" || lnv == "knowledgelist" {
+					paramIsKBList = true
+				}
+			}
+			for k, val := range x {
+				lk := strings.ToLower(k)
+				nextKB := kbCtx || paramIsKBList || lk == "datasetlist" || lk == "knowledgelist"
+				walk(val, lk, nextKB)
+			}
+		case []any:
+			for _, elem := range x {
+				walk(elem, keyHint, kbCtx)
+			}
+		case string:
+			if id, err := strconv.ParseInt(strings.TrimSpace(x), 10, 64); err == nil {
+				if kbCtx {
+					if id > 0 {
+						dsIDs[id] = struct{}{}
+					}
+					return
+				}
+				addInt(id)
+			}
+		case float64:
+			if x == float64(int64(x)) {
+				addInt(int64(x))
+			}
+		}
+	}
+	for _, n := range nodes {
+		walk(n, "", false)
+	}
+	return wfIDs, dsIDs, pluginIDs, dbIDs
 }

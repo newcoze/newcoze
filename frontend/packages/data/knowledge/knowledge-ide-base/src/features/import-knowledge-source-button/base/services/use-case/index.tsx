@@ -14,8 +14,4 @@
  * limitations under the License.
  */
 
-export {
-  getTableFormatTooltip,
-  getDefaultFormatTooltip,
-  createBtnDisableToolTip,
-} from './disabled-tooltip';
+export { getDefaultFormatTooltip, createBtnDisableToolTip } from './disabled-tooltip';

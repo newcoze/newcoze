@@ -29,10 +29,10 @@ import (
 )
 
 type fakeCrossPluginTool struct {
-	info      *schema.ToolInfo
-	resp      string
-	err       error
-	gotArgs   string
+	info       *schema.ToolInfo
+	resp       string
+	err        error
+	gotArgs    string
 	gotExecCfg workflowModel.ExecuteConfig
 }
 

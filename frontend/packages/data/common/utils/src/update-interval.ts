@@ -15,7 +15,7 @@
  */
 
 import { I18n } from '@newcoze-arch/i18n';
-import { FormatType } from '@newcoze-arch/bot-api/memory';
+import { number } from '@newcoze-arch/bot-api/memory';
 import { type DocumentSource } from '@newcoze-arch/bot-api/knowledge';
 
 import { isFeishuOrLarkDocumentSource } from './feishu-lark';
@@ -85,14 +85,14 @@ export const getAppendUpdateIntervalOptions = () => [
 ];
 
 // Table type Temporarily disables the update type of additional updates, and drops the distinction logic after subsequent support
-export const getUpdateTypeOptions = (type: FormatType) => [
+export const getUpdateTypeOptions = (type: number) => [
   {
     value: 1,
     label: I18n.t('datasets_frequencyModal_whenUpdate_overwrite'),
   },
   {
     value: 2,
-    disabled: type === FormatType.Table,
+    disabled: type === (1 as number),
     label: I18n.t('datasets_frequencyModal_whenUpdate_overwrite_keep'),
   },
 ];

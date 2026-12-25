@@ -15,7 +15,6 @@
  */
 
 export { isValidUrl, completeUrl } from './url';
-export { getFormatTypeFromUnitType } from './knowledge-page';
 
 export {
   isDatabasePathname,
@@ -24,12 +23,11 @@ export {
   databasePageModeIsModal,
 } from './database-page';
 
-export { FilterKnowledgeType, DocumentUpdateInterval } from './types';
+export { DocumentUpdateInterval } from './types';
 
 export {
   isFeishuOrLarkDocumentSource,
   isFeishuOrLarkTextUnit,
-  isFeishuOrLarkTableUnit,
   isFeishuOrLarkDataSourceType,
 } from './feishu-lark';
 export {

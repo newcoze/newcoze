@@ -23,8 +23,11 @@ import { useField, useWatch, withField } from '@/form';
 
 const DatasetSetting = () => {
   const { value, onChange, onBlur, readonly } = useField<DataSetInfo>();
-  const selectDataSet = useWatch<string[]>(
-    'inputs.datasetParameters.datasetParam',
+  const rawDatasetParam = useWatch<
+    Array<string | { id: string; version?: string }>
+  >('inputs.datasetParameters.datasetParam');
+  const selectDataSet = (rawDatasetParam || []).map(item =>
+    typeof item === 'string' ? item : item.id,
   );
 
   const { dataSets, isReady } = useDataSetInfos({ ids: selectDataSet });

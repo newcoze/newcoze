@@ -36,7 +36,8 @@ func TestNodeTypeMetaHelpers(t *testing.T) {
 	t.Run("IDStrToNodeType valid invalid and unknown", func(t *testing.T) {
 		assert.Equal(t, NodeTypeEntry, IDStrToNodeType("1"))
 		assert.Equal(t, NodeTypeExit, IDStrToNodeType("2"))
-		assert.Equal(t, NodeTypeKnowledgeDeleter, IDStrToNodeType("60"))
+		assert.Equal(t, NodeType(""), IDStrToNodeType("60"))
+		assert.Equal(t, NodeType(""), IDStrToNodeType("27"))
 		assert.Equal(t, NodeType(""), IDStrToNodeType("not-a-number"))
 		assert.Equal(t, NodeType(""), IDStrToNodeType("999999"))
 	})

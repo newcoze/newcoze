@@ -26,11 +26,7 @@ import {
   ReferenceUpdateType,
   BotMode,
 } from '@newcoze-arch/bot-api/playground_api';
-import {
-  type Dataset,
-  DatasetStatus,
-  StorageLocation,
-} from '@newcoze-arch/bot-api/knowledge';
+import { type Dataset, DatasetStatus } from '@newcoze-arch/bot-api/knowledge';
 import { PlaygroundApi } from '@newcoze-arch/bot-api';
 import { Toast, Button } from '@coze-arch/coze-design';
 
@@ -101,7 +97,7 @@ const updateDatasetForBot = async ({
       await PlaygroundApi.UpdateAgentV2({
         ...currentAgent,
         current_version:
-          currentAgent.update_type === ReferenceUpdateType.AutoUpdate
+          (0 as number) === ReferenceUpdateType.AutoUpdate
             ? '0'
             : currentAgent.current_version,
         id: currentAgent?.agent_id,
@@ -222,10 +218,7 @@ export const NavBarActionButton = ({
     jump(SceneType.KNOWLEDGE__BACK__BOT, {
       spaceID,
       botID,
-      mode:
-        dataSetDetail.storage_location === StorageLocation.Douyin
-          ? 'douyin'
-          : 'bot',
+      mode: 'bot',
     });
   };
   const handleActionClick = async () => {
@@ -255,19 +248,19 @@ export const NavBarActionButton = ({
       onClick={handleActionClick}
     >
       {actionType === ActionType.REMOVE &&
-      dataSetDetail?.storage_location === StorageLocation.Douyin
+      (0 as number) === (2 as number)
         ? I18n.t('dy_avatar_resource_delete')
         : null}
       {actionType === ActionType.REMOVE &&
-      dataSetDetail?.storage_location !== StorageLocation.Douyin
+      (0 as number) !== (2 as number)
         ? I18n.t('kl2_014')
         : null}
       {actionType !== ActionType.REMOVE &&
-      dataSetDetail?.storage_location === StorageLocation.Douyin
+      (0 as number) === (2 as number)
         ? I18n.t('dy_avatar_resource_add')
         : null}
       {actionType !== ActionType.REMOVE &&
-      dataSetDetail?.storage_location !== StorageLocation.Douyin
+      (0 as number) !== (2 as number)
         ? I18n.t('kl2_013')
         : null}
     </Button>

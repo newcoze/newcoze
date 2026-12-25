@@ -20,7 +20,7 @@ import { DataNamespace, dataReporter } from '@newcoze-data/reporter';
 import { REPORT_EVENTS } from '@newcoze-arch/report-events';
 import { I18n } from '@newcoze-arch/i18n';
 import { Card, Tag, Tooltip } from '@newcoze-arch/bot-semi';
-import { DocumentSource, FormatType } from '@newcoze-arch/bot-api/knowledge';
+import { DocumentSource } from '@newcoze-arch/bot-api/knowledge';
 
 import { ReactComponent as LinkToKnowledgeIcon } from '../../assets/link-to-knowledge.svg';
 import { filterUnnecessaryContentFromSlice } from './helpers/filter-unnecessary-content-from-slice';
@@ -36,7 +36,6 @@ export interface LLMOutput {
     document: {
       id: number;
       source_type: number;
-      format_type: number;
       name: string;
     };
     link: {
@@ -52,26 +51,19 @@ const getSourceTypeDescription = (sourceType: number): string | undefined =>
   ({
     [DocumentSource.Custom]: I18n.t('chat-area-knowledge-custom-data-source'),
     [DocumentSource.Document]: I18n.t('chat-area-knowledge-local-data-source'),
-    [DocumentSource.FeishuWeb]: I18n.t(
+    [(-1 as number)]: I18n.t(
       'chat-area-knowledge-feishu-data-source',
     ),
-    [DocumentSource.Web]: I18n.t('chat-area-knowledge-online-data-source'),
-    [DocumentSource.FrontCrawl]: I18n.t(
+    [(-1 as number)]: I18n.t('chat-area-knowledge-online-data-source'),
+    [(-1 as number)]: I18n.t(
       'chat-area-knowledge-crawl-data-source',
     ),
-    [DocumentSource.GoogleDrive]: I18n.t(
+    [(-1 as number)]: I18n.t(
       'chat-area-knowledge-google-data-source',
     ),
-    [DocumentSource.Notion]: I18n.t('chat-area-knowledge-notion-data-source'),
-    [DocumentSource.LarkWeb]: I18n.t('Lark_00002'),
+    [(-1 as number)]: I18n.t('chat-area-knowledge-notion-data-source'),
+    [(-1 as number)]: I18n.t('Lark_00002'),
   }[sourceType]);
-
-const getFormatTypeDescription = (formatType: number): string | undefined =>
-  ({
-    [FormatType.Table]: I18n.t('knowledge-dataset-type-table'),
-    [FormatType.Text]: I18n.t('knowledge-dataset-type-text'),
-    [FormatType.Image]: I18n.t('knowledge_photo_025'),
-  }[formatType]);
 
 function RecallSlice(props: { llmOutput: LLMOutput; index: number }) {
   const { llmOutput, index } = props;
@@ -87,14 +79,6 @@ function RecallSlice(props: { llmOutput: LLMOutput; index: number }) {
         (sliceContentRef.current?.clientHeight ?? 0),
     );
   }, []);
-
-  const formatTypeDesc = useMemo(
-    () =>
-      meta.document.format_type
-        ? getFormatTypeDescription(meta.document.format_type)
-        : null,
-    [meta.document],
-  );
 
   const sourceTypeDesc = useMemo(
     () =>
@@ -147,12 +131,6 @@ function RecallSlice(props: { llmOutput: LLMOutput; index: number }) {
           {meta.dataset.name ? (
             <Tooltip content={meta.dataset.name}>
               <Tag>{meta.dataset.name}</Tag>
-            </Tooltip>
-          ) : null}
-
-          {formatTypeDesc ? (
-            <Tooltip content={formatTypeDesc}>
-              <Tag>{formatTypeDesc} </Tag>
             </Tooltip>
           ) : null}
 

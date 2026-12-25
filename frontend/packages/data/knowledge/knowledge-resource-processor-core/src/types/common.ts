@@ -14,20 +14,14 @@
  * limitations under the License.
  */
 
-import {
-  type UpdateType,
-  type DocumentStatus,
-  type Int64,
-  type WebStatus,
-  type DocumentProgress,
-} from '@newcoze-arch/bot-api/knowledge';
+import { type DocumentStatus, type Int64, type DocumentProgress } from '@newcoze-arch/bot-api/knowledge';
 
 import type { FileNodeType, EntityStatus, UploadStatus } from '../constants';
 
 interface CommonUnitItem {
   key?: string;
   percent: number | undefined;
-  status: UploadStatus | WebStatus | EntityStatus;
+  status: UploadStatus | number | EntityStatus;
   type: string; // Unit type, url, doc, pdf, etc
   uri: string; // The relative path of the file on tos url | web_url
   url: string; // Absolute URL of the file
@@ -46,7 +40,7 @@ interface DocUnitItem {
 interface URLUnitItem {
   updateInterval?: number; // URL usage, update frequency
   subpagesCount?: number;
-  updateType?: UpdateType;
+  updateType?: number;
   webID?: string;
   statusDescript?: string;
   manualCrawlingConfig?: {

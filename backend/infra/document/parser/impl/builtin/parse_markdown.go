@@ -101,6 +101,23 @@ func ParseMarkdown(config *contract.Config, storage storage.Storage, ocr ocr.OCR
 			return text
 		}
 
+		// appendPlainText splits plain text by the chunk separator and the chunk size
+		// and appends it to the slice that is currently being built.
+		appendPlainText := func(plainText string) {
+			for _, part := range strings.Split(plainText, cs.Separator) {
+				runes := []rune(part)
+				for partLength := int64(len(runes)); partLength > 0; partLength = int64(len(runes)) {
+					pos := min(partLength, cs.ChunkSize-charCount(last.Content))
+					chunk := runes[:pos]
+					addSliceContent(string(chunk))
+					runes = runes[pos:]
+					if charCount(last.Content) >= cs.ChunkSize {
+						pushSlice()
+					}
+				}
+			}
+		}
+
 		downloadImage := func(ctx context.Context, url string) ([]byte, error) {
 			client := &http.Client{Timeout: 5 * time.Second}
 			req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
@@ -137,18 +154,28 @@ func ParseMarkdown(config *contract.Config, storage storage.Storage, ocr ocr.OCR
 					break
 				}
 				textNode := n.(*ast.Text)
-				plainText := trim(string(textNode.Segment.Value(b)))
+				appendPlainText(trim(string(textNode.Segment.Value(b))))
 
-				for _, part := range strings.Split(plainText, cs.Separator) {
-					runes := []rune(part)
-					for partLength := int64(len(runes)); partLength > 0; partLength = int64(len(runes)) {
-						pos := min(partLength, cs.ChunkSize-charCount(last.Content))
-						chunk := runes[:pos]
-						addSliceContent(string(chunk))
-						runes = runes[pos:]
-						if charCount(last.Content) >= cs.ChunkSize {
-							pushSlice()
-						}
+			case ast.KindRawHTML:
+				// goldmark parses inline raw HTML (e.g. `<placeholder>`, `<your-token>`)
+				// into RawHTML nodes instead of Text nodes. Ignoring them silently
+				// drops that content from the chunk, which then also disappears from
+				// the retrieval results and from the model context, so keep the raw
+				// source text of the node.
+				rawNode := n.(*ast.RawHTML)
+				if rawNode.Segments != nil {
+					for i := 0; i < rawNode.Segments.Len(); i++ {
+						segment := rawNode.Segments.At(i)
+						appendPlainText(trim(string(segment.Value(b))))
+					}
+				}
+
+			case ast.KindHTMLBlock:
+				// Block level raw HTML: keep the original lines of the block.
+				if lines := n.Lines(); lines != nil {
+					for i := 0; i < lines.Len(); i++ {
+						line := lines.At(i)
+						appendPlainText(trim(string(line.Value(b))))
 					}
 				}
 

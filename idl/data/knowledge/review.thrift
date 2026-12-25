@@ -33,7 +33,7 @@ struct CreateDocumentReviewResponse {
     1: i64 dataset_id (agw.js_conv="str",api.js_conv="true")
     2: list<Review> reviews
 
-    253: required i64 code
+    253: required i32 code
     254: required string msg
     255: required base.BaseResp  BaseResp
 }
@@ -48,7 +48,7 @@ struct MGetDocumentReviewResponse {
     1: i64 dataset_id (agw.js_conv="str",api.js_conv="true")
     2: list<Review> reviews
 
-    253: required i64 code
+    253: required i32 code
     254: required string msg
     255: required base.BaseResp  BaseResp
 }
@@ -61,7 +61,7 @@ struct SaveDocumentReviewRequest {
 }
 
 struct SaveDocumentReviewResponse {
-    253: required i64 code
+    253: required i32 code
     254: required string msg
     255: required base.BaseResp  BaseResp
 }

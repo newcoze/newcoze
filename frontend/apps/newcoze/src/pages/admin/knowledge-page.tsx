@@ -34,68 +34,115 @@ import {
   AdminPageShell,
 } from './admin-form-ui';
 
+interface EmbeddingProfileView {
+  profile_id: string;
+  provider: string;
+  model: string;
+  dim: number;
+  config_json: string;
+  api_key_masked: string;
+  has_api_key: boolean;
+  is_default: boolean;
+}
+
+const PROVIDER_OPTIONS = [
+  { label: 'OpenAI 兼容 (OpenAI / vLLM / OneAPI)', value: 'openai' },
+  { label: 'ARK (火山方舟)', value: 'ark' },
+  { label: 'Ollama', value: 'ollama' },
+  { label: 'HTTP', value: 'http' },
+];
+
 export const AdminKnowledgePage = () => {
-  const [rawCfg, setRawCfg] = useState<any>({});
-  const [provider, setProvider] = useState<number>(1);
+  const [spaceId, setSpaceId] = useState('');
+  const [provider, setProvider] = useState('openai');
   const [baseUrl, setBaseUrl] = useState('');
   const [model, setModel] = useState('');
   const [apiKey, setApiKey] = useState('');
-  const [dims, setDims] = useState(1536);
+  const [apiKeyMasked, setApiKeyMasked] = useState('');
+  const [dims, setDims] = useState(1024);
+  const [configObj, setConfigObj] = useState<Record<string, any>>({});
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  const loadProfiles = async (sid: string) => {
+    const resp = await adminFetch<any>('/api/knowledge/embedding_profile/list', {
+      method: 'POST',
+      body: JSON.stringify({ space_id: sid }),
+    });
+    const profiles: EmbeddingProfileView[] = resp?.profiles || [];
+    const def = profiles.find(p => p.is_default) || profiles[0];
+    if (!def) {
+      return;
+    }
+    let cfg: Record<string, any> = {};
+    try {
+      cfg = JSON.parse(def.config_json || '{}');
+    } catch {
+      cfg = {};
+    }
+    setProvider(def.provider || 'openai');
+    setBaseUrl(cfg.base_url || '');
+    setModel(def.model || '');
+    setDims(Number(def.dim) || 1024);
+    setConfigObj(cfg);
+    setApiKeyMasked(def.api_key_masked || '');
+  };
+
   useEffect(() => {
+    let active = true;
     setLoading(true);
-    adminFetch<any>('/api/admin/config/knowledge/get')
-      .then(data => {
-        const kc = data.knowledge_config || {};
-        setRawCfg(kc);
-        const conn = kc.embedding_config?.connection;
-        if (conn) {
-          setProvider(
-            kc.embedding_config?.type !== undefined
-              ? Number(kc.embedding_config.type)
-              : 1,
-          );
-          setBaseUrl(conn.base_conn_info?.base_url || '');
-          setModel(conn.base_conn_info?.model || '');
-          setDims(conn.embedding_info?.dims || 1536);
-        }
-      })
+    (async () => {
+      const spaceResp = await adminFetch<any>('/api/playground_api/space/list', {
+        method: 'POST',
+        body: '{}',
+      });
+      // adminFetch already unwraps the `data` envelope for /api/playground_api/*.
+      const sid = String(
+        spaceResp?.bot_space_list?.[0]?.id ||
+          spaceResp?.data?.bot_space_list?.[0]?.id ||
+          '',
+      );
+      if (!active) {
+        return;
+      }
+      setSpaceId(sid);
+      if (sid) {
+        await loadProfiles(sid);
+      }
+    })()
       .catch(e => Toast.error((e as Error).message))
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleSave = async () => {
     setSaving(true);
     try {
-      const next = {
-        ...rawCfg,
-        embedding_config: {
-          ...(rawCfg.embedding_config || {}),
-          type: provider,
-          connection: {
-            ...(rawCfg.embedding_config?.connection || {}),
-            base_conn_info: {
-              ...(rawCfg.embedding_config?.connection?.base_conn_info || {}),
-              base_url: baseUrl.trim(),
-              model: model.trim(),
-              ...(apiKey ? { api_key: apiKey } : {}),
-            },
-            embedding_info: {
-              ...(rawCfg.embedding_config?.connection?.embedding_info || {}),
-              dims,
-            },
-          },
-        },
-      };
-      await adminFetch('/api/admin/config/knowledge/save', {
+      const nextCfg = { ...configObj, base_url: baseUrl.trim() };
+      await adminFetch('/api/knowledge/embedding_profile/save', {
         method: 'POST',
-        body: JSON.stringify({ knowledge_config: next }),
+        body: JSON.stringify({
+          space_id: spaceId,
+          provider,
+          model: model.trim(),
+          dim: Number(dims),
+          config_json: JSON.stringify(nextCfg),
+          ...(apiKey.trim() ? { api_key: apiKey.trim() } : {}),
+          is_default: true,
+        }),
       });
-      setRawCfg(next);
+      setConfigObj(nextCfg);
       setApiKey('');
-      Toast.success('知识库向量模型配置已保存并验证维度匹配');
+      if (spaceId) {
+        await loadProfiles(spaceId);
+      }
+      Toast.success('知识库默认 Embedding Profile 已保存');
     } catch (e) {
       Toast.error((e as Error).message);
     } finally {
@@ -106,28 +153,23 @@ export const AdminKnowledgePage = () => {
   return (
     <AdminPageShell
       title="知识库"
-      description="配置知识库 Embedding 向量模型，保存时自动执行一次探针请求校验维度。"
+      description="配置知识库默认 Embedding Profile（向量模型），供新建知识库与文档向量化使用。"
     >
       <Banner
         type="info"
-        description="PGVECTOR_DIM 由部署环境变量与数据库 vector 列共同约束（只读），此处设置的模型维度必须与 PGVECTOR_DIM 一致。"
+        description="向量维度必须与 PGVECTOR_DIM 一致（当前 1024）。相同模型配置下 API Key 留空保留原密钥；若修改模型、Base URL 或维度，需重新填写 API Key。"
       />
 
       <AdminFormSection
-        title="向量模型"
-        description="用于知识库文档切分后的向量化与检索，修改后立即对后续请求生效。"
+        title="向量模型（全局默认 Profile）"
+        description="保存后立即对后续知识库文档向量化与检索生效。"
       >
         <AdminFieldGrid>
           <AdminField label="Embedding 类型">
             <Select
               value={provider}
-              onChange={v => setProvider(Number(v))}
-              optionList={[
-                { label: 'OpenAI 兼容 (OpenAI / vLLM / OneAPI)', value: 1 },
-                { label: 'ARK (火山方舟)', value: 0 },
-                { label: 'Ollama', value: 2 },
-                { label: 'HTTP', value: 4 },
-              ]}
+              onChange={v => setProvider(String(v))}
+              optionList={PROVIDER_OPTIONS}
               className="w-full"
             />
           </AdminField>
@@ -136,7 +178,7 @@ export const AdminKnowledgePage = () => {
               className="w-full"
               value={model}
               onChange={setModel}
-              placeholder="text-embedding-3-small"
+              placeholder="qwen3-embedding-8b"
             />
           </AdminField>
           <AdminField label="Base URL">
@@ -144,12 +186,16 @@ export const AdminKnowledgePage = () => {
               className="w-full"
               value={baseUrl}
               onChange={setBaseUrl}
-              placeholder="https://api.openai.com/v1"
+              placeholder="https://qianfan.baidubce.com/v2"
             />
           </AdminField>
           <AdminField
             label="API Key"
-            hint="留空则保留已保存的密钥"
+            hint={
+              apiKeyMasked
+                ? `当前已保存：${apiKeyMasked}，留空保留原密钥`
+                : '留空保留同配置已保存的密钥'
+            }
           >
             <Input
               className="w-full"
@@ -162,7 +208,7 @@ export const AdminKnowledgePage = () => {
             <InputNumber
               className="w-full"
               value={dims}
-              onChange={v => setDims(Number(v) || 1536)}
+              onChange={v => setDims(Number(v) || 1024)}
             />
           </AdminField>
         </AdminFieldGrid>
@@ -175,7 +221,7 @@ export const AdminKnowledgePage = () => {
           loading={saving || loading}
           onClick={handleSave}
         >
-          测试并保存
+          保存并设为默认
         </Button>
       </AdminFormActions>
     </AdminPageShell>

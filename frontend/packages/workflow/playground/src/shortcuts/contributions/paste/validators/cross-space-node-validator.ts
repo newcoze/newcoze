@@ -29,8 +29,7 @@ export class CrossSpaceNodeValidator extends BaseNodeValidator {
     if (
       [
         StandardNodeType.Dataset,
-        StandardNodeType.DatasetWrite,
-        StandardNodeType.Database,
+              StandardNodeType.Database,
         StandardNodeType.DatabaseQuery,
         StandardNodeType.DatabaseCreate,
         StandardNodeType.DatabaseUpdate,

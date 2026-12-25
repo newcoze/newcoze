@@ -39,7 +39,7 @@ type fakeStatusCmd struct {
 	err error
 }
 
-func (c fakeStatusCmd) Err() error            { return c.err }
+func (c fakeStatusCmd) Err() error              { return c.err }
 func (c fakeStatusCmd) Result() (string, error) { return c.val, c.err }
 
 type fakeStringCmd struct {
@@ -257,11 +257,11 @@ func (p *memPipeline) Get(context.Context, string) cache.StringCmd { return fake
 func (p *memPipeline) IncrBy(context.Context, string, int64) cache.IntCmd {
 	return fakeIntCmd{}
 }
-func (p *memPipeline) Incr(context.Context, string) cache.IntCmd                { return fakeIntCmd{} }
+func (p *memPipeline) Incr(context.Context, string) cache.IntCmd                 { return fakeIntCmd{} }
 func (p *memPipeline) HSet(context.Context, string, ...interface{}) cache.IntCmd { return fakeIntCmd{} }
-func (p *memPipeline) HGetAll(context.Context, string) cache.MapStringStringCmd { return fakeMapCmd{} }
-func (p *memPipeline) Del(context.Context, ...string) cache.IntCmd              { return fakeIntCmd{} }
-func (p *memPipeline) Exists(context.Context, ...string) cache.IntCmd           { return fakeIntCmd{} }
+func (p *memPipeline) HGetAll(context.Context, string) cache.MapStringStringCmd  { return fakeMapCmd{} }
+func (p *memPipeline) Del(context.Context, ...string) cache.IntCmd               { return fakeIntCmd{} }
+func (p *memPipeline) Exists(context.Context, ...string) cache.IntCmd            { return fakeIntCmd{} }
 func (p *memPipeline) Expire(context.Context, string, time.Duration) cache.BoolCmd {
 	return fakeBoolCmd{val: true}
 }

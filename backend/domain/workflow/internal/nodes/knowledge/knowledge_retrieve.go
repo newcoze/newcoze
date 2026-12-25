@@ -18,7 +18,6 @@ package knowledge
 
 import (
 	"context"
-	"errors"
 	"maps"
 
 	"github.com/spf13/cast"
@@ -29,15 +28,21 @@ import (
 	crossknowledge "github.com/newcoze/newcoze/backend/crossdomain/knowledge"
 	knowledge "github.com/newcoze/newcoze/backend/crossdomain/knowledge/model"
 	crossmessage "github.com/newcoze/newcoze/backend/crossdomain/message"
+	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/convert"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/execute"
+	"github.com/newcoze/newcoze/backend/domain/workflow/internal/knowledgeref"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/nodes"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/schema"
 	"github.com/newcoze/newcoze/backend/pkg/ctxcache"
-	"github.com/newcoze/newcoze/backend/pkg/lang/slices"
+	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
+	"github.com/newcoze/newcoze/backend/types/errno"
+	"sort"
+	"strconv"
+	"strings"
 )
 
 const outputList = "outputList"
@@ -47,47 +52,45 @@ type contextKey string
 const chatHistoryKey contextKey = "chatHistory"
 
 type RetrieveConfig struct {
-	KnowledgeIDs       []int64
+	Targets            []knowledge.RetrieveTarget
 	RetrievalStrategy  *knowledge.RetrievalStrategy
 	ChatHistorySetting *vo.ChatHistorySetting
 }
 
 func (r *RetrieveConfig) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptOption) (*schema.NodeSchema, error) {
+	if n == nil || n.Data == nil || n.Data.Meta == nil || n.Data.Inputs == nil {
+		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "knowledge node data/meta/inputs is missing"))
+	}
 	ns := &schema.NodeSchema{
 		Key:     vo.NodeKey(n.ID),
 		Type:    entity.NodeTypeKnowledgeRetriever,
 		Name:    n.Data.Meta.Title,
 		Configs: r,
 	}
-
-	inputs := n.Data.Inputs
-	datasetListInfoParam := inputs.DatasetParam[0]
-	datasetIDs := datasetListInfoParam.Input.Value.Content.([]any)
-	knowledgeIDs := make([]int64, 0, len(datasetIDs))
-	for _, id := range datasetIDs {
-		k, err := cast.ToInt64E(id)
-		if err != nil {
-			return nil, err
-		}
-		knowledgeIDs = append(knowledgeIDs, k)
+	refs, err := knowledgeref.ParseFromRetrieveNode(n)
+	if err != nil {
+		return nil, err
 	}
-	r.KnowledgeIDs = knowledgeIDs
-
+	if len(refs) == 0 {
+		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "datasetList is required"))
+	}
+	r.Targets = make([]knowledge.RetrieveTarget, 0, len(refs))
+	for _, ref := range refs {
+		r.Targets = append(r.Targets, knowledge.RetrieveTarget{KnowledgeID: ref.ID, Version: ref.Version})
+	}
+	inputs := n.Data.Inputs
 	if inputs.ChatHistorySetting != nil {
 		r.ChatHistorySetting = inputs.ChatHistorySetting
 	}
-
 	retrievalStrategy := &knowledge.RetrievalStrategy{}
-
 	var getDesignatedParamContent = func(name string) (any, bool) {
 		for _, param := range inputs.DatasetParam {
-			if param.Name == name {
+			if param != nil && param.Name == name && param.Input != nil && param.Input.Value != nil {
 				return param.Input.Value.Content, true
 			}
 		}
 		return nil, false
 	}
-
 	if content, ok := getDesignatedParamContent("topK"); ok {
 		topK, err := cast.ToInt64E(content)
 		if err != nil {
@@ -95,7 +98,6 @@ func (r *RetrieveConfig) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptOp
 		}
 		retrievalStrategy.TopK = &topK
 	}
-
 	if content, ok := getDesignatedParamContent("useRerank"); ok {
 		useRerank, err := cast.ToBoolE(content)
 		if err != nil {
@@ -103,7 +105,6 @@ func (r *RetrieveConfig) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptOp
 		}
 		retrievalStrategy.EnableRerank = useRerank
 	}
-
 	if content, ok := getDesignatedParamContent("useRewrite"); ok {
 		useRewrite, err := cast.ToBoolE(content)
 		if err != nil {
@@ -111,23 +112,15 @@ func (r *RetrieveConfig) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptOp
 		}
 		retrievalStrategy.EnableQueryRewrite = useRewrite
 	}
-
-	if content, ok := getDesignatedParamContent("isPersonalOnly"); ok {
-		isPersonalOnly, err := cast.ToBoolE(content)
-		if err != nil {
-			return nil, err
-		}
-		retrievalStrategy.IsPersonalOnly = isPersonalOnly
-	}
-
 	if content, ok := getDesignatedParamContent("useNl2sql"); ok {
 		useNl2sql, err := cast.ToBoolE(content)
 		if err != nil {
 			return nil, err
 		}
-		retrievalStrategy.EnableNL2SQL = useNl2sql
+		if useNl2sql {
+			return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "use_nl2sql has been removed"))
+		}
 	}
-
 	if content, ok := getDesignatedParamContent("minScore"); ok {
 		minScore, err := cast.ToFloat64E(content)
 		if err != nil {
@@ -135,7 +128,6 @@ func (r *RetrieveConfig) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptOp
 		}
 		retrievalStrategy.MinScore = &minScore
 	}
-
 	if content, ok := getDesignatedParamContent("strategy"); ok {
 		strategy, err := cast.ToInt64E(content)
 		if err != nil {
@@ -147,31 +139,37 @@ func (r *RetrieveConfig) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptOp
 		}
 		retrievalStrategy.SearchType = searchType
 	}
-
+	minScoreVal := float64(0)
+	if retrievalStrategy.MinScore != nil {
+		minScoreVal = *retrievalStrategy.MinScore
+	}
+	if minScoreVal != 0 && retrievalStrategy.SearchType != knowledge.SearchTypeSemantic && !retrievalStrategy.EnableRerank {
+		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "min_score can only be non-zero for semantic search or when enable_rerank is true"))
+	}
 	r.RetrievalStrategy = retrievalStrategy
-
 	if err := convert.SetInputsForNodeSchema(n, ns); err != nil {
 		return nil, err
 	}
-
 	if err := convert.SetOutputTypesForNodeSchema(n, ns); err != nil {
 		return nil, err
 	}
-
 	return ns, nil
 }
 
-func (r *RetrieveConfig) Build(_ context.Context, _ *schema.NodeSchema, _ ...schema.BuildOption) (any, error) {
-	if len(r.KnowledgeIDs) == 0 {
-		return nil, errors.New("knowledge ids are required")
+func (r *RetrieveConfig) Build(_ context.Context, ns *schema.NodeSchema, _ ...schema.BuildOption) (any, error) {
+	if len(r.Targets) == 0 {
+		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "knowledge targets are required"))
 	}
-
 	if r.RetrievalStrategy == nil {
-		return nil, errors.New("retrieval strategy is required")
+		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "retrieval strategy is required"))
 	}
-
+	nodeKey := ""
+	if ns != nil {
+		nodeKey = string(ns.Key)
+	}
 	return &Retrieve{
-		knowledgeIDs:       r.KnowledgeIDs,
+		nodeKey:            nodeKey,
+		targets:            r.Targets,
 		retrievalStrategy:  r.RetrievalStrategy,
 		ChatHistorySetting: r.ChatHistorySetting,
 	}, nil
@@ -189,38 +187,139 @@ func (c *RetrieveConfig) ChatHistoryRounds() int64 {
 }
 
 type Retrieve struct {
-	knowledgeIDs       []int64
+	nodeKey            string
+	targets            []knowledge.RetrieveTarget
 	retrievalStrategy  *knowledge.RetrievalStrategy
 	ChatHistorySetting *vo.ChatHistorySetting
 }
 
+type knowledgeTrace struct {
+	Query    string           `json:"query"`
+	Mode     string           `json:"mode"`    // "release" / "draft" / "mixed"
+	Targets  []string         `json:"targets"` // 请求版本选择器，如 ["1000001:v1.0.2"]
+	Resolved []map[string]any `json:"resolved"`
+	SliceIDs []int64          `json:"slice_ids"`
+	HitCount int              `json:"hit_count"`
+}
+
 func (kr *Retrieve) Invoke(ctx context.Context, input map[string]any) (map[string]any, error) {
 	query, ok := input["Query"].(string)
-	if !ok {
-		return nil, errors.New("capital query key is required")
+	if !ok || strings.TrimSpace(query) == "" {
+		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "Query input is required and must be non-empty string"))
+	}
+	query = strings.TrimSpace(query)
+	execCtx := execute.GetExeCtx(ctx)
+	if execCtx == nil || execCtx.ExeCfg.SpaceID <= 0 {
+		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "execute context or space_id is missing for knowledge retrieval"))
 	}
 
-	req := &knowledge.RetrieveRequest{
-		Query:        query,
-		KnowledgeIDs: kr.knowledgeIDs,
-		ChatHistory:  kr.GetChatHistoryOrNil(ctx, kr.ChatHistorySetting),
-		Strategy:     kr.retrievalStrategy,
-	}
-
-	response, err := crossknowledge.DefaultSVC().Retrieve(ctx, req)
-	if err != nil {
-		return nil, err
-	}
-	result := make(map[string]any)
-	result[outputList] = slices.Transform(response.RetrieveSlices, func(m *knowledge.RetrieveSlice) any {
-		return map[string]any{
-			"documentId": m.Slice.DocumentID,
-			"output":     m.Slice.GetSliceContent(),
+	isDraftRun := execCtx.ExeCfg.From == workflowModel.FromDraft
+	var draftTargets, relTargets []knowledge.RetrieveTarget
+	traceTargets := make([]string, 0, len(kr.targets))
+	for _, t := range kr.targets {
+		traceTargets = append(traceTargets, strconv.FormatInt(t.KnowledgeID, 10)+":"+t.Version)
+		if t.Version == "draft" {
+			if !isDraftRun {
+				return nil, errorx.New(errno.ErrKnowledgeInvalidSelectorCode, errorx.KV("msg", "draft version is only allowed in workflow TestRun"))
+			}
+			draftTargets = append(draftTargets, t)
+		} else {
+			if !isDraftRun && (t.Version == "" || t.Version == "latest") {
+				return nil, errorx.New(errno.ErrKnowledgeInvalidSelectorCode, errorx.KV("msg", "published canvas contains unresolved knowledge selector latest"))
+			}
+			relTargets = append(relTargets, t)
 		}
-	})
+	}
 
-	return result, nil
+	var allSlices []*knowledge.RetrieveSlice
+	allResolved := make([]map[string]any, 0)
+	mode := "release"
+	if len(draftTargets) > 0 {
+		dResp, dErr := crossknowledge.DefaultSVC().RetrieveDraft(ctx, &knowledge.RetrieveRequest{
+			SpaceID: execCtx.ExeCfg.SpaceID, Targets: draftTargets, Query: query,
+			Strategy: kr.retrievalStrategy, History: kr.GetChatHistoryOrNil(ctx, kr.ChatHistorySetting),
+		})
+		if dErr != nil {
+			return nil, dErr
+		}
+		if dResp != nil {
+			for _, rs := range dResp.RetrieveSlices {
+				if rs != nil && rs.Slice != nil {
+					allSlices = append(allSlices, rs)
+				}
+			}
+		}
+		mode = "draft"
+		for _, rt := range nonNilResolved(dResp) {
+			allResolved = append(allResolved, map[string]any{
+				"knowledge_id": strconv.FormatInt(rt.KnowledgeID, 10), "version": rt.Version,
+				"release_id": "0", "manifest_hash": "", "mode": "draft",
+			})
+		}
+	}
+	if len(relTargets) > 0 {
+		rResp, rErr := crossknowledge.DefaultSVC().Retrieve(ctx, &knowledge.RetrieveRequest{
+			SpaceID: execCtx.ExeCfg.SpaceID, Targets: relTargets, Query: query,
+			Strategy: kr.retrievalStrategy, History: kr.GetChatHistoryOrNil(ctx, kr.ChatHistorySetting),
+		})
+		if rErr != nil {
+			return nil, rErr
+		}
+		if rResp != nil {
+			for _, rs := range rResp.RetrieveSlices {
+				if rs != nil && rs.Slice != nil {
+					allSlices = append(allSlices, rs)
+				}
+			}
+		}
+		if len(draftTargets) > 0 {
+			mode = "mixed"
+		}
+		for _, rt := range nonNilResolved(rResp) {
+			allResolved = append(allResolved, map[string]any{
+				"knowledge_id": strconv.FormatInt(rt.KnowledgeID, 10), "version": rt.Version,
+				"release_id": strconv.FormatInt(rt.ReleaseID, 10), "manifest_hash": rt.ManifestHash, "mode": "release",
+			})
+		}
+	}
+
+	// 跨 draft/release 分组合并后统一排序并截断到 TopK，防止总返回条数随分组数翻倍
+	if kr.retrievalStrategy != nil && kr.retrievalStrategy.TopK != nil {
+		sort.SliceStable(allSlices, func(i, j int) bool {
+			if allSlices[i].Score != allSlices[j].Score {
+				return allSlices[i].Score > allSlices[j].Score
+			}
+			return allSlices[i].Slice.ID < allSlices[j].Slice.ID
+		})
+		if int64(len(allSlices)) > *kr.retrievalStrategy.TopK {
+			allSlices = allSlices[:int(*kr.retrievalStrategy.TopK)]
+		}
+	}
+
+	sliceIDs := make([]int64, 0, len(allSlices))
+	outList := make([]any, 0, len(allSlices))
+	for _, m := range allSlices {
+		sliceIDs = append(sliceIDs, m.Slice.ID)
+		outList = append(outList, map[string]any{
+			"documentId": m.Slice.DocumentID,
+			"output":     m.Content, // 第6.1节：统一读 RetrieveSlice.Content
+		})
+	}
+	ctxcache.Store(ctx, knowledgeTraceKey(kr.nodeKey), knowledgeTrace{
+		Query: query, Mode: mode, Targets: traceTargets, Resolved: allResolved,
+		SliceIDs: sliceIDs, HitCount: len(allSlices),
+	})
+	return map[string]any{outputList: outList}, nil
 }
+
+func nonNilResolved(resp *knowledge.RetrieveResponse) []knowledge.ResolvedTarget {
+	if resp == nil {
+		return nil
+	}
+	return resp.Resolved
+}
+
+func knowledgeTraceKey(nodeKey string) string { return "knowledge_trace:" + nodeKey }
 
 func (kr *Retrieve) GetChatHistoryOrNil(ctx context.Context, ChatHistorySetting *vo.ChatHistorySetting) []*einoSchema.Message {
 	if ChatHistorySetting == nil || !ChatHistorySetting.EnableChatHistory {
@@ -245,7 +344,7 @@ func (kr *Retrieve) GetChatHistoryOrNil(ctx context.Context, ChatHistorySetting 
 	return historyMessages
 }
 
-func (kr *Retrieve) ToCallbackInput(ctx context.Context, in map[string]any) (
+func (kr *Retrieve) toCallbackInputBase(ctx context.Context, in map[string]any) (
 	*nodes.StructuredCallbackInput, error) {
 	if kr.ChatHistorySetting == nil || !kr.ChatHistorySetting.EnableChatHistory {
 		return &nodes.StructuredCallbackInput{Input: in}, nil
@@ -307,4 +406,18 @@ func (kr *Retrieve) ToCallbackInput(ctx context.Context, in map[string]any) (
 
 	ret["chatHistory"] = historyMessages
 	return &nodes.StructuredCallbackInput{Input: ret}, nil
+}
+
+func (kr *Retrieve) ToCallbackInput(ctx context.Context, in map[string]any) (*nodes.StructuredCallbackInput, error) {
+	out, err := kr.toCallbackInputBase(ctx, in)
+	if err != nil || out == nil {
+		return out, err
+	}
+	if trace, ok := ctxcache.Get[knowledgeTrace](ctx, knowledgeTraceKey(kr.nodeKey)); ok {
+		if out.Extra == nil {
+			out.Extra = map[string]any{}
+		}
+		out.Extra["knowledge_trace"] = trace
+	}
+	return out, nil
 }

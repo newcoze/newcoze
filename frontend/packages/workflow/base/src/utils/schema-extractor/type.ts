@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import type { DatasetParams } from '../../types/data-set';
+import type { DatasetParams, DatasetRef } from '../../types/data-set';
 import type {
   InputValueDTO,
   VariableMetaDTO,
@@ -98,7 +98,7 @@ export type SchemaExtractorOutputsParser = (outputs: VariableMetaDTO[]) => {
 }[];
 
 export type SchemaExtractorDatasetParamParser = (outputs: DatasetParams) => {
-  datasetList: string[];
+  datasetList: DatasetRef[];
 };
 
 export type SchemaExtractorLLMParamParser = (llmParam: InputValueDTO[]) => {

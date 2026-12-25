@@ -25,11 +25,7 @@ import { type ContentProps } from '@newcoze-data/knowledge-resource-processor-co
 import { getKnowledgeIDEQuery } from '@newcoze-data/knowledge-common-services';
 import { KnowledgeE2e } from '@newcoze-data/e2e';
 import { I18n } from '@newcoze-arch/i18n';
-import {
-  DocumentSource,
-  FormatType,
-  StorageLocation,
-} from '@newcoze-arch/bot-api/knowledge';
+import { DocumentSource } from '@newcoze-arch/bot-api/knowledge';
 
 import { getProcessingDescMsg } from '@/utils';
 import { useCreateDocument } from '@/hooks';
@@ -76,7 +72,6 @@ export const TextProcessing: FC<
 
   useEffect(() => {
     createDocument({
-      format_type: FormatType.Text,
       document_bases: [
         {
           name: docName,
@@ -88,16 +83,6 @@ export const TextProcessing: FC<
       ],
       // When not added for the first time, no segmentation rules are required
       chunk_strategy: getCustomValues(segmentMode, segmentRule),
-      storage_strategy:
-        IS_CN_REGION && enableStorageStrategy
-          ? {
-              storage_location: storageLocation,
-              open_search_config:
-                storageLocation === StorageLocation.OpenSearch
-                  ? openSearchConfig
-                  : undefined,
-            }
-          : undefined,
     });
   }, []);
 

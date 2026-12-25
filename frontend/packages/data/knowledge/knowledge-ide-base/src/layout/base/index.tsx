@@ -27,7 +27,6 @@ import { I18n } from '@newcoze-arch/i18n';
 import { Layout } from '@coze-arch/coze-design';
 import { renderHtmlTitle } from '@newcoze-arch/bot-utils';
 import { type DocumentInfo, type Dataset } from '@newcoze-arch/bot-api/knowledge';
-import { FormatType } from '@newcoze-arch/bot-api/knowledge';
 
 import { type ProgressMap } from '@/types';
 import { usePollingTaskProgress } from '@/service';
@@ -87,7 +86,7 @@ export const KnowledgeIDEBaseLayout = ({
           reload();
         },
         dataSetId: dataSetDetail?.dataset_id,
-        isImage: dataSetDetail?.format_type === FormatType.Image,
+        isImage: (0 as number) === (2 as number),
       });
     }
   }, [dataSetDetail]);

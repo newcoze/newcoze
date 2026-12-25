@@ -153,7 +153,6 @@ export interface KnowledgeRecallSlice {
     document: {
       id: number;
       source_type: number;
-      format_type: number;
       name: string;
     };
     link: {

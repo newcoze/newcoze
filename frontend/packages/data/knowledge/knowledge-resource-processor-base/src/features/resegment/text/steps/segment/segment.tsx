@@ -100,42 +100,8 @@ export const TextSegment: FC<
     const { docInfo, ...restParams } = docSegmentParams;
     setSegmentRule(restParams.segmentRule);
     setSegmentMode(restParams.segmentMode);
-    setParsingStrategyByMerge(docInfo.parsing_strategy ?? {});
-    parseFormApi.current?.setValues(docInfo.parsing_strategy ?? {});
-    const isPDF = docInfo.type?.toLocaleLowerCase() === 'pdf';
-    if (docInfo.filter_strategy && isPDF) {
-      const [
-        topPercent = 0,
-        rightPercent = 0,
-        bottomPercent = 0,
-        leftPercent = 0,
-      ] = docInfo.filter_strategy.filter_box_position ?? [];
-      const filterData = [
-        {
-          uri: docInfo.tos_uri ?? '',
-          filterPagesConfig:
-            docInfo.filter_strategy?.filter_page?.map(pageIndex => ({
-              pageIndex,
-              isFilter: true,
-            })) ?? [],
-          cropperSizePercent: {
-            topPercent,
-            rightPercent,
-            bottomPercent,
-            leftPercent,
-          },
-        },
-      ];
-      setFilterStrategy(filterData);
-      parseFormApi.current?.setValue('filterStrategy', filterData);
-      setPDFList([
-        {
-          uri: docInfo.tos_uri ?? '',
-          url: docInfo.web_url ?? '',
-          name: docInfo.name ?? '',
-        },
-      ]);
-    }
+    setParsingStrategyByMerge({});
+    parseFormApi.current?.setValues({});
   });
 
   useEffect(() => {

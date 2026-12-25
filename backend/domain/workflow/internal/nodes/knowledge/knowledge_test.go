@@ -18,7 +18,6 @@ package knowledge
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/bytedance/mockey"
@@ -36,7 +35,6 @@ import (
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/execute"
-	"github.com/newcoze/newcoze/backend/domain/workflow/internal/schema"
 	"github.com/newcoze/newcoze/backend/pkg/ctxcache"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 )
@@ -84,13 +82,13 @@ func TestKnowledgeRetrieve(t *testing.T) {
 			Inputs: &vo.Inputs{
 				Knowledge: &vo.Knowledge{
 					DatasetParam: []*vo.Param{
-						{Name: "datasetList", Input: &vo.BlockInput{Value: &vo.BlockInputValue{Content: []any{"1", "2"}}}},
+						{Name: "datasetList", Input: &vo.BlockInput{Value: &vo.BlockInputValue{Content: []any{map[string]any{"id": "1", "version": "draft"}, map[string]any{"id": "2", "version": "draft"}}}}},
 						{Name: "topK", Input: &vo.BlockInput{Value: &vo.BlockInputValue{Content: int64(5)}}},
 						{Name: "useRerank", Input: &vo.BlockInput{Value: &vo.BlockInputValue{Content: true}}},
 						{Name: "useRewrite", Input: &vo.BlockInput{Value: &vo.BlockInputValue{Content: true}}},
 						{Name: "isPersonalOnly", Input: &vo.BlockInput{Value: &vo.BlockInputValue{Content: false}}},
-						{Name: "useNl2sql", Input: &vo.BlockInput{Value: &vo.BlockInputValue{Content: true}}},
-						{Name: "minScore", Input: &vo.BlockInput{Value: &vo.BlockInputValue{Content: 0.5}}},
+						{Name: "useNl2sql", Input: &vo.BlockInput{Value: &vo.BlockInputValue{Content: false}}},
+						{Name: "minScore", Input: &vo.BlockInput{Value: &vo.BlockInputValue{Content: 0.0}}},
 						{Name: "strategy", Input: &vo.BlockInput{Value: &vo.BlockInputValue{Content: int64(1)}}},
 					},
 				},
@@ -106,7 +104,7 @@ func TestKnowledgeRetrieve(t *testing.T) {
 
 	_, err = (&RetrieveConfig{}).Build(ctx, ns)
 	assert.Error(t, err)
-	_, err = (&RetrieveConfig{KnowledgeIDs: []int64{1}}).Build(ctx, ns)
+	_, err = (&RetrieveConfig{Targets: []kmodel.RetrieveTarget{{KnowledgeID: 1, Version: "v1.0.0"}}}).Build(ctx, ns)
 	assert.Error(t, err)
 
 	built, err := rc.Build(ctx, ns)
@@ -122,6 +120,8 @@ func TestKnowledgeRetrieve(t *testing.T) {
 			RootCtx: execute.RootCtx{
 				ExeCfg: workflowModel.ExecuteConfig{
 					WorkflowMode: workflow.WorkflowMode_ChatFlow,
+					From:         workflowModel.FromDraft,
+					SpaceID:      123,
 					SectionID:    ptr.Of(int64(10)),
 					ConversationHistory: []*crossmessage.WfMessage{
 						{Role: einoSchema.User, Text: ptr.Of("q1"), SectionID: 10},
@@ -140,9 +140,9 @@ func TestKnowledgeRetrieve(t *testing.T) {
 		require.NoError(t, err)
 		assert.Len(t, cb.Input["chatHistory"], 2)
 
-		mockK.EXPECT().Retrieve(c, gomock.Any()).Return(&kmodel.RetrieveResponse{
+		mockK.EXPECT().RetrieveDraft(c, gomock.Any()).Return(&kmodel.RetrieveResponse{
 			RetrieveSlices: []*kmodel.RetrieveSlice{
-				{Slice: &kmodel.Slice{DocumentID: 7, RawContent: []*kmodel.SliceContent{{Type: kmodel.SliceContentTypeText, Text: ptr.Of("snippet")}}}},
+				{Content: "snippet", Slice: &kmodel.Slice{DocumentID: 7, RawContent: []*kmodel.SliceContent{{Type: kmodel.SliceContentTypeText, Text: ptr.Of("snippet")}}}},
 			},
 		}, nil)
 		out, err := kr.Invoke(c, map[string]any{"Query": "hello"})
@@ -151,93 +151,5 @@ func TestKnowledgeRetrieve(t *testing.T) {
 
 		_, err = kr.Invoke(c, map[string]any{})
 		assert.Error(t, err)
-	})
-}
-
-func TestKnowledgeIndexerAndDeleter(t *testing.T) {
-	ctx := context.Background()
-
-	mockey.PatchConvey("Indexer Adapt Build Invoke", t, func() {
-		ctrl := gomock.NewController(t)
-		defer ctrl.Finish()
-		mockK := knowledgemock.NewMockKnowledge(ctrl)
-		mockey.Mock(crossknowledge.DefaultSVC).Return(mockK).Build()
-		mockey.Mock(execute.GetExeCtx).Return(&execute.Context{
-			RootCtx: execute.RootCtx{
-				ExeCfg: workflowModel.ExecuteConfig{
-					InputFileFields: map[string]*workflowModel.FileInfo{
-						"https://example.com/a.pdf": {FileName: "a.pdf", FileExtension: ".pdf"},
-					},
-				},
-			},
-		}).Build()
-
-		ic := &IndexerConfig{}
-		n := &vo.Node{
-			ID: "ki1",
-			Data: &vo.Data{
-				Meta: &vo.NodeMetaFE{Title: "Indexer"},
-				Inputs: &vo.Inputs{
-					Knowledge: func() *vo.Knowledge {
-						k := &vo.Knowledge{
-							DatasetParam: []*vo.Param{{Name: "datasetList", Input: &vo.BlockInput{Value: &vo.BlockInputValue{Content: []any{"11"}}}}},
-						}
-						k.StrategyParam.ParsingStrategy.ParsingType = "fast"
-						k.StrategyParam.ChunkStrategy.ChunkType = "default"
-						k.StrategyParam.ChunkStrategy.MaxToken = 100
-						k.StrategyParam.ChunkStrategy.Overlap = 0.1
-						return k
-					}(),
-				},
-			},
-		}
-		ns, err := ic.Adapt(ctx, n)
-		require.NoError(t, err)
-		built, err := ic.Build(ctx, ns)
-		require.NoError(t, err)
-		idx := built.(*Indexer)
-
-		mockK.EXPECT().Store(ctx, gomock.Any()).Return(&kmodel.CreateDocumentResponse{DocumentID: 9, FileName: "a.pdf", FileURL: "https://example.com/a.pdf"}, nil)
-		out, err := idx.Invoke(ctx, map[string]any{"knowledge": "https://example.com/a.pdf"})
-		require.NoError(t, err)
-		assert.Equal(t, int64(9), out["documentId"])
-
-		_, err = idx.Invoke(ctx, map[string]any{"knowledge": "https://example.com/bad.exe"})
-		assert.ErrorContains(t, err, "unsupported file type")
-
-		_, err = idx.Invoke(ctx, map[string]any{})
-		assert.Error(t, err)
-	})
-
-	mockey.PatchConvey("Deleter Adapt Build Invoke", t, func() {
-		ctrl := gomock.NewController(t)
-		defer ctrl.Finish()
-		mockK := knowledgemock.NewMockKnowledge(ctrl)
-		mockey.Mock(crossknowledge.DefaultSVC).Return(mockK).Build()
-
-		dc := &DeleterConfig{}
-		ns, err := dc.Adapt(ctx, &vo.Node{
-			ID: "kd1",
-			Data: &vo.Data{
-				Meta:   &vo.NodeMetaFE{Title: "Deleter"},
-				Inputs: &vo.Inputs{Knowledge: &vo.Knowledge{DatasetParam: []*vo.Param{{Name: "datasetList", Input: &vo.BlockInput{Value: &vo.BlockInputValue{Content: []any{"22"}}}}}}},
-			},
-		})
-		require.NoError(t, err)
-		built, err := dc.Build(ctx, &schema.NodeSchema{Key: ns.Key})
-		require.NoError(t, err)
-		d := built.(*Deleter)
-
-		mockK.EXPECT().Delete(ctx, &kmodel.DeleteDocumentRequest{DocumentID: 5, KnowledgeID: 22}).Return(&kmodel.DeleteDocumentResponse{IsSuccess: true}, nil)
-		out, err := d.Invoke(ctx, map[string]any{"documentID": "5"})
-		require.NoError(t, err)
-		assert.Equal(t, true, out["isSuccess"])
-
-		_, err = d.Invoke(ctx, map[string]any{"documentID": "not-int"})
-		assert.Error(t, err)
-
-		mockK.EXPECT().Delete(ctx, gomock.Any()).Return(nil, errors.New("del err"))
-		_, err = d.Invoke(ctx, map[string]any{"documentID": "5"})
-		assert.ErrorContains(t, err, "del err")
 	})
 }

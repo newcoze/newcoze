@@ -25,9 +25,6 @@ import (
 )
 
 type DatasetService interface {
-	// Knowledge base related
-	GetIconForDataset(ctx context.Context, req *GetIconRequest) (r *GetIconResponse, err error)
-
 	CreateDataset(ctx context.Context, req *CreateDatasetRequest) (r *CreateDatasetResponse, err error)
 
 	DatasetDetail(ctx context.Context, req *DatasetDetailRequest) (r *DatasetDetailResponse, err error)
@@ -38,8 +35,8 @@ type DatasetService interface {
 
 	UpdateDataset(ctx context.Context, req *UpdateDatasetRequest) (r *UpdateDatasetResponse, err error)
 
-	GetModeConfig(ctx context.Context, req *GetModeConfigRequest) (r *GetModeConfigResponse, err error)
-	// Document related
+	GetIconForDataset(ctx context.Context, req *GetIconRequest) (r *GetIconResponse, err error)
+
 	CreateDocument(ctx context.Context, req *CreateDocumentRequest) (r *CreateDocumentResponse, err error)
 
 	ListDocument(ctx context.Context, req *ListDocumentRequest) (r *ListDocumentResponse, err error)
@@ -52,20 +49,12 @@ type DatasetService interface {
 
 	Resegment(ctx context.Context, req *ResegmentRequest) (r *ResegmentResponse, err error)
 
-	UpdatePhotoCaption(ctx context.Context, req *UpdatePhotoCaptionRequest) (r *UpdatePhotoCaptionResponse, err error)
+	CreateDocumentReview(ctx context.Context, req *CreateDocumentReviewRequest) (r *CreateDocumentReviewResponse, err error)
 
-	ListPhoto(ctx context.Context, req *ListPhotoRequest) (r *ListPhotoResponse, err error)
+	MGetDocumentReview(ctx context.Context, req *MGetDocumentReviewRequest) (r *MGetDocumentReviewResponse, err error)
 
-	PhotoDetail(ctx context.Context, req *PhotoDetailRequest) (r *PhotoDetailResponse, err error)
+	SaveDocumentReview(ctx context.Context, req *SaveDocumentReviewRequest) (r *SaveDocumentReviewResponse, err error)
 
-	ExtractPhotoCaption(ctx context.Context, req *ExtractPhotoCaptionRequest) (r *ExtractPhotoCaptionResponse, err error)
-
-	GetTableSchema(ctx context.Context, req *GetTableSchemaRequest) (r *GetTableSchemaResponse, err error)
-
-	ValidateTableSchema(ctx context.Context, req *ValidateTableSchemaRequest) (r *ValidateTableSchemaResponse, err error)
-
-	GetDocumentTableInfo(ctx context.Context, req *GetDocumentTableInfoRequest) (r *GetDocumentTableInfoResponse, err error)
-	// Slice related
 	DeleteSlice(ctx context.Context, req *DeleteSliceRequest) (r *DeleteSliceResponse, err error)
 
 	CreateSlice(ctx context.Context, req *CreateSliceRequest) (r *CreateSliceResponse, err error)
@@ -73,30 +62,46 @@ type DatasetService interface {
 	UpdateSlice(ctx context.Context, req *UpdateSliceRequest) (r *UpdateSliceResponse, err error)
 
 	ListSlice(ctx context.Context, req *ListSliceRequest) (r *ListSliceResponse, err error)
-	/** Pre-sharding related **/
-	CreateDocumentReview(ctx context.Context, req *CreateDocumentReviewRequest) (r *CreateDocumentReviewResponse, err error)
 
-	MGetDocumentReview(ctx context.Context, req *MGetDocumentReviewRequest) (r *MGetDocumentReviewResponse, err error)
+	CreateRelease(ctx context.Context, req *CreateReleaseRequest) (r *CreateReleaseResponse, err error)
 
-	SaveDocumentReview(ctx context.Context, req *SaveDocumentReviewRequest) (r *SaveDocumentReviewResponse, err error)
+	RetryRelease(ctx context.Context, req *ReleaseIDRequest) (r *ReleaseBaseResponse, err error)
 
-	CreateDocumentOpenAPI(ctx context.Context, req *CreateDocumentRequest) (r *CreateDocumentResponse, err error)
+	ForcePassRelease(ctx context.Context, req *ForcePassReleaseRequest) (r *ReleaseBaseResponse, err error)
 
-	UpdateDocumentOpenAPI(ctx context.Context, req *UpdateDocumentRequest) (r *UpdateDocumentResponse, err error)
+	CancelRelease(ctx context.Context, req *ReleaseIDRequest) (r *ReleaseBaseResponse, err error)
 
-	ListDocumentOpenAPI(ctx context.Context, req *ListDocumentRequest) (r *ListDocumentResponse, err error)
+	ListRelease(ctx context.Context, req *ListReleaseRequest) (r *ListReleaseResponse, err error)
 
-	CreateDatasetOpenAPI(ctx context.Context, req *CreateDatasetOpenApiRequest) (r *CreateDatasetOpenApiResponse, err error)
+	GetReleaseDetail(ctx context.Context, req *ReleaseIDRequest) (r *GetReleaseDetailResponse, err error)
 
-	ListDatasetOpenAPI(ctx context.Context, req *ListDatasetOpenApiRequest) (r *ListDatasetOpenApiResponse, err error)
+	RevokeRelease(ctx context.Context, req *RevokeReleaseRequest) (r *ReleaseBaseResponse, err error)
 
-	UpdateDatasetOpenAPI(ctx context.Context, req *UpdateDatasetOpenApiRequest) (r *UpdateDatasetOpenApiResponse, err error)
+	PurgeRelease(ctx context.Context, req *PurgeReleaseRequest) (r *ReleaseBaseResponse, err error)
 
-	DeleteDatasetOpenAPI(ctx context.Context, req *DeleteDatasetOpenApiRequest) (r *DeleteDatasetOpenApiResponse, err error)
+	SetLatestRelease(ctx context.Context, req *ReleaseIDRequest) (r *ReleaseBaseResponse, err error)
 
-	ListPhotoDocumentOpenAPI(ctx context.Context, req *ListPhotoOpenApiRequest) (r *ListPhotoOpenApiResponse, err error)
+	DiffRelease(ctx context.Context, req *DiffReleaseRequest) (r *DiffReleaseResponse, err error)
 
-	GetDocumentProgressOpenAPI(ctx context.Context, req *GetDocumentProgressOpenApiRequest) (r *GetDocumentProgressOpenApiResponse, err error)
+	ListReleaseSlices(ctx context.Context, req *ListReleaseSlicesRequest) (r *ListReleaseSlicesResponse, err error)
+
+	ListKnowledgeDependents(ctx context.Context, req *ListDependentsRequest) (r *ListDependentsResponse, err error)
+
+	TestRetrieve(ctx context.Context, req *RetrieveTestRequest) (r *RetrieveTestResponse, err error)
+
+	ListEmbeddingProfiles(ctx context.Context, req *ListEmbeddingProfilesRequest) (r *ListEmbeddingProfilesResponse, err error)
+
+	SaveEmbeddingProfile(ctx context.Context, req *SaveEmbeddingProfileRequest) (r *SaveEmbeddingProfileResponse, err error)
+
+	SwitchKnowledgeEmbeddingProfile(ctx context.Context, req *SwitchEmbeddingProfileRequest) (r *SwitchEmbeddingProfileResponse, err error)
+
+	ListEvalCases(ctx context.Context, req *ListEvalCasesRequest) (r *ListEvalCasesResponse, err error)
+
+	CreateEvalCase(ctx context.Context, req *CreateEvalCaseRequest) (r *CreateEvalCaseResponse, err error)
+
+	UpdateEvalCase(ctx context.Context, req *UpdateEvalCaseRequest) (r *UpdateEvalCaseResponse, err error)
+
+	DeleteEvalCase(ctx context.Context, req *DeleteEvalCaseRequest) (r *DeleteEvalCaseResponse, err error)
 }
 
 type DatasetServiceClient struct {
@@ -125,15 +130,6 @@ func (p *DatasetServiceClient) Client_() thrift.TClient {
 	return p.c
 }
 
-func (p *DatasetServiceClient) GetIconForDataset(ctx context.Context, req *GetIconRequest) (r *GetIconResponse, err error) {
-	var _args DatasetServiceGetIconForDatasetArgs
-	_args.Req = req
-	var _result DatasetServiceGetIconForDatasetResult
-	if err = p.Client_().Call(ctx, "GetIconForDataset", &_args, &_result); err != nil {
-		return
-	}
-	return _result.GetSuccess(), nil
-}
 func (p *DatasetServiceClient) CreateDataset(ctx context.Context, req *CreateDatasetRequest) (r *CreateDatasetResponse, err error) {
 	var _args DatasetServiceCreateDatasetArgs
 	_args.Req = req
@@ -179,11 +175,11 @@ func (p *DatasetServiceClient) UpdateDataset(ctx context.Context, req *UpdateDat
 	}
 	return _result.GetSuccess(), nil
 }
-func (p *DatasetServiceClient) GetModeConfig(ctx context.Context, req *GetModeConfigRequest) (r *GetModeConfigResponse, err error) {
-	var _args DatasetServiceGetModeConfigArgs
+func (p *DatasetServiceClient) GetIconForDataset(ctx context.Context, req *GetIconRequest) (r *GetIconResponse, err error) {
+	var _args DatasetServiceGetIconForDatasetArgs
 	_args.Req = req
-	var _result DatasetServiceGetModeConfigResult
-	if err = p.Client_().Call(ctx, "GetModeConfig", &_args, &_result); err != nil {
+	var _result DatasetServiceGetIconForDatasetResult
+	if err = p.Client_().Call(ctx, "GetIconForDataset", &_args, &_result); err != nil {
 		return
 	}
 	return _result.GetSuccess(), nil
@@ -242,65 +238,29 @@ func (p *DatasetServiceClient) Resegment(ctx context.Context, req *ResegmentRequ
 	}
 	return _result.GetSuccess(), nil
 }
-func (p *DatasetServiceClient) UpdatePhotoCaption(ctx context.Context, req *UpdatePhotoCaptionRequest) (r *UpdatePhotoCaptionResponse, err error) {
-	var _args DatasetServiceUpdatePhotoCaptionArgs
+func (p *DatasetServiceClient) CreateDocumentReview(ctx context.Context, req *CreateDocumentReviewRequest) (r *CreateDocumentReviewResponse, err error) {
+	var _args DatasetServiceCreateDocumentReviewArgs
 	_args.Req = req
-	var _result DatasetServiceUpdatePhotoCaptionResult
-	if err = p.Client_().Call(ctx, "UpdatePhotoCaption", &_args, &_result); err != nil {
+	var _result DatasetServiceCreateDocumentReviewResult
+	if err = p.Client_().Call(ctx, "CreateDocumentReview", &_args, &_result); err != nil {
 		return
 	}
 	return _result.GetSuccess(), nil
 }
-func (p *DatasetServiceClient) ListPhoto(ctx context.Context, req *ListPhotoRequest) (r *ListPhotoResponse, err error) {
-	var _args DatasetServiceListPhotoArgs
+func (p *DatasetServiceClient) MGetDocumentReview(ctx context.Context, req *MGetDocumentReviewRequest) (r *MGetDocumentReviewResponse, err error) {
+	var _args DatasetServiceMGetDocumentReviewArgs
 	_args.Req = req
-	var _result DatasetServiceListPhotoResult
-	if err = p.Client_().Call(ctx, "ListPhoto", &_args, &_result); err != nil {
+	var _result DatasetServiceMGetDocumentReviewResult
+	if err = p.Client_().Call(ctx, "MGetDocumentReview", &_args, &_result); err != nil {
 		return
 	}
 	return _result.GetSuccess(), nil
 }
-func (p *DatasetServiceClient) PhotoDetail(ctx context.Context, req *PhotoDetailRequest) (r *PhotoDetailResponse, err error) {
-	var _args DatasetServicePhotoDetailArgs
+func (p *DatasetServiceClient) SaveDocumentReview(ctx context.Context, req *SaveDocumentReviewRequest) (r *SaveDocumentReviewResponse, err error) {
+	var _args DatasetServiceSaveDocumentReviewArgs
 	_args.Req = req
-	var _result DatasetServicePhotoDetailResult
-	if err = p.Client_().Call(ctx, "PhotoDetail", &_args, &_result); err != nil {
-		return
-	}
-	return _result.GetSuccess(), nil
-}
-func (p *DatasetServiceClient) ExtractPhotoCaption(ctx context.Context, req *ExtractPhotoCaptionRequest) (r *ExtractPhotoCaptionResponse, err error) {
-	var _args DatasetServiceExtractPhotoCaptionArgs
-	_args.Req = req
-	var _result DatasetServiceExtractPhotoCaptionResult
-	if err = p.Client_().Call(ctx, "ExtractPhotoCaption", &_args, &_result); err != nil {
-		return
-	}
-	return _result.GetSuccess(), nil
-}
-func (p *DatasetServiceClient) GetTableSchema(ctx context.Context, req *GetTableSchemaRequest) (r *GetTableSchemaResponse, err error) {
-	var _args DatasetServiceGetTableSchemaArgs
-	_args.Req = req
-	var _result DatasetServiceGetTableSchemaResult
-	if err = p.Client_().Call(ctx, "GetTableSchema", &_args, &_result); err != nil {
-		return
-	}
-	return _result.GetSuccess(), nil
-}
-func (p *DatasetServiceClient) ValidateTableSchema(ctx context.Context, req *ValidateTableSchemaRequest) (r *ValidateTableSchemaResponse, err error) {
-	var _args DatasetServiceValidateTableSchemaArgs
-	_args.Req = req
-	var _result DatasetServiceValidateTableSchemaResult
-	if err = p.Client_().Call(ctx, "ValidateTableSchema", &_args, &_result); err != nil {
-		return
-	}
-	return _result.GetSuccess(), nil
-}
-func (p *DatasetServiceClient) GetDocumentTableInfo(ctx context.Context, req *GetDocumentTableInfoRequest) (r *GetDocumentTableInfoResponse, err error) {
-	var _args DatasetServiceGetDocumentTableInfoArgs
-	_args.Req = req
-	var _result DatasetServiceGetDocumentTableInfoResult
-	if err = p.Client_().Call(ctx, "GetDocumentTableInfo", &_args, &_result); err != nil {
+	var _result DatasetServiceSaveDocumentReviewResult
+	if err = p.Client_().Call(ctx, "SaveDocumentReview", &_args, &_result); err != nil {
 		return
 	}
 	return _result.GetSuccess(), nil
@@ -341,110 +301,182 @@ func (p *DatasetServiceClient) ListSlice(ctx context.Context, req *ListSliceRequ
 	}
 	return _result.GetSuccess(), nil
 }
-func (p *DatasetServiceClient) CreateDocumentReview(ctx context.Context, req *CreateDocumentReviewRequest) (r *CreateDocumentReviewResponse, err error) {
-	var _args DatasetServiceCreateDocumentReviewArgs
+func (p *DatasetServiceClient) CreateRelease(ctx context.Context, req *CreateReleaseRequest) (r *CreateReleaseResponse, err error) {
+	var _args DatasetServiceCreateReleaseArgs
 	_args.Req = req
-	var _result DatasetServiceCreateDocumentReviewResult
-	if err = p.Client_().Call(ctx, "CreateDocumentReview", &_args, &_result); err != nil {
+	var _result DatasetServiceCreateReleaseResult
+	if err = p.Client_().Call(ctx, "CreateRelease", &_args, &_result); err != nil {
 		return
 	}
 	return _result.GetSuccess(), nil
 }
-func (p *DatasetServiceClient) MGetDocumentReview(ctx context.Context, req *MGetDocumentReviewRequest) (r *MGetDocumentReviewResponse, err error) {
-	var _args DatasetServiceMGetDocumentReviewArgs
+func (p *DatasetServiceClient) RetryRelease(ctx context.Context, req *ReleaseIDRequest) (r *ReleaseBaseResponse, err error) {
+	var _args DatasetServiceRetryReleaseArgs
 	_args.Req = req
-	var _result DatasetServiceMGetDocumentReviewResult
-	if err = p.Client_().Call(ctx, "MGetDocumentReview", &_args, &_result); err != nil {
+	var _result DatasetServiceRetryReleaseResult
+	if err = p.Client_().Call(ctx, "RetryRelease", &_args, &_result); err != nil {
 		return
 	}
 	return _result.GetSuccess(), nil
 }
-func (p *DatasetServiceClient) SaveDocumentReview(ctx context.Context, req *SaveDocumentReviewRequest) (r *SaveDocumentReviewResponse, err error) {
-	var _args DatasetServiceSaveDocumentReviewArgs
+func (p *DatasetServiceClient) ForcePassRelease(ctx context.Context, req *ForcePassReleaseRequest) (r *ReleaseBaseResponse, err error) {
+	var _args DatasetServiceForcePassReleaseArgs
 	_args.Req = req
-	var _result DatasetServiceSaveDocumentReviewResult
-	if err = p.Client_().Call(ctx, "SaveDocumentReview", &_args, &_result); err != nil {
+	var _result DatasetServiceForcePassReleaseResult
+	if err = p.Client_().Call(ctx, "ForcePassRelease", &_args, &_result); err != nil {
 		return
 	}
 	return _result.GetSuccess(), nil
 }
-func (p *DatasetServiceClient) CreateDocumentOpenAPI(ctx context.Context, req *CreateDocumentRequest) (r *CreateDocumentResponse, err error) {
-	var _args DatasetServiceCreateDocumentOpenAPIArgs
+func (p *DatasetServiceClient) CancelRelease(ctx context.Context, req *ReleaseIDRequest) (r *ReleaseBaseResponse, err error) {
+	var _args DatasetServiceCancelReleaseArgs
 	_args.Req = req
-	var _result DatasetServiceCreateDocumentOpenAPIResult
-	if err = p.Client_().Call(ctx, "CreateDocumentOpenAPI", &_args, &_result); err != nil {
+	var _result DatasetServiceCancelReleaseResult
+	if err = p.Client_().Call(ctx, "CancelRelease", &_args, &_result); err != nil {
 		return
 	}
 	return _result.GetSuccess(), nil
 }
-func (p *DatasetServiceClient) UpdateDocumentOpenAPI(ctx context.Context, req *UpdateDocumentRequest) (r *UpdateDocumentResponse, err error) {
-	var _args DatasetServiceUpdateDocumentOpenAPIArgs
+func (p *DatasetServiceClient) ListRelease(ctx context.Context, req *ListReleaseRequest) (r *ListReleaseResponse, err error) {
+	var _args DatasetServiceListReleaseArgs
 	_args.Req = req
-	var _result DatasetServiceUpdateDocumentOpenAPIResult
-	if err = p.Client_().Call(ctx, "UpdateDocumentOpenAPI", &_args, &_result); err != nil {
+	var _result DatasetServiceListReleaseResult
+	if err = p.Client_().Call(ctx, "ListRelease", &_args, &_result); err != nil {
 		return
 	}
 	return _result.GetSuccess(), nil
 }
-func (p *DatasetServiceClient) ListDocumentOpenAPI(ctx context.Context, req *ListDocumentRequest) (r *ListDocumentResponse, err error) {
-	var _args DatasetServiceListDocumentOpenAPIArgs
+func (p *DatasetServiceClient) GetReleaseDetail(ctx context.Context, req *ReleaseIDRequest) (r *GetReleaseDetailResponse, err error) {
+	var _args DatasetServiceGetReleaseDetailArgs
 	_args.Req = req
-	var _result DatasetServiceListDocumentOpenAPIResult
-	if err = p.Client_().Call(ctx, "ListDocumentOpenAPI", &_args, &_result); err != nil {
+	var _result DatasetServiceGetReleaseDetailResult
+	if err = p.Client_().Call(ctx, "GetReleaseDetail", &_args, &_result); err != nil {
 		return
 	}
 	return _result.GetSuccess(), nil
 }
-func (p *DatasetServiceClient) CreateDatasetOpenAPI(ctx context.Context, req *CreateDatasetOpenApiRequest) (r *CreateDatasetOpenApiResponse, err error) {
-	var _args DatasetServiceCreateDatasetOpenAPIArgs
+func (p *DatasetServiceClient) RevokeRelease(ctx context.Context, req *RevokeReleaseRequest) (r *ReleaseBaseResponse, err error) {
+	var _args DatasetServiceRevokeReleaseArgs
 	_args.Req = req
-	var _result DatasetServiceCreateDatasetOpenAPIResult
-	if err = p.Client_().Call(ctx, "CreateDatasetOpenAPI", &_args, &_result); err != nil {
+	var _result DatasetServiceRevokeReleaseResult
+	if err = p.Client_().Call(ctx, "RevokeRelease", &_args, &_result); err != nil {
 		return
 	}
 	return _result.GetSuccess(), nil
 }
-func (p *DatasetServiceClient) ListDatasetOpenAPI(ctx context.Context, req *ListDatasetOpenApiRequest) (r *ListDatasetOpenApiResponse, err error) {
-	var _args DatasetServiceListDatasetOpenAPIArgs
+func (p *DatasetServiceClient) PurgeRelease(ctx context.Context, req *PurgeReleaseRequest) (r *ReleaseBaseResponse, err error) {
+	var _args DatasetServicePurgeReleaseArgs
 	_args.Req = req
-	var _result DatasetServiceListDatasetOpenAPIResult
-	if err = p.Client_().Call(ctx, "ListDatasetOpenAPI", &_args, &_result); err != nil {
+	var _result DatasetServicePurgeReleaseResult
+	if err = p.Client_().Call(ctx, "PurgeRelease", &_args, &_result); err != nil {
 		return
 	}
 	return _result.GetSuccess(), nil
 }
-func (p *DatasetServiceClient) UpdateDatasetOpenAPI(ctx context.Context, req *UpdateDatasetOpenApiRequest) (r *UpdateDatasetOpenApiResponse, err error) {
-	var _args DatasetServiceUpdateDatasetOpenAPIArgs
+func (p *DatasetServiceClient) SetLatestRelease(ctx context.Context, req *ReleaseIDRequest) (r *ReleaseBaseResponse, err error) {
+	var _args DatasetServiceSetLatestReleaseArgs
 	_args.Req = req
-	var _result DatasetServiceUpdateDatasetOpenAPIResult
-	if err = p.Client_().Call(ctx, "UpdateDatasetOpenAPI", &_args, &_result); err != nil {
+	var _result DatasetServiceSetLatestReleaseResult
+	if err = p.Client_().Call(ctx, "SetLatestRelease", &_args, &_result); err != nil {
 		return
 	}
 	return _result.GetSuccess(), nil
 }
-func (p *DatasetServiceClient) DeleteDatasetOpenAPI(ctx context.Context, req *DeleteDatasetOpenApiRequest) (r *DeleteDatasetOpenApiResponse, err error) {
-	var _args DatasetServiceDeleteDatasetOpenAPIArgs
+func (p *DatasetServiceClient) DiffRelease(ctx context.Context, req *DiffReleaseRequest) (r *DiffReleaseResponse, err error) {
+	var _args DatasetServiceDiffReleaseArgs
 	_args.Req = req
-	var _result DatasetServiceDeleteDatasetOpenAPIResult
-	if err = p.Client_().Call(ctx, "DeleteDatasetOpenAPI", &_args, &_result); err != nil {
+	var _result DatasetServiceDiffReleaseResult
+	if err = p.Client_().Call(ctx, "DiffRelease", &_args, &_result); err != nil {
 		return
 	}
 	return _result.GetSuccess(), nil
 }
-func (p *DatasetServiceClient) ListPhotoDocumentOpenAPI(ctx context.Context, req *ListPhotoOpenApiRequest) (r *ListPhotoOpenApiResponse, err error) {
-	var _args DatasetServiceListPhotoDocumentOpenAPIArgs
+func (p *DatasetServiceClient) ListReleaseSlices(ctx context.Context, req *ListReleaseSlicesRequest) (r *ListReleaseSlicesResponse, err error) {
+	var _args DatasetServiceListReleaseSlicesArgs
 	_args.Req = req
-	var _result DatasetServiceListPhotoDocumentOpenAPIResult
-	if err = p.Client_().Call(ctx, "ListPhotoDocumentOpenAPI", &_args, &_result); err != nil {
+	var _result DatasetServiceListReleaseSlicesResult
+	if err = p.Client_().Call(ctx, "ListReleaseSlices", &_args, &_result); err != nil {
 		return
 	}
 	return _result.GetSuccess(), nil
 }
-func (p *DatasetServiceClient) GetDocumentProgressOpenAPI(ctx context.Context, req *GetDocumentProgressOpenApiRequest) (r *GetDocumentProgressOpenApiResponse, err error) {
-	var _args DatasetServiceGetDocumentProgressOpenAPIArgs
+func (p *DatasetServiceClient) ListKnowledgeDependents(ctx context.Context, req *ListDependentsRequest) (r *ListDependentsResponse, err error) {
+	var _args DatasetServiceListKnowledgeDependentsArgs
 	_args.Req = req
-	var _result DatasetServiceGetDocumentProgressOpenAPIResult
-	if err = p.Client_().Call(ctx, "GetDocumentProgressOpenAPI", &_args, &_result); err != nil {
+	var _result DatasetServiceListKnowledgeDependentsResult
+	if err = p.Client_().Call(ctx, "ListKnowledgeDependents", &_args, &_result); err != nil {
+		return
+	}
+	return _result.GetSuccess(), nil
+}
+func (p *DatasetServiceClient) TestRetrieve(ctx context.Context, req *RetrieveTestRequest) (r *RetrieveTestResponse, err error) {
+	var _args DatasetServiceTestRetrieveArgs
+	_args.Req = req
+	var _result DatasetServiceTestRetrieveResult
+	if err = p.Client_().Call(ctx, "TestRetrieve", &_args, &_result); err != nil {
+		return
+	}
+	return _result.GetSuccess(), nil
+}
+func (p *DatasetServiceClient) ListEmbeddingProfiles(ctx context.Context, req *ListEmbeddingProfilesRequest) (r *ListEmbeddingProfilesResponse, err error) {
+	var _args DatasetServiceListEmbeddingProfilesArgs
+	_args.Req = req
+	var _result DatasetServiceListEmbeddingProfilesResult
+	if err = p.Client_().Call(ctx, "ListEmbeddingProfiles", &_args, &_result); err != nil {
+		return
+	}
+	return _result.GetSuccess(), nil
+}
+func (p *DatasetServiceClient) SaveEmbeddingProfile(ctx context.Context, req *SaveEmbeddingProfileRequest) (r *SaveEmbeddingProfileResponse, err error) {
+	var _args DatasetServiceSaveEmbeddingProfileArgs
+	_args.Req = req
+	var _result DatasetServiceSaveEmbeddingProfileResult
+	if err = p.Client_().Call(ctx, "SaveEmbeddingProfile", &_args, &_result); err != nil {
+		return
+	}
+	return _result.GetSuccess(), nil
+}
+func (p *DatasetServiceClient) SwitchKnowledgeEmbeddingProfile(ctx context.Context, req *SwitchEmbeddingProfileRequest) (r *SwitchEmbeddingProfileResponse, err error) {
+	var _args DatasetServiceSwitchKnowledgeEmbeddingProfileArgs
+	_args.Req = req
+	var _result DatasetServiceSwitchKnowledgeEmbeddingProfileResult
+	if err = p.Client_().Call(ctx, "SwitchKnowledgeEmbeddingProfile", &_args, &_result); err != nil {
+		return
+	}
+	return _result.GetSuccess(), nil
+}
+func (p *DatasetServiceClient) ListEvalCases(ctx context.Context, req *ListEvalCasesRequest) (r *ListEvalCasesResponse, err error) {
+	var _args DatasetServiceListEvalCasesArgs
+	_args.Req = req
+	var _result DatasetServiceListEvalCasesResult
+	if err = p.Client_().Call(ctx, "ListEvalCases", &_args, &_result); err != nil {
+		return
+	}
+	return _result.GetSuccess(), nil
+}
+func (p *DatasetServiceClient) CreateEvalCase(ctx context.Context, req *CreateEvalCaseRequest) (r *CreateEvalCaseResponse, err error) {
+	var _args DatasetServiceCreateEvalCaseArgs
+	_args.Req = req
+	var _result DatasetServiceCreateEvalCaseResult
+	if err = p.Client_().Call(ctx, "CreateEvalCase", &_args, &_result); err != nil {
+		return
+	}
+	return _result.GetSuccess(), nil
+}
+func (p *DatasetServiceClient) UpdateEvalCase(ctx context.Context, req *UpdateEvalCaseRequest) (r *UpdateEvalCaseResponse, err error) {
+	var _args DatasetServiceUpdateEvalCaseArgs
+	_args.Req = req
+	var _result DatasetServiceUpdateEvalCaseResult
+	if err = p.Client_().Call(ctx, "UpdateEvalCase", &_args, &_result); err != nil {
+		return
+	}
+	return _result.GetSuccess(), nil
+}
+func (p *DatasetServiceClient) DeleteEvalCase(ctx context.Context, req *DeleteEvalCaseRequest) (r *DeleteEvalCaseResponse, err error) {
+	var _args DatasetServiceDeleteEvalCaseArgs
+	_args.Req = req
+	var _result DatasetServiceDeleteEvalCaseResult
+	if err = p.Client_().Call(ctx, "DeleteEvalCase", &_args, &_result); err != nil {
 		return
 	}
 	return _result.GetSuccess(), nil
@@ -470,42 +502,45 @@ func (p *DatasetServiceProcessor) ProcessorMap() map[string]thrift.TProcessorFun
 
 func NewDatasetServiceProcessor(handler DatasetService) *DatasetServiceProcessor {
 	self := &DatasetServiceProcessor{handler: handler, processorMap: make(map[string]thrift.TProcessorFunction)}
-	self.AddToProcessorMap("GetIconForDataset", &datasetServiceProcessorGetIconForDataset{handler: handler})
 	self.AddToProcessorMap("CreateDataset", &datasetServiceProcessorCreateDataset{handler: handler})
 	self.AddToProcessorMap("DatasetDetail", &datasetServiceProcessorDatasetDetail{handler: handler})
 	self.AddToProcessorMap("ListDataset", &datasetServiceProcessorListDataset{handler: handler})
 	self.AddToProcessorMap("DeleteDataset", &datasetServiceProcessorDeleteDataset{handler: handler})
 	self.AddToProcessorMap("UpdateDataset", &datasetServiceProcessorUpdateDataset{handler: handler})
-	self.AddToProcessorMap("GetModeConfig", &datasetServiceProcessorGetModeConfig{handler: handler})
+	self.AddToProcessorMap("GetIconForDataset", &datasetServiceProcessorGetIconForDataset{handler: handler})
 	self.AddToProcessorMap("CreateDocument", &datasetServiceProcessorCreateDocument{handler: handler})
 	self.AddToProcessorMap("ListDocument", &datasetServiceProcessorListDocument{handler: handler})
 	self.AddToProcessorMap("DeleteDocument", &datasetServiceProcessorDeleteDocument{handler: handler})
 	self.AddToProcessorMap("UpdateDocument", &datasetServiceProcessorUpdateDocument{handler: handler})
 	self.AddToProcessorMap("GetDocumentProgress", &datasetServiceProcessorGetDocumentProgress{handler: handler})
 	self.AddToProcessorMap("Resegment", &datasetServiceProcessorResegment{handler: handler})
-	self.AddToProcessorMap("UpdatePhotoCaption", &datasetServiceProcessorUpdatePhotoCaption{handler: handler})
-	self.AddToProcessorMap("ListPhoto", &datasetServiceProcessorListPhoto{handler: handler})
-	self.AddToProcessorMap("PhotoDetail", &datasetServiceProcessorPhotoDetail{handler: handler})
-	self.AddToProcessorMap("ExtractPhotoCaption", &datasetServiceProcessorExtractPhotoCaption{handler: handler})
-	self.AddToProcessorMap("GetTableSchema", &datasetServiceProcessorGetTableSchema{handler: handler})
-	self.AddToProcessorMap("ValidateTableSchema", &datasetServiceProcessorValidateTableSchema{handler: handler})
-	self.AddToProcessorMap("GetDocumentTableInfo", &datasetServiceProcessorGetDocumentTableInfo{handler: handler})
+	self.AddToProcessorMap("CreateDocumentReview", &datasetServiceProcessorCreateDocumentReview{handler: handler})
+	self.AddToProcessorMap("MGetDocumentReview", &datasetServiceProcessorMGetDocumentReview{handler: handler})
+	self.AddToProcessorMap("SaveDocumentReview", &datasetServiceProcessorSaveDocumentReview{handler: handler})
 	self.AddToProcessorMap("DeleteSlice", &datasetServiceProcessorDeleteSlice{handler: handler})
 	self.AddToProcessorMap("CreateSlice", &datasetServiceProcessorCreateSlice{handler: handler})
 	self.AddToProcessorMap("UpdateSlice", &datasetServiceProcessorUpdateSlice{handler: handler})
 	self.AddToProcessorMap("ListSlice", &datasetServiceProcessorListSlice{handler: handler})
-	self.AddToProcessorMap("CreateDocumentReview", &datasetServiceProcessorCreateDocumentReview{handler: handler})
-	self.AddToProcessorMap("MGetDocumentReview", &datasetServiceProcessorMGetDocumentReview{handler: handler})
-	self.AddToProcessorMap("SaveDocumentReview", &datasetServiceProcessorSaveDocumentReview{handler: handler})
-	self.AddToProcessorMap("CreateDocumentOpenAPI", &datasetServiceProcessorCreateDocumentOpenAPI{handler: handler})
-	self.AddToProcessorMap("UpdateDocumentOpenAPI", &datasetServiceProcessorUpdateDocumentOpenAPI{handler: handler})
-	self.AddToProcessorMap("ListDocumentOpenAPI", &datasetServiceProcessorListDocumentOpenAPI{handler: handler})
-	self.AddToProcessorMap("CreateDatasetOpenAPI", &datasetServiceProcessorCreateDatasetOpenAPI{handler: handler})
-	self.AddToProcessorMap("ListDatasetOpenAPI", &datasetServiceProcessorListDatasetOpenAPI{handler: handler})
-	self.AddToProcessorMap("UpdateDatasetOpenAPI", &datasetServiceProcessorUpdateDatasetOpenAPI{handler: handler})
-	self.AddToProcessorMap("DeleteDatasetOpenAPI", &datasetServiceProcessorDeleteDatasetOpenAPI{handler: handler})
-	self.AddToProcessorMap("ListPhotoDocumentOpenAPI", &datasetServiceProcessorListPhotoDocumentOpenAPI{handler: handler})
-	self.AddToProcessorMap("GetDocumentProgressOpenAPI", &datasetServiceProcessorGetDocumentProgressOpenAPI{handler: handler})
+	self.AddToProcessorMap("CreateRelease", &datasetServiceProcessorCreateRelease{handler: handler})
+	self.AddToProcessorMap("RetryRelease", &datasetServiceProcessorRetryRelease{handler: handler})
+	self.AddToProcessorMap("ForcePassRelease", &datasetServiceProcessorForcePassRelease{handler: handler})
+	self.AddToProcessorMap("CancelRelease", &datasetServiceProcessorCancelRelease{handler: handler})
+	self.AddToProcessorMap("ListRelease", &datasetServiceProcessorListRelease{handler: handler})
+	self.AddToProcessorMap("GetReleaseDetail", &datasetServiceProcessorGetReleaseDetail{handler: handler})
+	self.AddToProcessorMap("RevokeRelease", &datasetServiceProcessorRevokeRelease{handler: handler})
+	self.AddToProcessorMap("PurgeRelease", &datasetServiceProcessorPurgeRelease{handler: handler})
+	self.AddToProcessorMap("SetLatestRelease", &datasetServiceProcessorSetLatestRelease{handler: handler})
+	self.AddToProcessorMap("DiffRelease", &datasetServiceProcessorDiffRelease{handler: handler})
+	self.AddToProcessorMap("ListReleaseSlices", &datasetServiceProcessorListReleaseSlices{handler: handler})
+	self.AddToProcessorMap("ListKnowledgeDependents", &datasetServiceProcessorListKnowledgeDependents{handler: handler})
+	self.AddToProcessorMap("TestRetrieve", &datasetServiceProcessorTestRetrieve{handler: handler})
+	self.AddToProcessorMap("ListEmbeddingProfiles", &datasetServiceProcessorListEmbeddingProfiles{handler: handler})
+	self.AddToProcessorMap("SaveEmbeddingProfile", &datasetServiceProcessorSaveEmbeddingProfile{handler: handler})
+	self.AddToProcessorMap("SwitchKnowledgeEmbeddingProfile", &datasetServiceProcessorSwitchKnowledgeEmbeddingProfile{handler: handler})
+	self.AddToProcessorMap("ListEvalCases", &datasetServiceProcessorListEvalCases{handler: handler})
+	self.AddToProcessorMap("CreateEvalCase", &datasetServiceProcessorCreateEvalCase{handler: handler})
+	self.AddToProcessorMap("UpdateEvalCase", &datasetServiceProcessorUpdateEvalCase{handler: handler})
+	self.AddToProcessorMap("DeleteEvalCase", &datasetServiceProcessorDeleteEvalCase{handler: handler})
 	return self
 }
 func (p *DatasetServiceProcessor) Process(ctx context.Context, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
@@ -524,54 +559,6 @@ func (p *DatasetServiceProcessor) Process(ctx context.Context, iprot, oprot thri
 	oprot.WriteMessageEnd()
 	oprot.Flush(ctx)
 	return false, x
-}
-
-type datasetServiceProcessorGetIconForDataset struct {
-	handler DatasetService
-}
-
-func (p *datasetServiceProcessorGetIconForDataset) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
-	args := DatasetServiceGetIconForDatasetArgs{}
-	if err = args.Read(iprot); err != nil {
-		iprot.ReadMessageEnd()
-		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
-		oprot.WriteMessageBegin("GetIconForDataset", thrift.EXCEPTION, seqId)
-		x.Write(oprot)
-		oprot.WriteMessageEnd()
-		oprot.Flush(ctx)
-		return false, err
-	}
-
-	iprot.ReadMessageEnd()
-	var err2 error
-	result := DatasetServiceGetIconForDatasetResult{}
-	var retval *GetIconResponse
-	if retval, err2 = p.handler.GetIconForDataset(ctx, args.Req); err2 != nil {
-		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing GetIconForDataset: "+err2.Error())
-		oprot.WriteMessageBegin("GetIconForDataset", thrift.EXCEPTION, seqId)
-		x.Write(oprot)
-		oprot.WriteMessageEnd()
-		oprot.Flush(ctx)
-		return true, err2
-	} else {
-		result.Success = retval
-	}
-	if err2 = oprot.WriteMessageBegin("GetIconForDataset", thrift.REPLY, seqId); err2 != nil {
-		err = err2
-	}
-	if err2 = result.Write(oprot); err == nil && err2 != nil {
-		err = err2
-	}
-	if err2 = oprot.WriteMessageEnd(); err == nil && err2 != nil {
-		err = err2
-	}
-	if err2 = oprot.Flush(ctx); err == nil && err2 != nil {
-		err = err2
-	}
-	if err != nil {
-		return
-	}
-	return true, err
 }
 
 type datasetServiceProcessorCreateDataset struct {
@@ -814,16 +801,16 @@ func (p *datasetServiceProcessorUpdateDataset) Process(ctx context.Context, seqI
 	return true, err
 }
 
-type datasetServiceProcessorGetModeConfig struct {
+type datasetServiceProcessorGetIconForDataset struct {
 	handler DatasetService
 }
 
-func (p *datasetServiceProcessorGetModeConfig) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
-	args := DatasetServiceGetModeConfigArgs{}
+func (p *datasetServiceProcessorGetIconForDataset) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
+	args := DatasetServiceGetIconForDatasetArgs{}
 	if err = args.Read(iprot); err != nil {
 		iprot.ReadMessageEnd()
 		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
-		oprot.WriteMessageBegin("GetModeConfig", thrift.EXCEPTION, seqId)
+		oprot.WriteMessageBegin("GetIconForDataset", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -832,11 +819,11 @@ func (p *datasetServiceProcessorGetModeConfig) Process(ctx context.Context, seqI
 
 	iprot.ReadMessageEnd()
 	var err2 error
-	result := DatasetServiceGetModeConfigResult{}
-	var retval *GetModeConfigResponse
-	if retval, err2 = p.handler.GetModeConfig(ctx, args.Req); err2 != nil {
-		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing GetModeConfig: "+err2.Error())
-		oprot.WriteMessageBegin("GetModeConfig", thrift.EXCEPTION, seqId)
+	result := DatasetServiceGetIconForDatasetResult{}
+	var retval *GetIconResponse
+	if retval, err2 = p.handler.GetIconForDataset(ctx, args.Req); err2 != nil {
+		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing GetIconForDataset: "+err2.Error())
+		oprot.WriteMessageBegin("GetIconForDataset", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -844,7 +831,7 @@ func (p *datasetServiceProcessorGetModeConfig) Process(ctx context.Context, seqI
 	} else {
 		result.Success = retval
 	}
-	if err2 = oprot.WriteMessageBegin("GetModeConfig", thrift.REPLY, seqId); err2 != nil {
+	if err2 = oprot.WriteMessageBegin("GetIconForDataset", thrift.REPLY, seqId); err2 != nil {
 		err = err2
 	}
 	if err2 = result.Write(oprot); err == nil && err2 != nil {
@@ -1150,16 +1137,16 @@ func (p *datasetServiceProcessorResegment) Process(ctx context.Context, seqId in
 	return true, err
 }
 
-type datasetServiceProcessorUpdatePhotoCaption struct {
+type datasetServiceProcessorCreateDocumentReview struct {
 	handler DatasetService
 }
 
-func (p *datasetServiceProcessorUpdatePhotoCaption) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
-	args := DatasetServiceUpdatePhotoCaptionArgs{}
+func (p *datasetServiceProcessorCreateDocumentReview) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
+	args := DatasetServiceCreateDocumentReviewArgs{}
 	if err = args.Read(iprot); err != nil {
 		iprot.ReadMessageEnd()
 		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
-		oprot.WriteMessageBegin("UpdatePhotoCaption", thrift.EXCEPTION, seqId)
+		oprot.WriteMessageBegin("CreateDocumentReview", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -1168,11 +1155,11 @@ func (p *datasetServiceProcessorUpdatePhotoCaption) Process(ctx context.Context,
 
 	iprot.ReadMessageEnd()
 	var err2 error
-	result := DatasetServiceUpdatePhotoCaptionResult{}
-	var retval *UpdatePhotoCaptionResponse
-	if retval, err2 = p.handler.UpdatePhotoCaption(ctx, args.Req); err2 != nil {
-		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing UpdatePhotoCaption: "+err2.Error())
-		oprot.WriteMessageBegin("UpdatePhotoCaption", thrift.EXCEPTION, seqId)
+	result := DatasetServiceCreateDocumentReviewResult{}
+	var retval *CreateDocumentReviewResponse
+	if retval, err2 = p.handler.CreateDocumentReview(ctx, args.Req); err2 != nil {
+		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing CreateDocumentReview: "+err2.Error())
+		oprot.WriteMessageBegin("CreateDocumentReview", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -1180,7 +1167,7 @@ func (p *datasetServiceProcessorUpdatePhotoCaption) Process(ctx context.Context,
 	} else {
 		result.Success = retval
 	}
-	if err2 = oprot.WriteMessageBegin("UpdatePhotoCaption", thrift.REPLY, seqId); err2 != nil {
+	if err2 = oprot.WriteMessageBegin("CreateDocumentReview", thrift.REPLY, seqId); err2 != nil {
 		err = err2
 	}
 	if err2 = result.Write(oprot); err == nil && err2 != nil {
@@ -1198,16 +1185,16 @@ func (p *datasetServiceProcessorUpdatePhotoCaption) Process(ctx context.Context,
 	return true, err
 }
 
-type datasetServiceProcessorListPhoto struct {
+type datasetServiceProcessorMGetDocumentReview struct {
 	handler DatasetService
 }
 
-func (p *datasetServiceProcessorListPhoto) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
-	args := DatasetServiceListPhotoArgs{}
+func (p *datasetServiceProcessorMGetDocumentReview) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
+	args := DatasetServiceMGetDocumentReviewArgs{}
 	if err = args.Read(iprot); err != nil {
 		iprot.ReadMessageEnd()
 		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
-		oprot.WriteMessageBegin("ListPhoto", thrift.EXCEPTION, seqId)
+		oprot.WriteMessageBegin("MGetDocumentReview", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -1216,11 +1203,11 @@ func (p *datasetServiceProcessorListPhoto) Process(ctx context.Context, seqId in
 
 	iprot.ReadMessageEnd()
 	var err2 error
-	result := DatasetServiceListPhotoResult{}
-	var retval *ListPhotoResponse
-	if retval, err2 = p.handler.ListPhoto(ctx, args.Req); err2 != nil {
-		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing ListPhoto: "+err2.Error())
-		oprot.WriteMessageBegin("ListPhoto", thrift.EXCEPTION, seqId)
+	result := DatasetServiceMGetDocumentReviewResult{}
+	var retval *MGetDocumentReviewResponse
+	if retval, err2 = p.handler.MGetDocumentReview(ctx, args.Req); err2 != nil {
+		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing MGetDocumentReview: "+err2.Error())
+		oprot.WriteMessageBegin("MGetDocumentReview", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -1228,7 +1215,7 @@ func (p *datasetServiceProcessorListPhoto) Process(ctx context.Context, seqId in
 	} else {
 		result.Success = retval
 	}
-	if err2 = oprot.WriteMessageBegin("ListPhoto", thrift.REPLY, seqId); err2 != nil {
+	if err2 = oprot.WriteMessageBegin("MGetDocumentReview", thrift.REPLY, seqId); err2 != nil {
 		err = err2
 	}
 	if err2 = result.Write(oprot); err == nil && err2 != nil {
@@ -1246,16 +1233,16 @@ func (p *datasetServiceProcessorListPhoto) Process(ctx context.Context, seqId in
 	return true, err
 }
 
-type datasetServiceProcessorPhotoDetail struct {
+type datasetServiceProcessorSaveDocumentReview struct {
 	handler DatasetService
 }
 
-func (p *datasetServiceProcessorPhotoDetail) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
-	args := DatasetServicePhotoDetailArgs{}
+func (p *datasetServiceProcessorSaveDocumentReview) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
+	args := DatasetServiceSaveDocumentReviewArgs{}
 	if err = args.Read(iprot); err != nil {
 		iprot.ReadMessageEnd()
 		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
-		oprot.WriteMessageBegin("PhotoDetail", thrift.EXCEPTION, seqId)
+		oprot.WriteMessageBegin("SaveDocumentReview", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -1264,11 +1251,11 @@ func (p *datasetServiceProcessorPhotoDetail) Process(ctx context.Context, seqId 
 
 	iprot.ReadMessageEnd()
 	var err2 error
-	result := DatasetServicePhotoDetailResult{}
-	var retval *PhotoDetailResponse
-	if retval, err2 = p.handler.PhotoDetail(ctx, args.Req); err2 != nil {
-		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing PhotoDetail: "+err2.Error())
-		oprot.WriteMessageBegin("PhotoDetail", thrift.EXCEPTION, seqId)
+	result := DatasetServiceSaveDocumentReviewResult{}
+	var retval *SaveDocumentReviewResponse
+	if retval, err2 = p.handler.SaveDocumentReview(ctx, args.Req); err2 != nil {
+		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing SaveDocumentReview: "+err2.Error())
+		oprot.WriteMessageBegin("SaveDocumentReview", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -1276,199 +1263,7 @@ func (p *datasetServiceProcessorPhotoDetail) Process(ctx context.Context, seqId 
 	} else {
 		result.Success = retval
 	}
-	if err2 = oprot.WriteMessageBegin("PhotoDetail", thrift.REPLY, seqId); err2 != nil {
-		err = err2
-	}
-	if err2 = result.Write(oprot); err == nil && err2 != nil {
-		err = err2
-	}
-	if err2 = oprot.WriteMessageEnd(); err == nil && err2 != nil {
-		err = err2
-	}
-	if err2 = oprot.Flush(ctx); err == nil && err2 != nil {
-		err = err2
-	}
-	if err != nil {
-		return
-	}
-	return true, err
-}
-
-type datasetServiceProcessorExtractPhotoCaption struct {
-	handler DatasetService
-}
-
-func (p *datasetServiceProcessorExtractPhotoCaption) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
-	args := DatasetServiceExtractPhotoCaptionArgs{}
-	if err = args.Read(iprot); err != nil {
-		iprot.ReadMessageEnd()
-		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
-		oprot.WriteMessageBegin("ExtractPhotoCaption", thrift.EXCEPTION, seqId)
-		x.Write(oprot)
-		oprot.WriteMessageEnd()
-		oprot.Flush(ctx)
-		return false, err
-	}
-
-	iprot.ReadMessageEnd()
-	var err2 error
-	result := DatasetServiceExtractPhotoCaptionResult{}
-	var retval *ExtractPhotoCaptionResponse
-	if retval, err2 = p.handler.ExtractPhotoCaption(ctx, args.Req); err2 != nil {
-		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing ExtractPhotoCaption: "+err2.Error())
-		oprot.WriteMessageBegin("ExtractPhotoCaption", thrift.EXCEPTION, seqId)
-		x.Write(oprot)
-		oprot.WriteMessageEnd()
-		oprot.Flush(ctx)
-		return true, err2
-	} else {
-		result.Success = retval
-	}
-	if err2 = oprot.WriteMessageBegin("ExtractPhotoCaption", thrift.REPLY, seqId); err2 != nil {
-		err = err2
-	}
-	if err2 = result.Write(oprot); err == nil && err2 != nil {
-		err = err2
-	}
-	if err2 = oprot.WriteMessageEnd(); err == nil && err2 != nil {
-		err = err2
-	}
-	if err2 = oprot.Flush(ctx); err == nil && err2 != nil {
-		err = err2
-	}
-	if err != nil {
-		return
-	}
-	return true, err
-}
-
-type datasetServiceProcessorGetTableSchema struct {
-	handler DatasetService
-}
-
-func (p *datasetServiceProcessorGetTableSchema) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
-	args := DatasetServiceGetTableSchemaArgs{}
-	if err = args.Read(iprot); err != nil {
-		iprot.ReadMessageEnd()
-		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
-		oprot.WriteMessageBegin("GetTableSchema", thrift.EXCEPTION, seqId)
-		x.Write(oprot)
-		oprot.WriteMessageEnd()
-		oprot.Flush(ctx)
-		return false, err
-	}
-
-	iprot.ReadMessageEnd()
-	var err2 error
-	result := DatasetServiceGetTableSchemaResult{}
-	var retval *GetTableSchemaResponse
-	if retval, err2 = p.handler.GetTableSchema(ctx, args.Req); err2 != nil {
-		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing GetTableSchema: "+err2.Error())
-		oprot.WriteMessageBegin("GetTableSchema", thrift.EXCEPTION, seqId)
-		x.Write(oprot)
-		oprot.WriteMessageEnd()
-		oprot.Flush(ctx)
-		return true, err2
-	} else {
-		result.Success = retval
-	}
-	if err2 = oprot.WriteMessageBegin("GetTableSchema", thrift.REPLY, seqId); err2 != nil {
-		err = err2
-	}
-	if err2 = result.Write(oprot); err == nil && err2 != nil {
-		err = err2
-	}
-	if err2 = oprot.WriteMessageEnd(); err == nil && err2 != nil {
-		err = err2
-	}
-	if err2 = oprot.Flush(ctx); err == nil && err2 != nil {
-		err = err2
-	}
-	if err != nil {
-		return
-	}
-	return true, err
-}
-
-type datasetServiceProcessorValidateTableSchema struct {
-	handler DatasetService
-}
-
-func (p *datasetServiceProcessorValidateTableSchema) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
-	args := DatasetServiceValidateTableSchemaArgs{}
-	if err = args.Read(iprot); err != nil {
-		iprot.ReadMessageEnd()
-		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
-		oprot.WriteMessageBegin("ValidateTableSchema", thrift.EXCEPTION, seqId)
-		x.Write(oprot)
-		oprot.WriteMessageEnd()
-		oprot.Flush(ctx)
-		return false, err
-	}
-
-	iprot.ReadMessageEnd()
-	var err2 error
-	result := DatasetServiceValidateTableSchemaResult{}
-	var retval *ValidateTableSchemaResponse
-	if retval, err2 = p.handler.ValidateTableSchema(ctx, args.Req); err2 != nil {
-		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing ValidateTableSchema: "+err2.Error())
-		oprot.WriteMessageBegin("ValidateTableSchema", thrift.EXCEPTION, seqId)
-		x.Write(oprot)
-		oprot.WriteMessageEnd()
-		oprot.Flush(ctx)
-		return true, err2
-	} else {
-		result.Success = retval
-	}
-	if err2 = oprot.WriteMessageBegin("ValidateTableSchema", thrift.REPLY, seqId); err2 != nil {
-		err = err2
-	}
-	if err2 = result.Write(oprot); err == nil && err2 != nil {
-		err = err2
-	}
-	if err2 = oprot.WriteMessageEnd(); err == nil && err2 != nil {
-		err = err2
-	}
-	if err2 = oprot.Flush(ctx); err == nil && err2 != nil {
-		err = err2
-	}
-	if err != nil {
-		return
-	}
-	return true, err
-}
-
-type datasetServiceProcessorGetDocumentTableInfo struct {
-	handler DatasetService
-}
-
-func (p *datasetServiceProcessorGetDocumentTableInfo) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
-	args := DatasetServiceGetDocumentTableInfoArgs{}
-	if err = args.Read(iprot); err != nil {
-		iprot.ReadMessageEnd()
-		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
-		oprot.WriteMessageBegin("GetDocumentTableInfo", thrift.EXCEPTION, seqId)
-		x.Write(oprot)
-		oprot.WriteMessageEnd()
-		oprot.Flush(ctx)
-		return false, err
-	}
-
-	iprot.ReadMessageEnd()
-	var err2 error
-	result := DatasetServiceGetDocumentTableInfoResult{}
-	var retval *GetDocumentTableInfoResponse
-	if retval, err2 = p.handler.GetDocumentTableInfo(ctx, args.Req); err2 != nil {
-		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing GetDocumentTableInfo: "+err2.Error())
-		oprot.WriteMessageBegin("GetDocumentTableInfo", thrift.EXCEPTION, seqId)
-		x.Write(oprot)
-		oprot.WriteMessageEnd()
-		oprot.Flush(ctx)
-		return true, err2
-	} else {
-		result.Success = retval
-	}
-	if err2 = oprot.WriteMessageBegin("GetDocumentTableInfo", thrift.REPLY, seqId); err2 != nil {
+	if err2 = oprot.WriteMessageBegin("SaveDocumentReview", thrift.REPLY, seqId); err2 != nil {
 		err = err2
 	}
 	if err2 = result.Write(oprot); err == nil && err2 != nil {
@@ -1678,16 +1473,16 @@ func (p *datasetServiceProcessorListSlice) Process(ctx context.Context, seqId in
 	return true, err
 }
 
-type datasetServiceProcessorCreateDocumentReview struct {
+type datasetServiceProcessorCreateRelease struct {
 	handler DatasetService
 }
 
-func (p *datasetServiceProcessorCreateDocumentReview) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
-	args := DatasetServiceCreateDocumentReviewArgs{}
+func (p *datasetServiceProcessorCreateRelease) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
+	args := DatasetServiceCreateReleaseArgs{}
 	if err = args.Read(iprot); err != nil {
 		iprot.ReadMessageEnd()
 		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
-		oprot.WriteMessageBegin("CreateDocumentReview", thrift.EXCEPTION, seqId)
+		oprot.WriteMessageBegin("CreateRelease", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -1696,11 +1491,11 @@ func (p *datasetServiceProcessorCreateDocumentReview) Process(ctx context.Contex
 
 	iprot.ReadMessageEnd()
 	var err2 error
-	result := DatasetServiceCreateDocumentReviewResult{}
-	var retval *CreateDocumentReviewResponse
-	if retval, err2 = p.handler.CreateDocumentReview(ctx, args.Req); err2 != nil {
-		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing CreateDocumentReview: "+err2.Error())
-		oprot.WriteMessageBegin("CreateDocumentReview", thrift.EXCEPTION, seqId)
+	result := DatasetServiceCreateReleaseResult{}
+	var retval *CreateReleaseResponse
+	if retval, err2 = p.handler.CreateRelease(ctx, args.Req); err2 != nil {
+		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing CreateRelease: "+err2.Error())
+		oprot.WriteMessageBegin("CreateRelease", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -1708,7 +1503,7 @@ func (p *datasetServiceProcessorCreateDocumentReview) Process(ctx context.Contex
 	} else {
 		result.Success = retval
 	}
-	if err2 = oprot.WriteMessageBegin("CreateDocumentReview", thrift.REPLY, seqId); err2 != nil {
+	if err2 = oprot.WriteMessageBegin("CreateRelease", thrift.REPLY, seqId); err2 != nil {
 		err = err2
 	}
 	if err2 = result.Write(oprot); err == nil && err2 != nil {
@@ -1726,16 +1521,16 @@ func (p *datasetServiceProcessorCreateDocumentReview) Process(ctx context.Contex
 	return true, err
 }
 
-type datasetServiceProcessorMGetDocumentReview struct {
+type datasetServiceProcessorRetryRelease struct {
 	handler DatasetService
 }
 
-func (p *datasetServiceProcessorMGetDocumentReview) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
-	args := DatasetServiceMGetDocumentReviewArgs{}
+func (p *datasetServiceProcessorRetryRelease) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
+	args := DatasetServiceRetryReleaseArgs{}
 	if err = args.Read(iprot); err != nil {
 		iprot.ReadMessageEnd()
 		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
-		oprot.WriteMessageBegin("MGetDocumentReview", thrift.EXCEPTION, seqId)
+		oprot.WriteMessageBegin("RetryRelease", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -1744,11 +1539,11 @@ func (p *datasetServiceProcessorMGetDocumentReview) Process(ctx context.Context,
 
 	iprot.ReadMessageEnd()
 	var err2 error
-	result := DatasetServiceMGetDocumentReviewResult{}
-	var retval *MGetDocumentReviewResponse
-	if retval, err2 = p.handler.MGetDocumentReview(ctx, args.Req); err2 != nil {
-		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing MGetDocumentReview: "+err2.Error())
-		oprot.WriteMessageBegin("MGetDocumentReview", thrift.EXCEPTION, seqId)
+	result := DatasetServiceRetryReleaseResult{}
+	var retval *ReleaseBaseResponse
+	if retval, err2 = p.handler.RetryRelease(ctx, args.Req); err2 != nil {
+		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing RetryRelease: "+err2.Error())
+		oprot.WriteMessageBegin("RetryRelease", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -1756,7 +1551,7 @@ func (p *datasetServiceProcessorMGetDocumentReview) Process(ctx context.Context,
 	} else {
 		result.Success = retval
 	}
-	if err2 = oprot.WriteMessageBegin("MGetDocumentReview", thrift.REPLY, seqId); err2 != nil {
+	if err2 = oprot.WriteMessageBegin("RetryRelease", thrift.REPLY, seqId); err2 != nil {
 		err = err2
 	}
 	if err2 = result.Write(oprot); err == nil && err2 != nil {
@@ -1774,16 +1569,16 @@ func (p *datasetServiceProcessorMGetDocumentReview) Process(ctx context.Context,
 	return true, err
 }
 
-type datasetServiceProcessorSaveDocumentReview struct {
+type datasetServiceProcessorForcePassRelease struct {
 	handler DatasetService
 }
 
-func (p *datasetServiceProcessorSaveDocumentReview) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
-	args := DatasetServiceSaveDocumentReviewArgs{}
+func (p *datasetServiceProcessorForcePassRelease) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
+	args := DatasetServiceForcePassReleaseArgs{}
 	if err = args.Read(iprot); err != nil {
 		iprot.ReadMessageEnd()
 		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
-		oprot.WriteMessageBegin("SaveDocumentReview", thrift.EXCEPTION, seqId)
+		oprot.WriteMessageBegin("ForcePassRelease", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -1792,11 +1587,11 @@ func (p *datasetServiceProcessorSaveDocumentReview) Process(ctx context.Context,
 
 	iprot.ReadMessageEnd()
 	var err2 error
-	result := DatasetServiceSaveDocumentReviewResult{}
-	var retval *SaveDocumentReviewResponse
-	if retval, err2 = p.handler.SaveDocumentReview(ctx, args.Req); err2 != nil {
-		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing SaveDocumentReview: "+err2.Error())
-		oprot.WriteMessageBegin("SaveDocumentReview", thrift.EXCEPTION, seqId)
+	result := DatasetServiceForcePassReleaseResult{}
+	var retval *ReleaseBaseResponse
+	if retval, err2 = p.handler.ForcePassRelease(ctx, args.Req); err2 != nil {
+		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing ForcePassRelease: "+err2.Error())
+		oprot.WriteMessageBegin("ForcePassRelease", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -1804,7 +1599,7 @@ func (p *datasetServiceProcessorSaveDocumentReview) Process(ctx context.Context,
 	} else {
 		result.Success = retval
 	}
-	if err2 = oprot.WriteMessageBegin("SaveDocumentReview", thrift.REPLY, seqId); err2 != nil {
+	if err2 = oprot.WriteMessageBegin("ForcePassRelease", thrift.REPLY, seqId); err2 != nil {
 		err = err2
 	}
 	if err2 = result.Write(oprot); err == nil && err2 != nil {
@@ -1822,16 +1617,16 @@ func (p *datasetServiceProcessorSaveDocumentReview) Process(ctx context.Context,
 	return true, err
 }
 
-type datasetServiceProcessorCreateDocumentOpenAPI struct {
+type datasetServiceProcessorCancelRelease struct {
 	handler DatasetService
 }
 
-func (p *datasetServiceProcessorCreateDocumentOpenAPI) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
-	args := DatasetServiceCreateDocumentOpenAPIArgs{}
+func (p *datasetServiceProcessorCancelRelease) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
+	args := DatasetServiceCancelReleaseArgs{}
 	if err = args.Read(iprot); err != nil {
 		iprot.ReadMessageEnd()
 		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
-		oprot.WriteMessageBegin("CreateDocumentOpenAPI", thrift.EXCEPTION, seqId)
+		oprot.WriteMessageBegin("CancelRelease", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -1840,11 +1635,11 @@ func (p *datasetServiceProcessorCreateDocumentOpenAPI) Process(ctx context.Conte
 
 	iprot.ReadMessageEnd()
 	var err2 error
-	result := DatasetServiceCreateDocumentOpenAPIResult{}
-	var retval *CreateDocumentResponse
-	if retval, err2 = p.handler.CreateDocumentOpenAPI(ctx, args.Req); err2 != nil {
-		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing CreateDocumentOpenAPI: "+err2.Error())
-		oprot.WriteMessageBegin("CreateDocumentOpenAPI", thrift.EXCEPTION, seqId)
+	result := DatasetServiceCancelReleaseResult{}
+	var retval *ReleaseBaseResponse
+	if retval, err2 = p.handler.CancelRelease(ctx, args.Req); err2 != nil {
+		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing CancelRelease: "+err2.Error())
+		oprot.WriteMessageBegin("CancelRelease", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -1852,7 +1647,7 @@ func (p *datasetServiceProcessorCreateDocumentOpenAPI) Process(ctx context.Conte
 	} else {
 		result.Success = retval
 	}
-	if err2 = oprot.WriteMessageBegin("CreateDocumentOpenAPI", thrift.REPLY, seqId); err2 != nil {
+	if err2 = oprot.WriteMessageBegin("CancelRelease", thrift.REPLY, seqId); err2 != nil {
 		err = err2
 	}
 	if err2 = result.Write(oprot); err == nil && err2 != nil {
@@ -1870,16 +1665,16 @@ func (p *datasetServiceProcessorCreateDocumentOpenAPI) Process(ctx context.Conte
 	return true, err
 }
 
-type datasetServiceProcessorUpdateDocumentOpenAPI struct {
+type datasetServiceProcessorListRelease struct {
 	handler DatasetService
 }
 
-func (p *datasetServiceProcessorUpdateDocumentOpenAPI) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
-	args := DatasetServiceUpdateDocumentOpenAPIArgs{}
+func (p *datasetServiceProcessorListRelease) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
+	args := DatasetServiceListReleaseArgs{}
 	if err = args.Read(iprot); err != nil {
 		iprot.ReadMessageEnd()
 		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
-		oprot.WriteMessageBegin("UpdateDocumentOpenAPI", thrift.EXCEPTION, seqId)
+		oprot.WriteMessageBegin("ListRelease", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -1888,11 +1683,11 @@ func (p *datasetServiceProcessorUpdateDocumentOpenAPI) Process(ctx context.Conte
 
 	iprot.ReadMessageEnd()
 	var err2 error
-	result := DatasetServiceUpdateDocumentOpenAPIResult{}
-	var retval *UpdateDocumentResponse
-	if retval, err2 = p.handler.UpdateDocumentOpenAPI(ctx, args.Req); err2 != nil {
-		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing UpdateDocumentOpenAPI: "+err2.Error())
-		oprot.WriteMessageBegin("UpdateDocumentOpenAPI", thrift.EXCEPTION, seqId)
+	result := DatasetServiceListReleaseResult{}
+	var retval *ListReleaseResponse
+	if retval, err2 = p.handler.ListRelease(ctx, args.Req); err2 != nil {
+		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing ListRelease: "+err2.Error())
+		oprot.WriteMessageBegin("ListRelease", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -1900,7 +1695,7 @@ func (p *datasetServiceProcessorUpdateDocumentOpenAPI) Process(ctx context.Conte
 	} else {
 		result.Success = retval
 	}
-	if err2 = oprot.WriteMessageBegin("UpdateDocumentOpenAPI", thrift.REPLY, seqId); err2 != nil {
+	if err2 = oprot.WriteMessageBegin("ListRelease", thrift.REPLY, seqId); err2 != nil {
 		err = err2
 	}
 	if err2 = result.Write(oprot); err == nil && err2 != nil {
@@ -1918,16 +1713,16 @@ func (p *datasetServiceProcessorUpdateDocumentOpenAPI) Process(ctx context.Conte
 	return true, err
 }
 
-type datasetServiceProcessorListDocumentOpenAPI struct {
+type datasetServiceProcessorGetReleaseDetail struct {
 	handler DatasetService
 }
 
-func (p *datasetServiceProcessorListDocumentOpenAPI) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
-	args := DatasetServiceListDocumentOpenAPIArgs{}
+func (p *datasetServiceProcessorGetReleaseDetail) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
+	args := DatasetServiceGetReleaseDetailArgs{}
 	if err = args.Read(iprot); err != nil {
 		iprot.ReadMessageEnd()
 		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
-		oprot.WriteMessageBegin("ListDocumentOpenAPI", thrift.EXCEPTION, seqId)
+		oprot.WriteMessageBegin("GetReleaseDetail", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -1936,11 +1731,11 @@ func (p *datasetServiceProcessorListDocumentOpenAPI) Process(ctx context.Context
 
 	iprot.ReadMessageEnd()
 	var err2 error
-	result := DatasetServiceListDocumentOpenAPIResult{}
-	var retval *ListDocumentResponse
-	if retval, err2 = p.handler.ListDocumentOpenAPI(ctx, args.Req); err2 != nil {
-		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing ListDocumentOpenAPI: "+err2.Error())
-		oprot.WriteMessageBegin("ListDocumentOpenAPI", thrift.EXCEPTION, seqId)
+	result := DatasetServiceGetReleaseDetailResult{}
+	var retval *GetReleaseDetailResponse
+	if retval, err2 = p.handler.GetReleaseDetail(ctx, args.Req); err2 != nil {
+		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing GetReleaseDetail: "+err2.Error())
+		oprot.WriteMessageBegin("GetReleaseDetail", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -1948,7 +1743,7 @@ func (p *datasetServiceProcessorListDocumentOpenAPI) Process(ctx context.Context
 	} else {
 		result.Success = retval
 	}
-	if err2 = oprot.WriteMessageBegin("ListDocumentOpenAPI", thrift.REPLY, seqId); err2 != nil {
+	if err2 = oprot.WriteMessageBegin("GetReleaseDetail", thrift.REPLY, seqId); err2 != nil {
 		err = err2
 	}
 	if err2 = result.Write(oprot); err == nil && err2 != nil {
@@ -1966,16 +1761,16 @@ func (p *datasetServiceProcessorListDocumentOpenAPI) Process(ctx context.Context
 	return true, err
 }
 
-type datasetServiceProcessorCreateDatasetOpenAPI struct {
+type datasetServiceProcessorRevokeRelease struct {
 	handler DatasetService
 }
 
-func (p *datasetServiceProcessorCreateDatasetOpenAPI) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
-	args := DatasetServiceCreateDatasetOpenAPIArgs{}
+func (p *datasetServiceProcessorRevokeRelease) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
+	args := DatasetServiceRevokeReleaseArgs{}
 	if err = args.Read(iprot); err != nil {
 		iprot.ReadMessageEnd()
 		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
-		oprot.WriteMessageBegin("CreateDatasetOpenAPI", thrift.EXCEPTION, seqId)
+		oprot.WriteMessageBegin("RevokeRelease", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -1984,11 +1779,11 @@ func (p *datasetServiceProcessorCreateDatasetOpenAPI) Process(ctx context.Contex
 
 	iprot.ReadMessageEnd()
 	var err2 error
-	result := DatasetServiceCreateDatasetOpenAPIResult{}
-	var retval *CreateDatasetOpenApiResponse
-	if retval, err2 = p.handler.CreateDatasetOpenAPI(ctx, args.Req); err2 != nil {
-		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing CreateDatasetOpenAPI: "+err2.Error())
-		oprot.WriteMessageBegin("CreateDatasetOpenAPI", thrift.EXCEPTION, seqId)
+	result := DatasetServiceRevokeReleaseResult{}
+	var retval *ReleaseBaseResponse
+	if retval, err2 = p.handler.RevokeRelease(ctx, args.Req); err2 != nil {
+		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing RevokeRelease: "+err2.Error())
+		oprot.WriteMessageBegin("RevokeRelease", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -1996,7 +1791,7 @@ func (p *datasetServiceProcessorCreateDatasetOpenAPI) Process(ctx context.Contex
 	} else {
 		result.Success = retval
 	}
-	if err2 = oprot.WriteMessageBegin("CreateDatasetOpenAPI", thrift.REPLY, seqId); err2 != nil {
+	if err2 = oprot.WriteMessageBegin("RevokeRelease", thrift.REPLY, seqId); err2 != nil {
 		err = err2
 	}
 	if err2 = result.Write(oprot); err == nil && err2 != nil {
@@ -2014,16 +1809,16 @@ func (p *datasetServiceProcessorCreateDatasetOpenAPI) Process(ctx context.Contex
 	return true, err
 }
 
-type datasetServiceProcessorListDatasetOpenAPI struct {
+type datasetServiceProcessorPurgeRelease struct {
 	handler DatasetService
 }
 
-func (p *datasetServiceProcessorListDatasetOpenAPI) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
-	args := DatasetServiceListDatasetOpenAPIArgs{}
+func (p *datasetServiceProcessorPurgeRelease) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
+	args := DatasetServicePurgeReleaseArgs{}
 	if err = args.Read(iprot); err != nil {
 		iprot.ReadMessageEnd()
 		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
-		oprot.WriteMessageBegin("ListDatasetOpenAPI", thrift.EXCEPTION, seqId)
+		oprot.WriteMessageBegin("PurgeRelease", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -2032,11 +1827,11 @@ func (p *datasetServiceProcessorListDatasetOpenAPI) Process(ctx context.Context,
 
 	iprot.ReadMessageEnd()
 	var err2 error
-	result := DatasetServiceListDatasetOpenAPIResult{}
-	var retval *ListDatasetOpenApiResponse
-	if retval, err2 = p.handler.ListDatasetOpenAPI(ctx, args.Req); err2 != nil {
-		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing ListDatasetOpenAPI: "+err2.Error())
-		oprot.WriteMessageBegin("ListDatasetOpenAPI", thrift.EXCEPTION, seqId)
+	result := DatasetServicePurgeReleaseResult{}
+	var retval *ReleaseBaseResponse
+	if retval, err2 = p.handler.PurgeRelease(ctx, args.Req); err2 != nil {
+		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing PurgeRelease: "+err2.Error())
+		oprot.WriteMessageBegin("PurgeRelease", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -2044,7 +1839,7 @@ func (p *datasetServiceProcessorListDatasetOpenAPI) Process(ctx context.Context,
 	} else {
 		result.Success = retval
 	}
-	if err2 = oprot.WriteMessageBegin("ListDatasetOpenAPI", thrift.REPLY, seqId); err2 != nil {
+	if err2 = oprot.WriteMessageBegin("PurgeRelease", thrift.REPLY, seqId); err2 != nil {
 		err = err2
 	}
 	if err2 = result.Write(oprot); err == nil && err2 != nil {
@@ -2062,16 +1857,16 @@ func (p *datasetServiceProcessorListDatasetOpenAPI) Process(ctx context.Context,
 	return true, err
 }
 
-type datasetServiceProcessorUpdateDatasetOpenAPI struct {
+type datasetServiceProcessorSetLatestRelease struct {
 	handler DatasetService
 }
 
-func (p *datasetServiceProcessorUpdateDatasetOpenAPI) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
-	args := DatasetServiceUpdateDatasetOpenAPIArgs{}
+func (p *datasetServiceProcessorSetLatestRelease) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
+	args := DatasetServiceSetLatestReleaseArgs{}
 	if err = args.Read(iprot); err != nil {
 		iprot.ReadMessageEnd()
 		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
-		oprot.WriteMessageBegin("UpdateDatasetOpenAPI", thrift.EXCEPTION, seqId)
+		oprot.WriteMessageBegin("SetLatestRelease", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -2080,11 +1875,11 @@ func (p *datasetServiceProcessorUpdateDatasetOpenAPI) Process(ctx context.Contex
 
 	iprot.ReadMessageEnd()
 	var err2 error
-	result := DatasetServiceUpdateDatasetOpenAPIResult{}
-	var retval *UpdateDatasetOpenApiResponse
-	if retval, err2 = p.handler.UpdateDatasetOpenAPI(ctx, args.Req); err2 != nil {
-		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing UpdateDatasetOpenAPI: "+err2.Error())
-		oprot.WriteMessageBegin("UpdateDatasetOpenAPI", thrift.EXCEPTION, seqId)
+	result := DatasetServiceSetLatestReleaseResult{}
+	var retval *ReleaseBaseResponse
+	if retval, err2 = p.handler.SetLatestRelease(ctx, args.Req); err2 != nil {
+		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing SetLatestRelease: "+err2.Error())
+		oprot.WriteMessageBegin("SetLatestRelease", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -2092,7 +1887,7 @@ func (p *datasetServiceProcessorUpdateDatasetOpenAPI) Process(ctx context.Contex
 	} else {
 		result.Success = retval
 	}
-	if err2 = oprot.WriteMessageBegin("UpdateDatasetOpenAPI", thrift.REPLY, seqId); err2 != nil {
+	if err2 = oprot.WriteMessageBegin("SetLatestRelease", thrift.REPLY, seqId); err2 != nil {
 		err = err2
 	}
 	if err2 = result.Write(oprot); err == nil && err2 != nil {
@@ -2110,16 +1905,16 @@ func (p *datasetServiceProcessorUpdateDatasetOpenAPI) Process(ctx context.Contex
 	return true, err
 }
 
-type datasetServiceProcessorDeleteDatasetOpenAPI struct {
+type datasetServiceProcessorDiffRelease struct {
 	handler DatasetService
 }
 
-func (p *datasetServiceProcessorDeleteDatasetOpenAPI) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
-	args := DatasetServiceDeleteDatasetOpenAPIArgs{}
+func (p *datasetServiceProcessorDiffRelease) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
+	args := DatasetServiceDiffReleaseArgs{}
 	if err = args.Read(iprot); err != nil {
 		iprot.ReadMessageEnd()
 		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
-		oprot.WriteMessageBegin("DeleteDatasetOpenAPI", thrift.EXCEPTION, seqId)
+		oprot.WriteMessageBegin("DiffRelease", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -2128,11 +1923,11 @@ func (p *datasetServiceProcessorDeleteDatasetOpenAPI) Process(ctx context.Contex
 
 	iprot.ReadMessageEnd()
 	var err2 error
-	result := DatasetServiceDeleteDatasetOpenAPIResult{}
-	var retval *DeleteDatasetOpenApiResponse
-	if retval, err2 = p.handler.DeleteDatasetOpenAPI(ctx, args.Req); err2 != nil {
-		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing DeleteDatasetOpenAPI: "+err2.Error())
-		oprot.WriteMessageBegin("DeleteDatasetOpenAPI", thrift.EXCEPTION, seqId)
+	result := DatasetServiceDiffReleaseResult{}
+	var retval *DiffReleaseResponse
+	if retval, err2 = p.handler.DiffRelease(ctx, args.Req); err2 != nil {
+		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing DiffRelease: "+err2.Error())
+		oprot.WriteMessageBegin("DiffRelease", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -2140,7 +1935,7 @@ func (p *datasetServiceProcessorDeleteDatasetOpenAPI) Process(ctx context.Contex
 	} else {
 		result.Success = retval
 	}
-	if err2 = oprot.WriteMessageBegin("DeleteDatasetOpenAPI", thrift.REPLY, seqId); err2 != nil {
+	if err2 = oprot.WriteMessageBegin("DiffRelease", thrift.REPLY, seqId); err2 != nil {
 		err = err2
 	}
 	if err2 = result.Write(oprot); err == nil && err2 != nil {
@@ -2158,16 +1953,16 @@ func (p *datasetServiceProcessorDeleteDatasetOpenAPI) Process(ctx context.Contex
 	return true, err
 }
 
-type datasetServiceProcessorListPhotoDocumentOpenAPI struct {
+type datasetServiceProcessorListReleaseSlices struct {
 	handler DatasetService
 }
 
-func (p *datasetServiceProcessorListPhotoDocumentOpenAPI) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
-	args := DatasetServiceListPhotoDocumentOpenAPIArgs{}
+func (p *datasetServiceProcessorListReleaseSlices) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
+	args := DatasetServiceListReleaseSlicesArgs{}
 	if err = args.Read(iprot); err != nil {
 		iprot.ReadMessageEnd()
 		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
-		oprot.WriteMessageBegin("ListPhotoDocumentOpenAPI", thrift.EXCEPTION, seqId)
+		oprot.WriteMessageBegin("ListReleaseSlices", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -2176,11 +1971,11 @@ func (p *datasetServiceProcessorListPhotoDocumentOpenAPI) Process(ctx context.Co
 
 	iprot.ReadMessageEnd()
 	var err2 error
-	result := DatasetServiceListPhotoDocumentOpenAPIResult{}
-	var retval *ListPhotoOpenApiResponse
-	if retval, err2 = p.handler.ListPhotoDocumentOpenAPI(ctx, args.Req); err2 != nil {
-		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing ListPhotoDocumentOpenAPI: "+err2.Error())
-		oprot.WriteMessageBegin("ListPhotoDocumentOpenAPI", thrift.EXCEPTION, seqId)
+	result := DatasetServiceListReleaseSlicesResult{}
+	var retval *ListReleaseSlicesResponse
+	if retval, err2 = p.handler.ListReleaseSlices(ctx, args.Req); err2 != nil {
+		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing ListReleaseSlices: "+err2.Error())
+		oprot.WriteMessageBegin("ListReleaseSlices", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -2188,7 +1983,7 @@ func (p *datasetServiceProcessorListPhotoDocumentOpenAPI) Process(ctx context.Co
 	} else {
 		result.Success = retval
 	}
-	if err2 = oprot.WriteMessageBegin("ListPhotoDocumentOpenAPI", thrift.REPLY, seqId); err2 != nil {
+	if err2 = oprot.WriteMessageBegin("ListReleaseSlices", thrift.REPLY, seqId); err2 != nil {
 		err = err2
 	}
 	if err2 = result.Write(oprot); err == nil && err2 != nil {
@@ -2206,16 +2001,16 @@ func (p *datasetServiceProcessorListPhotoDocumentOpenAPI) Process(ctx context.Co
 	return true, err
 }
 
-type datasetServiceProcessorGetDocumentProgressOpenAPI struct {
+type datasetServiceProcessorListKnowledgeDependents struct {
 	handler DatasetService
 }
 
-func (p *datasetServiceProcessorGetDocumentProgressOpenAPI) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
-	args := DatasetServiceGetDocumentProgressOpenAPIArgs{}
+func (p *datasetServiceProcessorListKnowledgeDependents) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
+	args := DatasetServiceListKnowledgeDependentsArgs{}
 	if err = args.Read(iprot); err != nil {
 		iprot.ReadMessageEnd()
 		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
-		oprot.WriteMessageBegin("GetDocumentProgressOpenAPI", thrift.EXCEPTION, seqId)
+		oprot.WriteMessageBegin("ListKnowledgeDependents", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -2224,11 +2019,11 @@ func (p *datasetServiceProcessorGetDocumentProgressOpenAPI) Process(ctx context.
 
 	iprot.ReadMessageEnd()
 	var err2 error
-	result := DatasetServiceGetDocumentProgressOpenAPIResult{}
-	var retval *GetDocumentProgressOpenApiResponse
-	if retval, err2 = p.handler.GetDocumentProgressOpenAPI(ctx, args.Req); err2 != nil {
-		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing GetDocumentProgressOpenAPI: "+err2.Error())
-		oprot.WriteMessageBegin("GetDocumentProgressOpenAPI", thrift.EXCEPTION, seqId)
+	result := DatasetServiceListKnowledgeDependentsResult{}
+	var retval *ListDependentsResponse
+	if retval, err2 = p.handler.ListKnowledgeDependents(ctx, args.Req); err2 != nil {
+		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing ListKnowledgeDependents: "+err2.Error())
+		oprot.WriteMessageBegin("ListKnowledgeDependents", thrift.EXCEPTION, seqId)
 		x.Write(oprot)
 		oprot.WriteMessageEnd()
 		oprot.Flush(ctx)
@@ -2236,7 +2031,7 @@ func (p *datasetServiceProcessorGetDocumentProgressOpenAPI) Process(ctx context.
 	} else {
 		result.Success = retval
 	}
-	if err2 = oprot.WriteMessageBegin("GetDocumentProgressOpenAPI", thrift.REPLY, seqId); err2 != nil {
+	if err2 = oprot.WriteMessageBegin("ListKnowledgeDependents", thrift.REPLY, seqId); err2 != nil {
 		err = err2
 	}
 	if err2 = result.Write(oprot); err == nil && err2 != nil {
@@ -2254,300 +2049,392 @@ func (p *datasetServiceProcessorGetDocumentProgressOpenAPI) Process(ctx context.
 	return true, err
 }
 
-type DatasetServiceGetIconForDatasetArgs struct {
-	Req *GetIconRequest `thrift:"req,1"`
+type datasetServiceProcessorTestRetrieve struct {
+	handler DatasetService
 }
 
-func NewDatasetServiceGetIconForDatasetArgs() *DatasetServiceGetIconForDatasetArgs {
-	return &DatasetServiceGetIconForDatasetArgs{}
+func (p *datasetServiceProcessorTestRetrieve) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
+	args := DatasetServiceTestRetrieveArgs{}
+	if err = args.Read(iprot); err != nil {
+		iprot.ReadMessageEnd()
+		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
+		oprot.WriteMessageBegin("TestRetrieve", thrift.EXCEPTION, seqId)
+		x.Write(oprot)
+		oprot.WriteMessageEnd()
+		oprot.Flush(ctx)
+		return false, err
+	}
+
+	iprot.ReadMessageEnd()
+	var err2 error
+	result := DatasetServiceTestRetrieveResult{}
+	var retval *RetrieveTestResponse
+	if retval, err2 = p.handler.TestRetrieve(ctx, args.Req); err2 != nil {
+		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing TestRetrieve: "+err2.Error())
+		oprot.WriteMessageBegin("TestRetrieve", thrift.EXCEPTION, seqId)
+		x.Write(oprot)
+		oprot.WriteMessageEnd()
+		oprot.Flush(ctx)
+		return true, err2
+	} else {
+		result.Success = retval
+	}
+	if err2 = oprot.WriteMessageBegin("TestRetrieve", thrift.REPLY, seqId); err2 != nil {
+		err = err2
+	}
+	if err2 = result.Write(oprot); err == nil && err2 != nil {
+		err = err2
+	}
+	if err2 = oprot.WriteMessageEnd(); err == nil && err2 != nil {
+		err = err2
+	}
+	if err2 = oprot.Flush(ctx); err == nil && err2 != nil {
+		err = err2
+	}
+	if err != nil {
+		return
+	}
+	return true, err
 }
 
-func (p *DatasetServiceGetIconForDatasetArgs) InitDefault() {
+type datasetServiceProcessorListEmbeddingProfiles struct {
+	handler DatasetService
 }
 
-var DatasetServiceGetIconForDatasetArgs_Req_DEFAULT *GetIconRequest
-
-func (p *DatasetServiceGetIconForDatasetArgs) GetReq() (v *GetIconRequest) {
-	if !p.IsSetReq() {
-		return DatasetServiceGetIconForDatasetArgs_Req_DEFAULT
+func (p *datasetServiceProcessorListEmbeddingProfiles) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
+	args := DatasetServiceListEmbeddingProfilesArgs{}
+	if err = args.Read(iprot); err != nil {
+		iprot.ReadMessageEnd()
+		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
+		oprot.WriteMessageBegin("ListEmbeddingProfiles", thrift.EXCEPTION, seqId)
+		x.Write(oprot)
+		oprot.WriteMessageEnd()
+		oprot.Flush(ctx)
+		return false, err
 	}
-	return p.Req
+
+	iprot.ReadMessageEnd()
+	var err2 error
+	result := DatasetServiceListEmbeddingProfilesResult{}
+	var retval *ListEmbeddingProfilesResponse
+	if retval, err2 = p.handler.ListEmbeddingProfiles(ctx, args.Req); err2 != nil {
+		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing ListEmbeddingProfiles: "+err2.Error())
+		oprot.WriteMessageBegin("ListEmbeddingProfiles", thrift.EXCEPTION, seqId)
+		x.Write(oprot)
+		oprot.WriteMessageEnd()
+		oprot.Flush(ctx)
+		return true, err2
+	} else {
+		result.Success = retval
+	}
+	if err2 = oprot.WriteMessageBegin("ListEmbeddingProfiles", thrift.REPLY, seqId); err2 != nil {
+		err = err2
+	}
+	if err2 = result.Write(oprot); err == nil && err2 != nil {
+		err = err2
+	}
+	if err2 = oprot.WriteMessageEnd(); err == nil && err2 != nil {
+		err = err2
+	}
+	if err2 = oprot.Flush(ctx); err == nil && err2 != nil {
+		err = err2
+	}
+	if err != nil {
+		return
+	}
+	return true, err
 }
 
-var fieldIDToName_DatasetServiceGetIconForDatasetArgs = map[int16]string{
-	1: "req",
+type datasetServiceProcessorSaveEmbeddingProfile struct {
+	handler DatasetService
 }
 
-func (p *DatasetServiceGetIconForDatasetArgs) IsSetReq() bool {
-	return p.Req != nil
+func (p *datasetServiceProcessorSaveEmbeddingProfile) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
+	args := DatasetServiceSaveEmbeddingProfileArgs{}
+	if err = args.Read(iprot); err != nil {
+		iprot.ReadMessageEnd()
+		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
+		oprot.WriteMessageBegin("SaveEmbeddingProfile", thrift.EXCEPTION, seqId)
+		x.Write(oprot)
+		oprot.WriteMessageEnd()
+		oprot.Flush(ctx)
+		return false, err
+	}
+
+	iprot.ReadMessageEnd()
+	var err2 error
+	result := DatasetServiceSaveEmbeddingProfileResult{}
+	var retval *SaveEmbeddingProfileResponse
+	if retval, err2 = p.handler.SaveEmbeddingProfile(ctx, args.Req); err2 != nil {
+		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing SaveEmbeddingProfile: "+err2.Error())
+		oprot.WriteMessageBegin("SaveEmbeddingProfile", thrift.EXCEPTION, seqId)
+		x.Write(oprot)
+		oprot.WriteMessageEnd()
+		oprot.Flush(ctx)
+		return true, err2
+	} else {
+		result.Success = retval
+	}
+	if err2 = oprot.WriteMessageBegin("SaveEmbeddingProfile", thrift.REPLY, seqId); err2 != nil {
+		err = err2
+	}
+	if err2 = result.Write(oprot); err == nil && err2 != nil {
+		err = err2
+	}
+	if err2 = oprot.WriteMessageEnd(); err == nil && err2 != nil {
+		err = err2
+	}
+	if err2 = oprot.Flush(ctx); err == nil && err2 != nil {
+		err = err2
+	}
+	if err != nil {
+		return
+	}
+	return true, err
 }
 
-func (p *DatasetServiceGetIconForDatasetArgs) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceGetIconForDatasetArgs[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+type datasetServiceProcessorSwitchKnowledgeEmbeddingProfile struct {
+	handler DatasetService
 }
 
-func (p *DatasetServiceGetIconForDatasetArgs) ReadField1(iprot thrift.TProtocol) error {
-	_field := NewGetIconRequest()
-	if err := _field.Read(iprot); err != nil {
-		return err
+func (p *datasetServiceProcessorSwitchKnowledgeEmbeddingProfile) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
+	args := DatasetServiceSwitchKnowledgeEmbeddingProfileArgs{}
+	if err = args.Read(iprot); err != nil {
+		iprot.ReadMessageEnd()
+		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
+		oprot.WriteMessageBegin("SwitchKnowledgeEmbeddingProfile", thrift.EXCEPTION, seqId)
+		x.Write(oprot)
+		oprot.WriteMessageEnd()
+		oprot.Flush(ctx)
+		return false, err
 	}
-	p.Req = _field
-	return nil
+
+	iprot.ReadMessageEnd()
+	var err2 error
+	result := DatasetServiceSwitchKnowledgeEmbeddingProfileResult{}
+	var retval *SwitchEmbeddingProfileResponse
+	if retval, err2 = p.handler.SwitchKnowledgeEmbeddingProfile(ctx, args.Req); err2 != nil {
+		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing SwitchKnowledgeEmbeddingProfile: "+err2.Error())
+		oprot.WriteMessageBegin("SwitchKnowledgeEmbeddingProfile", thrift.EXCEPTION, seqId)
+		x.Write(oprot)
+		oprot.WriteMessageEnd()
+		oprot.Flush(ctx)
+		return true, err2
+	} else {
+		result.Success = retval
+	}
+	if err2 = oprot.WriteMessageBegin("SwitchKnowledgeEmbeddingProfile", thrift.REPLY, seqId); err2 != nil {
+		err = err2
+	}
+	if err2 = result.Write(oprot); err == nil && err2 != nil {
+		err = err2
+	}
+	if err2 = oprot.WriteMessageEnd(); err == nil && err2 != nil {
+		err = err2
+	}
+	if err2 = oprot.Flush(ctx); err == nil && err2 != nil {
+		err = err2
+	}
+	if err != nil {
+		return
+	}
+	return true, err
 }
 
-func (p *DatasetServiceGetIconForDatasetArgs) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("GetIconForDataset_args"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+type datasetServiceProcessorListEvalCases struct {
+	handler DatasetService
 }
 
-func (p *DatasetServiceGetIconForDatasetArgs) writeField1(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
-		goto WriteFieldBeginError
+func (p *datasetServiceProcessorListEvalCases) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
+	args := DatasetServiceListEvalCasesArgs{}
+	if err = args.Read(iprot); err != nil {
+		iprot.ReadMessageEnd()
+		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
+		oprot.WriteMessageBegin("ListEvalCases", thrift.EXCEPTION, seqId)
+		x.Write(oprot)
+		oprot.WriteMessageEnd()
+		oprot.Flush(ctx)
+		return false, err
 	}
-	if err := p.Req.Write(oprot); err != nil {
-		return err
+
+	iprot.ReadMessageEnd()
+	var err2 error
+	result := DatasetServiceListEvalCasesResult{}
+	var retval *ListEvalCasesResponse
+	if retval, err2 = p.handler.ListEvalCases(ctx, args.Req); err2 != nil {
+		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing ListEvalCases: "+err2.Error())
+		oprot.WriteMessageBegin("ListEvalCases", thrift.EXCEPTION, seqId)
+		x.Write(oprot)
+		oprot.WriteMessageEnd()
+		oprot.Flush(ctx)
+		return true, err2
+	} else {
+		result.Success = retval
 	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
+	if err2 = oprot.WriteMessageBegin("ListEvalCases", thrift.REPLY, seqId); err2 != nil {
+		err = err2
 	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
+	if err2 = result.Write(oprot); err == nil && err2 != nil {
+		err = err2
+	}
+	if err2 = oprot.WriteMessageEnd(); err == nil && err2 != nil {
+		err = err2
+	}
+	if err2 = oprot.Flush(ctx); err == nil && err2 != nil {
+		err = err2
+	}
+	if err != nil {
+		return
+	}
+	return true, err
 }
 
-func (p *DatasetServiceGetIconForDatasetArgs) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("DatasetServiceGetIconForDatasetArgs(%+v)", *p)
-
+type datasetServiceProcessorCreateEvalCase struct {
+	handler DatasetService
 }
 
-type DatasetServiceGetIconForDatasetResult struct {
-	Success *GetIconResponse `thrift:"success,0,optional"`
+func (p *datasetServiceProcessorCreateEvalCase) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
+	args := DatasetServiceCreateEvalCaseArgs{}
+	if err = args.Read(iprot); err != nil {
+		iprot.ReadMessageEnd()
+		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
+		oprot.WriteMessageBegin("CreateEvalCase", thrift.EXCEPTION, seqId)
+		x.Write(oprot)
+		oprot.WriteMessageEnd()
+		oprot.Flush(ctx)
+		return false, err
+	}
+
+	iprot.ReadMessageEnd()
+	var err2 error
+	result := DatasetServiceCreateEvalCaseResult{}
+	var retval *CreateEvalCaseResponse
+	if retval, err2 = p.handler.CreateEvalCase(ctx, args.Req); err2 != nil {
+		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing CreateEvalCase: "+err2.Error())
+		oprot.WriteMessageBegin("CreateEvalCase", thrift.EXCEPTION, seqId)
+		x.Write(oprot)
+		oprot.WriteMessageEnd()
+		oprot.Flush(ctx)
+		return true, err2
+	} else {
+		result.Success = retval
+	}
+	if err2 = oprot.WriteMessageBegin("CreateEvalCase", thrift.REPLY, seqId); err2 != nil {
+		err = err2
+	}
+	if err2 = result.Write(oprot); err == nil && err2 != nil {
+		err = err2
+	}
+	if err2 = oprot.WriteMessageEnd(); err == nil && err2 != nil {
+		err = err2
+	}
+	if err2 = oprot.Flush(ctx); err == nil && err2 != nil {
+		err = err2
+	}
+	if err != nil {
+		return
+	}
+	return true, err
 }
 
-func NewDatasetServiceGetIconForDatasetResult() *DatasetServiceGetIconForDatasetResult {
-	return &DatasetServiceGetIconForDatasetResult{}
+type datasetServiceProcessorUpdateEvalCase struct {
+	handler DatasetService
 }
 
-func (p *DatasetServiceGetIconForDatasetResult) InitDefault() {
+func (p *datasetServiceProcessorUpdateEvalCase) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
+	args := DatasetServiceUpdateEvalCaseArgs{}
+	if err = args.Read(iprot); err != nil {
+		iprot.ReadMessageEnd()
+		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
+		oprot.WriteMessageBegin("UpdateEvalCase", thrift.EXCEPTION, seqId)
+		x.Write(oprot)
+		oprot.WriteMessageEnd()
+		oprot.Flush(ctx)
+		return false, err
+	}
+
+	iprot.ReadMessageEnd()
+	var err2 error
+	result := DatasetServiceUpdateEvalCaseResult{}
+	var retval *UpdateEvalCaseResponse
+	if retval, err2 = p.handler.UpdateEvalCase(ctx, args.Req); err2 != nil {
+		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing UpdateEvalCase: "+err2.Error())
+		oprot.WriteMessageBegin("UpdateEvalCase", thrift.EXCEPTION, seqId)
+		x.Write(oprot)
+		oprot.WriteMessageEnd()
+		oprot.Flush(ctx)
+		return true, err2
+	} else {
+		result.Success = retval
+	}
+	if err2 = oprot.WriteMessageBegin("UpdateEvalCase", thrift.REPLY, seqId); err2 != nil {
+		err = err2
+	}
+	if err2 = result.Write(oprot); err == nil && err2 != nil {
+		err = err2
+	}
+	if err2 = oprot.WriteMessageEnd(); err == nil && err2 != nil {
+		err = err2
+	}
+	if err2 = oprot.Flush(ctx); err == nil && err2 != nil {
+		err = err2
+	}
+	if err != nil {
+		return
+	}
+	return true, err
 }
 
-var DatasetServiceGetIconForDatasetResult_Success_DEFAULT *GetIconResponse
-
-func (p *DatasetServiceGetIconForDatasetResult) GetSuccess() (v *GetIconResponse) {
-	if !p.IsSetSuccess() {
-		return DatasetServiceGetIconForDatasetResult_Success_DEFAULT
-	}
-	return p.Success
+type datasetServiceProcessorDeleteEvalCase struct {
+	handler DatasetService
 }
 
-var fieldIDToName_DatasetServiceGetIconForDatasetResult = map[int16]string{
-	0: "success",
-}
-
-func (p *DatasetServiceGetIconForDatasetResult) IsSetSuccess() bool {
-	return p.Success != nil
-}
-
-func (p *DatasetServiceGetIconForDatasetResult) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
+func (p *datasetServiceProcessorDeleteEvalCase) Process(ctx context.Context, seqId int32, iprot, oprot thrift.TProtocol) (success bool, err thrift.TException) {
+	args := DatasetServiceDeleteEvalCaseArgs{}
+	if err = args.Read(iprot); err != nil {
+		iprot.ReadMessageEnd()
+		x := thrift.NewTApplicationException(thrift.PROTOCOL_ERROR, err.Error())
+		oprot.WriteMessageBegin("DeleteEvalCase", thrift.EXCEPTION, seqId)
+		x.Write(oprot)
+		oprot.WriteMessageEnd()
+		oprot.Flush(ctx)
+		return false, err
 	}
 
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 0:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField0(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
+	iprot.ReadMessageEnd()
+	var err2 error
+	result := DatasetServiceDeleteEvalCaseResult{}
+	var retval *DeleteEvalCaseResponse
+	if retval, err2 = p.handler.DeleteEvalCase(ctx, args.Req); err2 != nil {
+		x := thrift.NewTApplicationException(thrift.INTERNAL_ERROR, "Internal error processing DeleteEvalCase: "+err2.Error())
+		oprot.WriteMessageBegin("DeleteEvalCase", thrift.EXCEPTION, seqId)
+		x.Write(oprot)
+		oprot.WriteMessageEnd()
+		oprot.Flush(ctx)
+		return true, err2
+	} else {
+		result.Success = retval
 	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
+	if err2 = oprot.WriteMessageBegin("DeleteEvalCase", thrift.REPLY, seqId); err2 != nil {
+		err = err2
 	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceGetIconForDatasetResult[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *DatasetServiceGetIconForDatasetResult) ReadField0(iprot thrift.TProtocol) error {
-	_field := NewGetIconResponse()
-	if err := _field.Read(iprot); err != nil {
-		return err
+	if err2 = result.Write(oprot); err == nil && err2 != nil {
+		err = err2
 	}
-	p.Success = _field
-	return nil
-}
-
-func (p *DatasetServiceGetIconForDatasetResult) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("GetIconForDataset_result"); err != nil {
-		goto WriteStructBeginError
+	if err2 = oprot.WriteMessageEnd(); err == nil && err2 != nil {
+		err = err2
 	}
-	if p != nil {
-		if err = p.writeField0(oprot); err != nil {
-			fieldId = 0
-			goto WriteFieldError
-		}
+	if err2 = oprot.Flush(ctx); err == nil && err2 != nil {
+		err = err2
 	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
+	if err != nil {
+		return
 	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *DatasetServiceGetIconForDatasetResult) writeField0(oprot thrift.TProtocol) (err error) {
-	if p.IsSetSuccess() {
-		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.Success.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 0 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
-}
-
-func (p *DatasetServiceGetIconForDatasetResult) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("DatasetServiceGetIconForDatasetResult(%+v)", *p)
-
+	return true, err
 }
 
 type DatasetServiceCreateDatasetArgs struct {
-	Req *CreateDatasetRequest `thrift:"req,1"`
+	Req *CreateDatasetRequest `thrift:"req,1" json:"req"`
 }
 
 func NewDatasetServiceCreateDatasetArgs() *DatasetServiceCreateDatasetArgs {
@@ -2692,7 +2579,7 @@ func (p *DatasetServiceCreateDatasetArgs) String() string {
 }
 
 type DatasetServiceCreateDatasetResult struct {
-	Success *CreateDatasetResponse `thrift:"success,0,optional"`
+	Success *CreateDatasetResponse `thrift:"success,0,optional" json:"success,omitempty"`
 }
 
 func NewDatasetServiceCreateDatasetResult() *DatasetServiceCreateDatasetResult {
@@ -2839,7 +2726,7 @@ func (p *DatasetServiceCreateDatasetResult) String() string {
 }
 
 type DatasetServiceDatasetDetailArgs struct {
-	Req *DatasetDetailRequest `thrift:"req,1"`
+	Req *DatasetDetailRequest `thrift:"req,1" json:"req"`
 }
 
 func NewDatasetServiceDatasetDetailArgs() *DatasetServiceDatasetDetailArgs {
@@ -2984,7 +2871,7 @@ func (p *DatasetServiceDatasetDetailArgs) String() string {
 }
 
 type DatasetServiceDatasetDetailResult struct {
-	Success *DatasetDetailResponse `thrift:"success,0,optional"`
+	Success *DatasetDetailResponse `thrift:"success,0,optional" json:"success,omitempty"`
 }
 
 func NewDatasetServiceDatasetDetailResult() *DatasetServiceDatasetDetailResult {
@@ -3131,7 +3018,7 @@ func (p *DatasetServiceDatasetDetailResult) String() string {
 }
 
 type DatasetServiceListDatasetArgs struct {
-	Req *ListDatasetRequest `thrift:"req,1"`
+	Req *ListDatasetRequest `thrift:"req,1" json:"req"`
 }
 
 func NewDatasetServiceListDatasetArgs() *DatasetServiceListDatasetArgs {
@@ -3276,7 +3163,7 @@ func (p *DatasetServiceListDatasetArgs) String() string {
 }
 
 type DatasetServiceListDatasetResult struct {
-	Success *ListDatasetResponse `thrift:"success,0,optional"`
+	Success *ListDatasetResponse `thrift:"success,0,optional" json:"success,omitempty"`
 }
 
 func NewDatasetServiceListDatasetResult() *DatasetServiceListDatasetResult {
@@ -3423,7 +3310,7 @@ func (p *DatasetServiceListDatasetResult) String() string {
 }
 
 type DatasetServiceDeleteDatasetArgs struct {
-	Req *DeleteDatasetRequest `thrift:"req,1"`
+	Req *DeleteDatasetRequest `thrift:"req,1" json:"req"`
 }
 
 func NewDatasetServiceDeleteDatasetArgs() *DatasetServiceDeleteDatasetArgs {
@@ -3568,7 +3455,7 @@ func (p *DatasetServiceDeleteDatasetArgs) String() string {
 }
 
 type DatasetServiceDeleteDatasetResult struct {
-	Success *DeleteDatasetResponse `thrift:"success,0,optional"`
+	Success *DeleteDatasetResponse `thrift:"success,0,optional" json:"success,omitempty"`
 }
 
 func NewDatasetServiceDeleteDatasetResult() *DatasetServiceDeleteDatasetResult {
@@ -3715,7 +3602,7 @@ func (p *DatasetServiceDeleteDatasetResult) String() string {
 }
 
 type DatasetServiceUpdateDatasetArgs struct {
-	Req *UpdateDatasetRequest `thrift:"req,1"`
+	Req *UpdateDatasetRequest `thrift:"req,1" json:"req"`
 }
 
 func NewDatasetServiceUpdateDatasetArgs() *DatasetServiceUpdateDatasetArgs {
@@ -3860,7 +3747,7 @@ func (p *DatasetServiceUpdateDatasetArgs) String() string {
 }
 
 type DatasetServiceUpdateDatasetResult struct {
-	Success *UpdateDatasetResponse `thrift:"success,0,optional"`
+	Success *UpdateDatasetResponse `thrift:"success,0,optional" json:"success,omitempty"`
 }
 
 func NewDatasetServiceUpdateDatasetResult() *DatasetServiceUpdateDatasetResult {
@@ -4006,35 +3893,35 @@ func (p *DatasetServiceUpdateDatasetResult) String() string {
 
 }
 
-type DatasetServiceGetModeConfigArgs struct {
-	Req *GetModeConfigRequest `thrift:"req,1"`
+type DatasetServiceGetIconForDatasetArgs struct {
+	Req *GetIconRequest `thrift:"req,1" json:"req"`
 }
 
-func NewDatasetServiceGetModeConfigArgs() *DatasetServiceGetModeConfigArgs {
-	return &DatasetServiceGetModeConfigArgs{}
+func NewDatasetServiceGetIconForDatasetArgs() *DatasetServiceGetIconForDatasetArgs {
+	return &DatasetServiceGetIconForDatasetArgs{}
 }
 
-func (p *DatasetServiceGetModeConfigArgs) InitDefault() {
+func (p *DatasetServiceGetIconForDatasetArgs) InitDefault() {
 }
 
-var DatasetServiceGetModeConfigArgs_Req_DEFAULT *GetModeConfigRequest
+var DatasetServiceGetIconForDatasetArgs_Req_DEFAULT *GetIconRequest
 
-func (p *DatasetServiceGetModeConfigArgs) GetReq() (v *GetModeConfigRequest) {
+func (p *DatasetServiceGetIconForDatasetArgs) GetReq() (v *GetIconRequest) {
 	if !p.IsSetReq() {
-		return DatasetServiceGetModeConfigArgs_Req_DEFAULT
+		return DatasetServiceGetIconForDatasetArgs_Req_DEFAULT
 	}
 	return p.Req
 }
 
-var fieldIDToName_DatasetServiceGetModeConfigArgs = map[int16]string{
+var fieldIDToName_DatasetServiceGetIconForDatasetArgs = map[int16]string{
 	1: "req",
 }
 
-func (p *DatasetServiceGetModeConfigArgs) IsSetReq() bool {
+func (p *DatasetServiceGetIconForDatasetArgs) IsSetReq() bool {
 	return p.Req != nil
 }
 
-func (p *DatasetServiceGetModeConfigArgs) Read(iprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceGetIconForDatasetArgs) Read(iprot thrift.TProtocol) (err error) {
 	var fieldTypeId thrift.TType
 	var fieldId int16
 
@@ -4079,7 +3966,7 @@ ReadStructBeginError:
 ReadFieldBeginError:
 	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
 ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceGetModeConfigArgs[fieldId]), err)
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceGetIconForDatasetArgs[fieldId]), err)
 SkipFieldError:
 	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
 
@@ -4089,8 +3976,8 @@ ReadStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
 }
 
-func (p *DatasetServiceGetModeConfigArgs) ReadField1(iprot thrift.TProtocol) error {
-	_field := NewGetModeConfigRequest()
+func (p *DatasetServiceGetIconForDatasetArgs) ReadField1(iprot thrift.TProtocol) error {
+	_field := NewGetIconRequest()
 	if err := _field.Read(iprot); err != nil {
 		return err
 	}
@@ -4098,9 +3985,9 @@ func (p *DatasetServiceGetModeConfigArgs) ReadField1(iprot thrift.TProtocol) err
 	return nil
 }
 
-func (p *DatasetServiceGetModeConfigArgs) Write(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceGetIconForDatasetArgs) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
-	if err = oprot.WriteStructBegin("GetModeConfig_args"); err != nil {
+	if err = oprot.WriteStructBegin("GetIconForDataset_args"); err != nil {
 		goto WriteStructBeginError
 	}
 	if p != nil {
@@ -4126,7 +4013,7 @@ WriteStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
 }
 
-func (p *DatasetServiceGetModeConfigArgs) writeField1(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceGetIconForDatasetArgs) writeField1(oprot thrift.TProtocol) (err error) {
 	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
 		goto WriteFieldBeginError
 	}
@@ -4143,43 +4030,43 @@ WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
 }
 
-func (p *DatasetServiceGetModeConfigArgs) String() string {
+func (p *DatasetServiceGetIconForDatasetArgs) String() string {
 	if p == nil {
 		return "<nil>"
 	}
-	return fmt.Sprintf("DatasetServiceGetModeConfigArgs(%+v)", *p)
+	return fmt.Sprintf("DatasetServiceGetIconForDatasetArgs(%+v)", *p)
 
 }
 
-type DatasetServiceGetModeConfigResult struct {
-	Success *GetModeConfigResponse `thrift:"success,0,optional"`
+type DatasetServiceGetIconForDatasetResult struct {
+	Success *GetIconResponse `thrift:"success,0,optional" json:"success,omitempty"`
 }
 
-func NewDatasetServiceGetModeConfigResult() *DatasetServiceGetModeConfigResult {
-	return &DatasetServiceGetModeConfigResult{}
+func NewDatasetServiceGetIconForDatasetResult() *DatasetServiceGetIconForDatasetResult {
+	return &DatasetServiceGetIconForDatasetResult{}
 }
 
-func (p *DatasetServiceGetModeConfigResult) InitDefault() {
+func (p *DatasetServiceGetIconForDatasetResult) InitDefault() {
 }
 
-var DatasetServiceGetModeConfigResult_Success_DEFAULT *GetModeConfigResponse
+var DatasetServiceGetIconForDatasetResult_Success_DEFAULT *GetIconResponse
 
-func (p *DatasetServiceGetModeConfigResult) GetSuccess() (v *GetModeConfigResponse) {
+func (p *DatasetServiceGetIconForDatasetResult) GetSuccess() (v *GetIconResponse) {
 	if !p.IsSetSuccess() {
-		return DatasetServiceGetModeConfigResult_Success_DEFAULT
+		return DatasetServiceGetIconForDatasetResult_Success_DEFAULT
 	}
 	return p.Success
 }
 
-var fieldIDToName_DatasetServiceGetModeConfigResult = map[int16]string{
+var fieldIDToName_DatasetServiceGetIconForDatasetResult = map[int16]string{
 	0: "success",
 }
 
-func (p *DatasetServiceGetModeConfigResult) IsSetSuccess() bool {
+func (p *DatasetServiceGetIconForDatasetResult) IsSetSuccess() bool {
 	return p.Success != nil
 }
 
-func (p *DatasetServiceGetModeConfigResult) Read(iprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceGetIconForDatasetResult) Read(iprot thrift.TProtocol) (err error) {
 	var fieldTypeId thrift.TType
 	var fieldId int16
 
@@ -4224,7 +4111,7 @@ ReadStructBeginError:
 ReadFieldBeginError:
 	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
 ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceGetModeConfigResult[fieldId]), err)
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceGetIconForDatasetResult[fieldId]), err)
 SkipFieldError:
 	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
 
@@ -4234,8 +4121,8 @@ ReadStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
 }
 
-func (p *DatasetServiceGetModeConfigResult) ReadField0(iprot thrift.TProtocol) error {
-	_field := NewGetModeConfigResponse()
+func (p *DatasetServiceGetIconForDatasetResult) ReadField0(iprot thrift.TProtocol) error {
+	_field := NewGetIconResponse()
 	if err := _field.Read(iprot); err != nil {
 		return err
 	}
@@ -4243,9 +4130,9 @@ func (p *DatasetServiceGetModeConfigResult) ReadField0(iprot thrift.TProtocol) e
 	return nil
 }
 
-func (p *DatasetServiceGetModeConfigResult) Write(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceGetIconForDatasetResult) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
-	if err = oprot.WriteStructBegin("GetModeConfig_result"); err != nil {
+	if err = oprot.WriteStructBegin("GetIconForDataset_result"); err != nil {
 		goto WriteStructBeginError
 	}
 	if p != nil {
@@ -4271,7 +4158,7 @@ WriteStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
 }
 
-func (p *DatasetServiceGetModeConfigResult) writeField0(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceGetIconForDatasetResult) writeField0(oprot thrift.TProtocol) (err error) {
 	if p.IsSetSuccess() {
 		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
 			goto WriteFieldBeginError
@@ -4290,16 +4177,16 @@ WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
 }
 
-func (p *DatasetServiceGetModeConfigResult) String() string {
+func (p *DatasetServiceGetIconForDatasetResult) String() string {
 	if p == nil {
 		return "<nil>"
 	}
-	return fmt.Sprintf("DatasetServiceGetModeConfigResult(%+v)", *p)
+	return fmt.Sprintf("DatasetServiceGetIconForDatasetResult(%+v)", *p)
 
 }
 
 type DatasetServiceCreateDocumentArgs struct {
-	Req *CreateDocumentRequest `thrift:"req,1"`
+	Req *CreateDocumentRequest `thrift:"req,1" json:"req"`
 }
 
 func NewDatasetServiceCreateDocumentArgs() *DatasetServiceCreateDocumentArgs {
@@ -4444,7 +4331,7 @@ func (p *DatasetServiceCreateDocumentArgs) String() string {
 }
 
 type DatasetServiceCreateDocumentResult struct {
-	Success *CreateDocumentResponse `thrift:"success,0,optional"`
+	Success *CreateDocumentResponse `thrift:"success,0,optional" json:"success,omitempty"`
 }
 
 func NewDatasetServiceCreateDocumentResult() *DatasetServiceCreateDocumentResult {
@@ -4591,7 +4478,7 @@ func (p *DatasetServiceCreateDocumentResult) String() string {
 }
 
 type DatasetServiceListDocumentArgs struct {
-	Req *ListDocumentRequest `thrift:"req,1"`
+	Req *ListDocumentRequest `thrift:"req,1" json:"req"`
 }
 
 func NewDatasetServiceListDocumentArgs() *DatasetServiceListDocumentArgs {
@@ -4736,7 +4623,7 @@ func (p *DatasetServiceListDocumentArgs) String() string {
 }
 
 type DatasetServiceListDocumentResult struct {
-	Success *ListDocumentResponse `thrift:"success,0,optional"`
+	Success *ListDocumentResponse `thrift:"success,0,optional" json:"success,omitempty"`
 }
 
 func NewDatasetServiceListDocumentResult() *DatasetServiceListDocumentResult {
@@ -4883,7 +4770,7 @@ func (p *DatasetServiceListDocumentResult) String() string {
 }
 
 type DatasetServiceDeleteDocumentArgs struct {
-	Req *DeleteDocumentRequest `thrift:"req,1"`
+	Req *DeleteDocumentRequest `thrift:"req,1" json:"req"`
 }
 
 func NewDatasetServiceDeleteDocumentArgs() *DatasetServiceDeleteDocumentArgs {
@@ -5028,7 +4915,7 @@ func (p *DatasetServiceDeleteDocumentArgs) String() string {
 }
 
 type DatasetServiceDeleteDocumentResult struct {
-	Success *DeleteDocumentResponse `thrift:"success,0,optional"`
+	Success *DeleteDocumentResponse `thrift:"success,0,optional" json:"success,omitempty"`
 }
 
 func NewDatasetServiceDeleteDocumentResult() *DatasetServiceDeleteDocumentResult {
@@ -5175,7 +5062,7 @@ func (p *DatasetServiceDeleteDocumentResult) String() string {
 }
 
 type DatasetServiceUpdateDocumentArgs struct {
-	Req *UpdateDocumentRequest `thrift:"req,1"`
+	Req *UpdateDocumentRequest `thrift:"req,1" json:"req"`
 }
 
 func NewDatasetServiceUpdateDocumentArgs() *DatasetServiceUpdateDocumentArgs {
@@ -5320,7 +5207,7 @@ func (p *DatasetServiceUpdateDocumentArgs) String() string {
 }
 
 type DatasetServiceUpdateDocumentResult struct {
-	Success *UpdateDocumentResponse `thrift:"success,0,optional"`
+	Success *UpdateDocumentResponse `thrift:"success,0,optional" json:"success,omitempty"`
 }
 
 func NewDatasetServiceUpdateDocumentResult() *DatasetServiceUpdateDocumentResult {
@@ -5467,7 +5354,7 @@ func (p *DatasetServiceUpdateDocumentResult) String() string {
 }
 
 type DatasetServiceGetDocumentProgressArgs struct {
-	Req *GetDocumentProgressRequest `thrift:"req,1"`
+	Req *GetDocumentProgressRequest `thrift:"req,1" json:"req"`
 }
 
 func NewDatasetServiceGetDocumentProgressArgs() *DatasetServiceGetDocumentProgressArgs {
@@ -5612,7 +5499,7 @@ func (p *DatasetServiceGetDocumentProgressArgs) String() string {
 }
 
 type DatasetServiceGetDocumentProgressResult struct {
-	Success *GetDocumentProgressResponse `thrift:"success,0,optional"`
+	Success *GetDocumentProgressResponse `thrift:"success,0,optional" json:"success,omitempty"`
 }
 
 func NewDatasetServiceGetDocumentProgressResult() *DatasetServiceGetDocumentProgressResult {
@@ -5759,7 +5646,7 @@ func (p *DatasetServiceGetDocumentProgressResult) String() string {
 }
 
 type DatasetServiceResegmentArgs struct {
-	Req *ResegmentRequest `thrift:"req,1"`
+	Req *ResegmentRequest `thrift:"req,1" json:"req"`
 }
 
 func NewDatasetServiceResegmentArgs() *DatasetServiceResegmentArgs {
@@ -5904,7 +5791,7 @@ func (p *DatasetServiceResegmentArgs) String() string {
 }
 
 type DatasetServiceResegmentResult struct {
-	Success *ResegmentResponse `thrift:"success,0,optional"`
+	Success *ResegmentResponse `thrift:"success,0,optional" json:"success,omitempty"`
 }
 
 func NewDatasetServiceResegmentResult() *DatasetServiceResegmentResult {
@@ -6050,3220 +5937,8 @@ func (p *DatasetServiceResegmentResult) String() string {
 
 }
 
-type DatasetServiceUpdatePhotoCaptionArgs struct {
-	Req *UpdatePhotoCaptionRequest `thrift:"req,1"`
-}
-
-func NewDatasetServiceUpdatePhotoCaptionArgs() *DatasetServiceUpdatePhotoCaptionArgs {
-	return &DatasetServiceUpdatePhotoCaptionArgs{}
-}
-
-func (p *DatasetServiceUpdatePhotoCaptionArgs) InitDefault() {
-}
-
-var DatasetServiceUpdatePhotoCaptionArgs_Req_DEFAULT *UpdatePhotoCaptionRequest
-
-func (p *DatasetServiceUpdatePhotoCaptionArgs) GetReq() (v *UpdatePhotoCaptionRequest) {
-	if !p.IsSetReq() {
-		return DatasetServiceUpdatePhotoCaptionArgs_Req_DEFAULT
-	}
-	return p.Req
-}
-
-var fieldIDToName_DatasetServiceUpdatePhotoCaptionArgs = map[int16]string{
-	1: "req",
-}
-
-func (p *DatasetServiceUpdatePhotoCaptionArgs) IsSetReq() bool {
-	return p.Req != nil
-}
-
-func (p *DatasetServiceUpdatePhotoCaptionArgs) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceUpdatePhotoCaptionArgs[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *DatasetServiceUpdatePhotoCaptionArgs) ReadField1(iprot thrift.TProtocol) error {
-	_field := NewUpdatePhotoCaptionRequest()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Req = _field
-	return nil
-}
-
-func (p *DatasetServiceUpdatePhotoCaptionArgs) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("UpdatePhotoCaption_args"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *DatasetServiceUpdatePhotoCaptionArgs) writeField1(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := p.Req.Write(oprot); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-
-func (p *DatasetServiceUpdatePhotoCaptionArgs) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("DatasetServiceUpdatePhotoCaptionArgs(%+v)", *p)
-
-}
-
-type DatasetServiceUpdatePhotoCaptionResult struct {
-	Success *UpdatePhotoCaptionResponse `thrift:"success,0,optional"`
-}
-
-func NewDatasetServiceUpdatePhotoCaptionResult() *DatasetServiceUpdatePhotoCaptionResult {
-	return &DatasetServiceUpdatePhotoCaptionResult{}
-}
-
-func (p *DatasetServiceUpdatePhotoCaptionResult) InitDefault() {
-}
-
-var DatasetServiceUpdatePhotoCaptionResult_Success_DEFAULT *UpdatePhotoCaptionResponse
-
-func (p *DatasetServiceUpdatePhotoCaptionResult) GetSuccess() (v *UpdatePhotoCaptionResponse) {
-	if !p.IsSetSuccess() {
-		return DatasetServiceUpdatePhotoCaptionResult_Success_DEFAULT
-	}
-	return p.Success
-}
-
-var fieldIDToName_DatasetServiceUpdatePhotoCaptionResult = map[int16]string{
-	0: "success",
-}
-
-func (p *DatasetServiceUpdatePhotoCaptionResult) IsSetSuccess() bool {
-	return p.Success != nil
-}
-
-func (p *DatasetServiceUpdatePhotoCaptionResult) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 0:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField0(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceUpdatePhotoCaptionResult[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *DatasetServiceUpdatePhotoCaptionResult) ReadField0(iprot thrift.TProtocol) error {
-	_field := NewUpdatePhotoCaptionResponse()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Success = _field
-	return nil
-}
-
-func (p *DatasetServiceUpdatePhotoCaptionResult) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("UpdatePhotoCaption_result"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField0(oprot); err != nil {
-			fieldId = 0
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *DatasetServiceUpdatePhotoCaptionResult) writeField0(oprot thrift.TProtocol) (err error) {
-	if p.IsSetSuccess() {
-		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.Success.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 0 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
-}
-
-func (p *DatasetServiceUpdatePhotoCaptionResult) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("DatasetServiceUpdatePhotoCaptionResult(%+v)", *p)
-
-}
-
-type DatasetServiceListPhotoArgs struct {
-	Req *ListPhotoRequest `thrift:"req,1"`
-}
-
-func NewDatasetServiceListPhotoArgs() *DatasetServiceListPhotoArgs {
-	return &DatasetServiceListPhotoArgs{}
-}
-
-func (p *DatasetServiceListPhotoArgs) InitDefault() {
-}
-
-var DatasetServiceListPhotoArgs_Req_DEFAULT *ListPhotoRequest
-
-func (p *DatasetServiceListPhotoArgs) GetReq() (v *ListPhotoRequest) {
-	if !p.IsSetReq() {
-		return DatasetServiceListPhotoArgs_Req_DEFAULT
-	}
-	return p.Req
-}
-
-var fieldIDToName_DatasetServiceListPhotoArgs = map[int16]string{
-	1: "req",
-}
-
-func (p *DatasetServiceListPhotoArgs) IsSetReq() bool {
-	return p.Req != nil
-}
-
-func (p *DatasetServiceListPhotoArgs) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceListPhotoArgs[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *DatasetServiceListPhotoArgs) ReadField1(iprot thrift.TProtocol) error {
-	_field := NewListPhotoRequest()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Req = _field
-	return nil
-}
-
-func (p *DatasetServiceListPhotoArgs) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("ListPhoto_args"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *DatasetServiceListPhotoArgs) writeField1(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := p.Req.Write(oprot); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-
-func (p *DatasetServiceListPhotoArgs) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("DatasetServiceListPhotoArgs(%+v)", *p)
-
-}
-
-type DatasetServiceListPhotoResult struct {
-	Success *ListPhotoResponse `thrift:"success,0,optional"`
-}
-
-func NewDatasetServiceListPhotoResult() *DatasetServiceListPhotoResult {
-	return &DatasetServiceListPhotoResult{}
-}
-
-func (p *DatasetServiceListPhotoResult) InitDefault() {
-}
-
-var DatasetServiceListPhotoResult_Success_DEFAULT *ListPhotoResponse
-
-func (p *DatasetServiceListPhotoResult) GetSuccess() (v *ListPhotoResponse) {
-	if !p.IsSetSuccess() {
-		return DatasetServiceListPhotoResult_Success_DEFAULT
-	}
-	return p.Success
-}
-
-var fieldIDToName_DatasetServiceListPhotoResult = map[int16]string{
-	0: "success",
-}
-
-func (p *DatasetServiceListPhotoResult) IsSetSuccess() bool {
-	return p.Success != nil
-}
-
-func (p *DatasetServiceListPhotoResult) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 0:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField0(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceListPhotoResult[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *DatasetServiceListPhotoResult) ReadField0(iprot thrift.TProtocol) error {
-	_field := NewListPhotoResponse()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Success = _field
-	return nil
-}
-
-func (p *DatasetServiceListPhotoResult) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("ListPhoto_result"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField0(oprot); err != nil {
-			fieldId = 0
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *DatasetServiceListPhotoResult) writeField0(oprot thrift.TProtocol) (err error) {
-	if p.IsSetSuccess() {
-		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.Success.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 0 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
-}
-
-func (p *DatasetServiceListPhotoResult) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("DatasetServiceListPhotoResult(%+v)", *p)
-
-}
-
-type DatasetServicePhotoDetailArgs struct {
-	Req *PhotoDetailRequest `thrift:"req,1"`
-}
-
-func NewDatasetServicePhotoDetailArgs() *DatasetServicePhotoDetailArgs {
-	return &DatasetServicePhotoDetailArgs{}
-}
-
-func (p *DatasetServicePhotoDetailArgs) InitDefault() {
-}
-
-var DatasetServicePhotoDetailArgs_Req_DEFAULT *PhotoDetailRequest
-
-func (p *DatasetServicePhotoDetailArgs) GetReq() (v *PhotoDetailRequest) {
-	if !p.IsSetReq() {
-		return DatasetServicePhotoDetailArgs_Req_DEFAULT
-	}
-	return p.Req
-}
-
-var fieldIDToName_DatasetServicePhotoDetailArgs = map[int16]string{
-	1: "req",
-}
-
-func (p *DatasetServicePhotoDetailArgs) IsSetReq() bool {
-	return p.Req != nil
-}
-
-func (p *DatasetServicePhotoDetailArgs) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServicePhotoDetailArgs[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *DatasetServicePhotoDetailArgs) ReadField1(iprot thrift.TProtocol) error {
-	_field := NewPhotoDetailRequest()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Req = _field
-	return nil
-}
-
-func (p *DatasetServicePhotoDetailArgs) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("PhotoDetail_args"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *DatasetServicePhotoDetailArgs) writeField1(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := p.Req.Write(oprot); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-
-func (p *DatasetServicePhotoDetailArgs) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("DatasetServicePhotoDetailArgs(%+v)", *p)
-
-}
-
-type DatasetServicePhotoDetailResult struct {
-	Success *PhotoDetailResponse `thrift:"success,0,optional"`
-}
-
-func NewDatasetServicePhotoDetailResult() *DatasetServicePhotoDetailResult {
-	return &DatasetServicePhotoDetailResult{}
-}
-
-func (p *DatasetServicePhotoDetailResult) InitDefault() {
-}
-
-var DatasetServicePhotoDetailResult_Success_DEFAULT *PhotoDetailResponse
-
-func (p *DatasetServicePhotoDetailResult) GetSuccess() (v *PhotoDetailResponse) {
-	if !p.IsSetSuccess() {
-		return DatasetServicePhotoDetailResult_Success_DEFAULT
-	}
-	return p.Success
-}
-
-var fieldIDToName_DatasetServicePhotoDetailResult = map[int16]string{
-	0: "success",
-}
-
-func (p *DatasetServicePhotoDetailResult) IsSetSuccess() bool {
-	return p.Success != nil
-}
-
-func (p *DatasetServicePhotoDetailResult) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 0:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField0(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServicePhotoDetailResult[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *DatasetServicePhotoDetailResult) ReadField0(iprot thrift.TProtocol) error {
-	_field := NewPhotoDetailResponse()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Success = _field
-	return nil
-}
-
-func (p *DatasetServicePhotoDetailResult) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("PhotoDetail_result"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField0(oprot); err != nil {
-			fieldId = 0
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *DatasetServicePhotoDetailResult) writeField0(oprot thrift.TProtocol) (err error) {
-	if p.IsSetSuccess() {
-		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.Success.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 0 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
-}
-
-func (p *DatasetServicePhotoDetailResult) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("DatasetServicePhotoDetailResult(%+v)", *p)
-
-}
-
-type DatasetServiceExtractPhotoCaptionArgs struct {
-	Req *ExtractPhotoCaptionRequest `thrift:"req,1"`
-}
-
-func NewDatasetServiceExtractPhotoCaptionArgs() *DatasetServiceExtractPhotoCaptionArgs {
-	return &DatasetServiceExtractPhotoCaptionArgs{}
-}
-
-func (p *DatasetServiceExtractPhotoCaptionArgs) InitDefault() {
-}
-
-var DatasetServiceExtractPhotoCaptionArgs_Req_DEFAULT *ExtractPhotoCaptionRequest
-
-func (p *DatasetServiceExtractPhotoCaptionArgs) GetReq() (v *ExtractPhotoCaptionRequest) {
-	if !p.IsSetReq() {
-		return DatasetServiceExtractPhotoCaptionArgs_Req_DEFAULT
-	}
-	return p.Req
-}
-
-var fieldIDToName_DatasetServiceExtractPhotoCaptionArgs = map[int16]string{
-	1: "req",
-}
-
-func (p *DatasetServiceExtractPhotoCaptionArgs) IsSetReq() bool {
-	return p.Req != nil
-}
-
-func (p *DatasetServiceExtractPhotoCaptionArgs) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceExtractPhotoCaptionArgs[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *DatasetServiceExtractPhotoCaptionArgs) ReadField1(iprot thrift.TProtocol) error {
-	_field := NewExtractPhotoCaptionRequest()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Req = _field
-	return nil
-}
-
-func (p *DatasetServiceExtractPhotoCaptionArgs) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("ExtractPhotoCaption_args"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *DatasetServiceExtractPhotoCaptionArgs) writeField1(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := p.Req.Write(oprot); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-
-func (p *DatasetServiceExtractPhotoCaptionArgs) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("DatasetServiceExtractPhotoCaptionArgs(%+v)", *p)
-
-}
-
-type DatasetServiceExtractPhotoCaptionResult struct {
-	Success *ExtractPhotoCaptionResponse `thrift:"success,0,optional"`
-}
-
-func NewDatasetServiceExtractPhotoCaptionResult() *DatasetServiceExtractPhotoCaptionResult {
-	return &DatasetServiceExtractPhotoCaptionResult{}
-}
-
-func (p *DatasetServiceExtractPhotoCaptionResult) InitDefault() {
-}
-
-var DatasetServiceExtractPhotoCaptionResult_Success_DEFAULT *ExtractPhotoCaptionResponse
-
-func (p *DatasetServiceExtractPhotoCaptionResult) GetSuccess() (v *ExtractPhotoCaptionResponse) {
-	if !p.IsSetSuccess() {
-		return DatasetServiceExtractPhotoCaptionResult_Success_DEFAULT
-	}
-	return p.Success
-}
-
-var fieldIDToName_DatasetServiceExtractPhotoCaptionResult = map[int16]string{
-	0: "success",
-}
-
-func (p *DatasetServiceExtractPhotoCaptionResult) IsSetSuccess() bool {
-	return p.Success != nil
-}
-
-func (p *DatasetServiceExtractPhotoCaptionResult) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 0:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField0(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceExtractPhotoCaptionResult[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *DatasetServiceExtractPhotoCaptionResult) ReadField0(iprot thrift.TProtocol) error {
-	_field := NewExtractPhotoCaptionResponse()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Success = _field
-	return nil
-}
-
-func (p *DatasetServiceExtractPhotoCaptionResult) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("ExtractPhotoCaption_result"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField0(oprot); err != nil {
-			fieldId = 0
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *DatasetServiceExtractPhotoCaptionResult) writeField0(oprot thrift.TProtocol) (err error) {
-	if p.IsSetSuccess() {
-		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.Success.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 0 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
-}
-
-func (p *DatasetServiceExtractPhotoCaptionResult) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("DatasetServiceExtractPhotoCaptionResult(%+v)", *p)
-
-}
-
-type DatasetServiceGetTableSchemaArgs struct {
-	Req *GetTableSchemaRequest `thrift:"req,1"`
-}
-
-func NewDatasetServiceGetTableSchemaArgs() *DatasetServiceGetTableSchemaArgs {
-	return &DatasetServiceGetTableSchemaArgs{}
-}
-
-func (p *DatasetServiceGetTableSchemaArgs) InitDefault() {
-}
-
-var DatasetServiceGetTableSchemaArgs_Req_DEFAULT *GetTableSchemaRequest
-
-func (p *DatasetServiceGetTableSchemaArgs) GetReq() (v *GetTableSchemaRequest) {
-	if !p.IsSetReq() {
-		return DatasetServiceGetTableSchemaArgs_Req_DEFAULT
-	}
-	return p.Req
-}
-
-var fieldIDToName_DatasetServiceGetTableSchemaArgs = map[int16]string{
-	1: "req",
-}
-
-func (p *DatasetServiceGetTableSchemaArgs) IsSetReq() bool {
-	return p.Req != nil
-}
-
-func (p *DatasetServiceGetTableSchemaArgs) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceGetTableSchemaArgs[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *DatasetServiceGetTableSchemaArgs) ReadField1(iprot thrift.TProtocol) error {
-	_field := NewGetTableSchemaRequest()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Req = _field
-	return nil
-}
-
-func (p *DatasetServiceGetTableSchemaArgs) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("GetTableSchema_args"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *DatasetServiceGetTableSchemaArgs) writeField1(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := p.Req.Write(oprot); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-
-func (p *DatasetServiceGetTableSchemaArgs) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("DatasetServiceGetTableSchemaArgs(%+v)", *p)
-
-}
-
-type DatasetServiceGetTableSchemaResult struct {
-	Success *GetTableSchemaResponse `thrift:"success,0,optional"`
-}
-
-func NewDatasetServiceGetTableSchemaResult() *DatasetServiceGetTableSchemaResult {
-	return &DatasetServiceGetTableSchemaResult{}
-}
-
-func (p *DatasetServiceGetTableSchemaResult) InitDefault() {
-}
-
-var DatasetServiceGetTableSchemaResult_Success_DEFAULT *GetTableSchemaResponse
-
-func (p *DatasetServiceGetTableSchemaResult) GetSuccess() (v *GetTableSchemaResponse) {
-	if !p.IsSetSuccess() {
-		return DatasetServiceGetTableSchemaResult_Success_DEFAULT
-	}
-	return p.Success
-}
-
-var fieldIDToName_DatasetServiceGetTableSchemaResult = map[int16]string{
-	0: "success",
-}
-
-func (p *DatasetServiceGetTableSchemaResult) IsSetSuccess() bool {
-	return p.Success != nil
-}
-
-func (p *DatasetServiceGetTableSchemaResult) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 0:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField0(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceGetTableSchemaResult[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *DatasetServiceGetTableSchemaResult) ReadField0(iprot thrift.TProtocol) error {
-	_field := NewGetTableSchemaResponse()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Success = _field
-	return nil
-}
-
-func (p *DatasetServiceGetTableSchemaResult) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("GetTableSchema_result"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField0(oprot); err != nil {
-			fieldId = 0
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *DatasetServiceGetTableSchemaResult) writeField0(oprot thrift.TProtocol) (err error) {
-	if p.IsSetSuccess() {
-		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.Success.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 0 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
-}
-
-func (p *DatasetServiceGetTableSchemaResult) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("DatasetServiceGetTableSchemaResult(%+v)", *p)
-
-}
-
-type DatasetServiceValidateTableSchemaArgs struct {
-	Req *ValidateTableSchemaRequest `thrift:"req,1"`
-}
-
-func NewDatasetServiceValidateTableSchemaArgs() *DatasetServiceValidateTableSchemaArgs {
-	return &DatasetServiceValidateTableSchemaArgs{}
-}
-
-func (p *DatasetServiceValidateTableSchemaArgs) InitDefault() {
-}
-
-var DatasetServiceValidateTableSchemaArgs_Req_DEFAULT *ValidateTableSchemaRequest
-
-func (p *DatasetServiceValidateTableSchemaArgs) GetReq() (v *ValidateTableSchemaRequest) {
-	if !p.IsSetReq() {
-		return DatasetServiceValidateTableSchemaArgs_Req_DEFAULT
-	}
-	return p.Req
-}
-
-var fieldIDToName_DatasetServiceValidateTableSchemaArgs = map[int16]string{
-	1: "req",
-}
-
-func (p *DatasetServiceValidateTableSchemaArgs) IsSetReq() bool {
-	return p.Req != nil
-}
-
-func (p *DatasetServiceValidateTableSchemaArgs) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceValidateTableSchemaArgs[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *DatasetServiceValidateTableSchemaArgs) ReadField1(iprot thrift.TProtocol) error {
-	_field := NewValidateTableSchemaRequest()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Req = _field
-	return nil
-}
-
-func (p *DatasetServiceValidateTableSchemaArgs) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("ValidateTableSchema_args"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *DatasetServiceValidateTableSchemaArgs) writeField1(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := p.Req.Write(oprot); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-
-func (p *DatasetServiceValidateTableSchemaArgs) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("DatasetServiceValidateTableSchemaArgs(%+v)", *p)
-
-}
-
-type DatasetServiceValidateTableSchemaResult struct {
-	Success *ValidateTableSchemaResponse `thrift:"success,0,optional"`
-}
-
-func NewDatasetServiceValidateTableSchemaResult() *DatasetServiceValidateTableSchemaResult {
-	return &DatasetServiceValidateTableSchemaResult{}
-}
-
-func (p *DatasetServiceValidateTableSchemaResult) InitDefault() {
-}
-
-var DatasetServiceValidateTableSchemaResult_Success_DEFAULT *ValidateTableSchemaResponse
-
-func (p *DatasetServiceValidateTableSchemaResult) GetSuccess() (v *ValidateTableSchemaResponse) {
-	if !p.IsSetSuccess() {
-		return DatasetServiceValidateTableSchemaResult_Success_DEFAULT
-	}
-	return p.Success
-}
-
-var fieldIDToName_DatasetServiceValidateTableSchemaResult = map[int16]string{
-	0: "success",
-}
-
-func (p *DatasetServiceValidateTableSchemaResult) IsSetSuccess() bool {
-	return p.Success != nil
-}
-
-func (p *DatasetServiceValidateTableSchemaResult) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 0:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField0(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceValidateTableSchemaResult[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *DatasetServiceValidateTableSchemaResult) ReadField0(iprot thrift.TProtocol) error {
-	_field := NewValidateTableSchemaResponse()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Success = _field
-	return nil
-}
-
-func (p *DatasetServiceValidateTableSchemaResult) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("ValidateTableSchema_result"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField0(oprot); err != nil {
-			fieldId = 0
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *DatasetServiceValidateTableSchemaResult) writeField0(oprot thrift.TProtocol) (err error) {
-	if p.IsSetSuccess() {
-		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.Success.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 0 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
-}
-
-func (p *DatasetServiceValidateTableSchemaResult) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("DatasetServiceValidateTableSchemaResult(%+v)", *p)
-
-}
-
-type DatasetServiceGetDocumentTableInfoArgs struct {
-	Req *GetDocumentTableInfoRequest `thrift:"req,1"`
-}
-
-func NewDatasetServiceGetDocumentTableInfoArgs() *DatasetServiceGetDocumentTableInfoArgs {
-	return &DatasetServiceGetDocumentTableInfoArgs{}
-}
-
-func (p *DatasetServiceGetDocumentTableInfoArgs) InitDefault() {
-}
-
-var DatasetServiceGetDocumentTableInfoArgs_Req_DEFAULT *GetDocumentTableInfoRequest
-
-func (p *DatasetServiceGetDocumentTableInfoArgs) GetReq() (v *GetDocumentTableInfoRequest) {
-	if !p.IsSetReq() {
-		return DatasetServiceGetDocumentTableInfoArgs_Req_DEFAULT
-	}
-	return p.Req
-}
-
-var fieldIDToName_DatasetServiceGetDocumentTableInfoArgs = map[int16]string{
-	1: "req",
-}
-
-func (p *DatasetServiceGetDocumentTableInfoArgs) IsSetReq() bool {
-	return p.Req != nil
-}
-
-func (p *DatasetServiceGetDocumentTableInfoArgs) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceGetDocumentTableInfoArgs[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *DatasetServiceGetDocumentTableInfoArgs) ReadField1(iprot thrift.TProtocol) error {
-	_field := NewGetDocumentTableInfoRequest()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Req = _field
-	return nil
-}
-
-func (p *DatasetServiceGetDocumentTableInfoArgs) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("GetDocumentTableInfo_args"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *DatasetServiceGetDocumentTableInfoArgs) writeField1(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := p.Req.Write(oprot); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-
-func (p *DatasetServiceGetDocumentTableInfoArgs) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("DatasetServiceGetDocumentTableInfoArgs(%+v)", *p)
-
-}
-
-type DatasetServiceGetDocumentTableInfoResult struct {
-	Success *GetDocumentTableInfoResponse `thrift:"success,0,optional"`
-}
-
-func NewDatasetServiceGetDocumentTableInfoResult() *DatasetServiceGetDocumentTableInfoResult {
-	return &DatasetServiceGetDocumentTableInfoResult{}
-}
-
-func (p *DatasetServiceGetDocumentTableInfoResult) InitDefault() {
-}
-
-var DatasetServiceGetDocumentTableInfoResult_Success_DEFAULT *GetDocumentTableInfoResponse
-
-func (p *DatasetServiceGetDocumentTableInfoResult) GetSuccess() (v *GetDocumentTableInfoResponse) {
-	if !p.IsSetSuccess() {
-		return DatasetServiceGetDocumentTableInfoResult_Success_DEFAULT
-	}
-	return p.Success
-}
-
-var fieldIDToName_DatasetServiceGetDocumentTableInfoResult = map[int16]string{
-	0: "success",
-}
-
-func (p *DatasetServiceGetDocumentTableInfoResult) IsSetSuccess() bool {
-	return p.Success != nil
-}
-
-func (p *DatasetServiceGetDocumentTableInfoResult) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 0:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField0(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceGetDocumentTableInfoResult[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *DatasetServiceGetDocumentTableInfoResult) ReadField0(iprot thrift.TProtocol) error {
-	_field := NewGetDocumentTableInfoResponse()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Success = _field
-	return nil
-}
-
-func (p *DatasetServiceGetDocumentTableInfoResult) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("GetDocumentTableInfo_result"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField0(oprot); err != nil {
-			fieldId = 0
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *DatasetServiceGetDocumentTableInfoResult) writeField0(oprot thrift.TProtocol) (err error) {
-	if p.IsSetSuccess() {
-		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.Success.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 0 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
-}
-
-func (p *DatasetServiceGetDocumentTableInfoResult) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("DatasetServiceGetDocumentTableInfoResult(%+v)", *p)
-
-}
-
-type DatasetServiceDeleteSliceArgs struct {
-	Req *DeleteSliceRequest `thrift:"req,1"`
-}
-
-func NewDatasetServiceDeleteSliceArgs() *DatasetServiceDeleteSliceArgs {
-	return &DatasetServiceDeleteSliceArgs{}
-}
-
-func (p *DatasetServiceDeleteSliceArgs) InitDefault() {
-}
-
-var DatasetServiceDeleteSliceArgs_Req_DEFAULT *DeleteSliceRequest
-
-func (p *DatasetServiceDeleteSliceArgs) GetReq() (v *DeleteSliceRequest) {
-	if !p.IsSetReq() {
-		return DatasetServiceDeleteSliceArgs_Req_DEFAULT
-	}
-	return p.Req
-}
-
-var fieldIDToName_DatasetServiceDeleteSliceArgs = map[int16]string{
-	1: "req",
-}
-
-func (p *DatasetServiceDeleteSliceArgs) IsSetReq() bool {
-	return p.Req != nil
-}
-
-func (p *DatasetServiceDeleteSliceArgs) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceDeleteSliceArgs[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *DatasetServiceDeleteSliceArgs) ReadField1(iprot thrift.TProtocol) error {
-	_field := NewDeleteSliceRequest()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Req = _field
-	return nil
-}
-
-func (p *DatasetServiceDeleteSliceArgs) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("DeleteSlice_args"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *DatasetServiceDeleteSliceArgs) writeField1(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := p.Req.Write(oprot); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-
-func (p *DatasetServiceDeleteSliceArgs) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("DatasetServiceDeleteSliceArgs(%+v)", *p)
-
-}
-
-type DatasetServiceDeleteSliceResult struct {
-	Success *DeleteSliceResponse `thrift:"success,0,optional"`
-}
-
-func NewDatasetServiceDeleteSliceResult() *DatasetServiceDeleteSliceResult {
-	return &DatasetServiceDeleteSliceResult{}
-}
-
-func (p *DatasetServiceDeleteSliceResult) InitDefault() {
-}
-
-var DatasetServiceDeleteSliceResult_Success_DEFAULT *DeleteSliceResponse
-
-func (p *DatasetServiceDeleteSliceResult) GetSuccess() (v *DeleteSliceResponse) {
-	if !p.IsSetSuccess() {
-		return DatasetServiceDeleteSliceResult_Success_DEFAULT
-	}
-	return p.Success
-}
-
-var fieldIDToName_DatasetServiceDeleteSliceResult = map[int16]string{
-	0: "success",
-}
-
-func (p *DatasetServiceDeleteSliceResult) IsSetSuccess() bool {
-	return p.Success != nil
-}
-
-func (p *DatasetServiceDeleteSliceResult) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 0:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField0(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceDeleteSliceResult[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *DatasetServiceDeleteSliceResult) ReadField0(iprot thrift.TProtocol) error {
-	_field := NewDeleteSliceResponse()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Success = _field
-	return nil
-}
-
-func (p *DatasetServiceDeleteSliceResult) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("DeleteSlice_result"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField0(oprot); err != nil {
-			fieldId = 0
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *DatasetServiceDeleteSliceResult) writeField0(oprot thrift.TProtocol) (err error) {
-	if p.IsSetSuccess() {
-		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.Success.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 0 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
-}
-
-func (p *DatasetServiceDeleteSliceResult) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("DatasetServiceDeleteSliceResult(%+v)", *p)
-
-}
-
-type DatasetServiceCreateSliceArgs struct {
-	Req *CreateSliceRequest `thrift:"req,1"`
-}
-
-func NewDatasetServiceCreateSliceArgs() *DatasetServiceCreateSliceArgs {
-	return &DatasetServiceCreateSliceArgs{}
-}
-
-func (p *DatasetServiceCreateSliceArgs) InitDefault() {
-}
-
-var DatasetServiceCreateSliceArgs_Req_DEFAULT *CreateSliceRequest
-
-func (p *DatasetServiceCreateSliceArgs) GetReq() (v *CreateSliceRequest) {
-	if !p.IsSetReq() {
-		return DatasetServiceCreateSliceArgs_Req_DEFAULT
-	}
-	return p.Req
-}
-
-var fieldIDToName_DatasetServiceCreateSliceArgs = map[int16]string{
-	1: "req",
-}
-
-func (p *DatasetServiceCreateSliceArgs) IsSetReq() bool {
-	return p.Req != nil
-}
-
-func (p *DatasetServiceCreateSliceArgs) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceCreateSliceArgs[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *DatasetServiceCreateSliceArgs) ReadField1(iprot thrift.TProtocol) error {
-	_field := NewCreateSliceRequest()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Req = _field
-	return nil
-}
-
-func (p *DatasetServiceCreateSliceArgs) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("CreateSlice_args"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *DatasetServiceCreateSliceArgs) writeField1(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := p.Req.Write(oprot); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-
-func (p *DatasetServiceCreateSliceArgs) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("DatasetServiceCreateSliceArgs(%+v)", *p)
-
-}
-
-type DatasetServiceCreateSliceResult struct {
-	Success *CreateSliceResponse `thrift:"success,0,optional"`
-}
-
-func NewDatasetServiceCreateSliceResult() *DatasetServiceCreateSliceResult {
-	return &DatasetServiceCreateSliceResult{}
-}
-
-func (p *DatasetServiceCreateSliceResult) InitDefault() {
-}
-
-var DatasetServiceCreateSliceResult_Success_DEFAULT *CreateSliceResponse
-
-func (p *DatasetServiceCreateSliceResult) GetSuccess() (v *CreateSliceResponse) {
-	if !p.IsSetSuccess() {
-		return DatasetServiceCreateSliceResult_Success_DEFAULT
-	}
-	return p.Success
-}
-
-var fieldIDToName_DatasetServiceCreateSliceResult = map[int16]string{
-	0: "success",
-}
-
-func (p *DatasetServiceCreateSliceResult) IsSetSuccess() bool {
-	return p.Success != nil
-}
-
-func (p *DatasetServiceCreateSliceResult) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 0:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField0(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceCreateSliceResult[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *DatasetServiceCreateSliceResult) ReadField0(iprot thrift.TProtocol) error {
-	_field := NewCreateSliceResponse()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Success = _field
-	return nil
-}
-
-func (p *DatasetServiceCreateSliceResult) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("CreateSlice_result"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField0(oprot); err != nil {
-			fieldId = 0
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *DatasetServiceCreateSliceResult) writeField0(oprot thrift.TProtocol) (err error) {
-	if p.IsSetSuccess() {
-		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.Success.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 0 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
-}
-
-func (p *DatasetServiceCreateSliceResult) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("DatasetServiceCreateSliceResult(%+v)", *p)
-
-}
-
-type DatasetServiceUpdateSliceArgs struct {
-	Req *UpdateSliceRequest `thrift:"req,1"`
-}
-
-func NewDatasetServiceUpdateSliceArgs() *DatasetServiceUpdateSliceArgs {
-	return &DatasetServiceUpdateSliceArgs{}
-}
-
-func (p *DatasetServiceUpdateSliceArgs) InitDefault() {
-}
-
-var DatasetServiceUpdateSliceArgs_Req_DEFAULT *UpdateSliceRequest
-
-func (p *DatasetServiceUpdateSliceArgs) GetReq() (v *UpdateSliceRequest) {
-	if !p.IsSetReq() {
-		return DatasetServiceUpdateSliceArgs_Req_DEFAULT
-	}
-	return p.Req
-}
-
-var fieldIDToName_DatasetServiceUpdateSliceArgs = map[int16]string{
-	1: "req",
-}
-
-func (p *DatasetServiceUpdateSliceArgs) IsSetReq() bool {
-	return p.Req != nil
-}
-
-func (p *DatasetServiceUpdateSliceArgs) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceUpdateSliceArgs[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *DatasetServiceUpdateSliceArgs) ReadField1(iprot thrift.TProtocol) error {
-	_field := NewUpdateSliceRequest()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Req = _field
-	return nil
-}
-
-func (p *DatasetServiceUpdateSliceArgs) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("UpdateSlice_args"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *DatasetServiceUpdateSliceArgs) writeField1(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := p.Req.Write(oprot); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-
-func (p *DatasetServiceUpdateSliceArgs) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("DatasetServiceUpdateSliceArgs(%+v)", *p)
-
-}
-
-type DatasetServiceUpdateSliceResult struct {
-	Success *UpdateSliceResponse `thrift:"success,0,optional"`
-}
-
-func NewDatasetServiceUpdateSliceResult() *DatasetServiceUpdateSliceResult {
-	return &DatasetServiceUpdateSliceResult{}
-}
-
-func (p *DatasetServiceUpdateSliceResult) InitDefault() {
-}
-
-var DatasetServiceUpdateSliceResult_Success_DEFAULT *UpdateSliceResponse
-
-func (p *DatasetServiceUpdateSliceResult) GetSuccess() (v *UpdateSliceResponse) {
-	if !p.IsSetSuccess() {
-		return DatasetServiceUpdateSliceResult_Success_DEFAULT
-	}
-	return p.Success
-}
-
-var fieldIDToName_DatasetServiceUpdateSliceResult = map[int16]string{
-	0: "success",
-}
-
-func (p *DatasetServiceUpdateSliceResult) IsSetSuccess() bool {
-	return p.Success != nil
-}
-
-func (p *DatasetServiceUpdateSliceResult) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 0:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField0(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceUpdateSliceResult[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *DatasetServiceUpdateSliceResult) ReadField0(iprot thrift.TProtocol) error {
-	_field := NewUpdateSliceResponse()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Success = _field
-	return nil
-}
-
-func (p *DatasetServiceUpdateSliceResult) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("UpdateSlice_result"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField0(oprot); err != nil {
-			fieldId = 0
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *DatasetServiceUpdateSliceResult) writeField0(oprot thrift.TProtocol) (err error) {
-	if p.IsSetSuccess() {
-		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.Success.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 0 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
-}
-
-func (p *DatasetServiceUpdateSliceResult) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("DatasetServiceUpdateSliceResult(%+v)", *p)
-
-}
-
-type DatasetServiceListSliceArgs struct {
-	Req *ListSliceRequest `thrift:"req,1"`
-}
-
-func NewDatasetServiceListSliceArgs() *DatasetServiceListSliceArgs {
-	return &DatasetServiceListSliceArgs{}
-}
-
-func (p *DatasetServiceListSliceArgs) InitDefault() {
-}
-
-var DatasetServiceListSliceArgs_Req_DEFAULT *ListSliceRequest
-
-func (p *DatasetServiceListSliceArgs) GetReq() (v *ListSliceRequest) {
-	if !p.IsSetReq() {
-		return DatasetServiceListSliceArgs_Req_DEFAULT
-	}
-	return p.Req
-}
-
-var fieldIDToName_DatasetServiceListSliceArgs = map[int16]string{
-	1: "req",
-}
-
-func (p *DatasetServiceListSliceArgs) IsSetReq() bool {
-	return p.Req != nil
-}
-
-func (p *DatasetServiceListSliceArgs) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceListSliceArgs[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *DatasetServiceListSliceArgs) ReadField1(iprot thrift.TProtocol) error {
-	_field := NewListSliceRequest()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Req = _field
-	return nil
-}
-
-func (p *DatasetServiceListSliceArgs) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("ListSlice_args"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *DatasetServiceListSliceArgs) writeField1(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := p.Req.Write(oprot); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-
-func (p *DatasetServiceListSliceArgs) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("DatasetServiceListSliceArgs(%+v)", *p)
-
-}
-
-type DatasetServiceListSliceResult struct {
-	Success *ListSliceResponse `thrift:"success,0,optional"`
-}
-
-func NewDatasetServiceListSliceResult() *DatasetServiceListSliceResult {
-	return &DatasetServiceListSliceResult{}
-}
-
-func (p *DatasetServiceListSliceResult) InitDefault() {
-}
-
-var DatasetServiceListSliceResult_Success_DEFAULT *ListSliceResponse
-
-func (p *DatasetServiceListSliceResult) GetSuccess() (v *ListSliceResponse) {
-	if !p.IsSetSuccess() {
-		return DatasetServiceListSliceResult_Success_DEFAULT
-	}
-	return p.Success
-}
-
-var fieldIDToName_DatasetServiceListSliceResult = map[int16]string{
-	0: "success",
-}
-
-func (p *DatasetServiceListSliceResult) IsSetSuccess() bool {
-	return p.Success != nil
-}
-
-func (p *DatasetServiceListSliceResult) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 0:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField0(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceListSliceResult[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *DatasetServiceListSliceResult) ReadField0(iprot thrift.TProtocol) error {
-	_field := NewListSliceResponse()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Success = _field
-	return nil
-}
-
-func (p *DatasetServiceListSliceResult) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("ListSlice_result"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField0(oprot); err != nil {
-			fieldId = 0
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *DatasetServiceListSliceResult) writeField0(oprot thrift.TProtocol) (err error) {
-	if p.IsSetSuccess() {
-		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.Success.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 0 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
-}
-
-func (p *DatasetServiceListSliceResult) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("DatasetServiceListSliceResult(%+v)", *p)
-
-}
-
 type DatasetServiceCreateDocumentReviewArgs struct {
-	Req *CreateDocumentReviewRequest `thrift:"req,1"`
+	Req *CreateDocumentReviewRequest `thrift:"req,1" json:"req"`
 }
 
 func NewDatasetServiceCreateDocumentReviewArgs() *DatasetServiceCreateDocumentReviewArgs {
@@ -9408,7 +6083,7 @@ func (p *DatasetServiceCreateDocumentReviewArgs) String() string {
 }
 
 type DatasetServiceCreateDocumentReviewResult struct {
-	Success *CreateDocumentReviewResponse `thrift:"success,0,optional"`
+	Success *CreateDocumentReviewResponse `thrift:"success,0,optional" json:"success,omitempty"`
 }
 
 func NewDatasetServiceCreateDocumentReviewResult() *DatasetServiceCreateDocumentReviewResult {
@@ -9555,7 +6230,7 @@ func (p *DatasetServiceCreateDocumentReviewResult) String() string {
 }
 
 type DatasetServiceMGetDocumentReviewArgs struct {
-	Req *MGetDocumentReviewRequest `thrift:"req,1"`
+	Req *MGetDocumentReviewRequest `thrift:"req,1" json:"req"`
 }
 
 func NewDatasetServiceMGetDocumentReviewArgs() *DatasetServiceMGetDocumentReviewArgs {
@@ -9700,7 +6375,7 @@ func (p *DatasetServiceMGetDocumentReviewArgs) String() string {
 }
 
 type DatasetServiceMGetDocumentReviewResult struct {
-	Success *MGetDocumentReviewResponse `thrift:"success,0,optional"`
+	Success *MGetDocumentReviewResponse `thrift:"success,0,optional" json:"success,omitempty"`
 }
 
 func NewDatasetServiceMGetDocumentReviewResult() *DatasetServiceMGetDocumentReviewResult {
@@ -9847,7 +6522,7 @@ func (p *DatasetServiceMGetDocumentReviewResult) String() string {
 }
 
 type DatasetServiceSaveDocumentReviewArgs struct {
-	Req *SaveDocumentReviewRequest `thrift:"req,1"`
+	Req *SaveDocumentReviewRequest `thrift:"req,1" json:"req"`
 }
 
 func NewDatasetServiceSaveDocumentReviewArgs() *DatasetServiceSaveDocumentReviewArgs {
@@ -9992,7 +6667,7 @@ func (p *DatasetServiceSaveDocumentReviewArgs) String() string {
 }
 
 type DatasetServiceSaveDocumentReviewResult struct {
-	Success *SaveDocumentReviewResponse `thrift:"success,0,optional"`
+	Success *SaveDocumentReviewResponse `thrift:"success,0,optional" json:"success,omitempty"`
 }
 
 func NewDatasetServiceSaveDocumentReviewResult() *DatasetServiceSaveDocumentReviewResult {
@@ -10138,35 +6813,35 @@ func (p *DatasetServiceSaveDocumentReviewResult) String() string {
 
 }
 
-type DatasetServiceCreateDocumentOpenAPIArgs struct {
-	Req *CreateDocumentRequest `thrift:"req,1"`
+type DatasetServiceDeleteSliceArgs struct {
+	Req *DeleteSliceRequest `thrift:"req,1" json:"req"`
 }
 
-func NewDatasetServiceCreateDocumentOpenAPIArgs() *DatasetServiceCreateDocumentOpenAPIArgs {
-	return &DatasetServiceCreateDocumentOpenAPIArgs{}
+func NewDatasetServiceDeleteSliceArgs() *DatasetServiceDeleteSliceArgs {
+	return &DatasetServiceDeleteSliceArgs{}
 }
 
-func (p *DatasetServiceCreateDocumentOpenAPIArgs) InitDefault() {
+func (p *DatasetServiceDeleteSliceArgs) InitDefault() {
 }
 
-var DatasetServiceCreateDocumentOpenAPIArgs_Req_DEFAULT *CreateDocumentRequest
+var DatasetServiceDeleteSliceArgs_Req_DEFAULT *DeleteSliceRequest
 
-func (p *DatasetServiceCreateDocumentOpenAPIArgs) GetReq() (v *CreateDocumentRequest) {
+func (p *DatasetServiceDeleteSliceArgs) GetReq() (v *DeleteSliceRequest) {
 	if !p.IsSetReq() {
-		return DatasetServiceCreateDocumentOpenAPIArgs_Req_DEFAULT
+		return DatasetServiceDeleteSliceArgs_Req_DEFAULT
 	}
 	return p.Req
 }
 
-var fieldIDToName_DatasetServiceCreateDocumentOpenAPIArgs = map[int16]string{
+var fieldIDToName_DatasetServiceDeleteSliceArgs = map[int16]string{
 	1: "req",
 }
 
-func (p *DatasetServiceCreateDocumentOpenAPIArgs) IsSetReq() bool {
+func (p *DatasetServiceDeleteSliceArgs) IsSetReq() bool {
 	return p.Req != nil
 }
 
-func (p *DatasetServiceCreateDocumentOpenAPIArgs) Read(iprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceDeleteSliceArgs) Read(iprot thrift.TProtocol) (err error) {
 	var fieldTypeId thrift.TType
 	var fieldId int16
 
@@ -10211,7 +6886,7 @@ ReadStructBeginError:
 ReadFieldBeginError:
 	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
 ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceCreateDocumentOpenAPIArgs[fieldId]), err)
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceDeleteSliceArgs[fieldId]), err)
 SkipFieldError:
 	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
 
@@ -10221,8 +6896,8 @@ ReadStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
 }
 
-func (p *DatasetServiceCreateDocumentOpenAPIArgs) ReadField1(iprot thrift.TProtocol) error {
-	_field := NewCreateDocumentRequest()
+func (p *DatasetServiceDeleteSliceArgs) ReadField1(iprot thrift.TProtocol) error {
+	_field := NewDeleteSliceRequest()
 	if err := _field.Read(iprot); err != nil {
 		return err
 	}
@@ -10230,9 +6905,9 @@ func (p *DatasetServiceCreateDocumentOpenAPIArgs) ReadField1(iprot thrift.TProto
 	return nil
 }
 
-func (p *DatasetServiceCreateDocumentOpenAPIArgs) Write(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceDeleteSliceArgs) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
-	if err = oprot.WriteStructBegin("CreateDocumentOpenAPI_args"); err != nil {
+	if err = oprot.WriteStructBegin("DeleteSlice_args"); err != nil {
 		goto WriteStructBeginError
 	}
 	if p != nil {
@@ -10258,7 +6933,7 @@ WriteStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
 }
 
-func (p *DatasetServiceCreateDocumentOpenAPIArgs) writeField1(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceDeleteSliceArgs) writeField1(oprot thrift.TProtocol) (err error) {
 	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
 		goto WriteFieldBeginError
 	}
@@ -10275,43 +6950,43 @@ WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
 }
 
-func (p *DatasetServiceCreateDocumentOpenAPIArgs) String() string {
+func (p *DatasetServiceDeleteSliceArgs) String() string {
 	if p == nil {
 		return "<nil>"
 	}
-	return fmt.Sprintf("DatasetServiceCreateDocumentOpenAPIArgs(%+v)", *p)
+	return fmt.Sprintf("DatasetServiceDeleteSliceArgs(%+v)", *p)
 
 }
 
-type DatasetServiceCreateDocumentOpenAPIResult struct {
-	Success *CreateDocumentResponse `thrift:"success,0,optional"`
+type DatasetServiceDeleteSliceResult struct {
+	Success *DeleteSliceResponse `thrift:"success,0,optional" json:"success,omitempty"`
 }
 
-func NewDatasetServiceCreateDocumentOpenAPIResult() *DatasetServiceCreateDocumentOpenAPIResult {
-	return &DatasetServiceCreateDocumentOpenAPIResult{}
+func NewDatasetServiceDeleteSliceResult() *DatasetServiceDeleteSliceResult {
+	return &DatasetServiceDeleteSliceResult{}
 }
 
-func (p *DatasetServiceCreateDocumentOpenAPIResult) InitDefault() {
+func (p *DatasetServiceDeleteSliceResult) InitDefault() {
 }
 
-var DatasetServiceCreateDocumentOpenAPIResult_Success_DEFAULT *CreateDocumentResponse
+var DatasetServiceDeleteSliceResult_Success_DEFAULT *DeleteSliceResponse
 
-func (p *DatasetServiceCreateDocumentOpenAPIResult) GetSuccess() (v *CreateDocumentResponse) {
+func (p *DatasetServiceDeleteSliceResult) GetSuccess() (v *DeleteSliceResponse) {
 	if !p.IsSetSuccess() {
-		return DatasetServiceCreateDocumentOpenAPIResult_Success_DEFAULT
+		return DatasetServiceDeleteSliceResult_Success_DEFAULT
 	}
 	return p.Success
 }
 
-var fieldIDToName_DatasetServiceCreateDocumentOpenAPIResult = map[int16]string{
+var fieldIDToName_DatasetServiceDeleteSliceResult = map[int16]string{
 	0: "success",
 }
 
-func (p *DatasetServiceCreateDocumentOpenAPIResult) IsSetSuccess() bool {
+func (p *DatasetServiceDeleteSliceResult) IsSetSuccess() bool {
 	return p.Success != nil
 }
 
-func (p *DatasetServiceCreateDocumentOpenAPIResult) Read(iprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceDeleteSliceResult) Read(iprot thrift.TProtocol) (err error) {
 	var fieldTypeId thrift.TType
 	var fieldId int16
 
@@ -10356,7 +7031,7 @@ ReadStructBeginError:
 ReadFieldBeginError:
 	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
 ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceCreateDocumentOpenAPIResult[fieldId]), err)
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceDeleteSliceResult[fieldId]), err)
 SkipFieldError:
 	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
 
@@ -10366,8 +7041,8 @@ ReadStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
 }
 
-func (p *DatasetServiceCreateDocumentOpenAPIResult) ReadField0(iprot thrift.TProtocol) error {
-	_field := NewCreateDocumentResponse()
+func (p *DatasetServiceDeleteSliceResult) ReadField0(iprot thrift.TProtocol) error {
+	_field := NewDeleteSliceResponse()
 	if err := _field.Read(iprot); err != nil {
 		return err
 	}
@@ -10375,9 +7050,9 @@ func (p *DatasetServiceCreateDocumentOpenAPIResult) ReadField0(iprot thrift.TPro
 	return nil
 }
 
-func (p *DatasetServiceCreateDocumentOpenAPIResult) Write(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceDeleteSliceResult) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
-	if err = oprot.WriteStructBegin("CreateDocumentOpenAPI_result"); err != nil {
+	if err = oprot.WriteStructBegin("DeleteSlice_result"); err != nil {
 		goto WriteStructBeginError
 	}
 	if p != nil {
@@ -10403,7 +7078,7 @@ WriteStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
 }
 
-func (p *DatasetServiceCreateDocumentOpenAPIResult) writeField0(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceDeleteSliceResult) writeField0(oprot thrift.TProtocol) (err error) {
 	if p.IsSetSuccess() {
 		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
 			goto WriteFieldBeginError
@@ -10422,43 +7097,43 @@ WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
 }
 
-func (p *DatasetServiceCreateDocumentOpenAPIResult) String() string {
+func (p *DatasetServiceDeleteSliceResult) String() string {
 	if p == nil {
 		return "<nil>"
 	}
-	return fmt.Sprintf("DatasetServiceCreateDocumentOpenAPIResult(%+v)", *p)
+	return fmt.Sprintf("DatasetServiceDeleteSliceResult(%+v)", *p)
 
 }
 
-type DatasetServiceUpdateDocumentOpenAPIArgs struct {
-	Req *UpdateDocumentRequest `thrift:"req,1"`
+type DatasetServiceCreateSliceArgs struct {
+	Req *CreateSliceRequest `thrift:"req,1" json:"req"`
 }
 
-func NewDatasetServiceUpdateDocumentOpenAPIArgs() *DatasetServiceUpdateDocumentOpenAPIArgs {
-	return &DatasetServiceUpdateDocumentOpenAPIArgs{}
+func NewDatasetServiceCreateSliceArgs() *DatasetServiceCreateSliceArgs {
+	return &DatasetServiceCreateSliceArgs{}
 }
 
-func (p *DatasetServiceUpdateDocumentOpenAPIArgs) InitDefault() {
+func (p *DatasetServiceCreateSliceArgs) InitDefault() {
 }
 
-var DatasetServiceUpdateDocumentOpenAPIArgs_Req_DEFAULT *UpdateDocumentRequest
+var DatasetServiceCreateSliceArgs_Req_DEFAULT *CreateSliceRequest
 
-func (p *DatasetServiceUpdateDocumentOpenAPIArgs) GetReq() (v *UpdateDocumentRequest) {
+func (p *DatasetServiceCreateSliceArgs) GetReq() (v *CreateSliceRequest) {
 	if !p.IsSetReq() {
-		return DatasetServiceUpdateDocumentOpenAPIArgs_Req_DEFAULT
+		return DatasetServiceCreateSliceArgs_Req_DEFAULT
 	}
 	return p.Req
 }
 
-var fieldIDToName_DatasetServiceUpdateDocumentOpenAPIArgs = map[int16]string{
+var fieldIDToName_DatasetServiceCreateSliceArgs = map[int16]string{
 	1: "req",
 }
 
-func (p *DatasetServiceUpdateDocumentOpenAPIArgs) IsSetReq() bool {
+func (p *DatasetServiceCreateSliceArgs) IsSetReq() bool {
 	return p.Req != nil
 }
 
-func (p *DatasetServiceUpdateDocumentOpenAPIArgs) Read(iprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceCreateSliceArgs) Read(iprot thrift.TProtocol) (err error) {
 	var fieldTypeId thrift.TType
 	var fieldId int16
 
@@ -10503,7 +7178,7 @@ ReadStructBeginError:
 ReadFieldBeginError:
 	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
 ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceUpdateDocumentOpenAPIArgs[fieldId]), err)
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceCreateSliceArgs[fieldId]), err)
 SkipFieldError:
 	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
 
@@ -10513,8 +7188,8 @@ ReadStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
 }
 
-func (p *DatasetServiceUpdateDocumentOpenAPIArgs) ReadField1(iprot thrift.TProtocol) error {
-	_field := NewUpdateDocumentRequest()
+func (p *DatasetServiceCreateSliceArgs) ReadField1(iprot thrift.TProtocol) error {
+	_field := NewCreateSliceRequest()
 	if err := _field.Read(iprot); err != nil {
 		return err
 	}
@@ -10522,9 +7197,9 @@ func (p *DatasetServiceUpdateDocumentOpenAPIArgs) ReadField1(iprot thrift.TProto
 	return nil
 }
 
-func (p *DatasetServiceUpdateDocumentOpenAPIArgs) Write(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceCreateSliceArgs) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
-	if err = oprot.WriteStructBegin("UpdateDocumentOpenAPI_args"); err != nil {
+	if err = oprot.WriteStructBegin("CreateSlice_args"); err != nil {
 		goto WriteStructBeginError
 	}
 	if p != nil {
@@ -10550,7 +7225,7 @@ WriteStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
 }
 
-func (p *DatasetServiceUpdateDocumentOpenAPIArgs) writeField1(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceCreateSliceArgs) writeField1(oprot thrift.TProtocol) (err error) {
 	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
 		goto WriteFieldBeginError
 	}
@@ -10567,43 +7242,43 @@ WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
 }
 
-func (p *DatasetServiceUpdateDocumentOpenAPIArgs) String() string {
+func (p *DatasetServiceCreateSliceArgs) String() string {
 	if p == nil {
 		return "<nil>"
 	}
-	return fmt.Sprintf("DatasetServiceUpdateDocumentOpenAPIArgs(%+v)", *p)
+	return fmt.Sprintf("DatasetServiceCreateSliceArgs(%+v)", *p)
 
 }
 
-type DatasetServiceUpdateDocumentOpenAPIResult struct {
-	Success *UpdateDocumentResponse `thrift:"success,0,optional"`
+type DatasetServiceCreateSliceResult struct {
+	Success *CreateSliceResponse `thrift:"success,0,optional" json:"success,omitempty"`
 }
 
-func NewDatasetServiceUpdateDocumentOpenAPIResult() *DatasetServiceUpdateDocumentOpenAPIResult {
-	return &DatasetServiceUpdateDocumentOpenAPIResult{}
+func NewDatasetServiceCreateSliceResult() *DatasetServiceCreateSliceResult {
+	return &DatasetServiceCreateSliceResult{}
 }
 
-func (p *DatasetServiceUpdateDocumentOpenAPIResult) InitDefault() {
+func (p *DatasetServiceCreateSliceResult) InitDefault() {
 }
 
-var DatasetServiceUpdateDocumentOpenAPIResult_Success_DEFAULT *UpdateDocumentResponse
+var DatasetServiceCreateSliceResult_Success_DEFAULT *CreateSliceResponse
 
-func (p *DatasetServiceUpdateDocumentOpenAPIResult) GetSuccess() (v *UpdateDocumentResponse) {
+func (p *DatasetServiceCreateSliceResult) GetSuccess() (v *CreateSliceResponse) {
 	if !p.IsSetSuccess() {
-		return DatasetServiceUpdateDocumentOpenAPIResult_Success_DEFAULT
+		return DatasetServiceCreateSliceResult_Success_DEFAULT
 	}
 	return p.Success
 }
 
-var fieldIDToName_DatasetServiceUpdateDocumentOpenAPIResult = map[int16]string{
+var fieldIDToName_DatasetServiceCreateSliceResult = map[int16]string{
 	0: "success",
 }
 
-func (p *DatasetServiceUpdateDocumentOpenAPIResult) IsSetSuccess() bool {
+func (p *DatasetServiceCreateSliceResult) IsSetSuccess() bool {
 	return p.Success != nil
 }
 
-func (p *DatasetServiceUpdateDocumentOpenAPIResult) Read(iprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceCreateSliceResult) Read(iprot thrift.TProtocol) (err error) {
 	var fieldTypeId thrift.TType
 	var fieldId int16
 
@@ -10648,7 +7323,7 @@ ReadStructBeginError:
 ReadFieldBeginError:
 	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
 ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceUpdateDocumentOpenAPIResult[fieldId]), err)
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceCreateSliceResult[fieldId]), err)
 SkipFieldError:
 	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
 
@@ -10658,8 +7333,8 @@ ReadStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
 }
 
-func (p *DatasetServiceUpdateDocumentOpenAPIResult) ReadField0(iprot thrift.TProtocol) error {
-	_field := NewUpdateDocumentResponse()
+func (p *DatasetServiceCreateSliceResult) ReadField0(iprot thrift.TProtocol) error {
+	_field := NewCreateSliceResponse()
 	if err := _field.Read(iprot); err != nil {
 		return err
 	}
@@ -10667,9 +7342,9 @@ func (p *DatasetServiceUpdateDocumentOpenAPIResult) ReadField0(iprot thrift.TPro
 	return nil
 }
 
-func (p *DatasetServiceUpdateDocumentOpenAPIResult) Write(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceCreateSliceResult) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
-	if err = oprot.WriteStructBegin("UpdateDocumentOpenAPI_result"); err != nil {
+	if err = oprot.WriteStructBegin("CreateSlice_result"); err != nil {
 		goto WriteStructBeginError
 	}
 	if p != nil {
@@ -10695,7 +7370,7 @@ WriteStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
 }
 
-func (p *DatasetServiceUpdateDocumentOpenAPIResult) writeField0(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceCreateSliceResult) writeField0(oprot thrift.TProtocol) (err error) {
 	if p.IsSetSuccess() {
 		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
 			goto WriteFieldBeginError
@@ -10714,43 +7389,43 @@ WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
 }
 
-func (p *DatasetServiceUpdateDocumentOpenAPIResult) String() string {
+func (p *DatasetServiceCreateSliceResult) String() string {
 	if p == nil {
 		return "<nil>"
 	}
-	return fmt.Sprintf("DatasetServiceUpdateDocumentOpenAPIResult(%+v)", *p)
+	return fmt.Sprintf("DatasetServiceCreateSliceResult(%+v)", *p)
 
 }
 
-type DatasetServiceListDocumentOpenAPIArgs struct {
-	Req *ListDocumentRequest `thrift:"req,1"`
+type DatasetServiceUpdateSliceArgs struct {
+	Req *UpdateSliceRequest `thrift:"req,1" json:"req"`
 }
 
-func NewDatasetServiceListDocumentOpenAPIArgs() *DatasetServiceListDocumentOpenAPIArgs {
-	return &DatasetServiceListDocumentOpenAPIArgs{}
+func NewDatasetServiceUpdateSliceArgs() *DatasetServiceUpdateSliceArgs {
+	return &DatasetServiceUpdateSliceArgs{}
 }
 
-func (p *DatasetServiceListDocumentOpenAPIArgs) InitDefault() {
+func (p *DatasetServiceUpdateSliceArgs) InitDefault() {
 }
 
-var DatasetServiceListDocumentOpenAPIArgs_Req_DEFAULT *ListDocumentRequest
+var DatasetServiceUpdateSliceArgs_Req_DEFAULT *UpdateSliceRequest
 
-func (p *DatasetServiceListDocumentOpenAPIArgs) GetReq() (v *ListDocumentRequest) {
+func (p *DatasetServiceUpdateSliceArgs) GetReq() (v *UpdateSliceRequest) {
 	if !p.IsSetReq() {
-		return DatasetServiceListDocumentOpenAPIArgs_Req_DEFAULT
+		return DatasetServiceUpdateSliceArgs_Req_DEFAULT
 	}
 	return p.Req
 }
 
-var fieldIDToName_DatasetServiceListDocumentOpenAPIArgs = map[int16]string{
+var fieldIDToName_DatasetServiceUpdateSliceArgs = map[int16]string{
 	1: "req",
 }
 
-func (p *DatasetServiceListDocumentOpenAPIArgs) IsSetReq() bool {
+func (p *DatasetServiceUpdateSliceArgs) IsSetReq() bool {
 	return p.Req != nil
 }
 
-func (p *DatasetServiceListDocumentOpenAPIArgs) Read(iprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceUpdateSliceArgs) Read(iprot thrift.TProtocol) (err error) {
 	var fieldTypeId thrift.TType
 	var fieldId int16
 
@@ -10795,7 +7470,7 @@ ReadStructBeginError:
 ReadFieldBeginError:
 	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
 ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceListDocumentOpenAPIArgs[fieldId]), err)
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceUpdateSliceArgs[fieldId]), err)
 SkipFieldError:
 	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
 
@@ -10805,8 +7480,8 @@ ReadStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
 }
 
-func (p *DatasetServiceListDocumentOpenAPIArgs) ReadField1(iprot thrift.TProtocol) error {
-	_field := NewListDocumentRequest()
+func (p *DatasetServiceUpdateSliceArgs) ReadField1(iprot thrift.TProtocol) error {
+	_field := NewUpdateSliceRequest()
 	if err := _field.Read(iprot); err != nil {
 		return err
 	}
@@ -10814,9 +7489,9 @@ func (p *DatasetServiceListDocumentOpenAPIArgs) ReadField1(iprot thrift.TProtoco
 	return nil
 }
 
-func (p *DatasetServiceListDocumentOpenAPIArgs) Write(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceUpdateSliceArgs) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
-	if err = oprot.WriteStructBegin("ListDocumentOpenAPI_args"); err != nil {
+	if err = oprot.WriteStructBegin("UpdateSlice_args"); err != nil {
 		goto WriteStructBeginError
 	}
 	if p != nil {
@@ -10842,7 +7517,7 @@ WriteStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
 }
 
-func (p *DatasetServiceListDocumentOpenAPIArgs) writeField1(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceUpdateSliceArgs) writeField1(oprot thrift.TProtocol) (err error) {
 	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
 		goto WriteFieldBeginError
 	}
@@ -10859,43 +7534,43 @@ WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
 }
 
-func (p *DatasetServiceListDocumentOpenAPIArgs) String() string {
+func (p *DatasetServiceUpdateSliceArgs) String() string {
 	if p == nil {
 		return "<nil>"
 	}
-	return fmt.Sprintf("DatasetServiceListDocumentOpenAPIArgs(%+v)", *p)
+	return fmt.Sprintf("DatasetServiceUpdateSliceArgs(%+v)", *p)
 
 }
 
-type DatasetServiceListDocumentOpenAPIResult struct {
-	Success *ListDocumentResponse `thrift:"success,0,optional"`
+type DatasetServiceUpdateSliceResult struct {
+	Success *UpdateSliceResponse `thrift:"success,0,optional" json:"success,omitempty"`
 }
 
-func NewDatasetServiceListDocumentOpenAPIResult() *DatasetServiceListDocumentOpenAPIResult {
-	return &DatasetServiceListDocumentOpenAPIResult{}
+func NewDatasetServiceUpdateSliceResult() *DatasetServiceUpdateSliceResult {
+	return &DatasetServiceUpdateSliceResult{}
 }
 
-func (p *DatasetServiceListDocumentOpenAPIResult) InitDefault() {
+func (p *DatasetServiceUpdateSliceResult) InitDefault() {
 }
 
-var DatasetServiceListDocumentOpenAPIResult_Success_DEFAULT *ListDocumentResponse
+var DatasetServiceUpdateSliceResult_Success_DEFAULT *UpdateSliceResponse
 
-func (p *DatasetServiceListDocumentOpenAPIResult) GetSuccess() (v *ListDocumentResponse) {
+func (p *DatasetServiceUpdateSliceResult) GetSuccess() (v *UpdateSliceResponse) {
 	if !p.IsSetSuccess() {
-		return DatasetServiceListDocumentOpenAPIResult_Success_DEFAULT
+		return DatasetServiceUpdateSliceResult_Success_DEFAULT
 	}
 	return p.Success
 }
 
-var fieldIDToName_DatasetServiceListDocumentOpenAPIResult = map[int16]string{
+var fieldIDToName_DatasetServiceUpdateSliceResult = map[int16]string{
 	0: "success",
 }
 
-func (p *DatasetServiceListDocumentOpenAPIResult) IsSetSuccess() bool {
+func (p *DatasetServiceUpdateSliceResult) IsSetSuccess() bool {
 	return p.Success != nil
 }
 
-func (p *DatasetServiceListDocumentOpenAPIResult) Read(iprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceUpdateSliceResult) Read(iprot thrift.TProtocol) (err error) {
 	var fieldTypeId thrift.TType
 	var fieldId int16
 
@@ -10940,7 +7615,7 @@ ReadStructBeginError:
 ReadFieldBeginError:
 	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
 ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceListDocumentOpenAPIResult[fieldId]), err)
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceUpdateSliceResult[fieldId]), err)
 SkipFieldError:
 	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
 
@@ -10950,8 +7625,8 @@ ReadStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
 }
 
-func (p *DatasetServiceListDocumentOpenAPIResult) ReadField0(iprot thrift.TProtocol) error {
-	_field := NewListDocumentResponse()
+func (p *DatasetServiceUpdateSliceResult) ReadField0(iprot thrift.TProtocol) error {
+	_field := NewUpdateSliceResponse()
 	if err := _field.Read(iprot); err != nil {
 		return err
 	}
@@ -10959,9 +7634,9 @@ func (p *DatasetServiceListDocumentOpenAPIResult) ReadField0(iprot thrift.TProto
 	return nil
 }
 
-func (p *DatasetServiceListDocumentOpenAPIResult) Write(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceUpdateSliceResult) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
-	if err = oprot.WriteStructBegin("ListDocumentOpenAPI_result"); err != nil {
+	if err = oprot.WriteStructBegin("UpdateSlice_result"); err != nil {
 		goto WriteStructBeginError
 	}
 	if p != nil {
@@ -10987,7 +7662,7 @@ WriteStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
 }
 
-func (p *DatasetServiceListDocumentOpenAPIResult) writeField0(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceUpdateSliceResult) writeField0(oprot thrift.TProtocol) (err error) {
 	if p.IsSetSuccess() {
 		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
 			goto WriteFieldBeginError
@@ -11006,43 +7681,43 @@ WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
 }
 
-func (p *DatasetServiceListDocumentOpenAPIResult) String() string {
+func (p *DatasetServiceUpdateSliceResult) String() string {
 	if p == nil {
 		return "<nil>"
 	}
-	return fmt.Sprintf("DatasetServiceListDocumentOpenAPIResult(%+v)", *p)
+	return fmt.Sprintf("DatasetServiceUpdateSliceResult(%+v)", *p)
 
 }
 
-type DatasetServiceCreateDatasetOpenAPIArgs struct {
-	Req *CreateDatasetOpenApiRequest `thrift:"req,1"`
+type DatasetServiceListSliceArgs struct {
+	Req *ListSliceRequest `thrift:"req,1" json:"req"`
 }
 
-func NewDatasetServiceCreateDatasetOpenAPIArgs() *DatasetServiceCreateDatasetOpenAPIArgs {
-	return &DatasetServiceCreateDatasetOpenAPIArgs{}
+func NewDatasetServiceListSliceArgs() *DatasetServiceListSliceArgs {
+	return &DatasetServiceListSliceArgs{}
 }
 
-func (p *DatasetServiceCreateDatasetOpenAPIArgs) InitDefault() {
+func (p *DatasetServiceListSliceArgs) InitDefault() {
 }
 
-var DatasetServiceCreateDatasetOpenAPIArgs_Req_DEFAULT *CreateDatasetOpenApiRequest
+var DatasetServiceListSliceArgs_Req_DEFAULT *ListSliceRequest
 
-func (p *DatasetServiceCreateDatasetOpenAPIArgs) GetReq() (v *CreateDatasetOpenApiRequest) {
+func (p *DatasetServiceListSliceArgs) GetReq() (v *ListSliceRequest) {
 	if !p.IsSetReq() {
-		return DatasetServiceCreateDatasetOpenAPIArgs_Req_DEFAULT
+		return DatasetServiceListSliceArgs_Req_DEFAULT
 	}
 	return p.Req
 }
 
-var fieldIDToName_DatasetServiceCreateDatasetOpenAPIArgs = map[int16]string{
+var fieldIDToName_DatasetServiceListSliceArgs = map[int16]string{
 	1: "req",
 }
 
-func (p *DatasetServiceCreateDatasetOpenAPIArgs) IsSetReq() bool {
+func (p *DatasetServiceListSliceArgs) IsSetReq() bool {
 	return p.Req != nil
 }
 
-func (p *DatasetServiceCreateDatasetOpenAPIArgs) Read(iprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceListSliceArgs) Read(iprot thrift.TProtocol) (err error) {
 	var fieldTypeId thrift.TType
 	var fieldId int16
 
@@ -11087,7 +7762,7 @@ ReadStructBeginError:
 ReadFieldBeginError:
 	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
 ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceCreateDatasetOpenAPIArgs[fieldId]), err)
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceListSliceArgs[fieldId]), err)
 SkipFieldError:
 	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
 
@@ -11097,8 +7772,8 @@ ReadStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
 }
 
-func (p *DatasetServiceCreateDatasetOpenAPIArgs) ReadField1(iprot thrift.TProtocol) error {
-	_field := NewCreateDatasetOpenApiRequest()
+func (p *DatasetServiceListSliceArgs) ReadField1(iprot thrift.TProtocol) error {
+	_field := NewListSliceRequest()
 	if err := _field.Read(iprot); err != nil {
 		return err
 	}
@@ -11106,9 +7781,9 @@ func (p *DatasetServiceCreateDatasetOpenAPIArgs) ReadField1(iprot thrift.TProtoc
 	return nil
 }
 
-func (p *DatasetServiceCreateDatasetOpenAPIArgs) Write(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceListSliceArgs) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
-	if err = oprot.WriteStructBegin("CreateDatasetOpenAPI_args"); err != nil {
+	if err = oprot.WriteStructBegin("ListSlice_args"); err != nil {
 		goto WriteStructBeginError
 	}
 	if p != nil {
@@ -11134,7 +7809,7 @@ WriteStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
 }
 
-func (p *DatasetServiceCreateDatasetOpenAPIArgs) writeField1(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceListSliceArgs) writeField1(oprot thrift.TProtocol) (err error) {
 	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
 		goto WriteFieldBeginError
 	}
@@ -11151,43 +7826,43 @@ WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
 }
 
-func (p *DatasetServiceCreateDatasetOpenAPIArgs) String() string {
+func (p *DatasetServiceListSliceArgs) String() string {
 	if p == nil {
 		return "<nil>"
 	}
-	return fmt.Sprintf("DatasetServiceCreateDatasetOpenAPIArgs(%+v)", *p)
+	return fmt.Sprintf("DatasetServiceListSliceArgs(%+v)", *p)
 
 }
 
-type DatasetServiceCreateDatasetOpenAPIResult struct {
-	Success *CreateDatasetOpenApiResponse `thrift:"success,0,optional"`
+type DatasetServiceListSliceResult struct {
+	Success *ListSliceResponse `thrift:"success,0,optional" json:"success,omitempty"`
 }
 
-func NewDatasetServiceCreateDatasetOpenAPIResult() *DatasetServiceCreateDatasetOpenAPIResult {
-	return &DatasetServiceCreateDatasetOpenAPIResult{}
+func NewDatasetServiceListSliceResult() *DatasetServiceListSliceResult {
+	return &DatasetServiceListSliceResult{}
 }
 
-func (p *DatasetServiceCreateDatasetOpenAPIResult) InitDefault() {
+func (p *DatasetServiceListSliceResult) InitDefault() {
 }
 
-var DatasetServiceCreateDatasetOpenAPIResult_Success_DEFAULT *CreateDatasetOpenApiResponse
+var DatasetServiceListSliceResult_Success_DEFAULT *ListSliceResponse
 
-func (p *DatasetServiceCreateDatasetOpenAPIResult) GetSuccess() (v *CreateDatasetOpenApiResponse) {
+func (p *DatasetServiceListSliceResult) GetSuccess() (v *ListSliceResponse) {
 	if !p.IsSetSuccess() {
-		return DatasetServiceCreateDatasetOpenAPIResult_Success_DEFAULT
+		return DatasetServiceListSliceResult_Success_DEFAULT
 	}
 	return p.Success
 }
 
-var fieldIDToName_DatasetServiceCreateDatasetOpenAPIResult = map[int16]string{
+var fieldIDToName_DatasetServiceListSliceResult = map[int16]string{
 	0: "success",
 }
 
-func (p *DatasetServiceCreateDatasetOpenAPIResult) IsSetSuccess() bool {
+func (p *DatasetServiceListSliceResult) IsSetSuccess() bool {
 	return p.Success != nil
 }
 
-func (p *DatasetServiceCreateDatasetOpenAPIResult) Read(iprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceListSliceResult) Read(iprot thrift.TProtocol) (err error) {
 	var fieldTypeId thrift.TType
 	var fieldId int16
 
@@ -11232,7 +7907,7 @@ ReadStructBeginError:
 ReadFieldBeginError:
 	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
 ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceCreateDatasetOpenAPIResult[fieldId]), err)
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceListSliceResult[fieldId]), err)
 SkipFieldError:
 	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
 
@@ -11242,8 +7917,8 @@ ReadStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
 }
 
-func (p *DatasetServiceCreateDatasetOpenAPIResult) ReadField0(iprot thrift.TProtocol) error {
-	_field := NewCreateDatasetOpenApiResponse()
+func (p *DatasetServiceListSliceResult) ReadField0(iprot thrift.TProtocol) error {
+	_field := NewListSliceResponse()
 	if err := _field.Read(iprot); err != nil {
 		return err
 	}
@@ -11251,9 +7926,9 @@ func (p *DatasetServiceCreateDatasetOpenAPIResult) ReadField0(iprot thrift.TProt
 	return nil
 }
 
-func (p *DatasetServiceCreateDatasetOpenAPIResult) Write(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceListSliceResult) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
-	if err = oprot.WriteStructBegin("CreateDatasetOpenAPI_result"); err != nil {
+	if err = oprot.WriteStructBegin("ListSlice_result"); err != nil {
 		goto WriteStructBeginError
 	}
 	if p != nil {
@@ -11279,7 +7954,7 @@ WriteStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
 }
 
-func (p *DatasetServiceCreateDatasetOpenAPIResult) writeField0(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceListSliceResult) writeField0(oprot thrift.TProtocol) (err error) {
 	if p.IsSetSuccess() {
 		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
 			goto WriteFieldBeginError
@@ -11298,43 +7973,43 @@ WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
 }
 
-func (p *DatasetServiceCreateDatasetOpenAPIResult) String() string {
+func (p *DatasetServiceListSliceResult) String() string {
 	if p == nil {
 		return "<nil>"
 	}
-	return fmt.Sprintf("DatasetServiceCreateDatasetOpenAPIResult(%+v)", *p)
+	return fmt.Sprintf("DatasetServiceListSliceResult(%+v)", *p)
 
 }
 
-type DatasetServiceListDatasetOpenAPIArgs struct {
-	Req *ListDatasetOpenApiRequest `thrift:"req,1"`
+type DatasetServiceCreateReleaseArgs struct {
+	Req *CreateReleaseRequest `thrift:"req,1" json:"req"`
 }
 
-func NewDatasetServiceListDatasetOpenAPIArgs() *DatasetServiceListDatasetOpenAPIArgs {
-	return &DatasetServiceListDatasetOpenAPIArgs{}
+func NewDatasetServiceCreateReleaseArgs() *DatasetServiceCreateReleaseArgs {
+	return &DatasetServiceCreateReleaseArgs{}
 }
 
-func (p *DatasetServiceListDatasetOpenAPIArgs) InitDefault() {
+func (p *DatasetServiceCreateReleaseArgs) InitDefault() {
 }
 
-var DatasetServiceListDatasetOpenAPIArgs_Req_DEFAULT *ListDatasetOpenApiRequest
+var DatasetServiceCreateReleaseArgs_Req_DEFAULT *CreateReleaseRequest
 
-func (p *DatasetServiceListDatasetOpenAPIArgs) GetReq() (v *ListDatasetOpenApiRequest) {
+func (p *DatasetServiceCreateReleaseArgs) GetReq() (v *CreateReleaseRequest) {
 	if !p.IsSetReq() {
-		return DatasetServiceListDatasetOpenAPIArgs_Req_DEFAULT
+		return DatasetServiceCreateReleaseArgs_Req_DEFAULT
 	}
 	return p.Req
 }
 
-var fieldIDToName_DatasetServiceListDatasetOpenAPIArgs = map[int16]string{
+var fieldIDToName_DatasetServiceCreateReleaseArgs = map[int16]string{
 	1: "req",
 }
 
-func (p *DatasetServiceListDatasetOpenAPIArgs) IsSetReq() bool {
+func (p *DatasetServiceCreateReleaseArgs) IsSetReq() bool {
 	return p.Req != nil
 }
 
-func (p *DatasetServiceListDatasetOpenAPIArgs) Read(iprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceCreateReleaseArgs) Read(iprot thrift.TProtocol) (err error) {
 	var fieldTypeId thrift.TType
 	var fieldId int16
 
@@ -11379,7 +8054,7 @@ ReadStructBeginError:
 ReadFieldBeginError:
 	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
 ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceListDatasetOpenAPIArgs[fieldId]), err)
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceCreateReleaseArgs[fieldId]), err)
 SkipFieldError:
 	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
 
@@ -11389,8 +8064,8 @@ ReadStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
 }
 
-func (p *DatasetServiceListDatasetOpenAPIArgs) ReadField1(iprot thrift.TProtocol) error {
-	_field := NewListDatasetOpenApiRequest()
+func (p *DatasetServiceCreateReleaseArgs) ReadField1(iprot thrift.TProtocol) error {
+	_field := NewCreateReleaseRequest()
 	if err := _field.Read(iprot); err != nil {
 		return err
 	}
@@ -11398,9 +8073,9 @@ func (p *DatasetServiceListDatasetOpenAPIArgs) ReadField1(iprot thrift.TProtocol
 	return nil
 }
 
-func (p *DatasetServiceListDatasetOpenAPIArgs) Write(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceCreateReleaseArgs) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
-	if err = oprot.WriteStructBegin("ListDatasetOpenAPI_args"); err != nil {
+	if err = oprot.WriteStructBegin("CreateRelease_args"); err != nil {
 		goto WriteStructBeginError
 	}
 	if p != nil {
@@ -11426,7 +8101,7 @@ WriteStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
 }
 
-func (p *DatasetServiceListDatasetOpenAPIArgs) writeField1(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceCreateReleaseArgs) writeField1(oprot thrift.TProtocol) (err error) {
 	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
 		goto WriteFieldBeginError
 	}
@@ -11443,43 +8118,43 @@ WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
 }
 
-func (p *DatasetServiceListDatasetOpenAPIArgs) String() string {
+func (p *DatasetServiceCreateReleaseArgs) String() string {
 	if p == nil {
 		return "<nil>"
 	}
-	return fmt.Sprintf("DatasetServiceListDatasetOpenAPIArgs(%+v)", *p)
+	return fmt.Sprintf("DatasetServiceCreateReleaseArgs(%+v)", *p)
 
 }
 
-type DatasetServiceListDatasetOpenAPIResult struct {
-	Success *ListDatasetOpenApiResponse `thrift:"success,0,optional"`
+type DatasetServiceCreateReleaseResult struct {
+	Success *CreateReleaseResponse `thrift:"success,0,optional" json:"success,omitempty"`
 }
 
-func NewDatasetServiceListDatasetOpenAPIResult() *DatasetServiceListDatasetOpenAPIResult {
-	return &DatasetServiceListDatasetOpenAPIResult{}
+func NewDatasetServiceCreateReleaseResult() *DatasetServiceCreateReleaseResult {
+	return &DatasetServiceCreateReleaseResult{}
 }
 
-func (p *DatasetServiceListDatasetOpenAPIResult) InitDefault() {
+func (p *DatasetServiceCreateReleaseResult) InitDefault() {
 }
 
-var DatasetServiceListDatasetOpenAPIResult_Success_DEFAULT *ListDatasetOpenApiResponse
+var DatasetServiceCreateReleaseResult_Success_DEFAULT *CreateReleaseResponse
 
-func (p *DatasetServiceListDatasetOpenAPIResult) GetSuccess() (v *ListDatasetOpenApiResponse) {
+func (p *DatasetServiceCreateReleaseResult) GetSuccess() (v *CreateReleaseResponse) {
 	if !p.IsSetSuccess() {
-		return DatasetServiceListDatasetOpenAPIResult_Success_DEFAULT
+		return DatasetServiceCreateReleaseResult_Success_DEFAULT
 	}
 	return p.Success
 }
 
-var fieldIDToName_DatasetServiceListDatasetOpenAPIResult = map[int16]string{
+var fieldIDToName_DatasetServiceCreateReleaseResult = map[int16]string{
 	0: "success",
 }
 
-func (p *DatasetServiceListDatasetOpenAPIResult) IsSetSuccess() bool {
+func (p *DatasetServiceCreateReleaseResult) IsSetSuccess() bool {
 	return p.Success != nil
 }
 
-func (p *DatasetServiceListDatasetOpenAPIResult) Read(iprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceCreateReleaseResult) Read(iprot thrift.TProtocol) (err error) {
 	var fieldTypeId thrift.TType
 	var fieldId int16
 
@@ -11524,7 +8199,7 @@ ReadStructBeginError:
 ReadFieldBeginError:
 	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
 ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceListDatasetOpenAPIResult[fieldId]), err)
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceCreateReleaseResult[fieldId]), err)
 SkipFieldError:
 	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
 
@@ -11534,8 +8209,8 @@ ReadStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
 }
 
-func (p *DatasetServiceListDatasetOpenAPIResult) ReadField0(iprot thrift.TProtocol) error {
-	_field := NewListDatasetOpenApiResponse()
+func (p *DatasetServiceCreateReleaseResult) ReadField0(iprot thrift.TProtocol) error {
+	_field := NewCreateReleaseResponse()
 	if err := _field.Read(iprot); err != nil {
 		return err
 	}
@@ -11543,9 +8218,9 @@ func (p *DatasetServiceListDatasetOpenAPIResult) ReadField0(iprot thrift.TProtoc
 	return nil
 }
 
-func (p *DatasetServiceListDatasetOpenAPIResult) Write(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceCreateReleaseResult) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
-	if err = oprot.WriteStructBegin("ListDatasetOpenAPI_result"); err != nil {
+	if err = oprot.WriteStructBegin("CreateRelease_result"); err != nil {
 		goto WriteStructBeginError
 	}
 	if p != nil {
@@ -11571,7 +8246,7 @@ WriteStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
 }
 
-func (p *DatasetServiceListDatasetOpenAPIResult) writeField0(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceCreateReleaseResult) writeField0(oprot thrift.TProtocol) (err error) {
 	if p.IsSetSuccess() {
 		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
 			goto WriteFieldBeginError
@@ -11590,43 +8265,43 @@ WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
 }
 
-func (p *DatasetServiceListDatasetOpenAPIResult) String() string {
+func (p *DatasetServiceCreateReleaseResult) String() string {
 	if p == nil {
 		return "<nil>"
 	}
-	return fmt.Sprintf("DatasetServiceListDatasetOpenAPIResult(%+v)", *p)
+	return fmt.Sprintf("DatasetServiceCreateReleaseResult(%+v)", *p)
 
 }
 
-type DatasetServiceUpdateDatasetOpenAPIArgs struct {
-	Req *UpdateDatasetOpenApiRequest `thrift:"req,1"`
+type DatasetServiceRetryReleaseArgs struct {
+	Req *ReleaseIDRequest `thrift:"req,1" json:"req"`
 }
 
-func NewDatasetServiceUpdateDatasetOpenAPIArgs() *DatasetServiceUpdateDatasetOpenAPIArgs {
-	return &DatasetServiceUpdateDatasetOpenAPIArgs{}
+func NewDatasetServiceRetryReleaseArgs() *DatasetServiceRetryReleaseArgs {
+	return &DatasetServiceRetryReleaseArgs{}
 }
 
-func (p *DatasetServiceUpdateDatasetOpenAPIArgs) InitDefault() {
+func (p *DatasetServiceRetryReleaseArgs) InitDefault() {
 }
 
-var DatasetServiceUpdateDatasetOpenAPIArgs_Req_DEFAULT *UpdateDatasetOpenApiRequest
+var DatasetServiceRetryReleaseArgs_Req_DEFAULT *ReleaseIDRequest
 
-func (p *DatasetServiceUpdateDatasetOpenAPIArgs) GetReq() (v *UpdateDatasetOpenApiRequest) {
+func (p *DatasetServiceRetryReleaseArgs) GetReq() (v *ReleaseIDRequest) {
 	if !p.IsSetReq() {
-		return DatasetServiceUpdateDatasetOpenAPIArgs_Req_DEFAULT
+		return DatasetServiceRetryReleaseArgs_Req_DEFAULT
 	}
 	return p.Req
 }
 
-var fieldIDToName_DatasetServiceUpdateDatasetOpenAPIArgs = map[int16]string{
+var fieldIDToName_DatasetServiceRetryReleaseArgs = map[int16]string{
 	1: "req",
 }
 
-func (p *DatasetServiceUpdateDatasetOpenAPIArgs) IsSetReq() bool {
+func (p *DatasetServiceRetryReleaseArgs) IsSetReq() bool {
 	return p.Req != nil
 }
 
-func (p *DatasetServiceUpdateDatasetOpenAPIArgs) Read(iprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceRetryReleaseArgs) Read(iprot thrift.TProtocol) (err error) {
 	var fieldTypeId thrift.TType
 	var fieldId int16
 
@@ -11671,7 +8346,7 @@ ReadStructBeginError:
 ReadFieldBeginError:
 	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
 ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceUpdateDatasetOpenAPIArgs[fieldId]), err)
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceRetryReleaseArgs[fieldId]), err)
 SkipFieldError:
 	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
 
@@ -11681,8 +8356,8 @@ ReadStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
 }
 
-func (p *DatasetServiceUpdateDatasetOpenAPIArgs) ReadField1(iprot thrift.TProtocol) error {
-	_field := NewUpdateDatasetOpenApiRequest()
+func (p *DatasetServiceRetryReleaseArgs) ReadField1(iprot thrift.TProtocol) error {
+	_field := NewReleaseIDRequest()
 	if err := _field.Read(iprot); err != nil {
 		return err
 	}
@@ -11690,9 +8365,9 @@ func (p *DatasetServiceUpdateDatasetOpenAPIArgs) ReadField1(iprot thrift.TProtoc
 	return nil
 }
 
-func (p *DatasetServiceUpdateDatasetOpenAPIArgs) Write(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceRetryReleaseArgs) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
-	if err = oprot.WriteStructBegin("UpdateDatasetOpenAPI_args"); err != nil {
+	if err = oprot.WriteStructBegin("RetryRelease_args"); err != nil {
 		goto WriteStructBeginError
 	}
 	if p != nil {
@@ -11718,7 +8393,7 @@ WriteStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
 }
 
-func (p *DatasetServiceUpdateDatasetOpenAPIArgs) writeField1(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceRetryReleaseArgs) writeField1(oprot thrift.TProtocol) (err error) {
 	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
 		goto WriteFieldBeginError
 	}
@@ -11735,43 +8410,43 @@ WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
 }
 
-func (p *DatasetServiceUpdateDatasetOpenAPIArgs) String() string {
+func (p *DatasetServiceRetryReleaseArgs) String() string {
 	if p == nil {
 		return "<nil>"
 	}
-	return fmt.Sprintf("DatasetServiceUpdateDatasetOpenAPIArgs(%+v)", *p)
+	return fmt.Sprintf("DatasetServiceRetryReleaseArgs(%+v)", *p)
 
 }
 
-type DatasetServiceUpdateDatasetOpenAPIResult struct {
-	Success *UpdateDatasetOpenApiResponse `thrift:"success,0,optional"`
+type DatasetServiceRetryReleaseResult struct {
+	Success *ReleaseBaseResponse `thrift:"success,0,optional" json:"success,omitempty"`
 }
 
-func NewDatasetServiceUpdateDatasetOpenAPIResult() *DatasetServiceUpdateDatasetOpenAPIResult {
-	return &DatasetServiceUpdateDatasetOpenAPIResult{}
+func NewDatasetServiceRetryReleaseResult() *DatasetServiceRetryReleaseResult {
+	return &DatasetServiceRetryReleaseResult{}
 }
 
-func (p *DatasetServiceUpdateDatasetOpenAPIResult) InitDefault() {
+func (p *DatasetServiceRetryReleaseResult) InitDefault() {
 }
 
-var DatasetServiceUpdateDatasetOpenAPIResult_Success_DEFAULT *UpdateDatasetOpenApiResponse
+var DatasetServiceRetryReleaseResult_Success_DEFAULT *ReleaseBaseResponse
 
-func (p *DatasetServiceUpdateDatasetOpenAPIResult) GetSuccess() (v *UpdateDatasetOpenApiResponse) {
+func (p *DatasetServiceRetryReleaseResult) GetSuccess() (v *ReleaseBaseResponse) {
 	if !p.IsSetSuccess() {
-		return DatasetServiceUpdateDatasetOpenAPIResult_Success_DEFAULT
+		return DatasetServiceRetryReleaseResult_Success_DEFAULT
 	}
 	return p.Success
 }
 
-var fieldIDToName_DatasetServiceUpdateDatasetOpenAPIResult = map[int16]string{
+var fieldIDToName_DatasetServiceRetryReleaseResult = map[int16]string{
 	0: "success",
 }
 
-func (p *DatasetServiceUpdateDatasetOpenAPIResult) IsSetSuccess() bool {
+func (p *DatasetServiceRetryReleaseResult) IsSetSuccess() bool {
 	return p.Success != nil
 }
 
-func (p *DatasetServiceUpdateDatasetOpenAPIResult) Read(iprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceRetryReleaseResult) Read(iprot thrift.TProtocol) (err error) {
 	var fieldTypeId thrift.TType
 	var fieldId int16
 
@@ -11816,7 +8491,7 @@ ReadStructBeginError:
 ReadFieldBeginError:
 	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
 ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceUpdateDatasetOpenAPIResult[fieldId]), err)
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceRetryReleaseResult[fieldId]), err)
 SkipFieldError:
 	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
 
@@ -11826,8 +8501,8 @@ ReadStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
 }
 
-func (p *DatasetServiceUpdateDatasetOpenAPIResult) ReadField0(iprot thrift.TProtocol) error {
-	_field := NewUpdateDatasetOpenApiResponse()
+func (p *DatasetServiceRetryReleaseResult) ReadField0(iprot thrift.TProtocol) error {
+	_field := NewReleaseBaseResponse()
 	if err := _field.Read(iprot); err != nil {
 		return err
 	}
@@ -11835,9 +8510,9 @@ func (p *DatasetServiceUpdateDatasetOpenAPIResult) ReadField0(iprot thrift.TProt
 	return nil
 }
 
-func (p *DatasetServiceUpdateDatasetOpenAPIResult) Write(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceRetryReleaseResult) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
-	if err = oprot.WriteStructBegin("UpdateDatasetOpenAPI_result"); err != nil {
+	if err = oprot.WriteStructBegin("RetryRelease_result"); err != nil {
 		goto WriteStructBeginError
 	}
 	if p != nil {
@@ -11863,7 +8538,7 @@ WriteStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
 }
 
-func (p *DatasetServiceUpdateDatasetOpenAPIResult) writeField0(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceRetryReleaseResult) writeField0(oprot thrift.TProtocol) (err error) {
 	if p.IsSetSuccess() {
 		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
 			goto WriteFieldBeginError
@@ -11882,43 +8557,43 @@ WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
 }
 
-func (p *DatasetServiceUpdateDatasetOpenAPIResult) String() string {
+func (p *DatasetServiceRetryReleaseResult) String() string {
 	if p == nil {
 		return "<nil>"
 	}
-	return fmt.Sprintf("DatasetServiceUpdateDatasetOpenAPIResult(%+v)", *p)
+	return fmt.Sprintf("DatasetServiceRetryReleaseResult(%+v)", *p)
 
 }
 
-type DatasetServiceDeleteDatasetOpenAPIArgs struct {
-	Req *DeleteDatasetOpenApiRequest `thrift:"req,1"`
+type DatasetServiceForcePassReleaseArgs struct {
+	Req *ForcePassReleaseRequest `thrift:"req,1" json:"req"`
 }
 
-func NewDatasetServiceDeleteDatasetOpenAPIArgs() *DatasetServiceDeleteDatasetOpenAPIArgs {
-	return &DatasetServiceDeleteDatasetOpenAPIArgs{}
+func NewDatasetServiceForcePassReleaseArgs() *DatasetServiceForcePassReleaseArgs {
+	return &DatasetServiceForcePassReleaseArgs{}
 }
 
-func (p *DatasetServiceDeleteDatasetOpenAPIArgs) InitDefault() {
+func (p *DatasetServiceForcePassReleaseArgs) InitDefault() {
 }
 
-var DatasetServiceDeleteDatasetOpenAPIArgs_Req_DEFAULT *DeleteDatasetOpenApiRequest
+var DatasetServiceForcePassReleaseArgs_Req_DEFAULT *ForcePassReleaseRequest
 
-func (p *DatasetServiceDeleteDatasetOpenAPIArgs) GetReq() (v *DeleteDatasetOpenApiRequest) {
+func (p *DatasetServiceForcePassReleaseArgs) GetReq() (v *ForcePassReleaseRequest) {
 	if !p.IsSetReq() {
-		return DatasetServiceDeleteDatasetOpenAPIArgs_Req_DEFAULT
+		return DatasetServiceForcePassReleaseArgs_Req_DEFAULT
 	}
 	return p.Req
 }
 
-var fieldIDToName_DatasetServiceDeleteDatasetOpenAPIArgs = map[int16]string{
+var fieldIDToName_DatasetServiceForcePassReleaseArgs = map[int16]string{
 	1: "req",
 }
 
-func (p *DatasetServiceDeleteDatasetOpenAPIArgs) IsSetReq() bool {
+func (p *DatasetServiceForcePassReleaseArgs) IsSetReq() bool {
 	return p.Req != nil
 }
 
-func (p *DatasetServiceDeleteDatasetOpenAPIArgs) Read(iprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceForcePassReleaseArgs) Read(iprot thrift.TProtocol) (err error) {
 	var fieldTypeId thrift.TType
 	var fieldId int16
 
@@ -11963,7 +8638,7 @@ ReadStructBeginError:
 ReadFieldBeginError:
 	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
 ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceDeleteDatasetOpenAPIArgs[fieldId]), err)
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceForcePassReleaseArgs[fieldId]), err)
 SkipFieldError:
 	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
 
@@ -11973,8 +8648,8 @@ ReadStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
 }
 
-func (p *DatasetServiceDeleteDatasetOpenAPIArgs) ReadField1(iprot thrift.TProtocol) error {
-	_field := NewDeleteDatasetOpenApiRequest()
+func (p *DatasetServiceForcePassReleaseArgs) ReadField1(iprot thrift.TProtocol) error {
+	_field := NewForcePassReleaseRequest()
 	if err := _field.Read(iprot); err != nil {
 		return err
 	}
@@ -11982,9 +8657,9 @@ func (p *DatasetServiceDeleteDatasetOpenAPIArgs) ReadField1(iprot thrift.TProtoc
 	return nil
 }
 
-func (p *DatasetServiceDeleteDatasetOpenAPIArgs) Write(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceForcePassReleaseArgs) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
-	if err = oprot.WriteStructBegin("DeleteDatasetOpenAPI_args"); err != nil {
+	if err = oprot.WriteStructBegin("ForcePassRelease_args"); err != nil {
 		goto WriteStructBeginError
 	}
 	if p != nil {
@@ -12010,7 +8685,7 @@ WriteStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
 }
 
-func (p *DatasetServiceDeleteDatasetOpenAPIArgs) writeField1(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceForcePassReleaseArgs) writeField1(oprot thrift.TProtocol) (err error) {
 	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
 		goto WriteFieldBeginError
 	}
@@ -12027,43 +8702,43 @@ WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
 }
 
-func (p *DatasetServiceDeleteDatasetOpenAPIArgs) String() string {
+func (p *DatasetServiceForcePassReleaseArgs) String() string {
 	if p == nil {
 		return "<nil>"
 	}
-	return fmt.Sprintf("DatasetServiceDeleteDatasetOpenAPIArgs(%+v)", *p)
+	return fmt.Sprintf("DatasetServiceForcePassReleaseArgs(%+v)", *p)
 
 }
 
-type DatasetServiceDeleteDatasetOpenAPIResult struct {
-	Success *DeleteDatasetOpenApiResponse `thrift:"success,0,optional"`
+type DatasetServiceForcePassReleaseResult struct {
+	Success *ReleaseBaseResponse `thrift:"success,0,optional" json:"success,omitempty"`
 }
 
-func NewDatasetServiceDeleteDatasetOpenAPIResult() *DatasetServiceDeleteDatasetOpenAPIResult {
-	return &DatasetServiceDeleteDatasetOpenAPIResult{}
+func NewDatasetServiceForcePassReleaseResult() *DatasetServiceForcePassReleaseResult {
+	return &DatasetServiceForcePassReleaseResult{}
 }
 
-func (p *DatasetServiceDeleteDatasetOpenAPIResult) InitDefault() {
+func (p *DatasetServiceForcePassReleaseResult) InitDefault() {
 }
 
-var DatasetServiceDeleteDatasetOpenAPIResult_Success_DEFAULT *DeleteDatasetOpenApiResponse
+var DatasetServiceForcePassReleaseResult_Success_DEFAULT *ReleaseBaseResponse
 
-func (p *DatasetServiceDeleteDatasetOpenAPIResult) GetSuccess() (v *DeleteDatasetOpenApiResponse) {
+func (p *DatasetServiceForcePassReleaseResult) GetSuccess() (v *ReleaseBaseResponse) {
 	if !p.IsSetSuccess() {
-		return DatasetServiceDeleteDatasetOpenAPIResult_Success_DEFAULT
+		return DatasetServiceForcePassReleaseResult_Success_DEFAULT
 	}
 	return p.Success
 }
 
-var fieldIDToName_DatasetServiceDeleteDatasetOpenAPIResult = map[int16]string{
+var fieldIDToName_DatasetServiceForcePassReleaseResult = map[int16]string{
 	0: "success",
 }
 
-func (p *DatasetServiceDeleteDatasetOpenAPIResult) IsSetSuccess() bool {
+func (p *DatasetServiceForcePassReleaseResult) IsSetSuccess() bool {
 	return p.Success != nil
 }
 
-func (p *DatasetServiceDeleteDatasetOpenAPIResult) Read(iprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceForcePassReleaseResult) Read(iprot thrift.TProtocol) (err error) {
 	var fieldTypeId thrift.TType
 	var fieldId int16
 
@@ -12108,7 +8783,7 @@ ReadStructBeginError:
 ReadFieldBeginError:
 	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
 ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceDeleteDatasetOpenAPIResult[fieldId]), err)
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceForcePassReleaseResult[fieldId]), err)
 SkipFieldError:
 	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
 
@@ -12118,8 +8793,8 @@ ReadStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
 }
 
-func (p *DatasetServiceDeleteDatasetOpenAPIResult) ReadField0(iprot thrift.TProtocol) error {
-	_field := NewDeleteDatasetOpenApiResponse()
+func (p *DatasetServiceForcePassReleaseResult) ReadField0(iprot thrift.TProtocol) error {
+	_field := NewReleaseBaseResponse()
 	if err := _field.Read(iprot); err != nil {
 		return err
 	}
@@ -12127,9 +8802,9 @@ func (p *DatasetServiceDeleteDatasetOpenAPIResult) ReadField0(iprot thrift.TProt
 	return nil
 }
 
-func (p *DatasetServiceDeleteDatasetOpenAPIResult) Write(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceForcePassReleaseResult) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
-	if err = oprot.WriteStructBegin("DeleteDatasetOpenAPI_result"); err != nil {
+	if err = oprot.WriteStructBegin("ForcePassRelease_result"); err != nil {
 		goto WriteStructBeginError
 	}
 	if p != nil {
@@ -12155,7 +8830,7 @@ WriteStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
 }
 
-func (p *DatasetServiceDeleteDatasetOpenAPIResult) writeField0(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceForcePassReleaseResult) writeField0(oprot thrift.TProtocol) (err error) {
 	if p.IsSetSuccess() {
 		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
 			goto WriteFieldBeginError
@@ -12174,43 +8849,43 @@ WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
 }
 
-func (p *DatasetServiceDeleteDatasetOpenAPIResult) String() string {
+func (p *DatasetServiceForcePassReleaseResult) String() string {
 	if p == nil {
 		return "<nil>"
 	}
-	return fmt.Sprintf("DatasetServiceDeleteDatasetOpenAPIResult(%+v)", *p)
+	return fmt.Sprintf("DatasetServiceForcePassReleaseResult(%+v)", *p)
 
 }
 
-type DatasetServiceListPhotoDocumentOpenAPIArgs struct {
-	Req *ListPhotoOpenApiRequest `thrift:"req,1"`
+type DatasetServiceCancelReleaseArgs struct {
+	Req *ReleaseIDRequest `thrift:"req,1" json:"req"`
 }
 
-func NewDatasetServiceListPhotoDocumentOpenAPIArgs() *DatasetServiceListPhotoDocumentOpenAPIArgs {
-	return &DatasetServiceListPhotoDocumentOpenAPIArgs{}
+func NewDatasetServiceCancelReleaseArgs() *DatasetServiceCancelReleaseArgs {
+	return &DatasetServiceCancelReleaseArgs{}
 }
 
-func (p *DatasetServiceListPhotoDocumentOpenAPIArgs) InitDefault() {
+func (p *DatasetServiceCancelReleaseArgs) InitDefault() {
 }
 
-var DatasetServiceListPhotoDocumentOpenAPIArgs_Req_DEFAULT *ListPhotoOpenApiRequest
+var DatasetServiceCancelReleaseArgs_Req_DEFAULT *ReleaseIDRequest
 
-func (p *DatasetServiceListPhotoDocumentOpenAPIArgs) GetReq() (v *ListPhotoOpenApiRequest) {
+func (p *DatasetServiceCancelReleaseArgs) GetReq() (v *ReleaseIDRequest) {
 	if !p.IsSetReq() {
-		return DatasetServiceListPhotoDocumentOpenAPIArgs_Req_DEFAULT
+		return DatasetServiceCancelReleaseArgs_Req_DEFAULT
 	}
 	return p.Req
 }
 
-var fieldIDToName_DatasetServiceListPhotoDocumentOpenAPIArgs = map[int16]string{
+var fieldIDToName_DatasetServiceCancelReleaseArgs = map[int16]string{
 	1: "req",
 }
 
-func (p *DatasetServiceListPhotoDocumentOpenAPIArgs) IsSetReq() bool {
+func (p *DatasetServiceCancelReleaseArgs) IsSetReq() bool {
 	return p.Req != nil
 }
 
-func (p *DatasetServiceListPhotoDocumentOpenAPIArgs) Read(iprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceCancelReleaseArgs) Read(iprot thrift.TProtocol) (err error) {
 	var fieldTypeId thrift.TType
 	var fieldId int16
 
@@ -12255,7 +8930,7 @@ ReadStructBeginError:
 ReadFieldBeginError:
 	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
 ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceListPhotoDocumentOpenAPIArgs[fieldId]), err)
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceCancelReleaseArgs[fieldId]), err)
 SkipFieldError:
 	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
 
@@ -12265,8 +8940,8 @@ ReadStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
 }
 
-func (p *DatasetServiceListPhotoDocumentOpenAPIArgs) ReadField1(iprot thrift.TProtocol) error {
-	_field := NewListPhotoOpenApiRequest()
+func (p *DatasetServiceCancelReleaseArgs) ReadField1(iprot thrift.TProtocol) error {
+	_field := NewReleaseIDRequest()
 	if err := _field.Read(iprot); err != nil {
 		return err
 	}
@@ -12274,9 +8949,9 @@ func (p *DatasetServiceListPhotoDocumentOpenAPIArgs) ReadField1(iprot thrift.TPr
 	return nil
 }
 
-func (p *DatasetServiceListPhotoDocumentOpenAPIArgs) Write(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceCancelReleaseArgs) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
-	if err = oprot.WriteStructBegin("ListPhotoDocumentOpenAPI_args"); err != nil {
+	if err = oprot.WriteStructBegin("CancelRelease_args"); err != nil {
 		goto WriteStructBeginError
 	}
 	if p != nil {
@@ -12302,7 +8977,7 @@ WriteStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
 }
 
-func (p *DatasetServiceListPhotoDocumentOpenAPIArgs) writeField1(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceCancelReleaseArgs) writeField1(oprot thrift.TProtocol) (err error) {
 	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
 		goto WriteFieldBeginError
 	}
@@ -12319,43 +8994,43 @@ WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
 }
 
-func (p *DatasetServiceListPhotoDocumentOpenAPIArgs) String() string {
+func (p *DatasetServiceCancelReleaseArgs) String() string {
 	if p == nil {
 		return "<nil>"
 	}
-	return fmt.Sprintf("DatasetServiceListPhotoDocumentOpenAPIArgs(%+v)", *p)
+	return fmt.Sprintf("DatasetServiceCancelReleaseArgs(%+v)", *p)
 
 }
 
-type DatasetServiceListPhotoDocumentOpenAPIResult struct {
-	Success *ListPhotoOpenApiResponse `thrift:"success,0,optional"`
+type DatasetServiceCancelReleaseResult struct {
+	Success *ReleaseBaseResponse `thrift:"success,0,optional" json:"success,omitempty"`
 }
 
-func NewDatasetServiceListPhotoDocumentOpenAPIResult() *DatasetServiceListPhotoDocumentOpenAPIResult {
-	return &DatasetServiceListPhotoDocumentOpenAPIResult{}
+func NewDatasetServiceCancelReleaseResult() *DatasetServiceCancelReleaseResult {
+	return &DatasetServiceCancelReleaseResult{}
 }
 
-func (p *DatasetServiceListPhotoDocumentOpenAPIResult) InitDefault() {
+func (p *DatasetServiceCancelReleaseResult) InitDefault() {
 }
 
-var DatasetServiceListPhotoDocumentOpenAPIResult_Success_DEFAULT *ListPhotoOpenApiResponse
+var DatasetServiceCancelReleaseResult_Success_DEFAULT *ReleaseBaseResponse
 
-func (p *DatasetServiceListPhotoDocumentOpenAPIResult) GetSuccess() (v *ListPhotoOpenApiResponse) {
+func (p *DatasetServiceCancelReleaseResult) GetSuccess() (v *ReleaseBaseResponse) {
 	if !p.IsSetSuccess() {
-		return DatasetServiceListPhotoDocumentOpenAPIResult_Success_DEFAULT
+		return DatasetServiceCancelReleaseResult_Success_DEFAULT
 	}
 	return p.Success
 }
 
-var fieldIDToName_DatasetServiceListPhotoDocumentOpenAPIResult = map[int16]string{
+var fieldIDToName_DatasetServiceCancelReleaseResult = map[int16]string{
 	0: "success",
 }
 
-func (p *DatasetServiceListPhotoDocumentOpenAPIResult) IsSetSuccess() bool {
+func (p *DatasetServiceCancelReleaseResult) IsSetSuccess() bool {
 	return p.Success != nil
 }
 
-func (p *DatasetServiceListPhotoDocumentOpenAPIResult) Read(iprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceCancelReleaseResult) Read(iprot thrift.TProtocol) (err error) {
 	var fieldTypeId thrift.TType
 	var fieldId int16
 
@@ -12400,7 +9075,7 @@ ReadStructBeginError:
 ReadFieldBeginError:
 	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
 ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceListPhotoDocumentOpenAPIResult[fieldId]), err)
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceCancelReleaseResult[fieldId]), err)
 SkipFieldError:
 	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
 
@@ -12410,8 +9085,8 @@ ReadStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
 }
 
-func (p *DatasetServiceListPhotoDocumentOpenAPIResult) ReadField0(iprot thrift.TProtocol) error {
-	_field := NewListPhotoOpenApiResponse()
+func (p *DatasetServiceCancelReleaseResult) ReadField0(iprot thrift.TProtocol) error {
+	_field := NewReleaseBaseResponse()
 	if err := _field.Read(iprot); err != nil {
 		return err
 	}
@@ -12419,9 +9094,9 @@ func (p *DatasetServiceListPhotoDocumentOpenAPIResult) ReadField0(iprot thrift.T
 	return nil
 }
 
-func (p *DatasetServiceListPhotoDocumentOpenAPIResult) Write(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceCancelReleaseResult) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
-	if err = oprot.WriteStructBegin("ListPhotoDocumentOpenAPI_result"); err != nil {
+	if err = oprot.WriteStructBegin("CancelRelease_result"); err != nil {
 		goto WriteStructBeginError
 	}
 	if p != nil {
@@ -12447,7 +9122,7 @@ WriteStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
 }
 
-func (p *DatasetServiceListPhotoDocumentOpenAPIResult) writeField0(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceCancelReleaseResult) writeField0(oprot thrift.TProtocol) (err error) {
 	if p.IsSetSuccess() {
 		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
 			goto WriteFieldBeginError
@@ -12466,43 +9141,43 @@ WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
 }
 
-func (p *DatasetServiceListPhotoDocumentOpenAPIResult) String() string {
+func (p *DatasetServiceCancelReleaseResult) String() string {
 	if p == nil {
 		return "<nil>"
 	}
-	return fmt.Sprintf("DatasetServiceListPhotoDocumentOpenAPIResult(%+v)", *p)
+	return fmt.Sprintf("DatasetServiceCancelReleaseResult(%+v)", *p)
 
 }
 
-type DatasetServiceGetDocumentProgressOpenAPIArgs struct {
-	Req *GetDocumentProgressOpenApiRequest `thrift:"req,1"`
+type DatasetServiceListReleaseArgs struct {
+	Req *ListReleaseRequest `thrift:"req,1" json:"req"`
 }
 
-func NewDatasetServiceGetDocumentProgressOpenAPIArgs() *DatasetServiceGetDocumentProgressOpenAPIArgs {
-	return &DatasetServiceGetDocumentProgressOpenAPIArgs{}
+func NewDatasetServiceListReleaseArgs() *DatasetServiceListReleaseArgs {
+	return &DatasetServiceListReleaseArgs{}
 }
 
-func (p *DatasetServiceGetDocumentProgressOpenAPIArgs) InitDefault() {
+func (p *DatasetServiceListReleaseArgs) InitDefault() {
 }
 
-var DatasetServiceGetDocumentProgressOpenAPIArgs_Req_DEFAULT *GetDocumentProgressOpenApiRequest
+var DatasetServiceListReleaseArgs_Req_DEFAULT *ListReleaseRequest
 
-func (p *DatasetServiceGetDocumentProgressOpenAPIArgs) GetReq() (v *GetDocumentProgressOpenApiRequest) {
+func (p *DatasetServiceListReleaseArgs) GetReq() (v *ListReleaseRequest) {
 	if !p.IsSetReq() {
-		return DatasetServiceGetDocumentProgressOpenAPIArgs_Req_DEFAULT
+		return DatasetServiceListReleaseArgs_Req_DEFAULT
 	}
 	return p.Req
 }
 
-var fieldIDToName_DatasetServiceGetDocumentProgressOpenAPIArgs = map[int16]string{
+var fieldIDToName_DatasetServiceListReleaseArgs = map[int16]string{
 	1: "req",
 }
 
-func (p *DatasetServiceGetDocumentProgressOpenAPIArgs) IsSetReq() bool {
+func (p *DatasetServiceListReleaseArgs) IsSetReq() bool {
 	return p.Req != nil
 }
 
-func (p *DatasetServiceGetDocumentProgressOpenAPIArgs) Read(iprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceListReleaseArgs) Read(iprot thrift.TProtocol) (err error) {
 	var fieldTypeId thrift.TType
 	var fieldId int16
 
@@ -12547,7 +9222,7 @@ ReadStructBeginError:
 ReadFieldBeginError:
 	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
 ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceGetDocumentProgressOpenAPIArgs[fieldId]), err)
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceListReleaseArgs[fieldId]), err)
 SkipFieldError:
 	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
 
@@ -12557,8 +9232,8 @@ ReadStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
 }
 
-func (p *DatasetServiceGetDocumentProgressOpenAPIArgs) ReadField1(iprot thrift.TProtocol) error {
-	_field := NewGetDocumentProgressOpenApiRequest()
+func (p *DatasetServiceListReleaseArgs) ReadField1(iprot thrift.TProtocol) error {
+	_field := NewListReleaseRequest()
 	if err := _field.Read(iprot); err != nil {
 		return err
 	}
@@ -12566,9 +9241,9 @@ func (p *DatasetServiceGetDocumentProgressOpenAPIArgs) ReadField1(iprot thrift.T
 	return nil
 }
 
-func (p *DatasetServiceGetDocumentProgressOpenAPIArgs) Write(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceListReleaseArgs) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
-	if err = oprot.WriteStructBegin("GetDocumentProgressOpenAPI_args"); err != nil {
+	if err = oprot.WriteStructBegin("ListRelease_args"); err != nil {
 		goto WriteStructBeginError
 	}
 	if p != nil {
@@ -12594,7 +9269,7 @@ WriteStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
 }
 
-func (p *DatasetServiceGetDocumentProgressOpenAPIArgs) writeField1(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceListReleaseArgs) writeField1(oprot thrift.TProtocol) (err error) {
 	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
 		goto WriteFieldBeginError
 	}
@@ -12611,43 +9286,43 @@ WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
 }
 
-func (p *DatasetServiceGetDocumentProgressOpenAPIArgs) String() string {
+func (p *DatasetServiceListReleaseArgs) String() string {
 	if p == nil {
 		return "<nil>"
 	}
-	return fmt.Sprintf("DatasetServiceGetDocumentProgressOpenAPIArgs(%+v)", *p)
+	return fmt.Sprintf("DatasetServiceListReleaseArgs(%+v)", *p)
 
 }
 
-type DatasetServiceGetDocumentProgressOpenAPIResult struct {
-	Success *GetDocumentProgressOpenApiResponse `thrift:"success,0,optional"`
+type DatasetServiceListReleaseResult struct {
+	Success *ListReleaseResponse `thrift:"success,0,optional" json:"success,omitempty"`
 }
 
-func NewDatasetServiceGetDocumentProgressOpenAPIResult() *DatasetServiceGetDocumentProgressOpenAPIResult {
-	return &DatasetServiceGetDocumentProgressOpenAPIResult{}
+func NewDatasetServiceListReleaseResult() *DatasetServiceListReleaseResult {
+	return &DatasetServiceListReleaseResult{}
 }
 
-func (p *DatasetServiceGetDocumentProgressOpenAPIResult) InitDefault() {
+func (p *DatasetServiceListReleaseResult) InitDefault() {
 }
 
-var DatasetServiceGetDocumentProgressOpenAPIResult_Success_DEFAULT *GetDocumentProgressOpenApiResponse
+var DatasetServiceListReleaseResult_Success_DEFAULT *ListReleaseResponse
 
-func (p *DatasetServiceGetDocumentProgressOpenAPIResult) GetSuccess() (v *GetDocumentProgressOpenApiResponse) {
+func (p *DatasetServiceListReleaseResult) GetSuccess() (v *ListReleaseResponse) {
 	if !p.IsSetSuccess() {
-		return DatasetServiceGetDocumentProgressOpenAPIResult_Success_DEFAULT
+		return DatasetServiceListReleaseResult_Success_DEFAULT
 	}
 	return p.Success
 }
 
-var fieldIDToName_DatasetServiceGetDocumentProgressOpenAPIResult = map[int16]string{
+var fieldIDToName_DatasetServiceListReleaseResult = map[int16]string{
 	0: "success",
 }
 
-func (p *DatasetServiceGetDocumentProgressOpenAPIResult) IsSetSuccess() bool {
+func (p *DatasetServiceListReleaseResult) IsSetSuccess() bool {
 	return p.Success != nil
 }
 
-func (p *DatasetServiceGetDocumentProgressOpenAPIResult) Read(iprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceListReleaseResult) Read(iprot thrift.TProtocol) (err error) {
 	var fieldTypeId thrift.TType
 	var fieldId int16
 
@@ -12692,7 +9367,7 @@ ReadStructBeginError:
 ReadFieldBeginError:
 	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
 ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceGetDocumentProgressOpenAPIResult[fieldId]), err)
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceListReleaseResult[fieldId]), err)
 SkipFieldError:
 	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
 
@@ -12702,8 +9377,8 @@ ReadStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
 }
 
-func (p *DatasetServiceGetDocumentProgressOpenAPIResult) ReadField0(iprot thrift.TProtocol) error {
-	_field := NewGetDocumentProgressOpenApiResponse()
+func (p *DatasetServiceListReleaseResult) ReadField0(iprot thrift.TProtocol) error {
+	_field := NewListReleaseResponse()
 	if err := _field.Read(iprot); err != nil {
 		return err
 	}
@@ -12711,9 +9386,9 @@ func (p *DatasetServiceGetDocumentProgressOpenAPIResult) ReadField0(iprot thrift
 	return nil
 }
 
-func (p *DatasetServiceGetDocumentProgressOpenAPIResult) Write(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceListReleaseResult) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
-	if err = oprot.WriteStructBegin("GetDocumentProgressOpenAPI_result"); err != nil {
+	if err = oprot.WriteStructBegin("ListRelease_result"); err != nil {
 		goto WriteStructBeginError
 	}
 	if p != nil {
@@ -12739,7 +9414,7 @@ WriteStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
 }
 
-func (p *DatasetServiceGetDocumentProgressOpenAPIResult) writeField0(oprot thrift.TProtocol) (err error) {
+func (p *DatasetServiceListReleaseResult) writeField0(oprot thrift.TProtocol) (err error) {
 	if p.IsSetSuccess() {
 		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
 			goto WriteFieldBeginError
@@ -12758,10 +9433,4390 @@ WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
 }
 
-func (p *DatasetServiceGetDocumentProgressOpenAPIResult) String() string {
+func (p *DatasetServiceListReleaseResult) String() string {
 	if p == nil {
 		return "<nil>"
 	}
-	return fmt.Sprintf("DatasetServiceGetDocumentProgressOpenAPIResult(%+v)", *p)
+	return fmt.Sprintf("DatasetServiceListReleaseResult(%+v)", *p)
+
+}
+
+type DatasetServiceGetReleaseDetailArgs struct {
+	Req *ReleaseIDRequest `thrift:"req,1" json:"req"`
+}
+
+func NewDatasetServiceGetReleaseDetailArgs() *DatasetServiceGetReleaseDetailArgs {
+	return &DatasetServiceGetReleaseDetailArgs{}
+}
+
+func (p *DatasetServiceGetReleaseDetailArgs) InitDefault() {
+}
+
+var DatasetServiceGetReleaseDetailArgs_Req_DEFAULT *ReleaseIDRequest
+
+func (p *DatasetServiceGetReleaseDetailArgs) GetReq() (v *ReleaseIDRequest) {
+	if !p.IsSetReq() {
+		return DatasetServiceGetReleaseDetailArgs_Req_DEFAULT
+	}
+	return p.Req
+}
+
+var fieldIDToName_DatasetServiceGetReleaseDetailArgs = map[int16]string{
+	1: "req",
+}
+
+func (p *DatasetServiceGetReleaseDetailArgs) IsSetReq() bool {
+	return p.Req != nil
+}
+
+func (p *DatasetServiceGetReleaseDetailArgs) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 1:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField1(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceGetReleaseDetailArgs[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceGetReleaseDetailArgs) ReadField1(iprot thrift.TProtocol) error {
+	_field := NewReleaseIDRequest()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Req = _field
+	return nil
+}
+
+func (p *DatasetServiceGetReleaseDetailArgs) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("GetReleaseDetail_args"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField1(oprot); err != nil {
+			fieldId = 1
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceGetReleaseDetailArgs) writeField1(oprot thrift.TProtocol) (err error) {
+	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
+		goto WriteFieldBeginError
+	}
+	if err := p.Req.Write(oprot); err != nil {
+		return err
+	}
+	if err = oprot.WriteFieldEnd(); err != nil {
+		goto WriteFieldEndError
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
+}
+
+func (p *DatasetServiceGetReleaseDetailArgs) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceGetReleaseDetailArgs(%+v)", *p)
+
+}
+
+type DatasetServiceGetReleaseDetailResult struct {
+	Success *GetReleaseDetailResponse `thrift:"success,0,optional" json:"success,omitempty"`
+}
+
+func NewDatasetServiceGetReleaseDetailResult() *DatasetServiceGetReleaseDetailResult {
+	return &DatasetServiceGetReleaseDetailResult{}
+}
+
+func (p *DatasetServiceGetReleaseDetailResult) InitDefault() {
+}
+
+var DatasetServiceGetReleaseDetailResult_Success_DEFAULT *GetReleaseDetailResponse
+
+func (p *DatasetServiceGetReleaseDetailResult) GetSuccess() (v *GetReleaseDetailResponse) {
+	if !p.IsSetSuccess() {
+		return DatasetServiceGetReleaseDetailResult_Success_DEFAULT
+	}
+	return p.Success
+}
+
+var fieldIDToName_DatasetServiceGetReleaseDetailResult = map[int16]string{
+	0: "success",
+}
+
+func (p *DatasetServiceGetReleaseDetailResult) IsSetSuccess() bool {
+	return p.Success != nil
+}
+
+func (p *DatasetServiceGetReleaseDetailResult) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 0:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField0(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceGetReleaseDetailResult[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceGetReleaseDetailResult) ReadField0(iprot thrift.TProtocol) error {
+	_field := NewGetReleaseDetailResponse()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Success = _field
+	return nil
+}
+
+func (p *DatasetServiceGetReleaseDetailResult) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("GetReleaseDetail_result"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField0(oprot); err != nil {
+			fieldId = 0
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceGetReleaseDetailResult) writeField0(oprot thrift.TProtocol) (err error) {
+	if p.IsSetSuccess() {
+		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
+			goto WriteFieldBeginError
+		}
+		if err := p.Success.Write(oprot); err != nil {
+			return err
+		}
+		if err = oprot.WriteFieldEnd(); err != nil {
+			goto WriteFieldEndError
+		}
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
+}
+
+func (p *DatasetServiceGetReleaseDetailResult) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceGetReleaseDetailResult(%+v)", *p)
+
+}
+
+type DatasetServiceRevokeReleaseArgs struct {
+	Req *RevokeReleaseRequest `thrift:"req,1" json:"req"`
+}
+
+func NewDatasetServiceRevokeReleaseArgs() *DatasetServiceRevokeReleaseArgs {
+	return &DatasetServiceRevokeReleaseArgs{}
+}
+
+func (p *DatasetServiceRevokeReleaseArgs) InitDefault() {
+}
+
+var DatasetServiceRevokeReleaseArgs_Req_DEFAULT *RevokeReleaseRequest
+
+func (p *DatasetServiceRevokeReleaseArgs) GetReq() (v *RevokeReleaseRequest) {
+	if !p.IsSetReq() {
+		return DatasetServiceRevokeReleaseArgs_Req_DEFAULT
+	}
+	return p.Req
+}
+
+var fieldIDToName_DatasetServiceRevokeReleaseArgs = map[int16]string{
+	1: "req",
+}
+
+func (p *DatasetServiceRevokeReleaseArgs) IsSetReq() bool {
+	return p.Req != nil
+}
+
+func (p *DatasetServiceRevokeReleaseArgs) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 1:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField1(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceRevokeReleaseArgs[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceRevokeReleaseArgs) ReadField1(iprot thrift.TProtocol) error {
+	_field := NewRevokeReleaseRequest()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Req = _field
+	return nil
+}
+
+func (p *DatasetServiceRevokeReleaseArgs) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("RevokeRelease_args"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField1(oprot); err != nil {
+			fieldId = 1
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceRevokeReleaseArgs) writeField1(oprot thrift.TProtocol) (err error) {
+	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
+		goto WriteFieldBeginError
+	}
+	if err := p.Req.Write(oprot); err != nil {
+		return err
+	}
+	if err = oprot.WriteFieldEnd(); err != nil {
+		goto WriteFieldEndError
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
+}
+
+func (p *DatasetServiceRevokeReleaseArgs) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceRevokeReleaseArgs(%+v)", *p)
+
+}
+
+type DatasetServiceRevokeReleaseResult struct {
+	Success *ReleaseBaseResponse `thrift:"success,0,optional" json:"success,omitempty"`
+}
+
+func NewDatasetServiceRevokeReleaseResult() *DatasetServiceRevokeReleaseResult {
+	return &DatasetServiceRevokeReleaseResult{}
+}
+
+func (p *DatasetServiceRevokeReleaseResult) InitDefault() {
+}
+
+var DatasetServiceRevokeReleaseResult_Success_DEFAULT *ReleaseBaseResponse
+
+func (p *DatasetServiceRevokeReleaseResult) GetSuccess() (v *ReleaseBaseResponse) {
+	if !p.IsSetSuccess() {
+		return DatasetServiceRevokeReleaseResult_Success_DEFAULT
+	}
+	return p.Success
+}
+
+var fieldIDToName_DatasetServiceRevokeReleaseResult = map[int16]string{
+	0: "success",
+}
+
+func (p *DatasetServiceRevokeReleaseResult) IsSetSuccess() bool {
+	return p.Success != nil
+}
+
+func (p *DatasetServiceRevokeReleaseResult) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 0:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField0(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceRevokeReleaseResult[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceRevokeReleaseResult) ReadField0(iprot thrift.TProtocol) error {
+	_field := NewReleaseBaseResponse()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Success = _field
+	return nil
+}
+
+func (p *DatasetServiceRevokeReleaseResult) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("RevokeRelease_result"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField0(oprot); err != nil {
+			fieldId = 0
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceRevokeReleaseResult) writeField0(oprot thrift.TProtocol) (err error) {
+	if p.IsSetSuccess() {
+		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
+			goto WriteFieldBeginError
+		}
+		if err := p.Success.Write(oprot); err != nil {
+			return err
+		}
+		if err = oprot.WriteFieldEnd(); err != nil {
+			goto WriteFieldEndError
+		}
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
+}
+
+func (p *DatasetServiceRevokeReleaseResult) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceRevokeReleaseResult(%+v)", *p)
+
+}
+
+type DatasetServicePurgeReleaseArgs struct {
+	Req *PurgeReleaseRequest `thrift:"req,1" json:"req"`
+}
+
+func NewDatasetServicePurgeReleaseArgs() *DatasetServicePurgeReleaseArgs {
+	return &DatasetServicePurgeReleaseArgs{}
+}
+
+func (p *DatasetServicePurgeReleaseArgs) InitDefault() {
+}
+
+var DatasetServicePurgeReleaseArgs_Req_DEFAULT *PurgeReleaseRequest
+
+func (p *DatasetServicePurgeReleaseArgs) GetReq() (v *PurgeReleaseRequest) {
+	if !p.IsSetReq() {
+		return DatasetServicePurgeReleaseArgs_Req_DEFAULT
+	}
+	return p.Req
+}
+
+var fieldIDToName_DatasetServicePurgeReleaseArgs = map[int16]string{
+	1: "req",
+}
+
+func (p *DatasetServicePurgeReleaseArgs) IsSetReq() bool {
+	return p.Req != nil
+}
+
+func (p *DatasetServicePurgeReleaseArgs) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 1:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField1(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServicePurgeReleaseArgs[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServicePurgeReleaseArgs) ReadField1(iprot thrift.TProtocol) error {
+	_field := NewPurgeReleaseRequest()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Req = _field
+	return nil
+}
+
+func (p *DatasetServicePurgeReleaseArgs) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("PurgeRelease_args"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField1(oprot); err != nil {
+			fieldId = 1
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServicePurgeReleaseArgs) writeField1(oprot thrift.TProtocol) (err error) {
+	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
+		goto WriteFieldBeginError
+	}
+	if err := p.Req.Write(oprot); err != nil {
+		return err
+	}
+	if err = oprot.WriteFieldEnd(); err != nil {
+		goto WriteFieldEndError
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
+}
+
+func (p *DatasetServicePurgeReleaseArgs) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServicePurgeReleaseArgs(%+v)", *p)
+
+}
+
+type DatasetServicePurgeReleaseResult struct {
+	Success *ReleaseBaseResponse `thrift:"success,0,optional" json:"success,omitempty"`
+}
+
+func NewDatasetServicePurgeReleaseResult() *DatasetServicePurgeReleaseResult {
+	return &DatasetServicePurgeReleaseResult{}
+}
+
+func (p *DatasetServicePurgeReleaseResult) InitDefault() {
+}
+
+var DatasetServicePurgeReleaseResult_Success_DEFAULT *ReleaseBaseResponse
+
+func (p *DatasetServicePurgeReleaseResult) GetSuccess() (v *ReleaseBaseResponse) {
+	if !p.IsSetSuccess() {
+		return DatasetServicePurgeReleaseResult_Success_DEFAULT
+	}
+	return p.Success
+}
+
+var fieldIDToName_DatasetServicePurgeReleaseResult = map[int16]string{
+	0: "success",
+}
+
+func (p *DatasetServicePurgeReleaseResult) IsSetSuccess() bool {
+	return p.Success != nil
+}
+
+func (p *DatasetServicePurgeReleaseResult) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 0:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField0(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServicePurgeReleaseResult[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServicePurgeReleaseResult) ReadField0(iprot thrift.TProtocol) error {
+	_field := NewReleaseBaseResponse()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Success = _field
+	return nil
+}
+
+func (p *DatasetServicePurgeReleaseResult) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("PurgeRelease_result"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField0(oprot); err != nil {
+			fieldId = 0
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServicePurgeReleaseResult) writeField0(oprot thrift.TProtocol) (err error) {
+	if p.IsSetSuccess() {
+		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
+			goto WriteFieldBeginError
+		}
+		if err := p.Success.Write(oprot); err != nil {
+			return err
+		}
+		if err = oprot.WriteFieldEnd(); err != nil {
+			goto WriteFieldEndError
+		}
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
+}
+
+func (p *DatasetServicePurgeReleaseResult) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServicePurgeReleaseResult(%+v)", *p)
+
+}
+
+type DatasetServiceSetLatestReleaseArgs struct {
+	Req *ReleaseIDRequest `thrift:"req,1" json:"req"`
+}
+
+func NewDatasetServiceSetLatestReleaseArgs() *DatasetServiceSetLatestReleaseArgs {
+	return &DatasetServiceSetLatestReleaseArgs{}
+}
+
+func (p *DatasetServiceSetLatestReleaseArgs) InitDefault() {
+}
+
+var DatasetServiceSetLatestReleaseArgs_Req_DEFAULT *ReleaseIDRequest
+
+func (p *DatasetServiceSetLatestReleaseArgs) GetReq() (v *ReleaseIDRequest) {
+	if !p.IsSetReq() {
+		return DatasetServiceSetLatestReleaseArgs_Req_DEFAULT
+	}
+	return p.Req
+}
+
+var fieldIDToName_DatasetServiceSetLatestReleaseArgs = map[int16]string{
+	1: "req",
+}
+
+func (p *DatasetServiceSetLatestReleaseArgs) IsSetReq() bool {
+	return p.Req != nil
+}
+
+func (p *DatasetServiceSetLatestReleaseArgs) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 1:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField1(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceSetLatestReleaseArgs[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceSetLatestReleaseArgs) ReadField1(iprot thrift.TProtocol) error {
+	_field := NewReleaseIDRequest()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Req = _field
+	return nil
+}
+
+func (p *DatasetServiceSetLatestReleaseArgs) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("SetLatestRelease_args"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField1(oprot); err != nil {
+			fieldId = 1
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceSetLatestReleaseArgs) writeField1(oprot thrift.TProtocol) (err error) {
+	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
+		goto WriteFieldBeginError
+	}
+	if err := p.Req.Write(oprot); err != nil {
+		return err
+	}
+	if err = oprot.WriteFieldEnd(); err != nil {
+		goto WriteFieldEndError
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
+}
+
+func (p *DatasetServiceSetLatestReleaseArgs) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceSetLatestReleaseArgs(%+v)", *p)
+
+}
+
+type DatasetServiceSetLatestReleaseResult struct {
+	Success *ReleaseBaseResponse `thrift:"success,0,optional" json:"success,omitempty"`
+}
+
+func NewDatasetServiceSetLatestReleaseResult() *DatasetServiceSetLatestReleaseResult {
+	return &DatasetServiceSetLatestReleaseResult{}
+}
+
+func (p *DatasetServiceSetLatestReleaseResult) InitDefault() {
+}
+
+var DatasetServiceSetLatestReleaseResult_Success_DEFAULT *ReleaseBaseResponse
+
+func (p *DatasetServiceSetLatestReleaseResult) GetSuccess() (v *ReleaseBaseResponse) {
+	if !p.IsSetSuccess() {
+		return DatasetServiceSetLatestReleaseResult_Success_DEFAULT
+	}
+	return p.Success
+}
+
+var fieldIDToName_DatasetServiceSetLatestReleaseResult = map[int16]string{
+	0: "success",
+}
+
+func (p *DatasetServiceSetLatestReleaseResult) IsSetSuccess() bool {
+	return p.Success != nil
+}
+
+func (p *DatasetServiceSetLatestReleaseResult) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 0:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField0(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceSetLatestReleaseResult[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceSetLatestReleaseResult) ReadField0(iprot thrift.TProtocol) error {
+	_field := NewReleaseBaseResponse()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Success = _field
+	return nil
+}
+
+func (p *DatasetServiceSetLatestReleaseResult) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("SetLatestRelease_result"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField0(oprot); err != nil {
+			fieldId = 0
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceSetLatestReleaseResult) writeField0(oprot thrift.TProtocol) (err error) {
+	if p.IsSetSuccess() {
+		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
+			goto WriteFieldBeginError
+		}
+		if err := p.Success.Write(oprot); err != nil {
+			return err
+		}
+		if err = oprot.WriteFieldEnd(); err != nil {
+			goto WriteFieldEndError
+		}
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
+}
+
+func (p *DatasetServiceSetLatestReleaseResult) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceSetLatestReleaseResult(%+v)", *p)
+
+}
+
+type DatasetServiceDiffReleaseArgs struct {
+	Req *DiffReleaseRequest `thrift:"req,1" json:"req"`
+}
+
+func NewDatasetServiceDiffReleaseArgs() *DatasetServiceDiffReleaseArgs {
+	return &DatasetServiceDiffReleaseArgs{}
+}
+
+func (p *DatasetServiceDiffReleaseArgs) InitDefault() {
+}
+
+var DatasetServiceDiffReleaseArgs_Req_DEFAULT *DiffReleaseRequest
+
+func (p *DatasetServiceDiffReleaseArgs) GetReq() (v *DiffReleaseRequest) {
+	if !p.IsSetReq() {
+		return DatasetServiceDiffReleaseArgs_Req_DEFAULT
+	}
+	return p.Req
+}
+
+var fieldIDToName_DatasetServiceDiffReleaseArgs = map[int16]string{
+	1: "req",
+}
+
+func (p *DatasetServiceDiffReleaseArgs) IsSetReq() bool {
+	return p.Req != nil
+}
+
+func (p *DatasetServiceDiffReleaseArgs) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 1:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField1(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceDiffReleaseArgs[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceDiffReleaseArgs) ReadField1(iprot thrift.TProtocol) error {
+	_field := NewDiffReleaseRequest()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Req = _field
+	return nil
+}
+
+func (p *DatasetServiceDiffReleaseArgs) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("DiffRelease_args"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField1(oprot); err != nil {
+			fieldId = 1
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceDiffReleaseArgs) writeField1(oprot thrift.TProtocol) (err error) {
+	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
+		goto WriteFieldBeginError
+	}
+	if err := p.Req.Write(oprot); err != nil {
+		return err
+	}
+	if err = oprot.WriteFieldEnd(); err != nil {
+		goto WriteFieldEndError
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
+}
+
+func (p *DatasetServiceDiffReleaseArgs) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceDiffReleaseArgs(%+v)", *p)
+
+}
+
+type DatasetServiceDiffReleaseResult struct {
+	Success *DiffReleaseResponse `thrift:"success,0,optional" json:"success,omitempty"`
+}
+
+func NewDatasetServiceDiffReleaseResult() *DatasetServiceDiffReleaseResult {
+	return &DatasetServiceDiffReleaseResult{}
+}
+
+func (p *DatasetServiceDiffReleaseResult) InitDefault() {
+}
+
+var DatasetServiceDiffReleaseResult_Success_DEFAULT *DiffReleaseResponse
+
+func (p *DatasetServiceDiffReleaseResult) GetSuccess() (v *DiffReleaseResponse) {
+	if !p.IsSetSuccess() {
+		return DatasetServiceDiffReleaseResult_Success_DEFAULT
+	}
+	return p.Success
+}
+
+var fieldIDToName_DatasetServiceDiffReleaseResult = map[int16]string{
+	0: "success",
+}
+
+func (p *DatasetServiceDiffReleaseResult) IsSetSuccess() bool {
+	return p.Success != nil
+}
+
+func (p *DatasetServiceDiffReleaseResult) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 0:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField0(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceDiffReleaseResult[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceDiffReleaseResult) ReadField0(iprot thrift.TProtocol) error {
+	_field := NewDiffReleaseResponse()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Success = _field
+	return nil
+}
+
+func (p *DatasetServiceDiffReleaseResult) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("DiffRelease_result"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField0(oprot); err != nil {
+			fieldId = 0
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceDiffReleaseResult) writeField0(oprot thrift.TProtocol) (err error) {
+	if p.IsSetSuccess() {
+		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
+			goto WriteFieldBeginError
+		}
+		if err := p.Success.Write(oprot); err != nil {
+			return err
+		}
+		if err = oprot.WriteFieldEnd(); err != nil {
+			goto WriteFieldEndError
+		}
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
+}
+
+func (p *DatasetServiceDiffReleaseResult) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceDiffReleaseResult(%+v)", *p)
+
+}
+
+type DatasetServiceListReleaseSlicesArgs struct {
+	Req *ListReleaseSlicesRequest `thrift:"req,1" json:"req"`
+}
+
+func NewDatasetServiceListReleaseSlicesArgs() *DatasetServiceListReleaseSlicesArgs {
+	return &DatasetServiceListReleaseSlicesArgs{}
+}
+
+func (p *DatasetServiceListReleaseSlicesArgs) InitDefault() {
+}
+
+var DatasetServiceListReleaseSlicesArgs_Req_DEFAULT *ListReleaseSlicesRequest
+
+func (p *DatasetServiceListReleaseSlicesArgs) GetReq() (v *ListReleaseSlicesRequest) {
+	if !p.IsSetReq() {
+		return DatasetServiceListReleaseSlicesArgs_Req_DEFAULT
+	}
+	return p.Req
+}
+
+var fieldIDToName_DatasetServiceListReleaseSlicesArgs = map[int16]string{
+	1: "req",
+}
+
+func (p *DatasetServiceListReleaseSlicesArgs) IsSetReq() bool {
+	return p.Req != nil
+}
+
+func (p *DatasetServiceListReleaseSlicesArgs) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 1:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField1(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceListReleaseSlicesArgs[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceListReleaseSlicesArgs) ReadField1(iprot thrift.TProtocol) error {
+	_field := NewListReleaseSlicesRequest()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Req = _field
+	return nil
+}
+
+func (p *DatasetServiceListReleaseSlicesArgs) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("ListReleaseSlices_args"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField1(oprot); err != nil {
+			fieldId = 1
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceListReleaseSlicesArgs) writeField1(oprot thrift.TProtocol) (err error) {
+	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
+		goto WriteFieldBeginError
+	}
+	if err := p.Req.Write(oprot); err != nil {
+		return err
+	}
+	if err = oprot.WriteFieldEnd(); err != nil {
+		goto WriteFieldEndError
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
+}
+
+func (p *DatasetServiceListReleaseSlicesArgs) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceListReleaseSlicesArgs(%+v)", *p)
+
+}
+
+type DatasetServiceListReleaseSlicesResult struct {
+	Success *ListReleaseSlicesResponse `thrift:"success,0,optional" json:"success,omitempty"`
+}
+
+func NewDatasetServiceListReleaseSlicesResult() *DatasetServiceListReleaseSlicesResult {
+	return &DatasetServiceListReleaseSlicesResult{}
+}
+
+func (p *DatasetServiceListReleaseSlicesResult) InitDefault() {
+}
+
+var DatasetServiceListReleaseSlicesResult_Success_DEFAULT *ListReleaseSlicesResponse
+
+func (p *DatasetServiceListReleaseSlicesResult) GetSuccess() (v *ListReleaseSlicesResponse) {
+	if !p.IsSetSuccess() {
+		return DatasetServiceListReleaseSlicesResult_Success_DEFAULT
+	}
+	return p.Success
+}
+
+var fieldIDToName_DatasetServiceListReleaseSlicesResult = map[int16]string{
+	0: "success",
+}
+
+func (p *DatasetServiceListReleaseSlicesResult) IsSetSuccess() bool {
+	return p.Success != nil
+}
+
+func (p *DatasetServiceListReleaseSlicesResult) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 0:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField0(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceListReleaseSlicesResult[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceListReleaseSlicesResult) ReadField0(iprot thrift.TProtocol) error {
+	_field := NewListReleaseSlicesResponse()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Success = _field
+	return nil
+}
+
+func (p *DatasetServiceListReleaseSlicesResult) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("ListReleaseSlices_result"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField0(oprot); err != nil {
+			fieldId = 0
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceListReleaseSlicesResult) writeField0(oprot thrift.TProtocol) (err error) {
+	if p.IsSetSuccess() {
+		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
+			goto WriteFieldBeginError
+		}
+		if err := p.Success.Write(oprot); err != nil {
+			return err
+		}
+		if err = oprot.WriteFieldEnd(); err != nil {
+			goto WriteFieldEndError
+		}
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
+}
+
+func (p *DatasetServiceListReleaseSlicesResult) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceListReleaseSlicesResult(%+v)", *p)
+
+}
+
+type DatasetServiceListKnowledgeDependentsArgs struct {
+	Req *ListDependentsRequest `thrift:"req,1" json:"req"`
+}
+
+func NewDatasetServiceListKnowledgeDependentsArgs() *DatasetServiceListKnowledgeDependentsArgs {
+	return &DatasetServiceListKnowledgeDependentsArgs{}
+}
+
+func (p *DatasetServiceListKnowledgeDependentsArgs) InitDefault() {
+}
+
+var DatasetServiceListKnowledgeDependentsArgs_Req_DEFAULT *ListDependentsRequest
+
+func (p *DatasetServiceListKnowledgeDependentsArgs) GetReq() (v *ListDependentsRequest) {
+	if !p.IsSetReq() {
+		return DatasetServiceListKnowledgeDependentsArgs_Req_DEFAULT
+	}
+	return p.Req
+}
+
+var fieldIDToName_DatasetServiceListKnowledgeDependentsArgs = map[int16]string{
+	1: "req",
+}
+
+func (p *DatasetServiceListKnowledgeDependentsArgs) IsSetReq() bool {
+	return p.Req != nil
+}
+
+func (p *DatasetServiceListKnowledgeDependentsArgs) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 1:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField1(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceListKnowledgeDependentsArgs[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceListKnowledgeDependentsArgs) ReadField1(iprot thrift.TProtocol) error {
+	_field := NewListDependentsRequest()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Req = _field
+	return nil
+}
+
+func (p *DatasetServiceListKnowledgeDependentsArgs) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("ListKnowledgeDependents_args"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField1(oprot); err != nil {
+			fieldId = 1
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceListKnowledgeDependentsArgs) writeField1(oprot thrift.TProtocol) (err error) {
+	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
+		goto WriteFieldBeginError
+	}
+	if err := p.Req.Write(oprot); err != nil {
+		return err
+	}
+	if err = oprot.WriteFieldEnd(); err != nil {
+		goto WriteFieldEndError
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
+}
+
+func (p *DatasetServiceListKnowledgeDependentsArgs) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceListKnowledgeDependentsArgs(%+v)", *p)
+
+}
+
+type DatasetServiceListKnowledgeDependentsResult struct {
+	Success *ListDependentsResponse `thrift:"success,0,optional" json:"success,omitempty"`
+}
+
+func NewDatasetServiceListKnowledgeDependentsResult() *DatasetServiceListKnowledgeDependentsResult {
+	return &DatasetServiceListKnowledgeDependentsResult{}
+}
+
+func (p *DatasetServiceListKnowledgeDependentsResult) InitDefault() {
+}
+
+var DatasetServiceListKnowledgeDependentsResult_Success_DEFAULT *ListDependentsResponse
+
+func (p *DatasetServiceListKnowledgeDependentsResult) GetSuccess() (v *ListDependentsResponse) {
+	if !p.IsSetSuccess() {
+		return DatasetServiceListKnowledgeDependentsResult_Success_DEFAULT
+	}
+	return p.Success
+}
+
+var fieldIDToName_DatasetServiceListKnowledgeDependentsResult = map[int16]string{
+	0: "success",
+}
+
+func (p *DatasetServiceListKnowledgeDependentsResult) IsSetSuccess() bool {
+	return p.Success != nil
+}
+
+func (p *DatasetServiceListKnowledgeDependentsResult) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 0:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField0(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceListKnowledgeDependentsResult[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceListKnowledgeDependentsResult) ReadField0(iprot thrift.TProtocol) error {
+	_field := NewListDependentsResponse()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Success = _field
+	return nil
+}
+
+func (p *DatasetServiceListKnowledgeDependentsResult) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("ListKnowledgeDependents_result"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField0(oprot); err != nil {
+			fieldId = 0
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceListKnowledgeDependentsResult) writeField0(oprot thrift.TProtocol) (err error) {
+	if p.IsSetSuccess() {
+		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
+			goto WriteFieldBeginError
+		}
+		if err := p.Success.Write(oprot); err != nil {
+			return err
+		}
+		if err = oprot.WriteFieldEnd(); err != nil {
+			goto WriteFieldEndError
+		}
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
+}
+
+func (p *DatasetServiceListKnowledgeDependentsResult) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceListKnowledgeDependentsResult(%+v)", *p)
+
+}
+
+type DatasetServiceTestRetrieveArgs struct {
+	Req *RetrieveTestRequest `thrift:"req,1" json:"req"`
+}
+
+func NewDatasetServiceTestRetrieveArgs() *DatasetServiceTestRetrieveArgs {
+	return &DatasetServiceTestRetrieveArgs{}
+}
+
+func (p *DatasetServiceTestRetrieveArgs) InitDefault() {
+}
+
+var DatasetServiceTestRetrieveArgs_Req_DEFAULT *RetrieveTestRequest
+
+func (p *DatasetServiceTestRetrieveArgs) GetReq() (v *RetrieveTestRequest) {
+	if !p.IsSetReq() {
+		return DatasetServiceTestRetrieveArgs_Req_DEFAULT
+	}
+	return p.Req
+}
+
+var fieldIDToName_DatasetServiceTestRetrieveArgs = map[int16]string{
+	1: "req",
+}
+
+func (p *DatasetServiceTestRetrieveArgs) IsSetReq() bool {
+	return p.Req != nil
+}
+
+func (p *DatasetServiceTestRetrieveArgs) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 1:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField1(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceTestRetrieveArgs[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceTestRetrieveArgs) ReadField1(iprot thrift.TProtocol) error {
+	_field := NewRetrieveTestRequest()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Req = _field
+	return nil
+}
+
+func (p *DatasetServiceTestRetrieveArgs) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("TestRetrieve_args"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField1(oprot); err != nil {
+			fieldId = 1
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceTestRetrieveArgs) writeField1(oprot thrift.TProtocol) (err error) {
+	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
+		goto WriteFieldBeginError
+	}
+	if err := p.Req.Write(oprot); err != nil {
+		return err
+	}
+	if err = oprot.WriteFieldEnd(); err != nil {
+		goto WriteFieldEndError
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
+}
+
+func (p *DatasetServiceTestRetrieveArgs) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceTestRetrieveArgs(%+v)", *p)
+
+}
+
+type DatasetServiceTestRetrieveResult struct {
+	Success *RetrieveTestResponse `thrift:"success,0,optional" json:"success,omitempty"`
+}
+
+func NewDatasetServiceTestRetrieveResult() *DatasetServiceTestRetrieveResult {
+	return &DatasetServiceTestRetrieveResult{}
+}
+
+func (p *DatasetServiceTestRetrieveResult) InitDefault() {
+}
+
+var DatasetServiceTestRetrieveResult_Success_DEFAULT *RetrieveTestResponse
+
+func (p *DatasetServiceTestRetrieveResult) GetSuccess() (v *RetrieveTestResponse) {
+	if !p.IsSetSuccess() {
+		return DatasetServiceTestRetrieveResult_Success_DEFAULT
+	}
+	return p.Success
+}
+
+var fieldIDToName_DatasetServiceTestRetrieveResult = map[int16]string{
+	0: "success",
+}
+
+func (p *DatasetServiceTestRetrieveResult) IsSetSuccess() bool {
+	return p.Success != nil
+}
+
+func (p *DatasetServiceTestRetrieveResult) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 0:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField0(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceTestRetrieveResult[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceTestRetrieveResult) ReadField0(iprot thrift.TProtocol) error {
+	_field := NewRetrieveTestResponse()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Success = _field
+	return nil
+}
+
+func (p *DatasetServiceTestRetrieveResult) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("TestRetrieve_result"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField0(oprot); err != nil {
+			fieldId = 0
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceTestRetrieveResult) writeField0(oprot thrift.TProtocol) (err error) {
+	if p.IsSetSuccess() {
+		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
+			goto WriteFieldBeginError
+		}
+		if err := p.Success.Write(oprot); err != nil {
+			return err
+		}
+		if err = oprot.WriteFieldEnd(); err != nil {
+			goto WriteFieldEndError
+		}
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
+}
+
+func (p *DatasetServiceTestRetrieveResult) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceTestRetrieveResult(%+v)", *p)
+
+}
+
+type DatasetServiceListEmbeddingProfilesArgs struct {
+	Req *ListEmbeddingProfilesRequest `thrift:"req,1" json:"req"`
+}
+
+func NewDatasetServiceListEmbeddingProfilesArgs() *DatasetServiceListEmbeddingProfilesArgs {
+	return &DatasetServiceListEmbeddingProfilesArgs{}
+}
+
+func (p *DatasetServiceListEmbeddingProfilesArgs) InitDefault() {
+}
+
+var DatasetServiceListEmbeddingProfilesArgs_Req_DEFAULT *ListEmbeddingProfilesRequest
+
+func (p *DatasetServiceListEmbeddingProfilesArgs) GetReq() (v *ListEmbeddingProfilesRequest) {
+	if !p.IsSetReq() {
+		return DatasetServiceListEmbeddingProfilesArgs_Req_DEFAULT
+	}
+	return p.Req
+}
+
+var fieldIDToName_DatasetServiceListEmbeddingProfilesArgs = map[int16]string{
+	1: "req",
+}
+
+func (p *DatasetServiceListEmbeddingProfilesArgs) IsSetReq() bool {
+	return p.Req != nil
+}
+
+func (p *DatasetServiceListEmbeddingProfilesArgs) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 1:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField1(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceListEmbeddingProfilesArgs[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceListEmbeddingProfilesArgs) ReadField1(iprot thrift.TProtocol) error {
+	_field := NewListEmbeddingProfilesRequest()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Req = _field
+	return nil
+}
+
+func (p *DatasetServiceListEmbeddingProfilesArgs) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("ListEmbeddingProfiles_args"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField1(oprot); err != nil {
+			fieldId = 1
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceListEmbeddingProfilesArgs) writeField1(oprot thrift.TProtocol) (err error) {
+	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
+		goto WriteFieldBeginError
+	}
+	if err := p.Req.Write(oprot); err != nil {
+		return err
+	}
+	if err = oprot.WriteFieldEnd(); err != nil {
+		goto WriteFieldEndError
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
+}
+
+func (p *DatasetServiceListEmbeddingProfilesArgs) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceListEmbeddingProfilesArgs(%+v)", *p)
+
+}
+
+type DatasetServiceListEmbeddingProfilesResult struct {
+	Success *ListEmbeddingProfilesResponse `thrift:"success,0,optional" json:"success,omitempty"`
+}
+
+func NewDatasetServiceListEmbeddingProfilesResult() *DatasetServiceListEmbeddingProfilesResult {
+	return &DatasetServiceListEmbeddingProfilesResult{}
+}
+
+func (p *DatasetServiceListEmbeddingProfilesResult) InitDefault() {
+}
+
+var DatasetServiceListEmbeddingProfilesResult_Success_DEFAULT *ListEmbeddingProfilesResponse
+
+func (p *DatasetServiceListEmbeddingProfilesResult) GetSuccess() (v *ListEmbeddingProfilesResponse) {
+	if !p.IsSetSuccess() {
+		return DatasetServiceListEmbeddingProfilesResult_Success_DEFAULT
+	}
+	return p.Success
+}
+
+var fieldIDToName_DatasetServiceListEmbeddingProfilesResult = map[int16]string{
+	0: "success",
+}
+
+func (p *DatasetServiceListEmbeddingProfilesResult) IsSetSuccess() bool {
+	return p.Success != nil
+}
+
+func (p *DatasetServiceListEmbeddingProfilesResult) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 0:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField0(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceListEmbeddingProfilesResult[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceListEmbeddingProfilesResult) ReadField0(iprot thrift.TProtocol) error {
+	_field := NewListEmbeddingProfilesResponse()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Success = _field
+	return nil
+}
+
+func (p *DatasetServiceListEmbeddingProfilesResult) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("ListEmbeddingProfiles_result"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField0(oprot); err != nil {
+			fieldId = 0
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceListEmbeddingProfilesResult) writeField0(oprot thrift.TProtocol) (err error) {
+	if p.IsSetSuccess() {
+		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
+			goto WriteFieldBeginError
+		}
+		if err := p.Success.Write(oprot); err != nil {
+			return err
+		}
+		if err = oprot.WriteFieldEnd(); err != nil {
+			goto WriteFieldEndError
+		}
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
+}
+
+func (p *DatasetServiceListEmbeddingProfilesResult) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceListEmbeddingProfilesResult(%+v)", *p)
+
+}
+
+type DatasetServiceSaveEmbeddingProfileArgs struct {
+	Req *SaveEmbeddingProfileRequest `thrift:"req,1" json:"req"`
+}
+
+func NewDatasetServiceSaveEmbeddingProfileArgs() *DatasetServiceSaveEmbeddingProfileArgs {
+	return &DatasetServiceSaveEmbeddingProfileArgs{}
+}
+
+func (p *DatasetServiceSaveEmbeddingProfileArgs) InitDefault() {
+}
+
+var DatasetServiceSaveEmbeddingProfileArgs_Req_DEFAULT *SaveEmbeddingProfileRequest
+
+func (p *DatasetServiceSaveEmbeddingProfileArgs) GetReq() (v *SaveEmbeddingProfileRequest) {
+	if !p.IsSetReq() {
+		return DatasetServiceSaveEmbeddingProfileArgs_Req_DEFAULT
+	}
+	return p.Req
+}
+
+var fieldIDToName_DatasetServiceSaveEmbeddingProfileArgs = map[int16]string{
+	1: "req",
+}
+
+func (p *DatasetServiceSaveEmbeddingProfileArgs) IsSetReq() bool {
+	return p.Req != nil
+}
+
+func (p *DatasetServiceSaveEmbeddingProfileArgs) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 1:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField1(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceSaveEmbeddingProfileArgs[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceSaveEmbeddingProfileArgs) ReadField1(iprot thrift.TProtocol) error {
+	_field := NewSaveEmbeddingProfileRequest()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Req = _field
+	return nil
+}
+
+func (p *DatasetServiceSaveEmbeddingProfileArgs) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("SaveEmbeddingProfile_args"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField1(oprot); err != nil {
+			fieldId = 1
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceSaveEmbeddingProfileArgs) writeField1(oprot thrift.TProtocol) (err error) {
+	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
+		goto WriteFieldBeginError
+	}
+	if err := p.Req.Write(oprot); err != nil {
+		return err
+	}
+	if err = oprot.WriteFieldEnd(); err != nil {
+		goto WriteFieldEndError
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
+}
+
+func (p *DatasetServiceSaveEmbeddingProfileArgs) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceSaveEmbeddingProfileArgs(%+v)", *p)
+
+}
+
+type DatasetServiceSaveEmbeddingProfileResult struct {
+	Success *SaveEmbeddingProfileResponse `thrift:"success,0,optional" json:"success,omitempty"`
+}
+
+func NewDatasetServiceSaveEmbeddingProfileResult() *DatasetServiceSaveEmbeddingProfileResult {
+	return &DatasetServiceSaveEmbeddingProfileResult{}
+}
+
+func (p *DatasetServiceSaveEmbeddingProfileResult) InitDefault() {
+}
+
+var DatasetServiceSaveEmbeddingProfileResult_Success_DEFAULT *SaveEmbeddingProfileResponse
+
+func (p *DatasetServiceSaveEmbeddingProfileResult) GetSuccess() (v *SaveEmbeddingProfileResponse) {
+	if !p.IsSetSuccess() {
+		return DatasetServiceSaveEmbeddingProfileResult_Success_DEFAULT
+	}
+	return p.Success
+}
+
+var fieldIDToName_DatasetServiceSaveEmbeddingProfileResult = map[int16]string{
+	0: "success",
+}
+
+func (p *DatasetServiceSaveEmbeddingProfileResult) IsSetSuccess() bool {
+	return p.Success != nil
+}
+
+func (p *DatasetServiceSaveEmbeddingProfileResult) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 0:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField0(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceSaveEmbeddingProfileResult[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceSaveEmbeddingProfileResult) ReadField0(iprot thrift.TProtocol) error {
+	_field := NewSaveEmbeddingProfileResponse()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Success = _field
+	return nil
+}
+
+func (p *DatasetServiceSaveEmbeddingProfileResult) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("SaveEmbeddingProfile_result"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField0(oprot); err != nil {
+			fieldId = 0
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceSaveEmbeddingProfileResult) writeField0(oprot thrift.TProtocol) (err error) {
+	if p.IsSetSuccess() {
+		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
+			goto WriteFieldBeginError
+		}
+		if err := p.Success.Write(oprot); err != nil {
+			return err
+		}
+		if err = oprot.WriteFieldEnd(); err != nil {
+			goto WriteFieldEndError
+		}
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
+}
+
+func (p *DatasetServiceSaveEmbeddingProfileResult) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceSaveEmbeddingProfileResult(%+v)", *p)
+
+}
+
+type DatasetServiceSwitchKnowledgeEmbeddingProfileArgs struct {
+	Req *SwitchEmbeddingProfileRequest `thrift:"req,1" json:"req"`
+}
+
+func NewDatasetServiceSwitchKnowledgeEmbeddingProfileArgs() *DatasetServiceSwitchKnowledgeEmbeddingProfileArgs {
+	return &DatasetServiceSwitchKnowledgeEmbeddingProfileArgs{}
+}
+
+func (p *DatasetServiceSwitchKnowledgeEmbeddingProfileArgs) InitDefault() {
+}
+
+var DatasetServiceSwitchKnowledgeEmbeddingProfileArgs_Req_DEFAULT *SwitchEmbeddingProfileRequest
+
+func (p *DatasetServiceSwitchKnowledgeEmbeddingProfileArgs) GetReq() (v *SwitchEmbeddingProfileRequest) {
+	if !p.IsSetReq() {
+		return DatasetServiceSwitchKnowledgeEmbeddingProfileArgs_Req_DEFAULT
+	}
+	return p.Req
+}
+
+var fieldIDToName_DatasetServiceSwitchKnowledgeEmbeddingProfileArgs = map[int16]string{
+	1: "req",
+}
+
+func (p *DatasetServiceSwitchKnowledgeEmbeddingProfileArgs) IsSetReq() bool {
+	return p.Req != nil
+}
+
+func (p *DatasetServiceSwitchKnowledgeEmbeddingProfileArgs) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 1:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField1(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceSwitchKnowledgeEmbeddingProfileArgs[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceSwitchKnowledgeEmbeddingProfileArgs) ReadField1(iprot thrift.TProtocol) error {
+	_field := NewSwitchEmbeddingProfileRequest()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Req = _field
+	return nil
+}
+
+func (p *DatasetServiceSwitchKnowledgeEmbeddingProfileArgs) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("SwitchKnowledgeEmbeddingProfile_args"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField1(oprot); err != nil {
+			fieldId = 1
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceSwitchKnowledgeEmbeddingProfileArgs) writeField1(oprot thrift.TProtocol) (err error) {
+	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
+		goto WriteFieldBeginError
+	}
+	if err := p.Req.Write(oprot); err != nil {
+		return err
+	}
+	if err = oprot.WriteFieldEnd(); err != nil {
+		goto WriteFieldEndError
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
+}
+
+func (p *DatasetServiceSwitchKnowledgeEmbeddingProfileArgs) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceSwitchKnowledgeEmbeddingProfileArgs(%+v)", *p)
+
+}
+
+type DatasetServiceSwitchKnowledgeEmbeddingProfileResult struct {
+	Success *SwitchEmbeddingProfileResponse `thrift:"success,0,optional" json:"success,omitempty"`
+}
+
+func NewDatasetServiceSwitchKnowledgeEmbeddingProfileResult() *DatasetServiceSwitchKnowledgeEmbeddingProfileResult {
+	return &DatasetServiceSwitchKnowledgeEmbeddingProfileResult{}
+}
+
+func (p *DatasetServiceSwitchKnowledgeEmbeddingProfileResult) InitDefault() {
+}
+
+var DatasetServiceSwitchKnowledgeEmbeddingProfileResult_Success_DEFAULT *SwitchEmbeddingProfileResponse
+
+func (p *DatasetServiceSwitchKnowledgeEmbeddingProfileResult) GetSuccess() (v *SwitchEmbeddingProfileResponse) {
+	if !p.IsSetSuccess() {
+		return DatasetServiceSwitchKnowledgeEmbeddingProfileResult_Success_DEFAULT
+	}
+	return p.Success
+}
+
+var fieldIDToName_DatasetServiceSwitchKnowledgeEmbeddingProfileResult = map[int16]string{
+	0: "success",
+}
+
+func (p *DatasetServiceSwitchKnowledgeEmbeddingProfileResult) IsSetSuccess() bool {
+	return p.Success != nil
+}
+
+func (p *DatasetServiceSwitchKnowledgeEmbeddingProfileResult) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 0:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField0(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceSwitchKnowledgeEmbeddingProfileResult[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceSwitchKnowledgeEmbeddingProfileResult) ReadField0(iprot thrift.TProtocol) error {
+	_field := NewSwitchEmbeddingProfileResponse()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Success = _field
+	return nil
+}
+
+func (p *DatasetServiceSwitchKnowledgeEmbeddingProfileResult) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("SwitchKnowledgeEmbeddingProfile_result"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField0(oprot); err != nil {
+			fieldId = 0
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceSwitchKnowledgeEmbeddingProfileResult) writeField0(oprot thrift.TProtocol) (err error) {
+	if p.IsSetSuccess() {
+		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
+			goto WriteFieldBeginError
+		}
+		if err := p.Success.Write(oprot); err != nil {
+			return err
+		}
+		if err = oprot.WriteFieldEnd(); err != nil {
+			goto WriteFieldEndError
+		}
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
+}
+
+func (p *DatasetServiceSwitchKnowledgeEmbeddingProfileResult) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceSwitchKnowledgeEmbeddingProfileResult(%+v)", *p)
+
+}
+
+type DatasetServiceListEvalCasesArgs struct {
+	Req *ListEvalCasesRequest `thrift:"req,1" json:"req"`
+}
+
+func NewDatasetServiceListEvalCasesArgs() *DatasetServiceListEvalCasesArgs {
+	return &DatasetServiceListEvalCasesArgs{}
+}
+
+func (p *DatasetServiceListEvalCasesArgs) InitDefault() {
+}
+
+var DatasetServiceListEvalCasesArgs_Req_DEFAULT *ListEvalCasesRequest
+
+func (p *DatasetServiceListEvalCasesArgs) GetReq() (v *ListEvalCasesRequest) {
+	if !p.IsSetReq() {
+		return DatasetServiceListEvalCasesArgs_Req_DEFAULT
+	}
+	return p.Req
+}
+
+var fieldIDToName_DatasetServiceListEvalCasesArgs = map[int16]string{
+	1: "req",
+}
+
+func (p *DatasetServiceListEvalCasesArgs) IsSetReq() bool {
+	return p.Req != nil
+}
+
+func (p *DatasetServiceListEvalCasesArgs) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 1:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField1(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceListEvalCasesArgs[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceListEvalCasesArgs) ReadField1(iprot thrift.TProtocol) error {
+	_field := NewListEvalCasesRequest()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Req = _field
+	return nil
+}
+
+func (p *DatasetServiceListEvalCasesArgs) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("ListEvalCases_args"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField1(oprot); err != nil {
+			fieldId = 1
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceListEvalCasesArgs) writeField1(oprot thrift.TProtocol) (err error) {
+	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
+		goto WriteFieldBeginError
+	}
+	if err := p.Req.Write(oprot); err != nil {
+		return err
+	}
+	if err = oprot.WriteFieldEnd(); err != nil {
+		goto WriteFieldEndError
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
+}
+
+func (p *DatasetServiceListEvalCasesArgs) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceListEvalCasesArgs(%+v)", *p)
+
+}
+
+type DatasetServiceListEvalCasesResult struct {
+	Success *ListEvalCasesResponse `thrift:"success,0,optional" json:"success,omitempty"`
+}
+
+func NewDatasetServiceListEvalCasesResult() *DatasetServiceListEvalCasesResult {
+	return &DatasetServiceListEvalCasesResult{}
+}
+
+func (p *DatasetServiceListEvalCasesResult) InitDefault() {
+}
+
+var DatasetServiceListEvalCasesResult_Success_DEFAULT *ListEvalCasesResponse
+
+func (p *DatasetServiceListEvalCasesResult) GetSuccess() (v *ListEvalCasesResponse) {
+	if !p.IsSetSuccess() {
+		return DatasetServiceListEvalCasesResult_Success_DEFAULT
+	}
+	return p.Success
+}
+
+var fieldIDToName_DatasetServiceListEvalCasesResult = map[int16]string{
+	0: "success",
+}
+
+func (p *DatasetServiceListEvalCasesResult) IsSetSuccess() bool {
+	return p.Success != nil
+}
+
+func (p *DatasetServiceListEvalCasesResult) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 0:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField0(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceListEvalCasesResult[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceListEvalCasesResult) ReadField0(iprot thrift.TProtocol) error {
+	_field := NewListEvalCasesResponse()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Success = _field
+	return nil
+}
+
+func (p *DatasetServiceListEvalCasesResult) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("ListEvalCases_result"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField0(oprot); err != nil {
+			fieldId = 0
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceListEvalCasesResult) writeField0(oprot thrift.TProtocol) (err error) {
+	if p.IsSetSuccess() {
+		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
+			goto WriteFieldBeginError
+		}
+		if err := p.Success.Write(oprot); err != nil {
+			return err
+		}
+		if err = oprot.WriteFieldEnd(); err != nil {
+			goto WriteFieldEndError
+		}
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
+}
+
+func (p *DatasetServiceListEvalCasesResult) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceListEvalCasesResult(%+v)", *p)
+
+}
+
+type DatasetServiceCreateEvalCaseArgs struct {
+	Req *CreateEvalCaseRequest `thrift:"req,1" json:"req"`
+}
+
+func NewDatasetServiceCreateEvalCaseArgs() *DatasetServiceCreateEvalCaseArgs {
+	return &DatasetServiceCreateEvalCaseArgs{}
+}
+
+func (p *DatasetServiceCreateEvalCaseArgs) InitDefault() {
+}
+
+var DatasetServiceCreateEvalCaseArgs_Req_DEFAULT *CreateEvalCaseRequest
+
+func (p *DatasetServiceCreateEvalCaseArgs) GetReq() (v *CreateEvalCaseRequest) {
+	if !p.IsSetReq() {
+		return DatasetServiceCreateEvalCaseArgs_Req_DEFAULT
+	}
+	return p.Req
+}
+
+var fieldIDToName_DatasetServiceCreateEvalCaseArgs = map[int16]string{
+	1: "req",
+}
+
+func (p *DatasetServiceCreateEvalCaseArgs) IsSetReq() bool {
+	return p.Req != nil
+}
+
+func (p *DatasetServiceCreateEvalCaseArgs) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 1:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField1(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceCreateEvalCaseArgs[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceCreateEvalCaseArgs) ReadField1(iprot thrift.TProtocol) error {
+	_field := NewCreateEvalCaseRequest()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Req = _field
+	return nil
+}
+
+func (p *DatasetServiceCreateEvalCaseArgs) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("CreateEvalCase_args"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField1(oprot); err != nil {
+			fieldId = 1
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceCreateEvalCaseArgs) writeField1(oprot thrift.TProtocol) (err error) {
+	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
+		goto WriteFieldBeginError
+	}
+	if err := p.Req.Write(oprot); err != nil {
+		return err
+	}
+	if err = oprot.WriteFieldEnd(); err != nil {
+		goto WriteFieldEndError
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
+}
+
+func (p *DatasetServiceCreateEvalCaseArgs) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceCreateEvalCaseArgs(%+v)", *p)
+
+}
+
+type DatasetServiceCreateEvalCaseResult struct {
+	Success *CreateEvalCaseResponse `thrift:"success,0,optional" json:"success,omitempty"`
+}
+
+func NewDatasetServiceCreateEvalCaseResult() *DatasetServiceCreateEvalCaseResult {
+	return &DatasetServiceCreateEvalCaseResult{}
+}
+
+func (p *DatasetServiceCreateEvalCaseResult) InitDefault() {
+}
+
+var DatasetServiceCreateEvalCaseResult_Success_DEFAULT *CreateEvalCaseResponse
+
+func (p *DatasetServiceCreateEvalCaseResult) GetSuccess() (v *CreateEvalCaseResponse) {
+	if !p.IsSetSuccess() {
+		return DatasetServiceCreateEvalCaseResult_Success_DEFAULT
+	}
+	return p.Success
+}
+
+var fieldIDToName_DatasetServiceCreateEvalCaseResult = map[int16]string{
+	0: "success",
+}
+
+func (p *DatasetServiceCreateEvalCaseResult) IsSetSuccess() bool {
+	return p.Success != nil
+}
+
+func (p *DatasetServiceCreateEvalCaseResult) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 0:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField0(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceCreateEvalCaseResult[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceCreateEvalCaseResult) ReadField0(iprot thrift.TProtocol) error {
+	_field := NewCreateEvalCaseResponse()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Success = _field
+	return nil
+}
+
+func (p *DatasetServiceCreateEvalCaseResult) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("CreateEvalCase_result"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField0(oprot); err != nil {
+			fieldId = 0
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceCreateEvalCaseResult) writeField0(oprot thrift.TProtocol) (err error) {
+	if p.IsSetSuccess() {
+		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
+			goto WriteFieldBeginError
+		}
+		if err := p.Success.Write(oprot); err != nil {
+			return err
+		}
+		if err = oprot.WriteFieldEnd(); err != nil {
+			goto WriteFieldEndError
+		}
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
+}
+
+func (p *DatasetServiceCreateEvalCaseResult) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceCreateEvalCaseResult(%+v)", *p)
+
+}
+
+type DatasetServiceUpdateEvalCaseArgs struct {
+	Req *UpdateEvalCaseRequest `thrift:"req,1" json:"req"`
+}
+
+func NewDatasetServiceUpdateEvalCaseArgs() *DatasetServiceUpdateEvalCaseArgs {
+	return &DatasetServiceUpdateEvalCaseArgs{}
+}
+
+func (p *DatasetServiceUpdateEvalCaseArgs) InitDefault() {
+}
+
+var DatasetServiceUpdateEvalCaseArgs_Req_DEFAULT *UpdateEvalCaseRequest
+
+func (p *DatasetServiceUpdateEvalCaseArgs) GetReq() (v *UpdateEvalCaseRequest) {
+	if !p.IsSetReq() {
+		return DatasetServiceUpdateEvalCaseArgs_Req_DEFAULT
+	}
+	return p.Req
+}
+
+var fieldIDToName_DatasetServiceUpdateEvalCaseArgs = map[int16]string{
+	1: "req",
+}
+
+func (p *DatasetServiceUpdateEvalCaseArgs) IsSetReq() bool {
+	return p.Req != nil
+}
+
+func (p *DatasetServiceUpdateEvalCaseArgs) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 1:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField1(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceUpdateEvalCaseArgs[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceUpdateEvalCaseArgs) ReadField1(iprot thrift.TProtocol) error {
+	_field := NewUpdateEvalCaseRequest()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Req = _field
+	return nil
+}
+
+func (p *DatasetServiceUpdateEvalCaseArgs) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("UpdateEvalCase_args"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField1(oprot); err != nil {
+			fieldId = 1
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceUpdateEvalCaseArgs) writeField1(oprot thrift.TProtocol) (err error) {
+	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
+		goto WriteFieldBeginError
+	}
+	if err := p.Req.Write(oprot); err != nil {
+		return err
+	}
+	if err = oprot.WriteFieldEnd(); err != nil {
+		goto WriteFieldEndError
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
+}
+
+func (p *DatasetServiceUpdateEvalCaseArgs) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceUpdateEvalCaseArgs(%+v)", *p)
+
+}
+
+type DatasetServiceUpdateEvalCaseResult struct {
+	Success *UpdateEvalCaseResponse `thrift:"success,0,optional" json:"success,omitempty"`
+}
+
+func NewDatasetServiceUpdateEvalCaseResult() *DatasetServiceUpdateEvalCaseResult {
+	return &DatasetServiceUpdateEvalCaseResult{}
+}
+
+func (p *DatasetServiceUpdateEvalCaseResult) InitDefault() {
+}
+
+var DatasetServiceUpdateEvalCaseResult_Success_DEFAULT *UpdateEvalCaseResponse
+
+func (p *DatasetServiceUpdateEvalCaseResult) GetSuccess() (v *UpdateEvalCaseResponse) {
+	if !p.IsSetSuccess() {
+		return DatasetServiceUpdateEvalCaseResult_Success_DEFAULT
+	}
+	return p.Success
+}
+
+var fieldIDToName_DatasetServiceUpdateEvalCaseResult = map[int16]string{
+	0: "success",
+}
+
+func (p *DatasetServiceUpdateEvalCaseResult) IsSetSuccess() bool {
+	return p.Success != nil
+}
+
+func (p *DatasetServiceUpdateEvalCaseResult) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 0:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField0(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceUpdateEvalCaseResult[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceUpdateEvalCaseResult) ReadField0(iprot thrift.TProtocol) error {
+	_field := NewUpdateEvalCaseResponse()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Success = _field
+	return nil
+}
+
+func (p *DatasetServiceUpdateEvalCaseResult) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("UpdateEvalCase_result"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField0(oprot); err != nil {
+			fieldId = 0
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceUpdateEvalCaseResult) writeField0(oprot thrift.TProtocol) (err error) {
+	if p.IsSetSuccess() {
+		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
+			goto WriteFieldBeginError
+		}
+		if err := p.Success.Write(oprot); err != nil {
+			return err
+		}
+		if err = oprot.WriteFieldEnd(); err != nil {
+			goto WriteFieldEndError
+		}
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
+}
+
+func (p *DatasetServiceUpdateEvalCaseResult) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceUpdateEvalCaseResult(%+v)", *p)
+
+}
+
+type DatasetServiceDeleteEvalCaseArgs struct {
+	Req *DeleteEvalCaseRequest `thrift:"req,1" json:"req"`
+}
+
+func NewDatasetServiceDeleteEvalCaseArgs() *DatasetServiceDeleteEvalCaseArgs {
+	return &DatasetServiceDeleteEvalCaseArgs{}
+}
+
+func (p *DatasetServiceDeleteEvalCaseArgs) InitDefault() {
+}
+
+var DatasetServiceDeleteEvalCaseArgs_Req_DEFAULT *DeleteEvalCaseRequest
+
+func (p *DatasetServiceDeleteEvalCaseArgs) GetReq() (v *DeleteEvalCaseRequest) {
+	if !p.IsSetReq() {
+		return DatasetServiceDeleteEvalCaseArgs_Req_DEFAULT
+	}
+	return p.Req
+}
+
+var fieldIDToName_DatasetServiceDeleteEvalCaseArgs = map[int16]string{
+	1: "req",
+}
+
+func (p *DatasetServiceDeleteEvalCaseArgs) IsSetReq() bool {
+	return p.Req != nil
+}
+
+func (p *DatasetServiceDeleteEvalCaseArgs) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 1:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField1(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceDeleteEvalCaseArgs[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceDeleteEvalCaseArgs) ReadField1(iprot thrift.TProtocol) error {
+	_field := NewDeleteEvalCaseRequest()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Req = _field
+	return nil
+}
+
+func (p *DatasetServiceDeleteEvalCaseArgs) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("DeleteEvalCase_args"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField1(oprot); err != nil {
+			fieldId = 1
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceDeleteEvalCaseArgs) writeField1(oprot thrift.TProtocol) (err error) {
+	if err = oprot.WriteFieldBegin("req", thrift.STRUCT, 1); err != nil {
+		goto WriteFieldBeginError
+	}
+	if err := p.Req.Write(oprot); err != nil {
+		return err
+	}
+	if err = oprot.WriteFieldEnd(); err != nil {
+		goto WriteFieldEndError
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
+}
+
+func (p *DatasetServiceDeleteEvalCaseArgs) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceDeleteEvalCaseArgs(%+v)", *p)
+
+}
+
+type DatasetServiceDeleteEvalCaseResult struct {
+	Success *DeleteEvalCaseResponse `thrift:"success,0,optional" json:"success,omitempty"`
+}
+
+func NewDatasetServiceDeleteEvalCaseResult() *DatasetServiceDeleteEvalCaseResult {
+	return &DatasetServiceDeleteEvalCaseResult{}
+}
+
+func (p *DatasetServiceDeleteEvalCaseResult) InitDefault() {
+}
+
+var DatasetServiceDeleteEvalCaseResult_Success_DEFAULT *DeleteEvalCaseResponse
+
+func (p *DatasetServiceDeleteEvalCaseResult) GetSuccess() (v *DeleteEvalCaseResponse) {
+	if !p.IsSetSuccess() {
+		return DatasetServiceDeleteEvalCaseResult_Success_DEFAULT
+	}
+	return p.Success
+}
+
+var fieldIDToName_DatasetServiceDeleteEvalCaseResult = map[int16]string{
+	0: "success",
+}
+
+func (p *DatasetServiceDeleteEvalCaseResult) IsSetSuccess() bool {
+	return p.Success != nil
+}
+
+func (p *DatasetServiceDeleteEvalCaseResult) Read(iprot thrift.TProtocol) (err error) {
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 0:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField0(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DatasetServiceDeleteEvalCaseResult[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *DatasetServiceDeleteEvalCaseResult) ReadField0(iprot thrift.TProtocol) error {
+	_field := NewDeleteEvalCaseResponse()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Success = _field
+	return nil
+}
+
+func (p *DatasetServiceDeleteEvalCaseResult) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("DeleteEvalCase_result"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField0(oprot); err != nil {
+			fieldId = 0
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *DatasetServiceDeleteEvalCaseResult) writeField0(oprot thrift.TProtocol) (err error) {
+	if p.IsSetSuccess() {
+		if err = oprot.WriteFieldBegin("success", thrift.STRUCT, 0); err != nil {
+			goto WriteFieldBeginError
+		}
+		if err := p.Success.Write(oprot); err != nil {
+			return err
+		}
+		if err = oprot.WriteFieldEnd(); err != nil {
+			goto WriteFieldEndError
+		}
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 0 end error: ", p), err)
+}
+
+func (p *DatasetServiceDeleteEvalCaseResult) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("DatasetServiceDeleteEvalCaseResult(%+v)", *p)
 
 }

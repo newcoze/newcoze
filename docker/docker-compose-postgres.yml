@@ -64,22 +64,28 @@ x-newcoze-server-common: &newcoze-server-common
 
 services:
   postgres:
-    image: pgvector/pgvector:pg18
+    image: newcoze-postgres:pg18
+    build:
+      context: ./postgres      # 相对 docker/docker-compose-postgres.yml 解析为 docker/postgres/
+      dockerfile: Dockerfile   # 上下文内 vendor/ 即 docker/postgres/vendor/，与 Dockerfile 的 COPY vendor/ 匹配
+      args:
+        APT_MIRROR: ${PG_APT_MIRROR:-}   # 国内部署可在 docker/.env 设 PG_APT_MIRROR=mirrors.aliyun.com（仅替换主机名）
     restart: always
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-newcoze}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-newcoze123}
       POSTGRES_DB: ${POSTGRES_DB:-newcoze}
-      # Tuning for OLTP + vector workloads; adjust to host size.
       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
     command: >
       postgres
       -c max_connections=300
       -c shared_buffers=1GB
       -c work_mem=16MB
-      -c maintenance_work_mem=256MB
+      -c maintenance_work_mem=512MB
+      -c shared_preload_libraries=pg_textsearch
       -c wal_level=replica
       -c max_wal_senders=10
+      -c hot_standby_feedback=on
       -c synchronous_commit=on
       -c lock_timeout=10s
     volumes:
@@ -87,9 +93,8 @@ services:
       - ./volumes/postgres/infra_schema.sql:/docker-entrypoint-initdb.d/01_infra_schema.sql:ro
       - ./volumes/postgres/schema.sql:/docker-entrypoint-initdb.d/02_schema.sql:ro
     healthcheck:
-      # -h 127.0.0.1 forces a TCP check: the entrypoint's temporary init server only
-      # listens on the Unix socket, so a socket check would report healthy before
-      # schema initialization finishes.
+      # -h 127.0.0.1 强制走 TCP：entrypoint 临时 init 服务器只监听 Unix socket，
+      # socket 探测会在 schema 初始化完成前提前报告 healthy。
       test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-newcoze} -d ${POSTGRES_DB:-newcoze}']
       interval: 5s
       timeout: 5s

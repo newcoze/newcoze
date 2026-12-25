@@ -1617,7 +1617,6 @@ struct DatasetDetail{
     1: string id ,
     2: string icon_url,
     3: string name,
-    4: i64 format_type,
 }
 struct GetLLMNodeFCSettingDetailResponse {
     1: map<string, PluginDetail> plugin_detail_map,   // pluginid -> value

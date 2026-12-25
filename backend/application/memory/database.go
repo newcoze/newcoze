@@ -23,7 +23,6 @@ import (
 
 	"github.com/newcoze/newcoze/backend/api/model/base"
 	"github.com/newcoze/newcoze/backend/api/model/data/database/table"
-	document "github.com/newcoze/newcoze/backend/api/model/data/knowledge"
 	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
 	model "github.com/newcoze/newcoze/backend/crossdomain/database/model"
 	"github.com/newcoze/newcoze/backend/domain/memory/database/entity"
@@ -515,7 +514,7 @@ func (d *DatabaseApplicationService) ValidateDatabaseTableSchema(ctx context.Con
 	}, nil
 }
 
-func (d *DatabaseApplicationService) GetDatabaseTableSchema(ctx context.Context, req *table.GetTableSchemaRequest) (*document.GetTableSchemaInfoResponse, error) {
+func (d *DatabaseApplicationService) GetDatabaseTableSchema(ctx context.Context, req *table.GetTableSchemaRequest) (*table.GetTableSchemaInfoResponse, error) {
 	uid := ctxutil.GetUIDFromCtx(ctx)
 	if uid == nil {
 		return nil, errorx.New(errno.ErrMemoryPermissionCode, errorx.KV("msg", "session required"))
@@ -550,7 +549,7 @@ func (d *DatabaseApplicationService) GetDatabaseTableSchema(ctx context.Context,
 		return nil, err
 	}
 
-	return &document.GetTableSchemaInfoResponse{
+	return &table.GetTableSchemaInfoResponse{
 		TableMeta:   schema.TableMeta,
 		SheetList:   schema.SheetList,
 		PreviewData: schema.PreviewData,

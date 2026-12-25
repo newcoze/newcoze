@@ -30,11 +30,7 @@ import {
 } from '@coze-arch/coze-design/icons';
 import { Space, Tooltip, IconButton, Switch } from '@coze-arch/coze-design';
 import { type OptionProps } from '@newcoze-arch/bot-semi/Select';
-import {
-  DocumentSource,
-  FormatType,
-  type DocumentInfo,
-} from '@newcoze-arch/bot-api/knowledge';
+import { DocumentSource, type DocumentInfo } from '@newcoze-arch/bot-api/knowledge';
 
 import { DocTag } from './doc-tag';
 import { DocSelector } from './doc-selector';
@@ -43,7 +39,6 @@ import { DocSelector } from './doc-selector';
 export interface DocumentData {
   curDoc?: DocumentInfo;
   curDocId: string;
-  curFormatType?: FormatType;
   docOptions: OptionProps[];
 }
 
@@ -78,7 +73,7 @@ export interface TextToolbarProps {
 }
 
 export const TextToolbar: React.FC<TextToolbarProps> = ({
-  documentData: { curDoc, curDocId, curFormatType, docOptions },
+  documentData: { curDoc, curDocId, docOptions },
   filePreviewData: { showOriginalFile, fileUrl },
   documentActions: {
     onChangeDoc,
@@ -96,11 +91,11 @@ export const TextToolbar: React.FC<TextToolbarProps> = ({
   const showUpdateFreBtn =
     canEdit &&
     curDoc &&
-    (curDoc.source_type === DocumentSource.Web ||
+    (curDoc.source_type === (-1 as number) ||
       isFeishuOrLarkDocumentSource(curDoc?.source_type));
 
   const showDeleteDocBtn = curDoc && canEdit;
-  const showResegmentButton = curDoc?.format_type === FormatType.Text;
+  const showResegmentButton = (0 as number) === (0 as number);
   const showFetchSliceBtn =
     canEdit &&
     curDoc &&
@@ -117,7 +112,6 @@ export const TextToolbar: React.FC<TextToolbarProps> = ({
     >
       <div className={classnames('flex items-center')}>
         <DocSelector
-          type={curFormatType as FormatType}
           options={docOptions}
           canEdit={canEdit}
           value={curDocId}

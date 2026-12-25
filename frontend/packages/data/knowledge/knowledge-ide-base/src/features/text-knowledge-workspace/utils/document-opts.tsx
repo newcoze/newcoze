@@ -16,10 +16,7 @@
 
 /* eslint-disable complexity */
 import { I18n } from '@newcoze-arch/i18n';
-import {
-  DocumentStatus,
-  type DocumentInfo,
-} from '@newcoze-arch/bot-api/knowledge';
+import { DocumentStatus, type DocumentInfo } from '@newcoze-arch/bot-api/knowledge';
 import { IconCozInfoCircle } from '@coze-arch/coze-design/icons';
 import { Tag, Tooltip, Typography } from '@coze-arch/coze-design';
 
@@ -35,7 +32,6 @@ export const getDocumentOptions = (
   const basicConfig = getBasicConfig();
   return documentList.map(doc => {
     const unitType = getUnitType({
-      format_type: doc?.format_type,
       source_type: doc?.source_type,
     });
     const config = basicConfig[unitType];

@@ -14,11 +14,7 @@
  * limitations under the License.
  */
 
-import {
-  ChunkType,
-  type ChunkStrategy,
-  type DocumentInfo,
-} from '@newcoze-arch/bot-api/knowledge';
+import { ChunkType, type ChunkStrategy, type DocumentInfo } from '@newcoze-arch/bot-api/knowledge';
 
 import { defaultCustomSegmentRule } from '@/constants/text';
 

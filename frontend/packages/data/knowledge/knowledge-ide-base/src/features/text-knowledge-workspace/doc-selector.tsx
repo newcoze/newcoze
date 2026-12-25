@@ -23,7 +23,6 @@ import { KnowledgeE2e } from '@newcoze-data/e2e';
 import { logger } from '@newcoze-arch/logger';
 import { I18n } from '@newcoze-arch/i18n';
 import { type OptionProps } from '@newcoze-arch/bot-semi/Select';
-import { type FormatType } from '@newcoze-arch/bot-api/knowledge';
 import {
   // IconCozArrowDownFill,
   IconCozEdit,
@@ -43,7 +42,6 @@ import { useUpdateDocument } from '@/service/document';
 import styles from './index.module.less';
 
 export interface DocSelectorProps<T> {
-  type: FormatType;
   options: OptionProps[];
   value: T;
   canEdit?: boolean;
@@ -53,7 +51,6 @@ export interface DocSelectorProps<T> {
 
 const DOC_NAME_MAX_LEN = 100;
 export const DocSelector = ({
-  type,
   options,
   value,
   onChange,

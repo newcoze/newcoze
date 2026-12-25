@@ -58,6 +58,16 @@ const (
 	ErrKnowledgeParseResultEmptyCode           = 105000035
 	ErrKnowledgeCacheClientSetFailCode         = 105000036
 	ErrKnowledgeCheckTableSliceValidCode       = 105000037
+ErrKnowledgeDisabledCode                     = 105000038
+	ErrKnowledgeInUseCode                        = 105000039
+	ErrKnowledgeReleaseLimitExceededCode         = 105000040
+	ErrKnowledgeEmbeddingDimMismatchCode         = 105000041
+	ErrKnowledgeReleaseInProgressCode            = 105000042
+	ErrKnowledgeNotReleasedCode                  = 105000043
+	ErrKnowledgeReleaseRevokedCode               = 105000044
+	ErrKnowledgeInvalidSelectorCode              = 105000045
+	ErrKnowledgeEmbeddingProfileNotFoundCode     = 105000046
+	ErrKnowledgeGateFailedCode                   = 105000047
 )
 
 func init() {
@@ -81,7 +91,7 @@ func init() {
 
 	code.Register(
 		ErrKnowledgeDBCode,
-		"MySQL operation failed: {msg}",
+		"PostgreSQL operation failed: {msg}",
 		code.WithAffectStability(false),
 	)
 
@@ -274,4 +284,15 @@ func init() {
 		"slice content validation failed, please check if the input is correct:{msg}",
 		code.WithAffectStability(false),
 	)
+
+code.Register(ErrKnowledgeDisabledCode, "knowledge is disabled", code.WithAffectStability(false))
+	code.Register(ErrKnowledgeInUseCode, "knowledge resource is in use: {msg}", code.WithAffectStability(false))
+	code.Register(ErrKnowledgeReleaseLimitExceededCode, "non-purged release count exceeds limit: {msg}", code.WithAffectStability(false))
+	code.Register(ErrKnowledgeEmbeddingDimMismatchCode, "embedding dimension mismatch: {msg}", code.WithAffectStability(false))
+	code.Register(ErrKnowledgeReleaseInProgressCode, "another release build is in progress: {msg}", code.WithAffectStability(false))
+	code.Register(ErrKnowledgeNotReleasedCode, "knowledge has no active release or release is unavailable: {msg}", code.WithAffectStability(false))
+	code.Register(ErrKnowledgeReleaseRevokedCode, "knowledge release is revoked or purged: {msg}", code.WithAffectStability(false))
+	code.Register(ErrKnowledgeInvalidSelectorCode, "invalid knowledge version selector: {msg}", code.WithAffectStability(false))
+	code.Register(ErrKnowledgeEmbeddingProfileNotFoundCode, "embedding profile not found or not configured: {msg}", code.WithAffectStability(false))
+	code.Register(ErrKnowledgeGateFailedCode, "knowledge release gate failed: {msg}", code.WithAffectStability(false))
 }

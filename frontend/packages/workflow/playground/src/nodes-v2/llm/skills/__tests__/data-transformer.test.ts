@@ -38,7 +38,6 @@ describe('data-transformer', () => {
             show_source: false,
             use_rerank: true,
             use_rewrite: true,
-            use_nl2_sql: true,
           },
         },
       }),
@@ -52,7 +51,6 @@ describe('data-transformer', () => {
           show_source: false,
           use_rerank: true,
           use_rewrite: true,
-          use_nl2_sql: true,
         },
       },
     });
@@ -70,7 +68,6 @@ describe('data-transformer', () => {
             show_source: false,
             use_rerank: true,
             use_rewrite: true,
-            use_nl2_sql: true,
           },
         },
       }),
@@ -84,7 +81,6 @@ describe('data-transformer', () => {
           show_source: false,
           use_rerank: true,
           use_rewrite: true,
-          use_nl2_sql: true,
         },
       },
     });
@@ -106,7 +102,6 @@ describe('data-transformer', () => {
             show_source: false,
             use_rerank: true,
             use_rewrite: true,
-            use_nl2_sql: true,
           },
         },
       }),
@@ -120,7 +115,6 @@ describe('data-transformer', () => {
           show_source: false,
           use_rerank: true,
           use_rewrite: true,
-          use_nl2_sql: true,
         },
       },
     });

@@ -143,7 +143,6 @@ func Init(ctx context.Context) error {
 		Storage:             infra.OSS,
 		Rewriter:            infra.Rewriter,
 		Reranker:            infra.Reranker,
-		NL2Sql:              infra.NL2SQL,
 		CacheCli:            infra.CacheCli,
 	})
 	if err != nil {

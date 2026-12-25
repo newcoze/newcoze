@@ -564,6 +564,11 @@ func (u *userImpl) CreateSpace(ctx context.Context, creatorID int64, name, descr
 	if err := u.SpaceRepo.CreateSpace(ctx, po); err != nil {
 		return nil, err
 	}
+	if err := u.ReplaceSpaceMembers(ctx, po.ID, []SpaceMemberInput{
+		{UserID: creatorID, RoleType: userEntity.SpaceRoleEditor},
+	}); err != nil {
+		return nil, err
+	}
 	iconURL, _ := u.IconOSS.GetObjectUrl(ctx, po.IconURI)
 	return spacePo2Do(po, iconURL), nil
 }

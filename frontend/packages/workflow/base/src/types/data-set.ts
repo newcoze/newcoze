@@ -17,6 +17,12 @@
 // eslint-disable-next-line @newcoze-arch/no-batch-import-or-export
 import * as t from 'io-ts';
 
+export const datasetRefType = t.type({
+  id: t.string,
+  version: t.string,
+});
+export type DatasetRef = t.TypeOf<typeof datasetRefType>;
+
 export const datasetParams = t.array(
   t.union([
     t.type({
@@ -24,11 +30,11 @@ export const datasetParams = t.array(
       input: t.type({
         type: t.literal('list'),
         schema: t.type({
-          type: t.literal('string'),
+          type: t.literal('object'),
         }),
         value: t.type({
           type: t.literal('literal'),
-          content: t.array(t.string),
+          content: t.array(datasetRefType),
         }),
       }),
     }),
@@ -55,7 +61,7 @@ export const datasetParams = t.array(
     t.type({
       name: t.literal('strategy'),
       input: t.type({
-        type: t.literal('number'),
+        type: t.literal('integer'),
         value: t.type({
           type: t.literal('literal'),
           content: t.number,

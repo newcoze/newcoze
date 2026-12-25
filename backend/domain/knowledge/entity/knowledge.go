@@ -34,7 +34,6 @@ type WhereKnowledgeOption struct {
 	PageSize     *int
 	Order        *Order
 	OrderType    *OrderType
-	FormatType   *int64
 }
 
 type OrderType int32

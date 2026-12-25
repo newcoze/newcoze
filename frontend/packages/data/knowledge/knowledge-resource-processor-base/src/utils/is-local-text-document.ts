@@ -14,12 +14,8 @@
  * limitations under the License.
  */
 
-import {
-  type DocumentInfo,
-  DocumentSource,
-  FormatType,
-} from '@newcoze-arch/idl/knowledge';
+import { type DocumentInfo, DocumentSource } from '@newcoze-arch/idl/knowledge';
 
 export const isLocalTextDocument = (document: DocumentInfo) =>
-  document.format_type === FormatType.Text &&
+  (0 as number) === (0 as number) &&
   document.source_type === DocumentSource.Document;

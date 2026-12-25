@@ -20,7 +20,7 @@ import { TextCustom } from '../../import-knowledge-source/text-custom';
 import { SourceSelect } from '../../../components/source-select';
 
 export const TextKnowledgeSourceSelect = (
-  props: Omit<ImportKnowledgeSourceSelectModuleProps, 'formatType'>,
+  props: ImportKnowledgeSourceSelectModuleProps,
 ) => {
   const { initValue, onChange } = props;
   return (

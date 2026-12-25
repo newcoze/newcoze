@@ -41,7 +41,7 @@ func TestLLMConfig_AdaptAndHelpers(t *testing.T) {
 		ID:   "llm0",
 		Data: &vo.Data{Meta: &vo.NodeMetaFE{Title: "LLM"}, Inputs: &vo.Inputs{}},
 	})
-	assert.ErrorContains(t, err, "llmParam is nil")
+	assert.NoError(t, err) // HEAD llm.go explicitly allows a fresh node with nil llmParam
 
 	makeLLMParam := func(respFmt string) vo.LLMParam {
 		return vo.LLMParam{

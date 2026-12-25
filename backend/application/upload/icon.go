@@ -546,33 +546,6 @@ func (u *UploadService) GetShortcutIcons(ctx context.Context) ([]*playground.Fil
 	return fileList, nil
 }
 
-func (u *UploadService) GetIconForDataset(ctx context.Context, req *dataset.GetIconRequest) (*dataset.GetIconResponse, error) {
-	resp := dataset.NewGetIconResponse()
-	var uri string
-	switch req.FormatType {
-	case dataset.FormatType_Text:
-		uri = TextKnowledgeDefaultIcon
-	case dataset.FormatType_Table:
-		uri = TableKnowledgeDefaultIcon
-	case dataset.FormatType_Image:
-		uri = ImageKnowledgeDefaultIcon
-	case dataset.FormatType_Database:
-		uri = DatabaseDefaultIcon
-	default:
-		uri = TextKnowledgeDefaultIcon
-	}
-
-	iconUrl, err := u.oss.GetObjectUrl(ctx, uri)
-	if err != nil {
-		return resp, err
-	}
-	resp.Icon = &dataset.Icon{
-		URL: iconUrl,
-		URI: uri,
-	}
-	return resp, nil
-}
-
 func (u *UploadService) UploadSessionKey(ctx context.Context, sessionKey string, tosKey string) error {
 	return u.cache.Set(ctx, sessionKey, tosKey, time.Minute*30).Err()
 }
@@ -857,4 +830,18 @@ func (u *UploadService) CommitImageUpload(ctx context.Context, req *upload.Apply
 	}
 
 	return &resp, nil
+}
+
+func (u *UploadService) GetIconForDataset(ctx context.Context, req *dataset.GetIconRequest) (*dataset.GetIconResponse, error) {
+	resp := dataset.NewGetIconResponse()
+	uri := TextKnowledgeDefaultIcon
+	iconURL, err := u.oss.GetObjectUrl(ctx, uri)
+	if err != nil {
+		return resp, err
+	}
+	resp.Icon = &dataset.Icon{
+		URL: iconURL,
+		URI: uri,
+	}
+	return resp, nil
 }

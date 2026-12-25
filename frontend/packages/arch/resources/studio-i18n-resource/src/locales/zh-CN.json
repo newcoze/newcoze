@@ -2913,5 +2913,6 @@
   "worklfow_trigger_bind_delete": "绑定的工作流已失效",
   "worklfow_without_run": "工作流未运行",
   "workspace_library_search": "搜索资源",
-  "workspace_no_permission_access": "无法查看空间"
+  "workspace_no_permission_access": "无法查看空间",
+  "knowledge_min_score_rerank_required": "混合/全文检索未开启 Rerank 时 min_score 必须为 0"
 }

@@ -32,7 +32,7 @@ func TestOpenAPIv1RoutesContract(t *testing.T) {
 		registered[r.Method+" "+r.Path] = true
 	}
 
-	// All 11 unified plural RESTful /v1/* endpoints MUST be registered.
+	// All 12 unified plural RESTful /v1/* endpoints MUST be registered.
 	expectedV1 := []string{
 		"GET /v1/workflows",
 		"GET /v1/workflows/:workflow_id",
@@ -45,19 +45,20 @@ func TestOpenAPIv1RoutesContract(t *testing.T) {
 		"POST /v1/workflows/chat/clear",
 		"GET /v1/datasets",
 		"POST /v1/datasets/retrieve",
+		"GET /v1/datasets/:dataset_id/versions",
 	}
 	for _, route := range expectedV1 {
 		assert.True(t, registered[route], "expected route %s to be registered", route)
 	}
 
-	// Verify NO extra /v1/* routes exist beyond the 11 authoritative endpoints.
+	// Verify NO extra /v1/* routes exist beyond the 12 authoritative endpoints.
 	v1Count := 0
 	for _, r := range h.Routes() {
 		if len(r.Path) >= 3 && r.Path[:3] == "/v1" {
 			v1Count++
 		}
 	}
-	assert.Equal(t, len(expectedV1), v1Count, "must expose strictly the 11 OpenAPI v1 routes")
+	assert.Equal(t, len(expectedV1), v1Count, "must expose strictly the 12 OpenAPI v1 routes")
 
 	// Legacy & pruned routes MUST NOT exist.
 	forbidden := []string{

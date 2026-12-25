@@ -23,7 +23,6 @@ import {
 } from '@newcoze-data/knowledge-stores';
 import { I18n } from '@newcoze-arch/i18n';
 import { SceneType, usePageJumpService } from '@newcoze-arch/bot-hooks';
-import { StorageLocation } from '@newcoze-arch/bot-api/knowledge';
 import { Modal, Toast } from '@coze-arch/coze-design';
 
 import { ActionType } from '@/types';
@@ -72,10 +71,7 @@ export const useBeforeKnowledgeIDEClose = ({
     jump(SceneType.KNOWLEDGE__BACK__BOT, {
       spaceID: spaceId,
       botID: botId,
-      mode:
-        dataSetDetail?.storage_location === StorageLocation.Douyin
-          ? 'douyin'
-          : 'bot',
+      mode: 'bot',
     });
   };
   const handleFullModalBack = () => {
@@ -103,10 +99,7 @@ export const useBeforeKnowledgeIDEClose = ({
     if (hasAddDataset) {
       Modal.confirm({
         title: I18n.t('bot_ide_knowledge_confirm_title'),
-        content:
-          dataSetDetail?.storage_location === StorageLocation.Douyin
-            ? I18n.t('dy_avatar_resource_add_tip')
-            : I18n.t('bot_ide_knowledge_confirm_content'),
+        content: I18n.t('bot_ide_knowledge_confirm_content'),
         okText: I18n.t('bot_ide_knowledge_confirm_ok'),
         cancelText: I18n.t('bot_ide_knowledge_confirm_cancel'),
         confirmLoading: loading,

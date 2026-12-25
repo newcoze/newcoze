@@ -1032,12 +1032,12 @@ func buildStreamDeltaEvent(c *Context, chunk any, accumulated *nodes.StructuredC
 		}
 
 		return &Event{
-				Type:    NodeStreamingOutput,
-				Context: c,
-				Output:  fullOutput,
-			}, &nodes.StructuredCallbackOutput{
-				Output: fullOutput,
-			}, nil
+			Type:    NodeStreamingOutput,
+			Context: c,
+			Output:  fullOutput,
+		}, &nodes.StructuredCallbackOutput{
+			Output: fullOutput,
+		}, nil
 	}
 
 	structuredChunk, ok := chunk.(*nodes.StructuredCallbackOutput)

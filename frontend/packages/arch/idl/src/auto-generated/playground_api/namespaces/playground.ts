@@ -322,19 +322,6 @@ export enum CreateResourceType {
   Memorybase = 6,
 }
 
-export enum DataSetType {
-  /** 文本 */
-  Text = 0,
-  /** 表格 */
-  Table = 1,
-  /** 图片 */
-  Image = 2,
-  /** 火山结构化 火山知识库特有 */
-  VolcanoStructured = 4,
-  /** 火山非结构化 火山知识库特有 */
-  VolcanoUnstructured = 5,
-}
-
 export enum DisablePromptCalling {
   Off = 0,
   On = 1,
@@ -2363,7 +2350,6 @@ export interface DataSetInfo {
   id?: string;
   name?: string;
   icon_url?: string;
-  format_type?: DataSetType;
   project_id?: string;
 }
 
@@ -2460,7 +2446,7 @@ export interface DraftAgent {
   Description?: string;
   VersionCompat?: bot_common.AgentVersionCompat;
   /** 子bot更新类型 */
-  UpdateType?: ReferenceUpdateType;
+  number?: ReferenceUpdateType;
   HookInfo?: string;
 }
 
@@ -4761,7 +4747,6 @@ export interface KnowledgeDetail {
   id?: string;
   name?: string;
   icon_url?: string;
-  format_type?: DataSetType;
   /** 火山 or newcoze知识库 */
   type?: bot_common.KnowledgeType;
   /** 火山知识库详情 */
@@ -7084,7 +7069,7 @@ export interface UpdateHomeBannerTaskRequest {
 export interface UpdateHomeBannerTaskResponse {}
 
 export interface UpdateInternalSpaceRequest {
-  UpdateType: UpdateInternalSpaceType;
+  number: UpdateInternalSpaceType;
   /** key: spaceID, value: 内场空间配置信息(传空则按默认配置) */
   UpdateInfo: Record<Int64, InternalSpaceInfo>;
   /** 操作人 */
@@ -7469,8 +7454,6 @@ export interface VolcanoDataset {
   id?: string;
   /** 名称 */
   name?: string;
-  /** 类型 结构化 or 非结构化知识库 */
-  format_type?: DataSetType;
   /** 火山知识库详情链接 */
   link?: string;
   /** 火山知识库状态 是否已失效 */

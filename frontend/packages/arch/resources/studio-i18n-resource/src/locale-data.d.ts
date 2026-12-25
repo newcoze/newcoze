@@ -2435,6 +2435,7 @@ export type I18nKeysNoOptionsType =
   | 'workflow_detail_end_output_value'
   | 'workflow_detail_error_interface_initialization'
   | 'workflow_detail_error_missing_id'
+  | 'knowledge_min_score_rerank_required'
   | 'workflow_detail_knowledge_error_empty'
   | 'workflow_detail_knowledge_input_tooltip'
   | 'workflow_detail_knowledge_knowledge'

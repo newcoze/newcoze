@@ -22,7 +22,6 @@ import {
 import { type UnitType } from '@newcoze-data/knowledge-resource-processor-core';
 import { useKnowledgeNavigate } from '@newcoze-data/knowledge-common-hooks/use-case';
 import { useSpaceStore } from '@newcoze-arch/bot-studio-store';
-import { type FormatType } from '@newcoze-arch/bot-api/knowledge';
 
 import { getAddContentUrl } from '@/utils';
 import { ActionType } from '@/types';
@@ -37,9 +36,8 @@ export const BizAgentIdeImportKnowledgeSourceButton = ({
   disabledTooltip,
 }: BizAgentIdeImportKnowledgeSourceButtonProps) => {
   const navigate = useKnowledgeNavigate();
-  const { documentList, dataSetDetail } = useKnowledgeStore(
+  const { dataSetDetail } = useKnowledgeStore(
     useShallow(state => ({
-      documentList: state.documentList,
       dataSetDetail: state.dataSetDetail,
     })),
   );
@@ -53,8 +51,6 @@ export const BizAgentIdeImportKnowledgeSourceButton = ({
           getAddContentUrl({
             spaceID: spaceId as string,
             datasetID: dataSetDetail?.dataset_id as string,
-            docID: documentList?.[0]?.document_id,
-            formatType: dataSetDetail?.format_type as FormatType,
             type: unitType as UnitType,
             pageMode: 'modal',
             botId: params.botID,

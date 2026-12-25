@@ -17,20 +17,43 @@
 import React from 'react';
 
 import { DatasetSelect as BaseDatasetSelect } from '@/form-extensions/components/dataset-select';
+import { KnowledgeVersionSelect } from '@/form-extensions/components/dataset-select/knowledge-version-select';
 import { useField, withField } from '@/form';
 
+interface DatasetRefItem {
+  id: string;
+  version: string;
+}
+
 const DatasetSelect = () => {
-  const { value, onChange, readonly, onBlur } = useField<string[]>();
+  const { value, onChange, readonly, onBlur } = useField<DatasetRefItem[]>();
+  const items: DatasetRefItem[] = Array.isArray(value) ? value : [];
+  const idList = items.map(d => d.id).filter(Boolean);
 
   return (
-    <BaseDatasetSelect
-      value={value as string[]}
-      onChange={v => {
-        onChange(v);
-        onBlur?.();
-      }}
-      readonly={!!readonly}
-    />
+    <div className="flex flex-col gap-2">
+      <BaseDatasetSelect
+        value={idList}
+        onChange={ids => {
+          const prev = new Map(items.map(d => [d.id, d.version]));
+          onChange(ids.map(id => ({ id, version: prev.get(id) ?? 'latest' })));
+          onBlur?.();
+        }}
+        readonly={!!readonly}
+      />
+      {items.map(item => (
+        <KnowledgeVersionSelect
+          key={item.id}
+          datasetId={item.id}
+          value={item.version || 'latest'}
+          disabled={!!readonly}
+          onChange={v => {
+            onChange(items.map(d => (d.id === item.id ? { ...d, version: v } : d)));
+            onBlur?.();
+          }}
+        />
+      ))}
+    </div>
   );
 };
 

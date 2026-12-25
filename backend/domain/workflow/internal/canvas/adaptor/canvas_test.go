@@ -38,13 +38,9 @@ import (
 	crossdatabase "github.com/newcoze/newcoze/backend/crossdomain/database"
 	"github.com/newcoze/newcoze/backend/crossdomain/database/databasemock"
 	crossmodel "github.com/newcoze/newcoze/backend/crossdomain/database/model"
-	crossknowledge "github.com/newcoze/newcoze/backend/crossdomain/knowledge"
-	"github.com/newcoze/newcoze/backend/crossdomain/knowledge/knowledgemock"
-	knowledge "github.com/newcoze/newcoze/backend/crossdomain/knowledge/model"
 	crossplugin "github.com/newcoze/newcoze/backend/crossdomain/plugin"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/pluginmock"
 	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
-	userentity "github.com/newcoze/newcoze/backend/domain/user/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/compose"
@@ -56,7 +52,6 @@ import (
 	"github.com/newcoze/newcoze/backend/internal/testutil"
 	"github.com/newcoze/newcoze/backend/pkg/ctxcache"
 	"github.com/newcoze/newcoze/backend/pkg/sonic"
-	"github.com/newcoze/newcoze/backend/types/consts"
 )
 
 func TestMain(m *testing.M) {
@@ -697,63 +692,6 @@ func TestKnowledgeNodes(t *testing.T) {
 	// 		"v1": "v1",
 	// 	}, resp)
 	// })
-}
-
-func TestKnowledgeDeleter(t *testing.T) {
-	mockey.PatchConvey("knowledge deleter", t, func() {
-		data, err := os.ReadFile("../examples/knowledge_delete.json")
-		assert.NoError(t, err)
-		c := &vo.Canvas{}
-		err = sonic.Unmarshal(data, c)
-		assert.NoError(t, err)
-		ctrl := gomock.NewController(t)
-		defer ctrl.Finish()
-
-		mockKnowledgeOperator := knowledgemock.NewMockKnowledge(ctrl)
-		crossknowledge.SetDefaultSVC(mockKnowledgeOperator)
-
-		storeResponse := &knowledge.CreateDocumentResponse{
-			DocumentID: int64(1),
-			FileName:   "1706.03762v7.pdf",
-			FileURL:    "https://p26-bot-workflow-sign.byteimg.com/tos-cn-i-mdko3gqilj/5264fa1295da4a6483cd236b1316c454.pdf~tplv-mdko3gqilj-image.image?rk3s=81d4c505&x-expires=1782379180&x-signature=mlaXPIk9VJjOXu87xGaRmNRg9%2BA%3D&x-wf-file_name=1706.03762v7.pdf",
-		}
-		mockKnowledgeOperator.EXPECT().Store(gomock.Any(), gomock.Any()).Return(storeResponse, nil)
-
-		deleteResponse := &knowledge.DeleteDocumentResponse{
-			IsSuccess: true,
-		}
-		mockKnowledgeOperator.EXPECT().Delete(gomock.Any(), gomock.Any()).Return(deleteResponse, nil)
-
-		ctx := t.Context()
-		ctx = ctxcache.Init(ctx)
-		ctxcache.Store(ctx, consts.SessionDataKeyInCtx, &userentity.Session{
-			UserID: 123,
-		})
-
-		defer mockey.Mock(execute.GetExeCtx).Return(&execute.Context{
-			RootCtx: execute.RootCtx{
-				ExeCfg: workflowModel.ExecuteConfig{
-					InputFileFields: map[string]*workflowModel.FileInfo{
-						"https://p26-bot-workflow-sign.byteimg.com/tos-cn-i-mdko3gqilj/5264fa1295da4a6483cd236b1316c454.pdf~tplv-mdko3gqilj-image.image?rk3s=81d4c505&x-expires=1782379180&x-signature=mlaXPIk9VJjOXu87xGaRmNRg9%2BA%3D": &workflowModel.FileInfo{
-							FileName:      "1706.03762v7.pdf",
-							FileURL:       "https://p26-bot-workflow-sign.byteimg.com/tos-cn-i-mdko3gqilj/5264fa1295da4a6483cd236b1316c454.pdf~tplv-mdko3gqilj-image.image?rk3s=81d4c505&x-expires=1782379180&x-signature=mlaXPIk9VJjOXu87xGaRmNRg9%2BA%3D",
-							FileExtension: ".pdf",
-						},
-					},
-				},
-			},
-		}).Build().UnPatch()
-
-		workflowSC, err := CanvasToWorkflowSchema(ctx, c)
-		assert.NoError(t, err)
-
-		wf, err := compose.NewWorkflow(ctx, workflowSC)
-		assert.NoError(t, err)
-
-		resp, err := wf.Runner.Invoke(ctx, map[string]any{})
-		assert.NoError(t, err)
-		assert.Equal(t, map[string]any{"output": true}, resp)
-	})
 }
 
 func TestCodeAndPluginNodes(t *testing.T) {

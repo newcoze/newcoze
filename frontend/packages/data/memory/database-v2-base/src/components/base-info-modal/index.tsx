@@ -24,7 +24,7 @@ import {
 } from '@newcoze-common/biz-components/picture-upload';
 import { I18n } from '@newcoze-arch/i18n';
 import { Form, type FormApi, Modal } from '@coze-arch/coze-design';
-import { FormatType } from '@newcoze-arch/bot-api/memory';
+import { number } from '@newcoze-arch/bot-api/memory';
 import { FileBizType, IconType } from '@newcoze-arch/bot-api/developer_api';
 import { KnowledgeApi } from '@newcoze-arch/bot-api';
 
@@ -138,9 +138,8 @@ export const DatabaseBaseInfoModal: FC<DatabaseBaseInfoModalProps> = ({
   });
 
   const setDefaultIcon = async () => {
-    const { icon } = await KnowledgeApi.GetIcon({
-      format_type: FormatType.Database,
-    });
+    const { icon } = await KnowledgeApi.GetIconForDataset({
+          });
     setCoverIcon({
       uri: icon?.uri ?? '',
       url: icon?.url ?? '',

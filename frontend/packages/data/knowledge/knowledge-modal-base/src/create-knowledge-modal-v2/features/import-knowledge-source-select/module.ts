@@ -15,10 +15,8 @@
  */
 
 import { type UnitType } from '@newcoze-data/knowledge-resource-processor-core';
-import { type FormatType } from '@newcoze-arch/bot-api/knowledge';
 
 export interface ImportKnowledgeSourceSelectModuleProps {
-  formatType: FormatType;
   initValue?: UnitType;
   onChange: (val: UnitType) => void;
 }

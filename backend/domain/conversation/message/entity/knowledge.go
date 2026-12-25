@@ -48,7 +48,6 @@ type DatasetInfo struct {
 type DocumentInfo struct {
 	ID         string `json:"id"`
 	Name       string `json:"name"`
-	FormatType int32  `json:"format_type"`
 	SourceType int32  `json:"source_type"`
 }
 

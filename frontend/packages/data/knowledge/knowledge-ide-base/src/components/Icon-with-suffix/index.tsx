@@ -17,29 +17,17 @@
 import React from 'react';
 
 import classNames from 'classnames';
-import { FormatType } from '@newcoze-arch/bot-api/memory';
-import {
-  IconSvgFile,
-  IconSvgSheet,
-  IconSvgUnbound,
-} from '@newcoze-arch/bot-icons';
+import { IconSvgFile, IconSvgUnbound } from '@newcoze-arch/bot-icons';
 
 import style from './index.module.less';
 
 interface Props {
   hasSuffix: boolean;
-  formatType?: FormatType;
   className?: string;
 }
 
 export const IconMap = {
-  [FormatType.Table]: {
-    icon: <IconSvgSheet />,
-    bgColor: '#35C566',
-    suffixIcon: <IconSvgUnbound />,
-    suffixBgColor: 'rgba(255,150,0,1)',
-  },
-  [FormatType.Text]: {
+  [(0 as number)]: {
     icon: <IconSvgFile />,
     bgColor: 'rgba(34, 136, 255, 1)',
     suffixIcon: <IconSvgUnbound />,
@@ -48,26 +36,27 @@ export const IconMap = {
 };
 
 export const IconWithSuffix = (props: Props) => {
-  const { formatType = FormatType.Text, hasSuffix, className } = props;
+  const { hasSuffix, className } = props;
+  const iconConfig = IconMap[(0 as number)];
 
   return (
     <div className={classNames(style['icon-with-suffix'], className)}>
       <div
         className={classNames('icon-with-suffix-common', 'icon')}
         style={{
-          backgroundColor: `${IconMap?.[formatType]?.bgColor}`,
+          backgroundColor: `${iconConfig?.bgColor}`,
         }}
       >
-        {IconMap?.[formatType]?.icon}
+        {iconConfig?.icon}
       </div>
       {hasSuffix ? (
         <div
           className={classNames('icon-with-suffix-common', 'suffix')}
           style={{
-            backgroundColor: `${IconMap?.[formatType]?.suffixBgColor}`,
+            backgroundColor: `${iconConfig?.suffixBgColor}`,
           }}
         >
-          {IconMap?.[formatType]?.suffixIcon}
+          {iconConfig?.suffixIcon}
         </div>
       ) : null}
     </div>

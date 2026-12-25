@@ -271,7 +271,8 @@ type FCParam struct {
 			NoRecallReplyMode            int64   `json:"no_recall_reply_mode"`
 		} `json:"global_setting,omitempty"`
 		KnowledgeList []*struct {
-			ID string `json:"id"`
+			ID      string `json:"id"`
+			Version string `json:"version,omitempty"`
 		} `json:"knowledgeList,omitempty"`
 	} `json:"knowledgeFCParam,omitempty"`
 }

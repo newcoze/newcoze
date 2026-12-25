@@ -16,12 +16,7 @@
 
 import { type UnitItem } from '@newcoze-data/knowledge-resource-processor-core';
 import { type DocumentTaskInfo } from '@newcoze-arch/bot-api/memory';
-import {
-  type ChunkStrategy,
-  ChunkType,
-  DocumentSource,
-  FormatType,
-} from '@newcoze-arch/bot-api/knowledge';
+import { type ChunkStrategy, ChunkType, DocumentSource } from '@newcoze-arch/bot-api/knowledge';
 
 import {
   SegmentMode,
@@ -31,6 +26,14 @@ import {
 } from '@/types';
 
 import { type LevelChunkStrategy } from './interface';
+
+/**
+ * 后端 hz 生成模型对 i64 字段统一带 `json:",string"` tag（避免 JS number 精度丢失），
+ * hertz/sonic 绑定只接受字符串形式（数字会报 Mismatch type string with value number），
+ * 因此这里把所有 i64 值转成字符串再下发。
+ */
+const toInt64 = (value?: number): string | undefined =>
+  value === undefined || value === null ? undefined : String(value);
 
 export const getCustomValues = (
   segmentMode: SegmentMode,
@@ -45,7 +48,7 @@ export const getCustomValues = (
   if (segmentMode === SegmentMode.LEVEL) {
     return {
       chunk_type: ChunkType.LevelChunk,
-      max_level: levelChunkStrategy?.maxLevel,
+      max_level: toInt64(levelChunkStrategy?.maxLevel),
       save_title: levelChunkStrategy?.isSaveTitle,
     };
   }
@@ -55,7 +58,7 @@ export const getCustomValues = (
       : segmentRule.separator.type;
   return {
     separator,
-    max_tokens: segmentRule.maxTokens,
+    max_tokens: toInt64(segmentRule.maxTokens),
     remove_extra_spaces: segmentRule?.preProcessRules?.includes(
       PreProcessRule.REMOVE_SPACES,
     ),
@@ -63,7 +66,7 @@ export const getCustomValues = (
       PreProcessRule.REMOVE_EMAILS,
     ),
     chunk_type: ChunkType.CustomChunk,
-    overlap: segmentRule.overlap,
+    overlap: toInt64(segmentRule.overlap),
   };
 };
 
@@ -78,30 +81,6 @@ export function filterTextList(
       document_source: documentSourceType ?? DocumentSource.Document,
     },
   }));
-}
-
-export function getCreateDocumentParams({
-  unitList,
-  segmentMode,
-  segmentRule,
-  documentSourceType,
-  levelChunkStrategy,
-}: {
-  unitList: UnitItem[];
-  segmentMode: SegmentMode;
-  segmentRule: CustomSegmentRule;
-  documentSourceType?: DocumentSource;
-  levelChunkStrategy: LevelChunkStrategy;
-}) {
-  return {
-    format_type: FormatType.Text,
-    document_bases: filterTextList(unitList, documentSourceType),
-    chunk_strategy: getCustomValues(
-      segmentMode,
-      segmentRule,
-      levelChunkStrategy,
-    ),
-  };
 }
 
 export function validateSegmentRules(

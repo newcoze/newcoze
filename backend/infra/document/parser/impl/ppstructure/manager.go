@@ -64,7 +64,7 @@ func (m *manager) GetParser(config *parser.Config) (parser.Parser, error) {
 		pFn = builtin.ParseMarkdown(config, m.storage, m.ocr)
 		return &builtin.Parser{ParseFn: pFn}, nil
 	case parser.FileExtensionDocx:
-		pFn = builtin.ParseByPython(config, m.storage, m.ocr, fileutil.GetPython3Path(), fileutil.GetPythonFilePath("parse_docx.py"))
+		pFn = builtin.ParseByPython(config, m.storage, m.ocr, nil, fileutil.GetPython3Path(), fileutil.GetPythonFilePath("parse_docx.py"))
 		return &builtin.Parser{ParseFn: pFn}, nil
 	case parser.FileExtensionCSV:
 		pFn = builtin.ParseCSV(config)

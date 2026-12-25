@@ -20,6 +20,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"strconv"
 	"time"
 
@@ -57,6 +58,7 @@ import (
 
 type RepositoryImpl struct {
 	idgen.IDGenerator
+	db    *gorm.DB
 	query *query.Query
 	redis cache.Cmdable
 	tos   storage.Storage
@@ -83,6 +85,7 @@ func NewRepository(idgen idgen.IDGenerator, db *gorm.DB, redis cache.Cmdable, to
 	}
 
 	return &RepositoryImpl{
+		db:              db,
 		IDGenerator:     idgen,
 		query:           query.Use(db),
 		redis:           redis,
@@ -277,59 +280,142 @@ func (r *RepositoryImpl) updateReferences(ctx context.Context, id int64, wfRefs 
 	return nil
 }
 
-func (r *RepositoryImpl) CreateVersion(ctx context.Context, id int64, info *vo.VersionInfo, newRefs map[entity.WorkflowReferenceKey]struct{}) (err error) {
+func (r *RepositoryImpl) CreateVersion(
+	ctx context.Context,
+	id int64,
+	info *vo.VersionInfo,
+	newRefs map[entity.WorkflowReferenceKey]struct{},
+	knowledgeDeps []*entity.KnowledgeVersionDependency,
+	roleSnapshot *entity.ChatFlowRole,
+) (err error) {
 	defer func() {
 		if err != nil {
+			// 知识库业务错误码（105000000~105999999）必须原样透传，不得被包成 ErrDatabaseError，
+			// 否则发布锁定失败时前端/OpenAPI 拿到错误的错误码（如冒烟断言的 105000045/105000044）。
+			var se errorx.StatusError
+			if errors.As(err, &se) && se.Code() >= 105000000 && se.Code() <= 105999999 {
+				return
+			}
 			err = vo.WrapIfNeeded(errno.ErrDatabaseError, err)
 		}
 	}()
 
-	if err = r.updateReferences(ctx, id, newRefs); err != nil {
-		return err
-	}
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// 基于 tx 派生绑定同一事务的 query.Query（NewRepository 第 88 行本身就是 query.Use(db)），
+		// 原 updateReferences 无需改动一行代码即可在事务内执行
+		rTx := *r
+		rTx.query = query.Use(tx)
 
-	if err = r.query.WorkflowVersion.WithContext(ctx).Create(&model.WorkflowVersion{
-		// ID: auto_increment
-		WorkflowID:         id,
-		Version:            info.Version,
-		VersionDescription: info.VersionDescription,
-		Canvas:             info.Canvas,
-		InputParams:        info.InputParamsStr,
-		OutputParams:       info.OutputParamsStr,
-		CreatorID:          info.VersionCreatorID,
-		CommitID:           info.CommitID,
-	}); err != nil {
-		return fmt.Errorf("publish failed: %w", err)
-	}
+		// 1. 事务内复检知识库引用仍然 active 且 KB 未 Disable/删除（FOR SHARE 真行锁与 revoke/Disable 的 FOR UPDATE 互斥）
+		kbIDs := make([]int64, 0, len(knowledgeDeps))
+		seenKB := make(map[int64]bool)
+		relIDs := make([]int64, 0, len(knowledgeDeps))
+		for _, kd := range knowledgeDeps {
+			if !seenKB[kd.ResourceID] {
+				seenKB[kd.ResourceID] = true
+				kbIDs = append(kbIDs, kd.ResourceID)
+			}
+			relIDs = append(relIDs, kd.ReleaseID)
+		}
+		sort.Slice(kbIDs, func(i, j int) bool { return kbIDs[i] < kbIDs[j] })
+		if len(kbIDs) > 0 {
+			kbRows := make([]struct {
+				ID int64 `gorm:"column:id"`
+			}, 0)
+			if err := tx.Raw(`SELECT id FROM knowledge WHERE id IN ? AND status = 1 AND deleted_at IS NULL ORDER BY id ASC FOR SHARE`, kbIDs).Scan(&kbRows).Error; err != nil {
+				return err
+			}
+			if len(kbRows) != len(kbIDs) {
+				return errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", "one or more referenced knowledge bases no longer enabled or exist"))
+			}
+			relRows := make([]struct {
+				ID int64 `gorm:"column:id"`
+			}, 0)
+			if err := tx.Raw(`SELECT id FROM knowledge_release WHERE id IN ? AND status = 2 ORDER BY id ASC FOR SHARE`, relIDs).Scan(&relRows).Error; err != nil {
+				return err
+			}
+			activeSet := make(map[int64]bool, len(relRows))
+			for _, rr := range relRows {
+				activeSet[rr.ID] = true
+			}
+			for _, kd := range knowledgeDeps {
+				if !activeSet[kd.ReleaseID] {
+					return errorx.New(errno.ErrKnowledgeReleaseRevokedCode, errorx.KV("msg",
+						fmt.Sprintf("knowledge %d release %s became unavailable during publish; please retry", kd.ResourceID, kd.ResourceVersion)))
+				}
+			}
+		}
 
-	var result gen.ResultInfo
-	result, err = r.query.WorkflowDraft.WithContext(ctx).
-		Where(r.query.WorkflowDraft.ID.Eq(id),
-			r.query.WorkflowDraft.CommitID.Eq(info.CommitID)).
-		UpdateColumnSimple(
-			r.query.WorkflowDraft.Modified.Value(false),
-			r.query.WorkflowDraft.TestRunSuccess.Value(true),
-		)
-	if err != nil {
-		return fmt.Errorf("update workflow draft when publish failed: %w", err)
-	}
+		// 2. 更新 workflow_reference（走 rTx.query，全部在 tx 内）
+		if err := rTx.updateReferences(ctx, id, newRefs); err != nil {
+			return err
+		}
 
-	if result.RowsAffected == 0 {
-		logs.CtxWarnf(ctx, "update workflow draft when publish failed: no rows affected. WorkflowID: %d", id)
-	}
+		// 3. 写 workflow_version（字段与原 CreateVersion 完全一致）
+		if err := rTx.query.WorkflowVersion.WithContext(ctx).Create(&model.WorkflowVersion{
+			WorkflowID: id, Version: info.Version, VersionDescription: info.VersionDescription,
+			Canvas: info.Canvas, InputParams: info.InputParamsStr, OutputParams: info.OutputParamsStr,
+			CreatorID: info.VersionCreatorID, CommitID: info.CommitID,
+		}); err != nil {
+			return fmt.Errorf("publish failed: %w", err)
+		}
 
-	_, err = r.query.WorkflowMeta.WithContext(ctx).
-		Where(r.query.WorkflowMeta.ID.Eq(id)).
-		UpdateColumnSimple(
-			r.query.WorkflowMeta.Status.Value(1),
-			r.query.WorkflowMeta.LatestVersion.Value(info.Version),
-			r.query.WorkflowMeta.LatestVersionTs.Value(time.Now().UnixMilli()),
-		)
-	if err != nil {
-		logs.CtxWarnf(ctx, "update workflow meta when publish failed: %v", err)
-	}
+		// 4. 更新 workflow_draft（RowsAffected==0 报错回滚：草稿 CommitID 在发布期间被改过则禁止发布旧快照）
+		draftRes, dErr := rTx.query.WorkflowDraft.WithContext(ctx).
+			Where(rTx.query.WorkflowDraft.ID.Eq(id), rTx.query.WorkflowDraft.CommitID.Eq(info.CommitID)).
+			UpdateColumnSimple(
+				rTx.query.WorkflowDraft.Modified.Value(false),
+				rTx.query.WorkflowDraft.TestRunSuccess.Value(true),
+			)
+		if dErr != nil {
+			return dErr
+		}
+		if draftRes.RowsAffected == 0 {
+			return errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg",
+				fmt.Sprintf("workflow %d draft changed during publish; please re-save canvas and publish again", id)))
+		}
 
-	return nil
+		// 5. 更新 workflow_meta（修复原代码吞掉 err 只打 warn 导致假发布成功的 bug）
+		if _, mErr := rTx.query.WorkflowMeta.WithContext(ctx).
+			Where(rTx.query.WorkflowMeta.ID.Eq(id)).
+			UpdateColumnSimple(
+				rTx.query.WorkflowMeta.Status.Value(1),
+				rTx.query.WorkflowMeta.LatestVersion.Value(info.Version),
+				rTx.query.WorkflowMeta.LatestVersionTs.Value(time.Now().UnixMilli()),
+			); mErr != nil {
+			return fmt.Errorf("update workflow meta when publish failed: %w", mErr)
+		}
+
+		// 6. 写 workflow_version_dependency（实体定义见本节末尾）
+		for _, kd := range knowledgeDeps {
+			kd.WorkflowID = id
+			kd.Version = info.Version
+			kd.ResourceType = 1
+			kd.CreatedAt = time.Now()
+			if err := tx.Create(kd).Error; err != nil {
+				return err
+			}
+		}
+
+		// 7. 写 ChatFlow role config 快照（并入同一事务；列映射与 CreateChatFlowRoleConfig 第 633-650 行完全一致）
+		if roleSnapshot != nil {
+			roleID, gErr := r.GenID(ctx)
+			if gErr != nil {
+				return vo.WrapError(errno.ErrIDGenError, gErr)
+			}
+			if err := tx.Create(&model.ChatFlowRoleConfig{
+				ID: roleID, SpaceID: roleSnapshot.SpaceID, WorkflowID: roleSnapshot.WorkflowID,
+				Name: roleSnapshot.Name, Description: roleSnapshot.Description, Avatar: roleSnapshot.AvatarUri,
+				AudioConfig: roleSnapshot.AudioConfig, BackgroundImageInfo: roleSnapshot.BackgroundImageInfo,
+				OnboardingInfo: roleSnapshot.OnboardingInfo, SuggestReplyInfo: roleSnapshot.SuggestReplyInfo,
+				UserInputConfig: roleSnapshot.UserInputConfig, CreatorID: roleSnapshot.CreatorID,
+				Version: roleSnapshot.Version,
+			}).Error; err != nil {
+				return vo.WrapError(errno.ErrDatabaseError, fmt.Errorf("create chat flow role: %w", err))
+			}
+		}
+		return nil
+	})
 }
 
 func (r *RepositoryImpl) CreateOrUpdateDraft(ctx context.Context, id int64, draft *vo.DraftInfo) error {
@@ -368,7 +454,8 @@ func (r *RepositoryImpl) Delete(ctx context.Context, id int64) (err error) {
 		}
 	}()
 
-	return r.query.Transaction(func(tx *query.Query) error {
+	return r.db.WithContext(ctx).Transaction(func(gtx *gorm.DB) error {
+		tx := query.Use(gtx)
 		// Delete from workflow_meta
 		_, err := tx.WorkflowMeta.WithContext(ctx).Where(tx.WorkflowMeta.ID.Eq(id)).Delete()
 		if err != nil {
@@ -395,11 +482,20 @@ func (r *RepositoryImpl) Delete(ctx context.Context, id int64) (err error) {
 			return fmt.Errorf("delete incoming workflow references: %w", err)
 		}
 
+		if err := gtx.Exec("UPDATE workflow_version_dependency SET deleted_at = NOW() WHERE workflow_id = ? AND deleted_at IS NULL", id).Error; err != nil {
+			return err
+		}
 		return nil
 	})
 }
 
 func (r *RepositoryImpl) MDelete(ctx context.Context, ids []int64) error {
+	depDel := r.db.WithContext(ctx).Table("workflow_version_dependency").
+		Where("workflow_id IN ?", ids).Where("deleted_at IS NULL").
+		Updates(map[string]any{"deleted_at": time.Now()})
+	if depDel.Error != nil {
+		return vo.WrapError(errno.ErrDatabaseError, fmt.Errorf("delete knowledge version dependencies failed err=%w", depDel.Error))
+	}
 	_, err := r.query.WorkflowMeta.WithContext(ctx).Where(r.query.WorkflowMeta.ID.In(ids...)).Delete()
 	if err != nil {
 		return vo.WrapError(errno.ErrDatabaseError, fmt.Errorf("delete workflow meta failed err=%w", err))
@@ -1705,4 +1801,60 @@ func transformDefaultValue(value string, p *workflow3.APIParameter) (any, error)
 		}
 		return ret, nil
 	}
+}
+
+// QueryKnowledgeForLock 只读查询 KB 归属/状态；concreteVersion 为空时查 kb.latest_release_id 对应 Release，否则按 version 精确查。
+func (r *RepositoryImpl) QueryKnowledgeForLock(ctx context.Context, spaceID, kbID int64, concreteVersion string) (*entity.KnowledgeReleaseLookup, error) {
+	out := &entity.KnowledgeReleaseLookup{}
+	var kbRows []struct {
+		ID              int64 `gorm:"column:id"`
+		SpaceID         int64 `gorm:"column:space_id"`
+		Status          int32 `gorm:"column:status"`
+		LatestReleaseID int64 `gorm:"column:latest_release_id"`
+	}
+	if err := r.db.WithContext(ctx).Raw(
+		`SELECT id, space_id, status, COALESCE(latest_release_id, 0) AS latest_release_id
+		 FROM knowledge WHERE id = ? AND space_id = ? AND deleted_at IS NULL LIMIT 1`,
+		kbID, spaceID,
+	).Scan(&kbRows).Error; err != nil {
+		return nil, err
+	}
+	if len(kbRows) == 0 {
+		return out, nil
+	}
+	out.KBFound = true
+	out.KBSpaceID = kbRows[0].SpaceID
+	out.KBStatus = kbRows[0].Status
+	out.LatestReleaseID = kbRows[0].LatestReleaseID
+
+	targetReleaseID := kbRows[0].LatestReleaseID
+	relRows := make([]struct {
+		ID           int64  `gorm:"column:id"`
+		Version      string `gorm:"column:version"`
+		Status       int32  `gorm:"column:status"`
+		ManifestHash string `gorm:"column:manifest_hash"`
+	}, 0)
+	if concreteVersion != "" {
+		if err := r.db.WithContext(ctx).Raw(
+			`SELECT id, version, status, manifest_hash FROM knowledge_release WHERE knowledge_id = ? AND version = ? LIMIT 1`,
+			kbID, concreteVersion,
+		).Scan(&relRows).Error; err != nil {
+			return nil, err
+		}
+	} else if targetReleaseID > 0 {
+		if err := r.db.WithContext(ctx).Raw(
+			`SELECT id, version, status, manifest_hash FROM knowledge_release WHERE knowledge_id = ? AND id = ? LIMIT 1`,
+			kbID, targetReleaseID,
+		).Scan(&relRows).Error; err != nil {
+			return nil, err
+		}
+	}
+	if len(relRows) > 0 {
+		out.ReleaseFound = true
+		out.ReleaseID = relRows[0].ID
+		out.ReleaseVersion = relRows[0].Version
+		out.ReleaseStatus = relRows[0].Status
+		out.ManifestHash = relRows[0].ManifestHash
+	}
+	return out, nil
 }

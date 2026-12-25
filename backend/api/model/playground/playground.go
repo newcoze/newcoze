@@ -84,56 +84,6 @@ func (p *Branch) Value() (driver.Value, error) {
 	return int64(*p), nil
 }
 
-type DataSetType int64
-
-const (
-	// Text
-	DataSetType_Text DataSetType = 0
-	// table
-	DataSetType_Table DataSetType = 1
-	// image
-	DataSetType_Image DataSetType = 2
-)
-
-func (p DataSetType) String() string {
-	switch p {
-	case DataSetType_Text:
-		return "Text"
-	case DataSetType_Table:
-		return "Table"
-	case DataSetType_Image:
-		return "Image"
-	}
-	return "<UNSET>"
-}
-
-func DataSetTypeFromString(s string) (DataSetType, error) {
-	switch s {
-	case "Text":
-		return DataSetType_Text, nil
-	case "Table":
-		return DataSetType_Table, nil
-	case "Image":
-		return DataSetType_Image, nil
-	}
-	return DataSetType(0), fmt.Errorf("not a valid DataSetType string")
-}
-
-func DataSetTypePtr(v DataSetType) *DataSetType { return &v }
-func (p *DataSetType) Scan(value interface{}) (err error) {
-	var result sql.NullInt64
-	err = result.Scan(value)
-	*p = DataSetType(result.Int64)
-	return
-}
-
-func (p *DataSetType) Value() (driver.Value, error) {
-	if p == nil {
-		return nil, nil
-	}
-	return int64(*p), nil
-}
-
 type BotMarketStatus int64
 
 const (
@@ -6568,10 +6518,9 @@ func (p *WorkflowDetail) String() string {
 }
 
 type KnowledgeDetail struct {
-	ID         *string     `thrift:"id,1,optional" form:"id" json:"id,omitempty" query:"id"`
-	Name       *string     `thrift:"name,2,optional" form:"name" json:"name,omitempty" query:"name"`
-	IconURL    *string     `thrift:"icon_url,3,optional" form:"icon_url" json:"icon_url,omitempty" query:"icon_url"`
-	FormatType DataSetType `thrift:"format_type,4" form:"format_type" json:"format_type" query:"format_type"`
+	ID      *string `thrift:"id,1,optional" form:"id" json:"id,omitempty" query:"id"`
+	Name    *string `thrift:"name,2,optional" form:"name" json:"name,omitempty" query:"name"`
+	IconURL *string `thrift:"icon_url,3,optional" form:"icon_url" json:"icon_url,omitempty" query:"icon_url"`
 }
 
 func NewKnowledgeDetail() *KnowledgeDetail {
@@ -6608,15 +6557,10 @@ func (p *KnowledgeDetail) GetIconURL() (v string) {
 	return *p.IconURL
 }
 
-func (p *KnowledgeDetail) GetFormatType() (v DataSetType) {
-	return p.FormatType
-}
-
 var fieldIDToName_KnowledgeDetail = map[int16]string{
 	1: "id",
 	2: "name",
 	3: "icon_url",
-	4: "format_type",
 }
 
 func (p *KnowledgeDetail) IsSetID() bool {
@@ -6668,14 +6612,6 @@ func (p *KnowledgeDetail) Read(iprot thrift.TProtocol) (err error) {
 		case 3:
 			if fieldTypeId == thrift.STRING {
 				if err = p.ReadField3(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 4:
-			if fieldTypeId == thrift.I32 {
-				if err = p.ReadField4(iprot); err != nil {
 					goto ReadFieldError
 				}
 			} else if err = iprot.Skip(fieldTypeId); err != nil {
@@ -6743,17 +6679,6 @@ func (p *KnowledgeDetail) ReadField3(iprot thrift.TProtocol) error {
 	p.IconURL = _field
 	return nil
 }
-func (p *KnowledgeDetail) ReadField4(iprot thrift.TProtocol) error {
-
-	var _field DataSetType
-	if v, err := iprot.ReadI32(); err != nil {
-		return err
-	} else {
-		_field = DataSetType(v)
-	}
-	p.FormatType = _field
-	return nil
-}
 
 func (p *KnowledgeDetail) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
@@ -6771,10 +6696,6 @@ func (p *KnowledgeDetail) Write(oprot thrift.TProtocol) (err error) {
 		}
 		if err = p.writeField3(oprot); err != nil {
 			fieldId = 3
-			goto WriteFieldError
-		}
-		if err = p.writeField4(oprot); err != nil {
-			fieldId = 4
 			goto WriteFieldError
 		}
 	}
@@ -6848,22 +6769,6 @@ WriteFieldBeginError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 3 begin error: ", p), err)
 WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 3 end error: ", p), err)
-}
-func (p *KnowledgeDetail) writeField4(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("format_type", thrift.I32, 4); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteI32(int32(p.FormatType)); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 4 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 4 end error: ", p), err)
 }
 
 func (p *KnowledgeDetail) String() string {

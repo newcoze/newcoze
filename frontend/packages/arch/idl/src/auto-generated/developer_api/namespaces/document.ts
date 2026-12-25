@@ -52,7 +52,7 @@ export enum DocumentUpdateType {
 }
 
 /** 文件类型 */
-export enum FormatType {
+export enum number {
   /** 文本 */
   Text = 0,
   /** 表格 */
@@ -129,8 +129,6 @@ export interface DocumentInfo {
   update_interval?: number;
   /** 切片规则 */
   rule?: string;
-  /** 文件类型 */
-  format_type?: FormatType;
   /** 表格类型的表结构 */
   table_meta?: Array<DocTableColumn>;
   /** url 地址 */

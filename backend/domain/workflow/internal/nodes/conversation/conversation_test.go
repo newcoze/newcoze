@@ -67,16 +67,96 @@ func TestConversationNodes_AdaptAndBuild(t *testing.T) {
 	n := &vo.Node{ID: "n1", Data: &vo.Data{Meta: &vo.NodeMetaFE{Title: "T"}, Inputs: &vo.Inputs{}}}
 
 	cfgs := []func() error{
-		func() error { c := &CreateConversationConfig{}; ns, err := c.Adapt(ctx, n); if err != nil { return err }; _, err = c.Build(ctx, ns); return err },
-		func() error { c := &UpdateConversationConfig{}; ns, err := c.Adapt(ctx, n); if err != nil { return err }; _, err = c.Build(ctx, ns); return err },
-		func() error { c := &DeleteConversationConfig{}; ns, err := c.Adapt(ctx, n); if err != nil { return err }; _, err = c.Build(ctx, ns); return err },
-		func() error { c := &ConversationListConfig{}; ns, err := c.Adapt(ctx, n); if err != nil { return err }; _, err = c.Build(ctx, ns); return err },
-		func() error { c := &ConversationHistoryConfig{}; ns, err := c.Adapt(ctx, n); if err != nil { return err }; _, err = c.Build(ctx, ns); return err },
-		func() error { c := &ClearConversationHistoryConfig{}; ns, err := c.Adapt(ctx, n); if err != nil { return err }; _, err = c.Build(ctx, ns); return err },
-		func() error { c := &CreateMessageConfig{}; ns, err := c.Adapt(ctx, n); if err != nil { return err }; _, err = c.Build(ctx, ns); return err },
-		func() error { c := &EditMessageConfig{}; ns, err := c.Adapt(ctx, n); if err != nil { return err }; _, err = c.Build(ctx, ns); return err },
-		func() error { c := &DeleteMessageConfig{}; ns, err := c.Adapt(ctx, n); if err != nil { return err }; _, err = c.Build(ctx, ns); return err },
-		func() error { c := &MessageListConfig{}; ns, err := c.Adapt(ctx, n); if err != nil { return err }; _, err = c.Build(ctx, ns); return err },
+		func() error {
+			c := &CreateConversationConfig{}
+			ns, err := c.Adapt(ctx, n)
+			if err != nil {
+				return err
+			}
+			_, err = c.Build(ctx, ns)
+			return err
+		},
+		func() error {
+			c := &UpdateConversationConfig{}
+			ns, err := c.Adapt(ctx, n)
+			if err != nil {
+				return err
+			}
+			_, err = c.Build(ctx, ns)
+			return err
+		},
+		func() error {
+			c := &DeleteConversationConfig{}
+			ns, err := c.Adapt(ctx, n)
+			if err != nil {
+				return err
+			}
+			_, err = c.Build(ctx, ns)
+			return err
+		},
+		func() error {
+			c := &ConversationListConfig{}
+			ns, err := c.Adapt(ctx, n)
+			if err != nil {
+				return err
+			}
+			_, err = c.Build(ctx, ns)
+			return err
+		},
+		func() error {
+			c := &ConversationHistoryConfig{}
+			ns, err := c.Adapt(ctx, n)
+			if err != nil {
+				return err
+			}
+			_, err = c.Build(ctx, ns)
+			return err
+		},
+		func() error {
+			c := &ClearConversationHistoryConfig{}
+			ns, err := c.Adapt(ctx, n)
+			if err != nil {
+				return err
+			}
+			_, err = c.Build(ctx, ns)
+			return err
+		},
+		func() error {
+			c := &CreateMessageConfig{}
+			ns, err := c.Adapt(ctx, n)
+			if err != nil {
+				return err
+			}
+			_, err = c.Build(ctx, ns)
+			return err
+		},
+		func() error {
+			c := &EditMessageConfig{}
+			ns, err := c.Adapt(ctx, n)
+			if err != nil {
+				return err
+			}
+			_, err = c.Build(ctx, ns)
+			return err
+		},
+		func() error {
+			c := &DeleteMessageConfig{}
+			ns, err := c.Adapt(ctx, n)
+			if err != nil {
+				return err
+			}
+			_, err = c.Build(ctx, ns)
+			return err
+		},
+		func() error {
+			c := &MessageListConfig{}
+			ns, err := c.Adapt(ctx, n)
+			if err != nil {
+				return err
+			}
+			_, err = c.Build(ctx, ns)
+			return err
+		},
 	}
 	for _, fn := range cfgs {
 		assert.NoError(t, fn())

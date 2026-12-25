@@ -23,10 +23,8 @@ import {
   IconCozLarkFill,
   IconCozNotionFill,
   IconCozPencilPaper,
-  IconCozPlug,
   IconCozWechatFill,
 } from '@coze-arch/coze-design/icons';
-import { FormatType, type DocumentSource } from '@newcoze-arch/bot-api/knowledge';
 
 export function isNoMore(data, pageSize) {
   return Boolean(
@@ -38,54 +36,7 @@ export function isStop(res) {
   return res?.list?.length || res?.total;
 }
 
-export const getResegmentType = (
-  formatType: FormatType,
-  sourceType?: DocumentSource,
-) => {
-  switch (formatType) {
-    case FormatType.Table: {
-      return 'table';
-    }
-    default:
-      return 'text';
-  }
-};
 export const getBasicConfig = () => ({
-  [UnitType.IMAGE_FILE]: {
-    unitType: UnitType.IMAGE_FILE,
-    name: I18n.t('knowledge_photo_002'),
-    icon: <IconCozDocument className="w-4 h-4 [&>path]:fill-current" />,
-  },
-  [UnitType.TABLE_DOC]: {
-    unitType: UnitType.TABLE_DOC,
-    name: I18n.t('datasets_createFileModel_step1_TabLocalTitle'),
-    icon: <IconCozDocument className="w-4 h-4 [&>path]:fill-current" />,
-  },
-  [UnitType.TABLE_API]: {
-    unitType: UnitType.TABLE_API,
-    name: I18n.t('datasets_createFileModel_step1_apiTitle'),
-    icon: <IconCozPlug className="w-4 h-4 [&>path]:fill-current" />,
-  },
-  [UnitType.TABLE_CUSTOM]: {
-    unitType: UnitType.TABLE_CUSTOM,
-    name: I18n.t('dataset_detail_source_custom'),
-    icon: <IconCozPencilPaper className="w-4 h-4 [&>path]:fill-current" />,
-  },
-  [UnitType.TABLE_FEISHU]: {
-    unitType: UnitType.TABLE_FEISHU,
-    name: I18n.t('knowledge-3rd-party-feishu'),
-    icon: <IconCozLarkFill className="w-4 h-4 [&>path]:fill-current" />,
-  },
-  [UnitType.TABLE_LARK]: {
-    unitType: UnitType.TABLE_LARK,
-    name: I18n.t('Lark_00001'),
-    icon: <IconCozLarkFill className="w-4 h-4 [&>path]:fill-current" />,
-  },
-  [UnitType.TABLE_GOOGLE_DRIVE]: {
-    unitType: UnitType.TABLE_GOOGLE_DRIVE,
-    name: I18n.t('knowledge-3rd-party-google-drive'),
-    icon: <IconCozGoogleDriveFill className="w-4 h-4 [&>path]:fill-current" />,
-  },
   [UnitType.TEXT_DOC]: {
     unitType: UnitType.TEXT_DOC,
     name: I18n.t('datasets_createFileModel_step1_TabLocalTitle'),

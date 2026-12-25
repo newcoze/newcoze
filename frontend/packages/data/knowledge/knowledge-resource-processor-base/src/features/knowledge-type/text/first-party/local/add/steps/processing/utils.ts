@@ -16,15 +16,7 @@
 
 import { merge } from 'lodash-es';
 import { type UnitItem } from '@newcoze-data/knowledge-resource-processor-core';
-import {
-  type CreateDocumentRequest,
-  type DocumentBase,
-  DocumentSource,
-  FormatType,
-  type OpenSearchConfig,
-  type Review,
-  StorageLocation,
-} from '@newcoze-arch/bot-api/knowledge';
+import { type CreateDocumentRequest, type DocumentBase, DocumentSource, type Review } from '@newcoze-arch/bot-api/knowledge';
 
 import { convertFilterStrategyToParams } from '@/utils/convert-filter-strategy-to-params';
 import { type CustomSegmentRule, type SegmentMode } from '@/types';
@@ -39,20 +31,13 @@ export function filterTextList(
   pdfFilterValueList: PDFDocumentFilterValue[],
   docReviewList: Review[],
 ): DocumentBase[] {
-  return unitList.map((item, index) => {
-    const target = pdfFilterValueList.find(pdf => pdf.uri === item.uri);
-
-    const base: DocumentBase = {
-      name: item.name,
-      source_info: {
-        tos_uri: item.uri,
-        document_source: DocumentSource.Document,
-        review_id: docReviewList[index]?.review_id,
-      },
-    };
-
-    return merge({}, base, convertFilterStrategyToParams(target));
-  });
+  return unitList.map(item => ({
+    name: item.name,
+    source_info: {
+      tos_uri: item.uri,
+      document_source: DocumentSource.Document,
+    },
+  }));
 }
 
 export function getCreateDocumentParams({
@@ -61,9 +46,6 @@ export function getCreateDocumentParams({
   segmentRule,
   pdfFilterValueList,
   levelChunkStrategy,
-  enableStorageStrategy,
-  storageLocation,
-  openSearchConfig,
   docReviewList,
 }: {
   unitList: UnitItem[];
@@ -71,32 +53,14 @@ export function getCreateDocumentParams({
   segmentRule: CustomSegmentRule;
   pdfFilterValueList: PDFDocumentFilterValue[];
   levelChunkStrategy: LevelChunkStrategy;
-  enableStorageStrategy: boolean;
-  storageLocation: StorageLocation;
-  openSearchConfig: OpenSearchConfig;
+  enableStorageStrategy?: boolean;
+  storageLocation?: number;
+  openSearchConfig?: Record<string, any>;
   docReviewList: Review[];
-}): Pick<
-  CreateDocumentRequest,
-  'format_type' | 'document_bases' | 'chunk_strategy' | 'storage_strategy'
-> {
-  const req: CreateDocumentRequest = {
-    format_type: FormatType.Text,
+}): Pick<CreateDocumentRequest, 'document_bases' | 'chunk_strategy'> {
+  return {
     document_bases: filterTextList(unitList, pdfFilterValueList, docReviewList),
-    chunk_strategy: getCustomValues(
-      segmentMode,
-      segmentRule,
-      levelChunkStrategy,
-    ),
+    chunk_strategy: getCustomValues(segmentMode, segmentRule, levelChunkStrategy),
   };
-  // Volcano [Cloud Search Service] is only available in the domestic environment
-  if (IS_CN_REGION && enableStorageStrategy) {
-    req.storage_strategy = {
-      storage_location: storageLocation,
-      open_search_config:
-        storageLocation === StorageLocation.OpenSearch
-          ? openSearchConfig
-          : undefined,
-    };
-  }
-  return req;
 }
+

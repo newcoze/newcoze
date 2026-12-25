@@ -272,6 +272,11 @@ func (w *ApplicationService) SaveWorkflow(ctx context.Context, req *workflow.Sav
 		}
 
 		if err != nil {
+			// 知识库业务错误码（105000000~105999999）原样透传，保留 lockKnowledgeRefs / CreateVersion / 空间预检的精确码
+			var se errorx.StatusError
+			if errors.As(err, &se) && se.Code() >= 105000000 && se.Code() <= 105999999 {
+				return
+			}
 			err = vo.WrapIfNeeded(errno.ErrWorkflowOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
 		}
 	}()
@@ -1352,6 +1357,11 @@ func (w *ApplicationService) PublishWorkflow(ctx context.Context, req *workflow.
 		}
 
 		if err != nil {
+			// 知识库业务错误码（105000000~105999999）原样透传，保留 lockKnowledgeRefs / CreateVersion / 空间预检的精确码
+			var se errorx.StatusError
+			if errors.As(err, &se) && se.Code() >= 105000000 && se.Code() <= 105999999 {
+				return
+			}
 			err = vo.WrapIfNeeded(errno.ErrWorkflowOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
 		}
 	}()
@@ -2199,10 +2209,9 @@ func (w *ApplicationService) GetLLMNodeFCSettingDetail(ctx context.Context, req 
 		}
 		knowledgeDetailMap = slices.ToMap(details.KnowledgeDetails, func(kd *model.KnowledgeDetail) (string, *workflow.DatasetDetail) {
 			return strconv.FormatInt(kd.ID, 10), &workflow.DatasetDetail{
-				ID:         strconv.FormatInt(kd.ID, 10),
-				Name:       kd.Name,
-				IconURL:    kd.IconURL,
-				FormatType: kd.FormatType,
+				ID:      strconv.FormatInt(kd.ID, 10),
+				Name:    kd.Name,
+				IconURL: kd.IconURL,
 			}
 		})
 

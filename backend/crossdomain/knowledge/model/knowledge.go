@@ -27,18 +27,17 @@ import (
 )
 
 type ListKnowledgeRequest struct {
-	IDs        []int64
-	SpaceID    *int64
-	AppID      *int64
-	Name       *string // Exact match
-	Status     []int32
-	UserID     *int64
-	Query      *string // fuzzy match
-	Page       *int
-	PageSize   *int
-	Order      *Order
-	OrderType  *OrderType
-	FormatType *DocumentType
+	IDs       []int64
+	SpaceID   *int64
+	AppID     *int64
+	Name      *string // Exact match
+	Status    []int32
+	UserID    *int64
+	Query     *string // fuzzy match
+	Page      *int
+	PageSize  *int
+	Order     *Order
+	OrderType *OrderType
 }
 
 type Order int32
@@ -55,15 +54,6 @@ const (
 	OrderTypeDesc OrderType = 2
 )
 
-type DocumentType int64
-
-const (
-	DocumentTypeText    DocumentType = 0 // Text
-	DocumentTypeTable   DocumentType = 1 // table
-	DocumentTypeImage   DocumentType = 2 // image
-	DocumentTypeUnknown DocumentType = 9 // unknown
-)
-
 type ListKnowledgeResponse struct {
 	KnowledgeList []*Knowledge
 	Total         int64
@@ -71,9 +61,12 @@ type ListKnowledgeResponse struct {
 
 type Knowledge struct {
 	Info
-	SliceHit int64
-	Type     DocumentType
-	Status   KnowledgeStatus
+	SliceHit           int64
+	Status             KnowledgeStatus
+	EmbeddingProfileID int64
+	DraftRev           int64
+	LatestReleaseID    int64
+	GateConfig         string
 }
 
 type Info struct {
@@ -98,31 +91,6 @@ const (
 	KnowledgeStatusDisable KnowledgeStatus = 3
 )
 
-type RetrieveRequest struct {
-	Query       string
-	ChatHistory []*schema.Message
-
-	// Recall from the specified knowledge base and documentation
-	KnowledgeIDs []int64
-	DocumentIDs  []int64 // TODO: Confirm the scene
-
-	// recall strategy
-	Strategy *RetrievalStrategy
-}
-
-type RetrievalStrategy struct {
-	TopK      *int64   // 1-10 default 3
-	MinScore  *float64 // 0.01-0.99 default 0.5
-	MaxTokens *int64
-
-	SelectType         SelectType // call method
-	SearchType         SearchType // search strategy
-	EnableQueryRewrite bool
-	EnableRerank       bool
-	EnableNL2SQL       bool
-	IsPersonalOnly     bool
-}
-
 type SelectType int64
 
 const (
@@ -138,28 +106,32 @@ const (
 	SearchTypeHybrid   SearchType = 2 // mix
 )
 
-type RetrieveResponse struct {
-	RetrieveSlices []*RetrieveSlice
-}
-
 type RetrieveSlice struct {
-	Slice *Slice
-	Score float64
+	Slice          *Slice
+	Score          float64
+	Content        string
+	ContextContent string
 }
 
 type Slice struct {
 	Info
 
-	KnowledgeID  int64
-	DocumentID   int64
-	DocumentName string
-	RawContent   []*SliceContent
-	SliceStatus  SliceStatus
-	ByteCount    int64 // Sliced bytes
-	CharCount    int64 // number of sliced characters
-	Sequence     int64 // Slicing position serial number
-	Hit          int64 // hit count
-	Extra        map[string]string
+	KnowledgeID    int64
+	DocumentID     int64
+	DocumentName   string
+	RawContent     []*SliceContent
+	SliceStatus    SliceStatus
+	ByteCount      int64 // Sliced bytes
+	CharCount      int64 // number of sliced characters
+	Sequence       int64 // Slicing position serial number
+	Hit            int64 // hit count
+	Extra          map[string]string
+	ContextContent string
+	ContentHash    string
+	ReleaseVersion string
+	ReleaseID      int64
+	ManifestHash   string
+	EmbeddingReady bool
 }
 
 func (s *Slice) GetSliceContent() string {
@@ -337,7 +309,6 @@ type KnowledgeDetail struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	IconURL     string `json:"-"`
-	FormatType  int64  `json:"-"`
 }
 
 type ListKnowledgeDetailRequest struct {
@@ -369,4 +340,42 @@ type Document struct {
 
 type MGetDocumentResponse struct {
 	Documents []*Document
+}
+
+type RetrievalStrategy struct {
+	TopK               *int64
+	SearchType         SearchType
+	MinScore           *float64
+	EnableRerank       bool
+	EnableQueryRewrite bool
+	// Deprecated compatibility fields retained for legacy struct literals; ignored by unified retrieve kernel.
+	MaxTokens      *int64
+	SelectType     SelectType
+	EnableNL2SQL   bool
+	IsPersonalOnly bool
+}
+
+type RetrieveTarget struct {
+	KnowledgeID int64
+	Version     string
+}
+
+type RetrieveRequest struct {
+	SpaceID  int64
+	Targets  []RetrieveTarget
+	Query    string
+	History  []*schema.Message
+	Strategy *RetrievalStrategy
+}
+
+type ResolvedTarget struct {
+	KnowledgeID  int64
+	Version      string
+	ReleaseID    int64
+	ManifestHash string
+}
+
+type RetrieveResponse struct {
+	RetrieveSlices []*RetrieveSlice
+	Resolved       []ResolvedTarget
 }

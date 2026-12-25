@@ -14,68 +14,27 @@
  * limitations under the License.
  */
 
+/* eslint-disable */
 import { type ReactNode } from 'react';
-
-import {
-  useDeleteUnitModal,
-  useUpdateFrequencyModal,
-} from '@newcoze-data/knowledge-modal-base';
-import {
-  type FormatType,
-  type DocumentSource,
-  type UpdateType,
-} from '@newcoze-arch/bot-api/knowledge';
+import { useDeleteUnitModal } from '@newcoze-data/knowledge-modal-base';
 
 export interface UseModalsProps {
   docId?: string;
-  documentType?: FormatType;
-  documentSource?: DocumentSource;
   onDelete?: () => void;
-  onUpdateFrequency?: (formData: {
-    updateInterval?: number;
-    updateType?: UpdateType;
-  }) => void;
 }
 
 export interface UseModalsReturn {
   deleteModalNode: ReactNode;
   showDeleteModal: () => void;
-  updateFrequencyModalNode: ReactNode;
-  showUpdateFrequencyModal: (params: {
-    updateInterval?: number;
-    updateType?: UpdateType;
-  }) => void;
 }
 
 export const useModals = (props: UseModalsProps): UseModalsReturn => {
-  const { docId, documentType, documentSource, onDelete, onUpdateFrequency } =
-    props;
-
-  // Delete modal box
-  const { node: deleteModalNode, delete: showDeleteModal } = useDeleteUnitModal(
-    {
-      docId,
-      onDel: () => {
-        onDelete?.();
-      },
+  const { docId, onDelete } = props;
+  const { node: deleteModalNode, delete: showDeleteModal } = useDeleteUnitModal({
+    docId,
+    onDel: () => {
+      onDelete?.();
     },
-  );
-
-  // Update frequency mode box
-  const { node: updateFrequencyModalNode, edit: showUpdateFrequencyModal } =
-    useUpdateFrequencyModal({
-      docId,
-      onFinish: formData => {
-        onUpdateFrequency?.(formData);
-      },
-      type: documentType,
-      documentSource,
-    });
-
-  return {
-    deleteModalNode,
-    showDeleteModal,
-    updateFrequencyModalNode,
-    showUpdateFrequencyModal,
-  };
+  });
+  return { deleteModalNode, showDeleteModal };
 };

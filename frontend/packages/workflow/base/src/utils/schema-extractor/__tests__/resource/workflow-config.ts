@@ -420,23 +420,4 @@ export const workflowExtractorConfig: SchemaExtractorConfig = {
     },
   ],
   // Knowledge Writing Knowledge Base Writing Node 27
-  [StandardNodeType.DatasetWrite]: [
-    {
-      // Node custom name
-      name: 'title',
-      path: 'nodeMeta.title',
-    },
-    {
-      // Corresponding input name
-      name: 'inputs',
-      path: 'inputs.inputParameters',
-      parser: SchemaExtractorParserName.INPUT_PARAMETERS,
-    },
-    {
-      // Corresponding knowledge base name
-      name: 'datasetParam',
-      path: 'inputs.datasetParam',
-      parser: SchemaExtractorParserName.DATASET_PARAM,
-    },
-  ],
 };

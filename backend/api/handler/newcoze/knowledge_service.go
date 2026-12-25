@@ -248,106 +248,6 @@ func Resegment(ctx context.Context, c *app.RequestContext) {
 	c.JSON(consts.StatusOK, resp)
 }
 
-// UpdatePhotoCaption .
-// @router /api/knowledge/photo/caption [POST]
-func UpdatePhotoCaption(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req dataset.UpdatePhotoCaptionRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
-		return
-	}
-
-	resp := new(dataset.UpdatePhotoCaptionResponse)
-	resp, err = application.KnowledgeSVC.UpdatePhotoCaption(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-	c.JSON(consts.StatusOK, resp)
-}
-
-// ListPhoto .
-// @router /api/knowledge/photo/list [POST]
-func ListPhoto(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req dataset.ListPhotoRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
-		return
-	}
-
-	resp := new(dataset.ListPhotoResponse)
-	resp, err = application.KnowledgeSVC.ListPhoto(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-	c.JSON(consts.StatusOK, resp)
-}
-
-// PhotoDetail .
-// @router /api/knowledge/photo/detail [POST]
-func PhotoDetail(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req dataset.PhotoDetailRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
-		return
-	}
-
-	resp := new(dataset.PhotoDetailResponse)
-	resp, err = application.KnowledgeSVC.PhotoDetail(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-	c.JSON(consts.StatusOK, resp)
-}
-
-// GetTableSchema .
-// @router /api/knowledge/table_schema/get [POST]
-func GetTableSchema(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req dataset.GetTableSchemaRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
-		return
-	}
-
-	resp := new(dataset.GetTableSchemaResponse)
-	resp, err = application.KnowledgeSVC.GetTableSchema(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-	c.JSON(consts.StatusOK, resp)
-}
-
-// ValidateTableSchema .
-// @router /api/knowledge/table_schema/validate [POST]
-func ValidateTableSchema(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req dataset.ValidateTableSchemaRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
-		return
-	}
-
-	resp := new(dataset.ValidateTableSchemaResponse)
-	resp, err = application.KnowledgeSVC.ValidateTableSchema(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-	c.JSON(consts.StatusOK, resp)
-}
-
 // DeleteSlice .
 // @router /api/knowledge/slice/delete [POST]
 func DeleteSlice(ctx context.Context, c *app.RequestContext) {
@@ -508,80 +408,29 @@ func GetIconForDataset(ctx context.Context, c *app.RequestContext) {
 	c.JSON(consts.StatusOK, resp)
 }
 
-// ExtractPhotoCaption .
-// @router /api/knowledge/photo/extract_caption [POST]
-func ExtractPhotoCaption(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req dataset.ExtractPhotoCaptionRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
-		return
-	}
-
-	resp := new(dataset.ExtractPhotoCaptionResponse)
-	resp, err = application.KnowledgeSVC.ExtractPhotoCaption(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-	c.JSON(consts.StatusOK, resp)
-}
-
-// GetDocumentTableInfo .
-// @router /api/memory/doc_table_info [GET]
-func GetDocumentTableInfo(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req dataset.GetDocumentTableInfoRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
-		return
-	}
-
-	resp := new(dataset.GetDocumentTableInfoResponse)
-	resp, err = application.KnowledgeSVC.GetDocumentTableInfo(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-	c.JSON(consts.StatusOK, resp)
-}
-
 // ListDatasetOpenAPI .
 // @router /v1/datasets [GET]
 func ListDatasetOpenAPI(ctx context.Context, c *app.RequestContext) {
-	var req application.OpenAPIListDatasetsRequest
-	if name := c.Query("name"); name != "" {
-		req.Name = &name
+	req := &application.OpenAPIListDatasetsRequest{
+		Name: c.Query("name"),
 	}
-	if rawFT := c.Query("format_type"); rawFT != "" {
-		ft, err := strconv.ParseInt(rawFT, 10, 32)
+	if raw := c.Query("page_num"); raw != "" {
+		n, err := strconv.ParseInt(raw, 10, 32)
 		if err != nil {
-			invalidParamRequestResponse(c, "invalid format_type: "+err.Error())
+			invalidParamRequestResponse(c, "invalid page_num")
 			return
 		}
-		ft32 := int32(ft)
-		req.FormatType = &ft32
+		req.PageNum = int32(n)
 	}
-	if rawPage := c.Query("page_num"); rawPage != "" {
-		p, err := strconv.Atoi(rawPage)
+	if raw := c.Query("page_size"); raw != "" {
+		n, err := strconv.ParseInt(raw, 10, 32)
 		if err != nil {
-			invalidParamRequestResponse(c, "invalid page_num: "+err.Error())
+			invalidParamRequestResponse(c, "invalid page_size")
 			return
 		}
-		req.PageNum = p
+		req.PageSize = int32(n)
 	}
-	if rawSize := c.Query("page_size"); rawSize != "" {
-		s, err := strconv.Atoi(rawSize)
-		if err != nil {
-			invalidParamRequestResponse(c, "invalid page_size: "+err.Error())
-			return
-		}
-		req.PageSize = s
-	}
-
-	resp, err := application.KnowledgeSVC.ListDatasetOpenAPIV1(ctx, &req)
+	resp, err := application.KnowledgeSVC.ListDatasetOpenAPIV1(ctx, req)
 	if err != nil {
 		internalServerErrorResponse(ctx, c, err)
 		return
@@ -597,8 +446,37 @@ func RetrieveDatasetOpenAPI(ctx context.Context, c *app.RequestContext) {
 		invalidParamRequestResponse(c, err.Error())
 		return
 	}
-
 	resp, err := application.KnowledgeSVC.RetrieveDatasetOpenAPIV1(ctx, &req)
+	if err != nil {
+		internalServerErrorResponse(ctx, c, err)
+		return
+	}
+	c.JSON(consts.StatusOK, resp)
+}
+
+// ListDatasetVersionsOpenAPI .
+// @router /v1/datasets/:dataset_id/versions [GET]
+func ListDatasetVersionsOpenAPI(ctx context.Context, c *app.RequestContext) {
+	req := &application.OpenAPIListDatasetVersionsRequest{
+		DatasetID: c.Param("dataset_id"),
+	}
+	if raw := c.Query("page_num"); raw != "" {
+		n, err := strconv.ParseInt(raw, 10, 32)
+		if err != nil {
+			invalidParamRequestResponse(c, "invalid page_num")
+			return
+		}
+		req.PageNum = int32(n)
+	}
+	if raw := c.Query("page_size"); raw != "" {
+		n, err := strconv.ParseInt(raw, 10, 32)
+		if err != nil {
+			invalidParamRequestResponse(c, "invalid page_size")
+			return
+		}
+		req.PageSize = int32(n)
+	}
+	resp, err := application.KnowledgeSVC.ListDatasetVersionsOpenAPIV1(ctx, req)
 	if err != nil {
 		internalServerErrorResponse(ctx, c, err)
 		return

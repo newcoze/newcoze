@@ -16,7 +16,6 @@
 
 import { useMemo } from 'react';
 
-import { getFormatTypeFromUnitType } from '@newcoze-data/utils';
 import { useKnowledgeParams } from '@newcoze-data/knowledge-stores';
 import {
   type ProgressItem,
@@ -53,8 +52,10 @@ function hoursToDays(hours: number | string) {
 }
 
 function formatRemainingTime(remainingSeconds: number) {
-  const minutes = Math.floor(remainingSeconds / 60);
-  const seconds = remainingSeconds % 60;
+  const total = Number(remainingSeconds);
+  const safeSeconds = Number.isFinite(total) && total > 0 ? Math.floor(total) : 0;
+  const minutes = Math.floor(safeSeconds / 60);
+  const seconds = safeSeconds % 60;
   return {
     minutes,
     seconds,
@@ -80,7 +81,7 @@ const renderSubText = (
   let subDesc = '';
   if (hasURLImport) {
     // update frequency
-    const updateInterval = hoursToDays(item?.update_interval || 0);
+    const updateInterval = 0;
     subDesc = getFrequencyMap(updateInterval);
   } else {
     subDesc = formatBytes((item?.size || 0) as number);
@@ -118,12 +119,7 @@ export const UnitProgress: React.FC<UnitProgressProps> = ({
   }, [createStatus, progressList]);
 
   const unitType = params.type as UnitType;
-  const formatType = getFormatTypeFromUnitType(unitType);
   const hasURLImport = [
-    UnitType.TABLE_API,
-    UnitType.TABLE_FEISHU,
-    UnitType.TABLE_GOOGLE_DRIVE,
-    UnitType.TABLE_LARK,
     UnitType.TEXT_FEISHU,
     UnitType.TEXT_LARK,
     UnitType.TEXT_NOTION,
@@ -159,7 +155,7 @@ export const UnitProgress: React.FC<UnitProgressProps> = ({
             const { status } = item;
             const getProcessStatus = () => {
               if (
-                [DocumentStatus.Failed, DocumentStatus.AuditFailed].includes(
+                [DocumentStatus.Failed, (-1 as number)].includes(
                   status,
                 )
               ) {
@@ -170,14 +166,14 @@ export const UnitProgress: React.FC<UnitProgressProps> = ({
                 [
                   DocumentStatus.Processing,
                   DocumentStatus.Resegment,
-                  DocumentStatus.Refreshing,
+                  (-1 as number),
                 ].includes(status)
               ) {
                 return ProcessStatus.Processing;
               }
 
               if (
-                [DocumentStatus.Enable, DocumentStatus.Disable].includes(status)
+                [DocumentStatus.Enable, (-1 as number)].includes(status)
               ) {
                 return ProcessStatus.Complete;
               }
@@ -198,7 +194,6 @@ export const UnitProgress: React.FC<UnitProgressProps> = ({
                 avatar={getTypeIcon({
                   type: item?.type,
                   url: item?.url,
-                  formatType,
                 })}
                 percent={percent}
                 percentFormat={percentFormat(

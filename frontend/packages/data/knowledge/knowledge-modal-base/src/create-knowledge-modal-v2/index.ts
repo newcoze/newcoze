@@ -19,23 +19,12 @@ export {
   type NewcozeKnowledgeAddTypeContentFormData,
 } from './features/add-type-content/newcoze-knowledge';
 
-export {
-  TableCustom,
-  TableLocal,
-  TextCustom,
-  TextLocal,
-  ImageLocal,
-} from './features/import-knowledge-source';
+export { TextCustom, TextLocal } from './features/import-knowledge-source';
 
 export { SourceRadio } from './components/source-radio';
 
 export { ImportKnowledgeSourceModule } from './features/import-knowledge-source';
 
-export { SelectFormatType } from './features/select-format-type/base';
-
-export {
-  type ImportKnowledgeSourceSelectModule,
-  type ImportKnowledgeSourceSelectModuleProps,
-} from './features/import-knowledge-source-select/module';
+export { type ImportKnowledgeSourceSelectModule, type ImportKnowledgeSourceSelectModuleProps } from './features/import-knowledge-source-select/module';
 
 export { SourceSelect } from './components/source-select';

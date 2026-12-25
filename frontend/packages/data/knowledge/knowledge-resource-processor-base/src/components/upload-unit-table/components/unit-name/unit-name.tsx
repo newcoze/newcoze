@@ -20,7 +20,6 @@ import { KNOWLEDGE_UNIT_NAME_MAX_LEN } from '@newcoze-data/knowledge-modal-base'
 import { KnowledgeE2e } from '@newcoze-data/e2e';
 import { I18n } from '@newcoze-arch/i18n';
 import { UIInput } from '@newcoze-arch/bot-semi';
-import { FormatType } from '@newcoze-arch/bot-api/memory';
 
 import { validateField } from '@/utils';
 
@@ -34,7 +33,6 @@ export const UnitName: FC<UnitNameProps> = ({
   onChange,
   disabled,
   record,
-  formatType,
   canValidator = true,
   inModal = false,
 }) => {
@@ -48,7 +46,7 @@ export const UnitName: FC<UnitNameProps> = ({
   const validator = (val: string) => {
     const validObj = validateField(val, getValidateMessage(name));
     setValidData(
-      formatType === FormatType.Table
+      validObj.valid
         ? validObj
         : {
             valid: !!name,
@@ -63,7 +61,7 @@ export const UnitName: FC<UnitNameProps> = ({
 
   return (
     <div className={styles['unit-name-wrap']}>
-      {getTypeIcon({ type, formatType, url: record.url, inModal })}
+      {getTypeIcon({ type, url: record.url, inModal })}
       {edit ? (
         <div className="unit-name-input">
           <UIInput

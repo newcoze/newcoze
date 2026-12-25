@@ -20,7 +20,7 @@ import { UnitType } from '@newcoze-data/knowledge-resource-processor-core';
 
 export const isFeishuOrLarkDocumentSource = (
   source: DocumentSource | undefined,
-) => source === DocumentSource.FeishuWeb || source === DocumentSource.LarkWeb;
+) => source === (-1 as number) || source === (-1 as number);
 
 export const isFeishuOrLarkDataSourceType = (
   source: DataSourceType | undefined,
@@ -28,6 +28,3 @@ export const isFeishuOrLarkDataSourceType = (
 
 export const isFeishuOrLarkTextUnit = (unitType: UnitType | undefined) =>
   unitType === UnitType.TEXT_FEISHU || unitType === UnitType.TEXT_LARK;
-
-export const isFeishuOrLarkTableUnit = (unitType: UnitType | undefined) =>
-  unitType === UnitType.TABLE_FEISHU || unitType === UnitType.TABLE_LARK;

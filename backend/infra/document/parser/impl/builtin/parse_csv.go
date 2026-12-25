@@ -27,27 +27,62 @@ import (
 	"github.com/dimchansky/utfbom"
 
 	contract "github.com/newcoze/newcoze/backend/infra/document/parser"
+	"github.com/newcoze/newcoze/backend/pkg/errorx"
+	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
+// ParseCSV 将 CSV 解析为不可二次切分的 Markdown 表块（产原始文本行计数含表头，超 50000 行立即报错）。
 func ParseCSV(config *contract.Config) ParseFn {
 	return func(ctx context.Context, reader io.Reader, opts ...parser.Option) (docs []*schema.Document, err error) {
-		iter := &csvIterator{csv.NewReader(utfbom.SkipOnly(reader))}
-		return parseByRowIterator(iter, config, opts...)
-	}
-}
-
-type csvIterator struct {
-	reader *csv.Reader
-}
-
-func (c *csvIterator) NextRow() (row []string, end bool, err error) {
-	row, e := c.reader.Read()
-	if e != nil {
-		if errors.Is(e, io.EOF) {
-			return nil, true, nil
+		cfg, err := normalizeBuiltinConfig(config)
+		if err != nil {
+			return nil, err
 		}
-		return nil, false, err
+		cr := csv.NewReader(utfbom.SkipOnly(reader))
+		cr.FieldsPerRecord = -1
+		rows := make([][]string, 0, 1024)
+		for {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			rec, rerr := cr.Read()
+			if rerr != nil {
+				if errors.Is(rerr, io.EOF) {
+					break
+				}
+				return nil, errorx.New(errno.ErrKnowledgeParserParseFailCode, errorx.KV("msg", "csv read failed: "+rerr.Error()))
+			}
+			rows = append(rows, rec)
+			if len(rows) > MaxTableRowsPerDoc {
+				return nil, errorx.New(errno.ErrKnowledgeDocOversizeCode, errorx.KV("msg", "table rows exceed 50000 limit"))
+			}
+		}
+		if len(rows) == 0 {
+			return []*schema.Document{}, nil
+		}
+		hLine := cfg.ParsingStrategy.HeaderLine
+		dStart := cfg.ParsingStrategy.DataStartLine
+		if hLine >= len(rows) {
+			return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "header_line out of range for csv rows"))
+		}
+		if dStart > len(rows) {
+			dStart = len(rows)
+		}
+		maxBlock := int(cfg.ChunkingStrategy.ChunkSize)
+		options := parser.GetCommonOptions(&parser.Options{ExtraMeta: map[string]any{}}, opts...)
+		docs = make([]*schema.Document, 0)
+		for _, blk := range buildTableBlocks(rows[hLine], rows[dStart:], maxBlock, "") {
+			meta := map[string]any{
+				"block_type":      "table",
+				"is_atomic_block": true,
+				"context_text":    blk.Content,
+				"plain_text":      blk.PlainText,
+			}
+			for k, v := range options.ExtraMeta {
+				meta[k] = v
+			}
+			docs = append(docs, &schema.Document{Content: blk.Content, MetaData: meta})
+		}
+		return docs, nil
 	}
-
-	return row, false, nil
 }

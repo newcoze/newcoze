@@ -33,7 +33,6 @@ import {
   useUpdateEffect,
   useDocumentVisibility,
 } from 'ahooks';
-import { FilterKnowledgeType } from '@newcoze-data/utils';
 import { DataNamespace, dataReporter } from '@newcoze-data/reporter';
 import { type UnitType } from '@newcoze-data/knowledge-resource-processor-core';
 import { BotE2e } from '@newcoze-data/e2e';
@@ -46,14 +45,8 @@ import {
   UISelect,
   Spin,
   UISearch,
-  Divider,
 } from '@newcoze-arch/bot-semi';
-import {
-  OrderField,
-  type Dataset,
-  DatasetScopeType,
-  FormatType,
-} from '@newcoze-arch/bot-api/knowledge';
+import { OrderField, type Dataset, DatasetScopeType } from '@newcoze-arch/bot-api/knowledge';
 import { SpaceType } from '@newcoze-arch/bot-api/developer_api';
 import { KnowledgeApi } from '@newcoze-arch/bot-api';
 import { Input } from '@coze-arch/coze-design';
@@ -76,13 +69,11 @@ const getDatasetList = async (
     search_type?: OrderField;
     space_id: string;
     scope_type?: DatasetScopeType;
-    format_type?: FormatType;
     projectID?: string;
   },
   pageIndex = 1,
 ) => {
-  const { query, search_type, space_id, scope_type, format_type, projectID } =
-    props;
+  const { query, search_type, space_id, scope_type, projectID } = props;
   const resp = await KnowledgeApi.ListDataset({
     space_id,
     page: pageIndex,
@@ -90,7 +81,6 @@ const getDatasetList = async (
     filter: {
       name: query,
       scope_type,
-      format_type,
     },
     order_field: search_type,
     project_id: projectID,
@@ -177,8 +167,6 @@ export interface DatasetFilterProps {
   ) => void;
   beforeCreate?: (shouldUpload: boolean) => void;
   canCreate: boolean;
-  defaultType?: FilterKnowledgeType;
-  knowledgeTypeConfigList?: FilterKnowledgeType[];
   projectID?: string;
   createKnowledgeModal?: CreateKnowledgeModalProps;
 }
@@ -188,13 +176,6 @@ export enum Scene {
   MODAL = 'modal',
 }
 
-const defaultKnowledgeTypeFallback = (param: FilterKnowledgeType[]) => {
-  if (param.includes(FilterKnowledgeType.ALL)) {
-    return FilterKnowledgeType.ALL;
-  }
-  return param.at(0) ?? FilterKnowledgeType.ALL;
-};
-
 const useKnowledgeFilter = ({
   hideHeader,
   children,
@@ -203,21 +184,10 @@ const useKnowledgeFilter = ({
   scene = Scene.PAGE,
   onClickAddKnowledge,
   canCreate,
-  defaultType,
-  knowledgeTypeConfigList = [
-    FilterKnowledgeType.ALL,
-    FilterKnowledgeType.TEXT,
-    FilterKnowledgeType.TABLE,
-    FilterKnowledgeType.IMAGE,
-  ],
   projectID,
   beforeCreate,
   createKnowledgeModal,
 }: DatasetFilterProps) => {
-  const uniqKnowledgeTypeConfigList = uniq(knowledgeTypeConfigList);
-  const [currentKnowledgeType, setCurrentKnowledgeType] = useState(
-    defaultType || defaultKnowledgeTypeFallback(uniqKnowledgeTypeConfigList),
-  );
   const [query, setQuery] = useState<string>();
   const [searchType, setSearchType] = useState<OrderField>(DEFAULT_SEARCH_TYPE);
   const [scopeType, setScopeType] = useState<DatasetScopeType>(
@@ -251,14 +221,6 @@ const useKnowledgeFilter = ({
             query,
             search_type: searchType,
             scope_type: isPersonal ? DatasetScopeType.ScopeSelf : scopeType,
-            format_type:
-              currentKnowledgeType === FilterKnowledgeType.ALL
-                ? undefined
-                : {
-                    [FilterKnowledgeType.TABLE]: FormatType.Table,
-                    [FilterKnowledgeType.TEXT]: FormatType.Text,
-                    [FilterKnowledgeType.IMAGE]: FormatType.Image,
-                  }[currentKnowledgeType],
             projectID,
           },
           newData?.nextPageIndex,
@@ -382,69 +344,47 @@ const useKnowledgeFilter = ({
   const renderFilters = useMemo(
     () => () =>
       (
-        <>
-          <div className={styles['file-type-tab']}>
-            {uniqKnowledgeTypeConfigList.reduce<ReactNode[]>(
-              (
-                accumulator: ReactNode[],
-                currentValue: FilterKnowledgeType,
-                currentIndex: number,
-              ) => {
-                const reactNode = renderKnowledgeTypeConfigNode(currentValue);
-                if (currentIndex !== 0) {
-                  return accumulator.concat([
-                    <Divider layout="vertical" margin="12px" />,
-                    reactNode,
-                  ]);
-                }
-                return accumulator.concat([reactNode]);
-              },
-              [],
-            )}
-          </div>
-
-          <div className={'flex'}>
-            {uniq(showFilters).map((filterType: DatasetFilterType) => {
-              if (filterType === 'scope-type') {
-                return !isPersonal ? (
-                  <UISelect
-                    label={I18n.t('Creator')}
-                    showClear={false}
-                    value={scopeType}
-                    optionList={scopeOptions}
-                    onChange={v => {
-                      setScopeType(v as DatasetScopeType);
-                    }}
-                  />
-                ) : null;
-              } else if (filterType === 'search-type') {
-                return (
-                  <UISelect
-                    data-testid={
-                      BotE2e.BotKnowledgeSelectListModalCreateDateSelect
-                    }
-                    label={I18n.t('Sort')}
-                    showClear={false}
-                    value={searchType}
-                    optionList={[
-                      {
-                        label: I18n.t('Create_time'),
-                        value: OrderField.CreateTime,
-                      },
-                      {
-                        label: I18n.t('Update_time'),
-                        value: OrderField.UpdateTime,
-                      },
-                    ]}
-                    onChange={v => {
-                      handleSearchTypeChange(v as OrderField);
-                    }}
-                  />
-                );
-              }
-            })}
-          </div>
-        </>
+        <div className={'flex'}>
+          {uniq(showFilters).map((filterType: DatasetFilterType) => {
+            if (filterType === 'scope-type') {
+              return !isPersonal ? (
+                <UISelect
+                  label={I18n.t('Creator')}
+                  showClear={false}
+                  value={scopeType}
+                  optionList={scopeOptions}
+                  onChange={v => {
+                    setScopeType(v as DatasetScopeType);
+                  }}
+                />
+              ) : null;
+            } else if (filterType === 'search-type') {
+              return (
+                <UISelect
+                  data-testid={
+                    BotE2e.BotKnowledgeSelectListModalCreateDateSelect
+                  }
+                  label={I18n.t('Sort')}
+                  showClear={false}
+                  value={searchType}
+                  optionList={[
+                    {
+                      label: I18n.t('Create_time'),
+                      value: OrderField.CreateTime,
+                    },
+                    {
+                      label: I18n.t('Update_time'),
+                      value: OrderField.UpdateTime,
+                    },
+                  ]}
+                  onChange={v => {
+                    handleSearchTypeChange(v as OrderField);
+                  }}
+                />
+              );
+            }
+          })}
+        </div>
       ),
     [
       headerClassName,
@@ -453,81 +393,8 @@ const useKnowledgeFilter = ({
       scopeOptions,
       isPersonal,
       showFilters,
-      uniqKnowledgeTypeConfigList,
     ],
   );
-
-  useEffect(() => {
-    reload();
-  }, [currentKnowledgeType]);
-
-  const renderKnowledgeTypeConfigNode = (type: FilterKnowledgeType) => {
-    if (type === FilterKnowledgeType.ALL) {
-      return (
-        <div
-          data-testid={BotE2e.BotKnowledgeSelectListModalAllTab}
-          key={FilterKnowledgeType.ALL}
-          onClick={() => setCurrentKnowledgeType(FilterKnowledgeType.ALL)}
-          className={
-            currentKnowledgeType === FilterKnowledgeType.ALL
-              ? styles['file-type-tab-item-active']
-              : styles['file-type-tab-item']
-          }
-        >
-          {I18n.t('kl2_010')}
-        </div>
-      );
-    }
-    if (type === FilterKnowledgeType.TEXT) {
-      return (
-        <div
-          data-testid={BotE2e.BotKnowledgeSelectListModalTextTab}
-          key={FilterKnowledgeType.TEXT}
-          onClick={() => setCurrentKnowledgeType(FilterKnowledgeType.TEXT)}
-          className={
-            currentKnowledgeType === FilterKnowledgeType.TEXT
-              ? styles['file-type-tab-item-active']
-              : styles['file-type-tab-item']
-          }
-        >
-          {I18n.t('kl2_011')}
-        </div>
-      );
-    }
-    if (type === FilterKnowledgeType.TABLE) {
-      return (
-        <div
-          data-testid={BotE2e.BotKnowledgeSelectListModalTableTab}
-          key={FilterKnowledgeType.TABLE}
-          onClick={() => setCurrentKnowledgeType(FilterKnowledgeType.TABLE)}
-          className={
-            currentKnowledgeType === FilterKnowledgeType.TABLE
-              ? styles['file-type-tab-item-active']
-              : styles['file-type-tab-item']
-          }
-        >
-          {I18n.t('kl2_012')}
-        </div>
-      );
-    }
-    if (type === FilterKnowledgeType.IMAGE) {
-      return (
-        <div
-          data-testid={BotE2e.BotKnowledgeSelectListModalPhotoTab}
-          key={FilterKnowledgeType.IMAGE}
-          onClick={() => setCurrentKnowledgeType(FilterKnowledgeType.IMAGE)}
-          className={
-            currentKnowledgeType === FilterKnowledgeType.IMAGE
-              ? styles['file-type-tab-item-active']
-              : styles['file-type-tab-item']
-          }
-        >
-          {I18n.t('knowledge_photo_025')}
-        </div>
-      );
-    }
-    return null;
-  };
 
   const renderContentFilter = () => (
     <Spin spinning={loading} wrapperClassName={styles.spin}>
@@ -540,26 +407,6 @@ const useKnowledgeFilter = ({
               styles['new-filter-header'],
             )}
           >
-            <div className={styles['file-type-tab']}>
-              {uniqKnowledgeTypeConfigList.reduce<ReactNode[]>(
-                (
-                  accumulator: ReactNode[],
-                  currentValue: FilterKnowledgeType,
-                  currentIndex: number,
-                ) => {
-                  const reactNode = renderKnowledgeTypeConfigNode(currentValue);
-                  if (currentIndex !== 0) {
-                    return accumulator.concat([
-                      <Divider layout="vertical" margin="12px" />,
-                      reactNode,
-                    ]);
-                  }
-                  return accumulator.concat([reactNode]);
-                },
-                [],
-              )}
-            </div>
-
             <div className="flex gap-[8px]">
               {uniq(showFilters).map((filterType: DatasetFilterType) => {
                 if (filterType === 'scope-type') {
@@ -630,3 +477,4 @@ const useKnowledgeFilter = ({
 };
 
 export { useKnowledgeFilter };
+

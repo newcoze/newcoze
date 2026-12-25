@@ -29,7 +29,6 @@ type Document struct {
 	model.Info
 
 	KnowledgeID      int64
-	Type             model.DocumentType
 	RawContent       string               // User-defined original content
 	URI              string               // Document URI
 	URL              string               // Document URL
@@ -49,6 +48,8 @@ type Document struct {
 
 	// LevelURI string//Hierarchical segmentation preview uri
 	// PreviewURI string//preview uri
+	DraftRev        int64
+	IndexedDraftRev int64
 }
 
 type TableInfo struct {

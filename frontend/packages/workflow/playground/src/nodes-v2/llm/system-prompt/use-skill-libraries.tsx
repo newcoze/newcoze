@@ -106,7 +106,7 @@ const formatSkills2Libraries = (
   const genDatasetFilter =
     (target: DatasetFormat) => (item: BoundKnowledgeItem) => {
       const detail = skillsDetail?.dataset_detail_map?.[item.id];
-      return detail?.format_type === target;
+      return (0 as number) === target;
     };
 
   const tables: ILibraryItem[] | undefined =

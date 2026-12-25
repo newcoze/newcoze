@@ -22,16 +22,11 @@ import {
   OptType,
   UploadStatus,
   type CreateUnitStatus,
-  UnitType,
 } from '@newcoze-data/knowledge-resource-processor-core';
 import { REPORT_EVENTS } from '@newcoze-arch/report-events';
 import { I18n } from '@newcoze-arch/i18n';
 import { CustomError } from '@newcoze-arch/bot-error';
-import {
-  type DocumentInfo,
-  DocumentStatus,
-  type DocumentProgress,
-} from '@newcoze-arch/bot-api/knowledge';
+import { type DocumentInfo, DocumentStatus, type DocumentProgress } from '@newcoze-arch/bot-api/knowledge';
 import { type UploadFileData } from '@newcoze-arch/bot-api/developer_api';
 import { Toast } from '@coze-arch/coze-design';
 
@@ -190,10 +185,5 @@ export const getProcessingDescMsg = (taskStatus: CreateUnitStatus) =>
 // taskStatus === CreateUnitStatus.TASK_FINISH
 //   ? ''
 //   : I18n.t('knowledge_add_unit_process_notice');
-
-export const isThirdResegment = (opt: OptType, type: UnitType | undefined) =>
-  opt === OptType.RESEGMENT &&
-  type &&
-  [UnitType.TABLE_GOOGLE_DRIVE, UnitType.TABLE_FEISHU].includes(type);
 
 export const isIncremental = (opt: OptType) => opt === OptType.INCREMENTAL;

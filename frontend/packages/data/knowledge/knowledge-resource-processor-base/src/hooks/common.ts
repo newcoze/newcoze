@@ -33,10 +33,7 @@ import {
   type DocumentFileInfo,
   DocumentStatus,
 } from '@newcoze-arch/bot-api/memory';
-import {
-  type CreateDocumentRequest,
-  type CreateDocumentResponse,
-} from '@newcoze-arch/bot-api/knowledge';
+import { type CreateDocumentRequest, type CreateDocumentResponse } from '@newcoze-arch/bot-api/knowledge';
 import { KnowledgeApi } from '@newcoze-arch/bot-api';
 
 import { reportFailGetProgress, isStopPolling, clearPolling } from '../utils';
@@ -70,7 +67,7 @@ export const usePollingTaskProgress = () => {
           progress: item?.progress ?? 0,
           name: item?.document_name ?? '',
           uri: uri ?? '',
-          status: item?.status ?? DocumentStatus.Processing,
+          status: (item?.status ?? DocumentStatus.Processing) as ProgressItem['status'],
           statusDesc: item?.status_descript ?? '',
           remainingTime: (item?.remaining_time ?? 0) as number,
         };
@@ -127,16 +124,14 @@ export const useCreateDocument = <
         // Failed to create, default rendering of processed data
         const error = e as Error;
         const fakeProgressList = reqParams?.document_bases?.map(item => ({
-          ...item,
           name: item?.name || 'unknown',
           documentId: '',
           uri: '',
           remainingTime: 0,
           remaining_time: 0,
           progress: 100,
-          status: DocumentStatus.Failed,
+          status: DocumentStatus.Failed as ProgressItem['status'],
           statusDesc: error?.message,
-          format_type: reqParams?.format_type,
         }));
         setProgressList(fakeProgressList || []);
         dataReporter.errorEvent(DataNamespace.KNOWLEDGE, {

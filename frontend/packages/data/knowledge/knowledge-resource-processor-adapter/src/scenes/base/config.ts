@@ -23,22 +23,13 @@ import {
   type UploadBaseAction,
 } from '@newcoze-data/knowledge-resource-processor-core';
 import { TextResegmentConfig } from '@newcoze-data/knowledge-resource-processor-base/features/resegment/text';
-import { TableResegmentConfig } from '@newcoze-data/knowledge-resource-processor-base/features/resegment/table';
 import { TextLocalResegmentConfig } from '@newcoze-data/knowledge-resource-processor-base/features/knowledge-type/text/first-party/local/resegment';
 import { TextLocalAddUpdateConfig } from '@newcoze-data/knowledge-resource-processor-base/features/knowledge-type/text/first-party/local/add';
 import { TextCustomAddUpdateConfig } from '@newcoze-data/knowledge-resource-processor-base/features/knowledge-type/text/first-party/custom/add';
-import { TableLocalIncrementalConfig } from '@newcoze-data/knowledge-resource-processor-base/features/knowledge-type/table/first-party/local/incremental';
-import { TableLocalAddConfig } from '@newcoze-data/knowledge-resource-processor-base/features/knowledge-type/table/first-party/local/add';
-import { TableCustomIncrementalConfig } from '@newcoze-data/knowledge-resource-processor-base/features/knowledge-type/table/first-party/custom/incremental';
-import { TableCustomAddConfig } from '@newcoze-data/knowledge-resource-processor-base/features/knowledge-type/table/first-party/custom/add';
-import { ImageFileAddConfig } from '@newcoze-data/knowledge-resource-processor-base/features/knowledge-type/image/file';
 
 const getConfigV2 = () => ({
   [UnitType.TEXT]: {
     [OptType.RESEGMENT]: TextResegmentConfig,
-  },
-  [UnitType.TABLE]: {
-    [OptType.RESEGMENT]: TableResegmentConfig,
   },
   [UnitType.TEXT_DOC]: {
     [OptType.ADD]: TextLocalAddUpdateConfig,
@@ -46,17 +37,6 @@ const getConfigV2 = () => ({
   },
   [UnitType.TEXT_CUSTOM]: {
     [OptType.ADD]: TextCustomAddUpdateConfig,
-  },
-  [UnitType.TABLE_DOC]: {
-    [OptType.ADD]: TableLocalAddConfig,
-    [OptType.INCREMENTAL]: TableLocalIncrementalConfig,
-  },
-  [UnitType.TABLE_CUSTOM]: {
-    [OptType.ADD]: TableCustomAddConfig,
-    [OptType.INCREMENTAL]: TableCustomIncrementalConfig,
-  },
-  [UnitType.IMAGE_FILE]: {
-    [OptType.ADD]: ImageFileAddConfig,
   },
 });
 

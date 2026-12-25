@@ -33417,3 +33417,140 @@ func (p *UpdateDatabaseBotSwitchResponse) String() string {
 	return fmt.Sprintf("UpdateDatabaseBotSwitchResponse(%+v)", *p)
 
 }
+
+type TableSchemaColumn struct {
+	ID                 int64       `thrift:"id,1" form:"id" json:"id,string"`
+	ColumnName         string      `thrift:"column_name,2" form:"column_name" json:"column_name"`
+	IsSemantic         bool        `thrift:"is_semantic,3" form:"is_semantic" json:"is_semantic"`
+	Sequence           int64       `thrift:"sequence,4" form:"sequence" json:"sequence,string"`
+	ColumnType         *ColumnType `thrift:"column_type,5,optional" form:"column_type" json:"column_type,omitempty"`
+	ContainsEmptyValue *bool       `thrift:"contains_empty_value,6,optional" form:"contains_empty_value" json:"contains_empty_value,omitempty"`
+	Desc               *string     `thrift:"desc,7,optional" form:"desc" json:"desc,omitempty"`
+}
+
+type TableSchemaSheet struct {
+	ID        int64  `thrift:"id,1" form:"id" json:"id"`
+	SheetName string `thrift:"sheet_name,2" form:"sheet_name" json:"sheet_name"`
+	TotalRow  int64  `thrift:"total_row,3" form:"total_row" json:"total_row"`
+}
+
+type GetTableSchemaInfoResponse struct {
+	Code        int32                `thrift:"code,1" form:"code" json:"code"`
+	Msg         string               `thrift:"msg,2" form:"msg" json:"msg"`
+	SheetList   []*TableSchemaSheet  `thrift:"sheet_list,3" form:"sheet_list" json:"sheet_list"`
+	TableMeta   []*TableSchemaColumn `thrift:"table_meta,4" form:"table_meta" json:"table_meta"`
+	PreviewData []map[int64]string   `thrift:"preview_data,5" form:"preview_data" json:"preview_data"`
+	BaseResp    *base.BaseResp       `thrift:"BaseResp,255,optional" form:"-" json:"-" query:"-"`
+}
+
+func (p *TableSchemaColumn) GetID() (v int64) {
+	if p == nil {
+		return
+	}
+	return p.ID
+}
+
+func (p *TableSchemaColumn) GetColumnName() (v string) {
+	if p == nil {
+		return
+	}
+	return p.ColumnName
+}
+
+func (p *TableSchemaColumn) GetIsSemantic() (v bool) {
+	if p == nil {
+		return
+	}
+	return p.IsSemantic
+}
+
+func (p *TableSchemaColumn) GetSequence() (v int64) {
+	if p == nil {
+		return
+	}
+	return p.Sequence
+}
+
+func (p *TableSchemaColumn) GetColumnType() (v *ColumnType) {
+	if p == nil {
+		return
+	}
+	return p.ColumnType
+}
+
+func (p *TableSchemaColumn) GetContainsEmptyValue() (v *bool) {
+	if p == nil {
+		return
+	}
+	return p.ContainsEmptyValue
+}
+
+func (p *TableSchemaColumn) GetDesc() (v *string) {
+	if p == nil {
+		return
+	}
+	return p.Desc
+}
+
+func (p *TableSchemaSheet) GetID() (v int64) {
+	if p == nil {
+		return
+	}
+	return p.ID
+}
+
+func (p *TableSchemaSheet) GetSheetName() (v string) {
+	if p == nil {
+		return
+	}
+	return p.SheetName
+}
+
+func (p *TableSchemaSheet) GetTotalRow() (v int64) {
+	if p == nil {
+		return
+	}
+	return p.TotalRow
+}
+
+func (p *GetTableSchemaInfoResponse) GetCode() (v int32) {
+	if p == nil {
+		return
+	}
+	return p.Code
+}
+
+func (p *GetTableSchemaInfoResponse) GetMsg() (v string) {
+	if p == nil {
+		return
+	}
+	return p.Msg
+}
+
+func (p *GetTableSchemaInfoResponse) GetSheetList() (v []*TableSchemaSheet) {
+	if p == nil {
+		return
+	}
+	return p.SheetList
+}
+
+func (p *GetTableSchemaInfoResponse) GetTableMeta() (v []*TableSchemaColumn) {
+	if p == nil {
+		return
+	}
+	return p.TableMeta
+}
+
+func (p *GetTableSchemaInfoResponse) GetPreviewData() (v []map[int64]string) {
+	if p == nil {
+		return
+	}
+	return p.PreviewData
+}
+
+func (p *GetTableSchemaInfoResponse) GetBaseResp() (v *base.BaseResp) {
+	if p == nil {
+		return
+	}
+	return p.BaseResp
+}

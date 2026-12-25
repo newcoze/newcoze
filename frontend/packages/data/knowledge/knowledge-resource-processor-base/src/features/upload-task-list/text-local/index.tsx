@@ -16,11 +16,7 @@
 
 import React, { type FC } from 'react';
 
-import {
-  UnitType,
-  type UnitItem,
-} from '@newcoze-data/knowledge-resource-processor-core';
-import { FormatType } from '@newcoze-arch/bot-api/memory';
+import { type UnitItem } from '@newcoze-data/knowledge-resource-processor-core';
 
 import { ProcessStatus } from '../../../types';
 import { getProcessStatus } from '../../../components/upload-unit-table/utils';
@@ -38,7 +34,7 @@ import {
 } from '../../../components/upload-unit-table';
 
 export const TextLocalTaskList: FC<
-  Omit<UploadUnitTableProps, 'getColumns' | 'type'>
+  Omit<UploadUnitTableProps, 'getColumns'>
 > = props => {
   const { unitList = [] } = props;
 
@@ -52,7 +48,6 @@ export const TextLocalTaskList: FC<
     const curStatus = getProcessStatus(record?.status);
 
     return {
-      formatType: FormatType.Text,
       subText: getFileSizeInfo(record),
       actions: [
         curStatus === ProcessStatus.Failed ? (
@@ -70,17 +65,11 @@ export const TextLocalTaskList: FC<
     const result = getTextLocalInfo({
       record,
       index,
-      params: { ...props, type: UnitType.TEXT_DOC },
+      params: { ...props },
     });
 
     return result as ColumnInfo;
   };
 
-  return (
-    <UploadUnitTable
-      {...props}
-      type={UnitType.TEXT_DOC}
-      getColumns={getColumns}
-    />
-  );
+  return <UploadUnitTable {...props} getColumns={getColumns} />;
 };

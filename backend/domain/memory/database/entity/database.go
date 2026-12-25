@@ -17,9 +17,9 @@
 package entity
 
 import (
+	table "github.com/newcoze/newcoze/backend/api/model/data/database/table"
 	"github.com/xuri/excelize/v2"
 
-	"github.com/newcoze/newcoze/backend/api/model/data/knowledge"
 	model "github.com/newcoze/newcoze/backend/crossdomain/database/model"
 )
 
@@ -54,16 +54,16 @@ type TableReaderMeta struct {
 	StartLineIdx  int64
 	ReaderMethod  model.TableReadDataMethod
 	ReadLineCnt   int64
-	Schema        []*knowledge.DocTableColumn
+	Schema        []*table.TableSchemaColumn
 }
 
 type TableReaderSheetData struct {
-	Columns    []*knowledge.DocTableColumn
+	Columns    []*table.TableSchemaColumn
 	SampleData [][]string
 }
 
 type ExcelExtraInfo struct {
-	Sheets        []*knowledge.DocTableSheet
+	Sheets        []*table.TableSchemaSheet
 	ExtensionName string // extension
 	FileSize      int64  // file size
 	SourceFileID  int64
@@ -80,7 +80,7 @@ type LocalTableMeta struct {
 }
 
 type ColumnInfo struct {
-	ColumnType         knowledge.ColumnType
+	ColumnType         table.ColumnType
 	ContainsEmptyValue bool
 }
 

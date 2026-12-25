@@ -25,7 +25,6 @@ import (
 	knowledge "github.com/newcoze/newcoze/backend/crossdomain/knowledge/model"
 	"github.com/newcoze/newcoze/backend/domain/knowledge/entity"
 	"github.com/newcoze/newcoze/backend/domain/knowledge/internal/dal/model"
-	"github.com/newcoze/newcoze/backend/infra/document"
 	"github.com/newcoze/newcoze/backend/pkg/lang/sets"
 )
 
@@ -40,20 +39,14 @@ type Knowledge interface {
 	CreateDocument(ctx context.Context, request *CreateDocumentRequest) (response *CreateDocumentResponse, err error)
 	UpdateDocument(ctx context.Context, request *UpdateDocumentRequest) error
 	DeleteDocument(ctx context.Context, request *DeleteDocumentRequest) error
-	ExtractPhotoCaption(ctx context.Context, request *ExtractPhotoCaptionRequest) (response *ExtractPhotoCaptionResponse, err error)
 	ListDocument(ctx context.Context, request *ListDocumentRequest) (response *ListDocumentResponse, err error)
 	MGetDocumentProgress(ctx context.Context, request *MGetDocumentProgressRequest) (response *MGetDocumentProgressResponse, err error)
 	ResegmentDocument(ctx context.Context, request *ResegmentDocumentRequest) (response *ResegmentDocumentResponse, err error)
-	GetAlterTableSchema(ctx context.Context, request *AlterTableSchemaRequest) (response *TableSchemaResponse, err error)
-	ValidateTableSchema(ctx context.Context, request *ValidateTableSchemaRequest) (response *ValidateTableSchemaResponse, err error)
-	GetDocumentTableInfo(ctx context.Context, request *GetDocumentTableInfoRequest) (response *GetDocumentTableInfoResponse, err error)
-	GetImportDataTableSchema(ctx context.Context, request *ImportDataTableSchemaRequest) (response *TableSchemaResponse, err error)
 
 	CreateSlice(ctx context.Context, request *CreateSliceRequest) (response *CreateSliceResponse, err error)
 	UpdateSlice(ctx context.Context, request *UpdateSliceRequest) error
 	DeleteSlice(ctx context.Context, request *DeleteSliceRequest) error
 	ListSlice(ctx context.Context, request *ListSliceRequest) (response *ListSliceResponse, err error)
-	ListPhotoSlice(ctx context.Context, request *ListPhotoSliceRequest) (response *ListPhotoSliceResponse, err error)
 	GetSlice(ctx context.Context, request *GetSliceRequest) (response *GetSliceResponse, err error)
 	MGetSlice(ctx context.Context, request *MGetSliceRequest) (response *MGetSliceResponse, err error)
 	MGetDocument(ctx context.Context, request *MGetDocumentRequest) (response *MGetDocumentResponse, err error)
@@ -61,16 +54,38 @@ type Knowledge interface {
 	CreateDocumentReview(ctx context.Context, request *CreateDocumentReviewRequest) (response *CreateDocumentReviewResponse, err error)
 	MGetDocumentReview(ctx context.Context, request *MGetDocumentReviewRequest) (response *MGetDocumentReviewResponse, err error)
 	SaveDocumentReview(ctx context.Context, request *SaveDocumentReviewRequest) error
+	RetrieveDraft(ctx context.Context, request *RetrieveRequest) (*RetrieveResponse, error)
+	TriggerRelease(ctx context.Context, releaseID int64, explicit bool) error
+	CreateRelease(ctx context.Context, request *CreateReleaseDomainRequest) (*CreateReleaseDomainResponse, error)
+	RetryRelease(ctx context.Context, knowledgeID, releaseID int64) error
+	ForcePassRelease(ctx context.Context, knowledgeID, releaseID int64, forceReason string) error
+	CancelRelease(ctx context.Context, knowledgeID, releaseID int64) error
+	ListRelease(ctx context.Context, knowledgeID int64, status, page, size int32) ([]*ReleaseView, int64, error)
+	GetReleaseDetail(ctx context.Context, knowledgeID, releaseID int64) (*ReleaseView, error)
+	RevokeRelease(ctx context.Context, knowledgeID, releaseID int64, reason string) error
+	PurgeRelease(ctx context.Context, knowledgeID, releaseID int64, confirmInUse bool) error
+	SetLatestRelease(ctx context.Context, knowledgeID, releaseID int64) error
+	DiffRelease(ctx context.Context, req *DiffReleaseDomainRequest) (*DiffReleaseDomainResponse, error)
+	ListReleaseSlices(ctx context.Context, req *ListReleaseSlicesDomainRequest) ([]*ReleaseSliceView, int64, error)
+	ListKnowledgeDependents(ctx context.Context, req *ListDependentsDomainRequest) ([]*DependentView, int64, error)
+	ListEmbeddingProfiles(ctx context.Context) ([]*EmbeddingProfileView, error)
+	SaveEmbeddingProfile(ctx context.Context, req *SaveEmbeddingProfileDomainRequest) (*EmbeddingProfileView, error)
+	SwitchKnowledgeEmbeddingProfile(ctx context.Context, knowledgeID, profileID int64) error
+	ListEvalCases(ctx context.Context, knowledgeID int64, page, size int32) ([]*EvalCaseView, int64, error)
+	CreateEvalCase(ctx context.Context, req *EvalCaseDomainInput) (int64, error)
+	UpdateEvalCase(ctx context.Context, caseID int64, req *UpdateEvalCaseDomainInput) error
+	DeleteEvalCase(ctx context.Context, caseID int64) error
 }
 
 type CreateKnowledgeRequest struct {
-	Name        string
-	Description string
-	CreatorID   int64
-	SpaceID     int64
-	IconUri     string
-	FormatType  knowledge.DocumentType
-	AppID       int64
+	Name               string
+	Description        string
+	CreatorID          int64
+	SpaceID            int64
+	IconUri            string
+	AppID              int64
+	EmbeddingProfileID int64
+	ChunkStrategy      string
 }
 
 type CreateKnowledgeResponse struct {
@@ -84,6 +99,7 @@ type UpdateKnowledgeRequest struct {
 	IconUri     *string
 	Description *string
 	Status      *knowledge.KnowledgeStatus
+	GateConfig  *string
 }
 
 type CreateDocumentRequest struct {
@@ -93,7 +109,6 @@ type CreateDocumentRequest struct {
 type UpdateDocumentRequest struct {
 	DocumentID   int64
 	DocumentName *string
-	TableInfo    *entity.TableInfo
 }
 
 type DeleteDocumentRequest struct {
@@ -203,12 +218,11 @@ type ListSliceResponse struct {
 type RetrieveRequest = knowledge.RetrieveRequest
 
 type RetrieveContext struct {
-	Ctx              context.Context
-	OriginQuery      string                   // Original query
-	RewrittenQuery   *string                  // The rewritten query, if not rewritten, is nil, which will be added during execution
-	ChatHistory      []*schema.Message        // Nil if there is no dialogue history or no history is required
-	KnowledgeIDs     sets.Set[int64]          // The knowledge base ID involved in this search
-	KnowledgeInfoMap map[int64]*KnowledgeInfo // Mapping of Knowledge Base IDs to Document IDs
+	Ctx            context.Context
+	OriginQuery    string            // Original query
+	RewrittenQuery *string           // The rewritten query, if not rewritten, is nil, which will be added during execution
+	ChatHistory    []*schema.Message // Nil if there is no dialogue history or no history is required
+	KnowledgeIDs   sets.Set[int64]   // The knowledge base ID involved in this search
 	// recall strategy
 	Strategy *entity.RetrievalStrategy
 	// Retrieve the document information involved
@@ -217,84 +231,6 @@ type RetrieveContext struct {
 	ChatModel modelbuilder.BaseChatModel
 }
 
-type KnowledgeInfo struct {
-	KnowledgeName string
-	DocumentIDs   []int64
-	DocumentType  knowledge.DocumentType
-	TableColumns  []*entity.TableColumn
-}
-type AlterTableSchemaRequest struct {
-	DocumentID       int64
-	TableDataType    TableDataType
-	OriginTableMeta  []*entity.TableColumn
-	PreviewTableMeta []*entity.TableColumn
-}
-
-type ImportDataTableSchemaRequest struct {
-	// parse source data
-	SourceInfo    TableSourceInfo
-	TableSheet    *entity.TableSheet
-	TableDataType TableDataType
-
-	// DocumentID would be nil if is first time import
-	DocumentID *int64
-
-	// OriginTableMeta and PreviewTableMeta is not nil only in first time import
-	OriginTableMeta  []*entity.TableColumn
-	PreviewTableMeta []*entity.TableColumn
-}
-
-type TableSchemaResponse struct {
-	Code           int32
-	Msg            string
-	TableSheet     *entity.TableSheet       // sheet detail
-	AllTableSheets []*entity.TableSheet     // all sheets, len >= 1 when file type is xlsx
-	TableMeta      []*entity.TableColumn    // columns
-	PreviewData    [][]*document.ColumnData // rows: index -> value
-}
-
-type TableDataType int32
-
-const (
-	AllData     TableDataType = 0 // Schema sheets and preview data
-	OnlySchema  TableDataType = 1 // Only need schema structure & Sheets
-	OnlyPreview TableDataType = 2 // Just preview the data
-)
-
-type GetDocumentTableInfoRequest struct {
-	DocumentID *int64
-	SourceInfo *TableSourceInfo
-}
-
-type GetDocumentTableInfoResponse struct {
-	Code        int32
-	Msg         string
-	TableSheet  []*entity.TableSheet
-	TableMeta   map[string][]*entity.TableColumn // table sheet index -> columns
-	PreviewData map[string][]map[string]string   // table sheet index -> rows : sequence -> value
-}
-
-type TableSourceInfo struct {
-	// FileType table file type, required when using Uri or FileBase64
-	FileType *string
-	// Uri table from uri
-	Uri *string
-	// FileBase64 table from base64
-	FileBase64 *string
-	// CustomContent table from raw content
-	// rows: column name -> value
-	CustomContent []map[string]string
-}
-
-type ValidateTableSchemaRequest struct {
-	DocumentID int64
-	SourceInfo TableSourceInfo
-	TableSheet *entity.TableSheet
-}
-
-type ValidateTableSchemaResponse struct {
-	ColumnValidResult map[string]string // column name -> validate result
-}
 type CreateDocumentReviewRequest struct {
 	KnowledgeID     int64
 	Reviews         []*ReviewInput

@@ -20,7 +20,7 @@ import { type FC, useEffect, useState, useMemo } from 'react';
 import { isNil, set, omit } from 'lodash-es';
 import { useNodeTestId } from '@newcoze-workflow/base';
 import { RewriteTips, RerankTips } from '@newcoze-common/biz-tooltip-ui';
-import { type Dataset, FormatType } from '@newcoze-arch/idl/knowledge';
+import { type Dataset } from '@newcoze-arch/idl/knowledge';
 import { I18n } from '@newcoze-arch/i18n';
 import { IconWarningInfo } from '@newcoze-arch/bot-icons';
 import { Popover } from '@coze-arch/coze-design';
@@ -71,10 +71,7 @@ export const DataSetSetting: FC<DataSetSettingProps> = ({
 
   const [isDatasetEmpty, setDatasetEmpty] = useState(true);
 
-  const isContainSqlDataSet = useMemo(
-    () => dataSets?.some(dataset => dataset?.format_type === FormatType.Table),
-    [dataSets],
-  );
+  const isContainSqlDataSet = false;
 
   const { getNodeSetterId } = useNodeTestId();
 

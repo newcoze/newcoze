@@ -60,7 +60,7 @@ export const UploadUnitTable: FC<UploadUnitTableProps> = props => {
         const columnInfo: ColumnInfo = getColumns
           ? getColumns(item, index)
           : {};
-        const { subText, actions, formatType } = columnInfo;
+        const { subText, actions } = columnInfo;
 
         return (
           <ProcessProgressItem
@@ -77,7 +77,7 @@ export const UploadUnitTable: FC<UploadUnitTableProps> = props => {
               </span>
             }
             status={curStatus}
-            avatar={getTypeIcon({ ...item, formatType })}
+            avatar={getTypeIcon({ ...item })}
             actions={actions}
             percent={item.percent || INIT_PERCENT}
           />

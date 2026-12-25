@@ -1461,7 +1461,6 @@ export interface DatasetDetail {
   id?: string;
   icon_url?: string;
   name?: string;
-  format_type?: Int64;
   /** 0=newcoze知识库 1=火山知识库 */
   dataset_type?: DatasetType;
   /** 火山侧知识服务详情页 */

@@ -44,6 +44,12 @@ export function formatFcParamOnInit(fcParamDTO?: FunctionCallParamDTO) {
   if (!fcParamDTO) {
     return fcParamDTO;
   }
+  const globalSetting = fcParamDTO.knowledgeFCParam?.global_setting as
+    | (KnowledgeGlobalSetting & { use_nl2_sql?: boolean })
+    | undefined;
+  if (globalSetting && 'use_nl2_sql' in globalSetting) {
+    delete globalSetting.use_nl2_sql;
+  }
   const searchMode = get(
     fcParamDTO,
     'knowledgeFCParam.global_setting.search_mode',

@@ -107,7 +107,7 @@ func NewManager(cfg *ManagerConfig) (searchstore.Manager, error) {
 		return nil, fmt.Errorf("[pgvector] unknown search mode: %s", cfg.Mode)
 	}
 	if cfg.Dim == 0 {
-		cfg.Dim = envkey.GetIntD("PGVECTOR_DIM", defaultPGDim)
+		cfg.Dim = defaultPGDim
 	}
 	if cfg.StoreType == searchstore.TypeVectorStore && cfg.Embedding == nil {
 		return nil, fmt.Errorf("[pgvector] embedding is required for vector manager")
@@ -281,7 +281,7 @@ func (s *pgStore) Store(ctx context.Context, docs []*schema.Document, opts ...in
 		}
 		for i, vec := range vecs {
 			if len(vec) != dim {
-				return nil, fmt.Errorf("[pgvector] embedding dimension mismatch: got %d, expected %d (check PGVECTOR_DIM)", len(vec), dim)
+				return nil, fmt.Errorf("[pgvector] embedding dimension mismatch: got %d, expected %d", len(vec), dim)
 			}
 			rows[textRows[start+i]].embedding = formatVector(vec)
 		}

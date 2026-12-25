@@ -17,7 +17,7 @@
 import { useState } from 'react';
 
 import { I18n } from '@newcoze-arch/i18n';
-import { ColumnType } from '@newcoze-arch/bot-api/knowledge';
+import { ColumnType } from '@newcoze-arch/bot-api/memory';
 
 import SinglelineSelect, {
   type SinglelineSelectProps,

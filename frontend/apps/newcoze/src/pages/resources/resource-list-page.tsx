@@ -33,7 +33,6 @@ import {
   Empty,
   Input,
   Modal,
-  Select,
   Toast,
 } from '@coze-arch/coze-design';
 
@@ -85,7 +84,6 @@ const KIND_META: Record<
     subtitle: string;
     createLabel: string;
     hasPublishFilter: boolean;
-    hasSubTypeFilter?: boolean;
     detailPath: (spaceId: string, item: ResourceListItem) => string;
   }
 > = {
@@ -107,10 +105,9 @@ const KIND_META: Record<
   },
   knowledge: {
     title: '知识库',
-    subtitle: '管理文本、表格与图片向量知识库，供工作流与对话流检索。',
+    subtitle: '管理文本向量知识库，供工作流与对话流检索。',
     createLabel: '新建知识库',
     hasPublishFilter: false,
-    hasSubTypeFilter: true,
     detailPath: (sid, it) => `/space/${sid}/knowledge/${it.res_id}`,
   },
   plugins: {
@@ -158,12 +155,6 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
   // groups in the secondary navigation.
   const groupFilter = parseGroupFilter(searchParams.get('group'));
 
-  // The sub type filter is driven by the `sub` query param, set by the
-  // secondary navigation as well.
-  const subTypeRaw = searchParams.get('sub');
-  const subType =
-    subTypeRaw !== null && /^\d+$/.test(subTypeRaw) ? Number(subTypeRaw) : -1;
-
   // Empty state copy reflects the filter that is currently applied.
   const emptyTitle = (() => {
     switch (view) {
@@ -198,7 +189,6 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
   const [createOpen, setCreateOpen] = useState(false);
   const [createName, setCreateName] = useState('');
   const [createDesc, setCreateDesc] = useState('');
-  const [createSubType, setCreateSubType] = useState(0);
   const [creating, setCreating] = useState(false);
 
   // Filters live in the URL query params (driven by the secondary
@@ -224,7 +214,6 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           kind,
           keyword: keyword.trim(),
           publish_status: meta.hasPublishFilter ? publishStatus : 0,
-          sub_type: meta.hasSubTypeFilter && subType >= 0 ? subType : null,
           starred_only: starredOnly,
           group_id: groupFilter,
           page,
@@ -247,13 +236,11 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
     kind,
     keyword,
     publishStatus,
-    subType,
     starredOnly,
     groupFilter,
     page,
     uid,
     meta.hasPublishFilter,
-    meta.hasSubTypeFilter,
   ]);
 
   useEffect(() => {
@@ -399,7 +386,6 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           name,
           description: createDesc.trim(),
           icon_uri: 'default_icon/default_dataset_icon.png',
-          format_type: createSubType,
         };
       } else if (kind === 'plugins') {
         url = '/api/plugin_api/register_plugin_meta';
@@ -582,21 +568,6 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
               placeholder="简要描述用途"
             />
           </div>
-          {kind === 'knowledge' ? (
-            <div>
-              <div className="text-[13px] mb-[4px]">类型</div>
-              <Select
-                value={createSubType}
-                onChange={v => setCreateSubType(Number(v))}
-                optionList={[
-                  { label: '文本', value: 0 },
-                  { label: '表格', value: 1 },
-                  { label: '图片', value: 2 },
-                ]}
-                className="w-full"
-              />
-            </div>
-          ) : null}
         </div>
       </Modal>
 

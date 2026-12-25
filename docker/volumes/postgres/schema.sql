@@ -429,10 +429,15 @@ CREATE TABLE IF NOT EXISTS "knowledge" (
     "created_at" BIGINT DEFAULT 0 NOT NULL,
     "updated_at" BIGINT DEFAULT 0 NOT NULL,
     "deleted_at" TIMESTAMPTZ,
-    "status" SMALLINT DEFAULT 1 NOT NULL,
+    "status" SMALLINT DEFAULT 1 NOT NULL,              -- 1: Enable, 3: Disable(急停)
     "description" TEXT,
     "icon_uri" VARCHAR(255),
-    "format_type" SMALLINT DEFAULT 0 NOT NULL, -- 0: text, 1: table, 2: image
+    "embedding_profile_id" BIGINT DEFAULT 0 NOT NULL,  -- Draft 当前绑定的 embedding profile；0 表示未配置
+    "draft_rev" BIGINT DEFAULT 0 NOT NULL,             -- 草稿单调递增修订号
+    "latest_release_id" BIGINT DEFAULT 0 NOT NULL,     -- 当前 latest 指针指向的 active Release ID；0 表示无
+    "last_release_version" VARCHAR(32) DEFAULT '' NOT NULL, -- 已分配过的最大版本号 vX.Y.Z（含已 revoke/purge）
+    "chunk_strategy" JSONB DEFAULT '{}'::jsonb NOT NULL,
+    "gate_config" JSONB DEFAULT '{"mode":"block","top_k":10,"max_hit_rate_drop":0.05,"max_mrr_drop":0.05}'::jsonb NOT NULL,
     PRIMARY KEY ("id")
 );
 CREATE INDEX IF NOT EXISTS "idx_knowledge_space_updated"
@@ -444,8 +449,8 @@ CREATE TABLE IF NOT EXISTS "knowledge_document" (
     "id" BIGINT NOT NULL,
     "knowledge_id" BIGINT DEFAULT 0 NOT NULL,
     "name" VARCHAR(150) DEFAULT '' NOT NULL,
-    "file_extension" VARCHAR(20) DEFAULT '0' NOT NULL,
-    "document_type" INTEGER DEFAULT 0 NOT NULL,
+    "file_extension" VARCHAR(20) DEFAULT '' NOT NULL,  -- 小写不带点：pdf/docx/md/txt/xlsx/csv
+    "document_type" INTEGER DEFAULT 0 NOT NULL,        -- 0: 本地/文本文件（保留列兼容模型层结构）
     "uri" TEXT,
     "size" BIGINT DEFAULT 0 NOT NULL,
     "slice_count" BIGINT DEFAULT 0 NOT NULL,
@@ -456,14 +461,17 @@ CREATE TABLE IF NOT EXISTS "knowledge_document" (
     "updated_at" BIGINT DEFAULT 0 NOT NULL,
     "deleted_at" TIMESTAMPTZ,
     "source_type" INTEGER DEFAULT 0,
-    "status" INTEGER DEFAULT 0 NOT NULL,
+    "status" INTEGER DEFAULT 4 NOT NULL,               -- 1: Enable(就绪), 4: Chunking(解析/重嵌入处理中，新建文档直接写 4), 9: Failed
     "fail_reason" TEXT,
-    "parse_rule" JSONB,
-    "table_info" JSONB,
+    "parse_rule" JSONB,                                -- {"parsing_strategy":..., "chunking_strategy":...}（与 model.DocumentParseRule 的 json tag 完全一致）
+    "draft_rev" BIGINT DEFAULT 0 NOT NULL,             -- 本文档最后一次草稿修改时的 knowledge.draft_rev
+    "indexed_draft_rev" BIGINT DEFAULT 0 NOT NULL,     -- 最近一次完成索引所对应的 draft_rev
     PRIMARY KEY ("id")
 );
 CREATE INDEX IF NOT EXISTS "idx_knowledge_doc_kid_updated"
     ON "knowledge_document" ("knowledge_id", "deleted_at", "updated_at");
+CREATE INDEX IF NOT EXISTS "idx_knowledge_doc_status"
+    ON "knowledge_document" ("knowledge_id", "status") WHERE "deleted_at" IS NULL;
 
 CREATE TABLE IF NOT EXISTS "knowledge_document_review" (
     "id" BIGINT DEFAULT 0 NOT NULL,
@@ -472,7 +480,6 @@ CREATE TABLE IF NOT EXISTS "knowledge_document_review" (
     "name" VARCHAR(150) DEFAULT '' NOT NULL,
     "type" VARCHAR(10) DEFAULT '0' NOT NULL,
     "uri" TEXT,
-    "format_type" SMALLINT DEFAULT 0 NOT NULL,
     "status" SMALLINT DEFAULT 0 NOT NULL,
     "chunk_resp_uri" TEXT,
     "deleted_at" TIMESTAMPTZ,
@@ -485,26 +492,146 @@ CREATE INDEX IF NOT EXISTS "idx_review_dataset_status"
     ON "knowledge_document_review" ("knowledge_id", "status", "updated_at");
 CREATE INDEX IF NOT EXISTS "idx_review_uri" ON "knowledge_document_review" ("uri");
 
-CREATE TABLE IF NOT EXISTS "knowledge_document_slice" (
-    "id" BIGINT DEFAULT 0 NOT NULL,
+CREATE TABLE IF NOT EXISTS "knowledge_embedding_profile" (
+    "id" BIGINT NOT NULL,
+    "provider" VARCHAR(64) NOT NULL,                  -- openai/ark/ollama/gemini/http 五种之一
+    "model" VARCHAR(128) NOT NULL,                    -- http provider 时允许空字符串，其余必填非空
+    "dim" INT NOT NULL CHECK ("dim" >= 1 AND "dim" <= 4000),
+    "config" JSONB DEFAULT '{}'::jsonb NOT NULL,      -- 非密参数 canonical JSON（列名是 config，Go tag gorm:"column:config"）
+    "api_key_ciphertext" TEXT DEFAULT '' NOT NULL,    -- secretbox.Encrypt 结果；空字符串表示未配置 key；永不明文入库
+    "config_hash" CHAR(64) NOT NULL,                  -- ComputeProfileHash(provider, model, dim, cfg) 输出，不含 api_key
+    "is_default" BOOLEAN DEFAULT FALSE NOT NULL,
+    "creator_id" BIGINT DEFAULT 0 NOT NULL,
+    "created_at" BIGINT DEFAULT 0 NOT NULL,
+    "updated_at" BIGINT DEFAULT 0 NOT NULL,
+    "credential_rev" BIGINT NOT NULL DEFAULT 1,       -- 密钥轮换单调递增版本号，用于 embedder 缓存键失效
+    PRIMARY KEY ("id"),
+    CONSTRAINT "uk_knowledge_embedding_profile_hash" UNIQUE ("config_hash")
+);
+-- is_default=TRUE 全局最多一行（数据库唯一部分索引强保证，绝不靠应用代码软约束）。
+CREATE UNIQUE INDEX IF NOT EXISTS "idx_embedding_profile_default"
+    ON "knowledge_embedding_profile" ("is_default") WHERE "is_default" = TRUE;
+
+CREATE TABLE IF NOT EXISTS "knowledge_draft_slice" (
+    "id" BIGINT NOT NULL,
+    "knowledge_id" BIGINT NOT NULL,
+    "document_id" BIGINT NOT NULL,
+    "space_id" BIGINT NOT NULL,
+    "sequence" BIGINT NOT NULL,                       -- 紧凑整数序号 1..N（无 deleted_at 列、无 draft_rev 列）
+    "content" TEXT NOT NULL,                          -- 子块原文（可含 <img src="" data-tos-key="..."> 存储态标签）
+    "context_content" TEXT NOT NULL,                  -- 上下文文本（供 LLM 拼接）；原子块为自身说明文本，文本块为邻窗
+    "index_text" TEXT NOT NULL,                       -- 标题前缀 + 去 <img> 纯文本（或表格 plain_text），喂 BM25 与 embedding
+    "content_hash" CHAR(64) NOT NULL,                 -- sha256(content + "\n" + index_text) hex（不含 context_content）
+    "metadata" JSONB DEFAULT '{}'::jsonb NOT NULL,    -- block_type: text/table/image, title_path 等（内部键 context_text/plain_text 不落库）
+    "embedding" halfvec,                              -- NULL 表示未完成当前 profile 向量化
+    "embedding_profile_id" BIGINT DEFAULT 0 NOT NULL, -- 产生该 embedding 的 profile id
+    "char_count" INT DEFAULT 0 NOT NULL,
+    "token_count" INT DEFAULT 0 NOT NULL,             -- 近似值 ceil(runes(index_text)/2)
+    "creator_id" BIGINT DEFAULT 0 NOT NULL,
+    "created_at" BIGINT DEFAULT 0 NOT NULL,
+    "updated_at" BIGINT DEFAULT 0 NOT NULL,
+    PRIMARY KEY ("id"),
+    CONSTRAINT "uk_draft_slice_doc_seq" UNIQUE ("document_id", "sequence") DEFERRABLE INITIALLY DEFERRED
+);
+CREATE INDEX IF NOT EXISTS "idx_draft_slice_kid_doc" ON "knowledge_draft_slice" ("knowledge_id", "document_id");
+CREATE INDEX IF NOT EXISTS "idx_draft_slice_kid_id"  ON "knowledge_draft_slice" ("knowledge_id", "id");
+CREATE INDEX IF NOT EXISTS "idx_draft_slice_bm25" ON "knowledge_draft_slice" USING bm25 ("index_text") WITH (text_config='public.nc_zh', k1=1.2, b=0.75);
+
+CREATE TABLE IF NOT EXISTS "knowledge_slice_hit_stat" (
+    "release_id" BIGINT DEFAULT 0 NOT NULL,           -- 0 = Draft 统计；>0 = 指定 Release 的命中统计
     "knowledge_id" BIGINT DEFAULT 0 NOT NULL,
-    "document_id" BIGINT DEFAULT 0 NOT NULL,
-    "content" TEXT,
-    "sequence" NUMERIC(20,5) NOT NULL,
+    "slice_id" BIGINT NOT NULL,
+    "hit" BIGINT DEFAULT 0 NOT NULL,
+    "updated_at" BIGINT DEFAULT 0 NOT NULL,
+    PRIMARY KEY ("release_id", "slice_id")
+);
+CREATE INDEX IF NOT EXISTS "idx_hit_stat_kid" ON "knowledge_slice_hit_stat" ("knowledge_id");
+
+CREATE TABLE IF NOT EXISTS "knowledge_release" (
+    "id" BIGINT NOT NULL,
+    "knowledge_id" BIGINT NOT NULL,
+    "space_id" BIGINT NOT NULL,
+    "version" VARCHAR(32) NOT NULL,                    -- 严格 vX.Y.Z
+    "status" SMALLINT DEFAULT 1 NOT NULL,              -- 1: building, 2: active, 3: revoked, 4: purged
+    "stage" SMALLINT DEFAULT 1 NOT NULL,               -- building 断点：1=拷贝数据, 2=建索引, 3=门禁与切流
+    "embedding_profile_id" BIGINT NOT NULL,
+    "embedding_dim" INT NOT NULL CHECK ("embedding_dim" >= 1 AND "embedding_dim" <= 4000),
+    "source_draft_rev" BIGINT NOT NULL,
+    "baseline_release_id" BIGINT DEFAULT 0 NOT NULL,   -- 创建时固定的门禁对比基线 Release ID（0=无基线）
+    "manifest_hash" CHAR(64) DEFAULT '' NOT NULL,
+    "doc_count" INT DEFAULT 0 NOT NULL,
+    "slice_count" INT DEFAULT 0 NOT NULL,
+    "data_copied" BOOLEAN DEFAULT FALSE NOT NULL,
+    "indexes_ready" BOOLEAN DEFAULT FALSE NOT NULL,
+    "gate_result" JSONB,                               -- 见 5.3.4 固定 JSON 结构；NULL 表示尚未评测
+    "force_gate" BOOLEAN DEFAULT FALSE NOT NULL,
+    "force_reason" TEXT DEFAULT '' NOT NULL,
+    "last_error" TEXT DEFAULT '' NOT NULL,
+    "creator_id" BIGINT DEFAULT 0 NOT NULL,
+    "created_at" BIGINT DEFAULT 0 NOT NULL,
+    "updated_at" BIGINT DEFAULT 0 NOT NULL,
+    "published_at" BIGINT DEFAULT 0 NOT NULL,
+    "revoked_at" BIGINT DEFAULT 0 NOT NULL,
+    "revoked_reason" TEXT DEFAULT '' NOT NULL,
+    "purged_at" BIGINT DEFAULT 0 NOT NULL,
+    PRIMARY KEY ("id"),
+    CONSTRAINT "uk_knowledge_release_ver" UNIQUE ("knowledge_id", "version")
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "uk_knowledge_building_release"
+    ON "knowledge_release" ("knowledge_id") WHERE "status" = 1;
+CREATE INDEX IF NOT EXISTS "idx_knowledge_release_status"
+    ON "knowledge_release" ("knowledge_id", "status", "id" DESC);
+
+-- Release 切片父表：绝不在父表上建 BM25 或 HNSW 索引，索引只在子分区单独创建
+CREATE TABLE IF NOT EXISTS "knowledge_release_slice" (
+    "release_id" BIGINT NOT NULL,
+    "slice_id" BIGINT NOT NULL,
+    "knowledge_id" BIGINT NOT NULL,
+    "document_id" BIGINT NOT NULL,
+    "sequence" BIGINT NOT NULL,                        -- 拷贝自 Draft 紧凑整数序号 1..N
+    "document_name" VARCHAR(255) DEFAULT '' NOT NULL,
+    "content" TEXT NOT NULL,
+    "context_content" TEXT NOT NULL,
+    "index_text" TEXT NOT NULL,
+    "content_hash" CHAR(64) NOT NULL,
+    "metadata" JSONB DEFAULT '{}'::jsonb NOT NULL,
+    "embedding" halfvec,
+    "embedding_profile_id" BIGINT NOT NULL,
+    "char_count" INT DEFAULT 0 NOT NULL,
+    PRIMARY KEY ("release_id", "slice_id")
+) PARTITION BY LIST ("release_id");
+
+CREATE TABLE IF NOT EXISTS "knowledge_release_eval_case" (
+    "id" BIGINT NOT NULL,
+    "knowledge_id" BIGINT NOT NULL,
+    "query" TEXT NOT NULL,
+    "expected_document_ids" JSONB NOT NULL,            -- JSON 字符串数组：["1001","1002"]，非空
+    "enabled" BOOLEAN DEFAULT TRUE NOT NULL,
+    "creator_id" BIGINT DEFAULT 0 NOT NULL,
     "created_at" BIGINT DEFAULT 0 NOT NULL,
     "updated_at" BIGINT DEFAULT 0 NOT NULL,
     "deleted_at" TIMESTAMPTZ,
-    "creator_id" BIGINT DEFAULT 0 NOT NULL,
-    "space_id" BIGINT DEFAULT 0 NOT NULL,
-    "status" INTEGER DEFAULT 0 NOT NULL,
-    "fail_reason" TEXT,
-    "hit" BIGINT DEFAULT 0 NOT NULL,
     PRIMARY KEY ("id")
 );
-CREATE INDEX IF NOT EXISTS "idx_slice_doc_seq"
-    ON "knowledge_document_slice" ("document_id", "deleted_at", "sequence");
-CREATE INDEX IF NOT EXISTS "idx_slice_kid_doc"
-    ON "knowledge_document_slice" ("knowledge_id", "document_id");
+CREATE INDEX IF NOT EXISTS "idx_release_eval_case_kid"
+    ON "knowledge_release_eval_case" ("knowledge_id", "enabled") WHERE "deleted_at" IS NULL;
+
+CREATE TABLE IF NOT EXISTS "workflow_version_dependency" (
+    "workflow_id" BIGINT NOT NULL,
+    "version" VARCHAR(50) NOT NULL,
+    "resource_type" SMALLINT NOT NULL DEFAULT 1,       -- 1: knowledge（本期唯一写入值）
+    "resource_id" BIGINT NOT NULL,                     -- knowledge_id
+    "resource_version" VARCHAR(50) NOT NULL,           -- 锁定版本 vX.Y.Z
+    "release_id" BIGINT NOT NULL DEFAULT 0,            -- 锁定 Release ID（便于反查与加速校验）
+    "manifest_hash" CHAR(64) NOT NULL DEFAULT '',
+    "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    "deleted_at" TIMESTAMPTZ,
+    PRIMARY KEY ("workflow_id", "version", "resource_type", "resource_id")
+);
+CREATE INDEX IF NOT EXISTS "idx_wvd_resource"
+    ON "workflow_version_dependency" ("resource_type", "resource_id", "release_id") WHERE "deleted_at" IS NULL;
+CREATE INDEX IF NOT EXISTS "idx_wvd_wf"
+    ON "workflow_version_dependency" ("workflow_id") WHERE "deleted_at" IS NULL;
 
 -- ---------------- Plugins & Tools ----------------
 

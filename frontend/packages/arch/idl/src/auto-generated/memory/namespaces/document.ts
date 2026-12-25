@@ -126,8 +126,6 @@ export interface DocumentTaskInfo {
   uri?: string;
   /** 用于重新切片 */
   document_id?: string;
-  /** 格式类型 */
-  format_type?: common.FormatType;
   /** 表格元数据 */
   doc_table_meta?: Array<common.DocTableColumn>;
   /** 表格解析信息 */
@@ -236,7 +234,6 @@ export interface ProcessWebDocumentsTaskRequest {
   creator_id?: string;
   dataset_id?: string;
   document_info?: Array<WebDocumentInfo>;
-  formatType?: common.FormatType;
   Base?: base.Base;
 }
 
@@ -266,8 +263,6 @@ export interface ResegmentRequest {
   dataset_id: string;
   document_id: string;
   rule?: string;
-  /** 格式类型 */
-  format_type?: common.FormatType;
   creator_id?: string;
   Base?: base.Base;
 }
@@ -311,7 +306,7 @@ export interface SubmitWebUrlRequest {
   subpages_count?: number;
   creator_id?: string;
   /** 文件格式类型 */
-  format_type?: common.FormatType;
+  format_type?: common.number;
   /** 网页标题 url 类型必传 */
   title?: string;
   Base?: base.Base;
@@ -390,7 +385,6 @@ export interface ValidateUnitNameRequest {
   space_id: string;
   dataset_id: string;
   unit_name: string;
-  format_type: common.FormatType;
   document_id?: string;
   Base?: base.Base;
 }
@@ -408,8 +402,6 @@ export interface WebDocument {
   headers?: Array<string>;
   /** 抓取到的完整信息 */
   content?: Array<Record<string, string>>;
-  /** 类型(文档/表格) */
-  format_type?: common.FormatType;
   /** 抓取页面的URL */
   url?: string;
   /** 抓取信息的XPATH */

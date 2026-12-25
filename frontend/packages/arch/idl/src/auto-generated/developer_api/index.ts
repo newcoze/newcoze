@@ -895,7 +895,6 @@ export default class DeveloperApiService<T> {
     const data = {
       dataset_id: _req['dataset_id'],
       document_info: _req['document_info'],
-      formatType: _req['formatType'],
     };
     return this.request({ url, method, data }, options);
   }
@@ -3070,7 +3069,6 @@ export default class DeveloperApiService<T> {
       dataset_id: _req['dataset_id'],
       document_id: _req['document_id'],
       rule: _req['rule'],
-      format_type: _req['format_type'],
     };
     return this.request({ url, method, data }, options);
   }

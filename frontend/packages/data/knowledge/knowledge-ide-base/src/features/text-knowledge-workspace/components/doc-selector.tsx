@@ -32,12 +32,10 @@ import {
   Search,
 } from '@coze-arch/coze-design';
 import { type OptionProps } from '@newcoze-arch/bot-semi/Select';
-import { type FormatType } from '@newcoze-arch/bot-api/knowledge';
 
 import styles from '../styles/index.module.less';
 
 export interface DocSelectorProps<T> {
-  type: FormatType;
   options: OptionProps[];
   value: T;
   canEdit?: boolean;
@@ -47,7 +45,6 @@ export interface DocSelectorProps<T> {
 
 const DOC_NAME_MAX_LEN = 100;
 export const DocSelector = ({
-  type,
   options,
   value,
   onChange,

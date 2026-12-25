@@ -91,7 +91,7 @@ func InitAppEventProducer() (eventbus.Producer, error) {
 func InitKnowledgeEventBusProducer() (eventbus.Producer, error) {
 	nameServer := os.Getenv(consts.MQServer)
 
-	knowledgeProducer, err := NewProducer(nameServer, consts.RMQTopicKnowledge, consts.RMQConsumeGroupKnowledge, 2)
+	knowledgeProducer, err := NewProducer(nameServer, consts.RMQTopicKnowledge, consts.RMQConsumeGroupKnowledge, 0)
 	if err != nil {
 		return nil, fmt.Errorf("init knowledge producer failed, err=%w", err)
 	}

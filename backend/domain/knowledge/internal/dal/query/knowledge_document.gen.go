@@ -61,7 +61,6 @@ func newKnowledgeDocument(db *gorm.DB, opts ...gen.DOOption) knowledgeDocument {
 	_knowledgeDocument.Status = field.NewInt32(tableName, "status")
 	_knowledgeDocument.FailReason = field.NewString(tableName, "fail_reason")
 	_knowledgeDocument.ParseRule = field.NewField(tableName, "parse_rule")
-	_knowledgeDocument.TableInfo = field.NewField(tableName, "table_info")
 
 	_knowledgeDocument.fillFieldMap()
 
@@ -91,7 +90,6 @@ type knowledgeDocument struct {
 	Status        field.Int32  // status
 	FailReason    field.String // fail reason
 	ParseRule     field.Field  // parse rule
-	TableInfo     field.Field  // table info
 
 	fieldMap map[string]field.Expr
 }
@@ -126,7 +124,6 @@ func (k *knowledgeDocument) updateTableName(table string) *knowledgeDocument {
 	k.Status = field.NewInt32(table, "status")
 	k.FailReason = field.NewString(table, "fail_reason")
 	k.ParseRule = field.NewField(table, "parse_rule")
-	k.TableInfo = field.NewField(table, "table_info")
 
 	k.fillFieldMap()
 
@@ -162,7 +159,6 @@ func (k *knowledgeDocument) fillFieldMap() {
 	k.fieldMap["status"] = k.Status
 	k.fieldMap["fail_reason"] = k.FailReason
 	k.fieldMap["parse_rule"] = k.ParseRule
-	k.fieldMap["table_info"] = k.TableInfo
 }
 
 func (k knowledgeDocument) clone(db *gorm.DB) knowledgeDocument {

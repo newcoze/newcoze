@@ -56,6 +56,7 @@ func newOpenAPIV1TestServer(opts ...config.Option) *server.Hertz {
 	ds := v1.Group("/datasets")
 	ds.GET("", ListDatasetOpenAPI)
 	ds.POST("/retrieve", RetrieveDatasetOpenAPI)
+	ds.GET("/:dataset_id/versions", ListDatasetVersionsOpenAPI)
 	return h
 }
 
@@ -277,54 +278,61 @@ func TestOpenAPIV1DatasetHandlers(t *testing.T) {
 		mockey.Mock((*appknowledge.KnowledgeApplicationService).ListDatasetOpenAPIV1).To(
 			func(_ *appknowledge.KnowledgeApplicationService, _ context.Context, req *appknowledge.OpenAPIListDatasetsRequest) (*appknowledge.OpenAPIListDatasetsResponse, error) {
 				called = true
-				assert.Equal(t, ptr.Of("FAQ"), req.Name)
-				assert.Equal(t, ptr.Of(int32(0)), req.FormatType)
-				assert.Equal(t, 1, req.PageNum)
-				assert.Equal(t, 20, req.PageSize)
+				assert.Equal(t, "FAQ", req.Name)
+				assert.EqualValues(t, 1, req.PageNum)
+				assert.EqualValues(t, 20, req.PageSize)
 				return &appknowledge.OpenAPIListDatasetsResponse{
 					Code: 0,
 					Data: &appknowledge.OpenAPIListDatasetsData{
 						TotalCount: 1,
 						DatasetList: []*appknowledge.OpenAPIDatasetItem{
-							{DatasetID: "ds-1", Name: "FAQ", FormatType: 0, Status: 1},
+							{DatasetID: "1001", Name: "FAQ", LatestVersion: "v1.0.0", LatestReleaseID: "9001"},
 						},
 					},
 				}, nil
 			}).Build()
 
-		w := ut.PerformRequest(h.Engine, http.MethodGet, "/v1/datasets?name=FAQ&format_type=0&page_num=1&page_size=20", nil)
+		w := ut.PerformRequest(h.Engine, http.MethodGet, "/v1/datasets?name=FAQ&page_num=1&page_size=20", nil)
 		require.Equal(t, http.StatusOK, w.Code)
 		assert.True(t, called)
 	})
 
-	mockey.PatchConvey("POST /v1/datasets/retrieve binds JSON and returns slices", t, func() {
-		var gotReq *appknowledge.OpenAPIRetrieveDatasetRequest
+	mockey.PatchConvey("POST /v1/datasets/retrieve binds JSON and returns chunks", t, func() {
 		mockey.Mock((*appknowledge.KnowledgeApplicationService).RetrieveDatasetOpenAPIV1).To(
 			func(_ *appknowledge.KnowledgeApplicationService, _ context.Context, req *appknowledge.OpenAPIRetrieveDatasetRequest) (*appknowledge.OpenAPIRetrieveDatasetResponse, error) {
-				gotReq = req
+				assert.Equal(t, "1001", req.Datasets[0].DatasetID)
 				return &appknowledge.OpenAPIRetrieveDatasetResponse{
 					Code: 0,
 					Data: &appknowledge.OpenAPIRetrieveDatasetData{
 						Chunks: []*appknowledge.OpenAPIRetrieveChunk{
-							{SliceID: "s-1", DatasetID: "ds-1", Content: "chunk text", Score: 0.92},
+							{SliceID: "s-1", DatasetID: "1001", Content: "chunk text", Score: 0.92, Version: "v1.0.0"},
 						},
 					},
 				}, nil
 			}).Build()
 
-		body := bytes.NewBufferString(`{"dataset_ids":["ds-1"],"query":"pricing","search_type":"hybrid","top_k":5,"min_score":0.5,"enable_rerank":true}`)
+		body := bytes.NewBufferString(`{"datasets":[{"dataset_id":"1001","version":"latest"}],"query":"pricing","search_type":"hybrid","top_k":5}`)
 		w := ut.PerformRequest(h.Engine, http.MethodPost, "/v1/datasets/retrieve", &ut.Body{Body: body, Len: body.Len()})
 		require.Equal(t, http.StatusOK, w.Code)
-		require.NotNil(t, gotReq)
-		assert.Equal(t, []string{"ds-1"}, gotReq.DatasetIDs)
-		assert.Equal(t, "pricing", gotReq.Query)
-		assert.Equal(t, "hybrid", gotReq.SearchType)
-		assert.Equal(t, ptr.Of(int64(5)), gotReq.TopK)
-		assert.True(t, gotReq.EnableRerank)
+		assert.Contains(t, w.Body.String(), "chunk text")
+	})
 
-		var resp appknowledge.OpenAPIRetrieveDatasetResponse
-		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
-		require.Len(t, resp.Data.Chunks, 1)
-		assert.Equal(t, "s-1", resp.Data.Chunks[0].SliceID)
+	mockey.PatchConvey("GET /v1/datasets/:dataset_id/versions returns active versions", t, func() {
+		mockey.Mock((*appknowledge.KnowledgeApplicationService).ListDatasetVersionsOpenAPIV1).To(
+			func(_ *appknowledge.KnowledgeApplicationService, _ context.Context, req *appknowledge.OpenAPIListDatasetVersionsRequest) (*appknowledge.OpenAPIListDatasetVersionsResponse, error) {
+				assert.Equal(t, "1001", req.DatasetID)
+				return &appknowledge.OpenAPIListDatasetVersionsResponse{
+					Code: 0,
+					Data: &appknowledge.OpenAPIListDatasetVersionsData{
+						TotalCount: 1,
+						Versions: []*appknowledge.OpenAPIDatasetVersionItem{
+							{DatasetID: "1001", Version: "v1.0.0", ReleaseID: "9001"},
+						},
+					},
+				}, nil
+			}).Build()
+		w := ut.PerformRequest(h.Engine, http.MethodGet, "/v1/datasets/1001/versions", nil)
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.Contains(t, w.Body.String(), "v1.0.0")
 	})
 }

@@ -64,8 +64,12 @@ export function transformOnInit(value) {
     },
     {},
   );
-  formData.inputs.datasetParameters.datasetParam = datasetParam[0]?.input.value
-    .content as string[];
+  const rawDatasetParam = (datasetParam[0]?.input.value.content ?? []) as Array<
+    string | { id: string; version: string }
+  >;
+  formData.inputs.datasetParameters.datasetParam = rawDatasetParam.map(x =>
+    typeof x === 'string' ? { id: x, version: 'latest' } : x,
+  );
   // In the case of initial creation/stock data, the top_k and min_score are empty, and the initial default value is processed in the dataset-settings component
   formData.inputs.datasetParameters.datasetSetting = {
     top_k: datasetParam.find(item => item.name === 'topK')?.input.value
@@ -77,14 +81,10 @@ export function transformOnInit(value) {
     strategy: datasetParam.find(item => item.name === 'strategy')?.input.value
       .content as number,
 
-    use_nl2sql: datasetParam.find(item => item.name === 'useNl2sql')?.input
-      .value.content as boolean,
     use_rerank: datasetParam.find(item => item.name === 'useRerank')?.input
       .value.content as boolean,
     use_rewrite: datasetParam.find(item => item.name === 'useRewrite')?.input
       .value.content as boolean,
-    is_personal_only: datasetParam.find(item => item.name === 'isPersonalOnly')
-      ?.input.value.content as boolean,
   };
 
   return formData;
@@ -118,7 +118,7 @@ export function transformOnSubmit(value) {
       input: {
         type: 'list',
         schema: {
-          type: 'string',
+          type: 'object',
         },
         value: {
           type: 'literal',
@@ -138,21 +138,10 @@ export function transformOnSubmit(value) {
     },
     BlockInput.createBoolean('useRerank', datasetSetting?.use_rerank),
     BlockInput.createBoolean('useRewrite', datasetSetting?.use_rewrite),
-    BlockInput.createBoolean(
-      'isPersonalOnly',
-      datasetSetting?.is_personal_only,
-    ),
   ]);
 
-  // No fields are passed without a table knowledge base use_nl2sql
-  if (!isNil(datasetSetting?.use_nl2sql)) {
-    actualData.inputs.datasetParam.push(
-      BlockInput.createBoolean('useNl2sql', datasetSetting?.use_nl2sql),
-    );
-  }
-
   // Strategy may be fulltext
-  if (datasetSetting?.min_score) {
+  if (!isNil(datasetSetting?.min_score)) {
     actualData.inputs.datasetParam.push({
       name: 'minScore',
       input: {

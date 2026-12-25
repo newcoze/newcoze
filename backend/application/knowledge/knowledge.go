@@ -18,28 +18,25 @@ package knowledge
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
-	"sort"
+	"path"
 	"strconv"
+	"strings"
 
 	"github.com/bytedance/sonic"
 
 	dataset "github.com/newcoze/newcoze/backend/api/model/data/knowledge"
-	document "github.com/newcoze/newcoze/backend/api/model/data/knowledge"
-	modelCommon "github.com/newcoze/newcoze/backend/api/model/data/knowledge"
 	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
-
 	model "github.com/newcoze/newcoze/backend/crossdomain/knowledge/model"
 	crossuser "github.com/newcoze/newcoze/backend/crossdomain/user"
 	"github.com/newcoze/newcoze/backend/domain/knowledge/entity"
 	"github.com/newcoze/newcoze/backend/domain/knowledge/service"
 	"github.com/newcoze/newcoze/backend/domain/permission"
 	"github.com/newcoze/newcoze/backend/domain/star"
-	cd "github.com/newcoze/newcoze/backend/infra/document"
 	"github.com/newcoze/newcoze/backend/infra/document/parser"
 	"github.com/newcoze/newcoze/backend/infra/storage"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
-	"github.com/newcoze/newcoze/backend/pkg/lang/maps"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 	"github.com/newcoze/newcoze/backend/pkg/lang/slices"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
@@ -53,12 +50,30 @@ type KnowledgeApplicationService struct {
 
 var KnowledgeSVC = &KnowledgeApplicationService{}
 
+func isAllowedKnowledgeExt(ext string) bool {
+	switch ext {
+	case "pdf", "docx", "md", "txt", "xlsx", "csv":
+		return true
+	}
+	return false
+}
+
 func (k *KnowledgeApplicationService) requireWebSpaceRole(ctx context.Context, spaceID int64, action permission.Action) (int64, error) {
 	uid := ctxutil.GetUIDFromCtx(ctx)
 	if uid == nil {
 		return 0, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
 	}
-	if err := permission.RequireSpaceRole(ctx, spaceID, *uid, action); err != nil {
+	if spaceID <= 0 {
+		return 0, errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", "resource not found"))
+	}
+	role, ok, err := crossuser.DefaultSVC().GetSpaceUserRole(ctx, spaceID, *uid)
+	if err != nil {
+		return 0, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+	}
+	if !ok {
+		return 0, errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", "resource not found"))
+	}
+	if err := permission.CheckRoleForAction(role, action); err != nil {
 		return 0, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", err.Error()))
 	}
 	return *uid, nil
@@ -75,10 +90,10 @@ func (k *KnowledgeApplicationService) isWebSpaceEditor(ctx context.Context, spac
 func (k *KnowledgeApplicationService) requireOpenAPISpace(ctx context.Context, reqSpaceID int64) (int64, error) {
 	apiSpaceID := ctxutil.MustGetSpaceIDFromApiAuthCtx(ctx)
 	if apiSpaceID <= 0 {
-		return 0, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "api key space_id is invalid"))
+		return 0, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "api key space_id is invalid"))
 	}
 	if reqSpaceID > 0 && reqSpaceID != apiSpaceID {
-		return 0, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", permission.ErrSpaceMismatch.Error()))
+		return 0, errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", "resource not found"))
 	}
 	return apiSpaceID, nil
 }
@@ -100,8 +115,8 @@ func (k *KnowledgeApplicationService) checkKnowledgeAccess(ctx context.Context, 
 		if err != nil {
 			return nil, 0, err
 		}
-		if err := permission.AssertResourceInSpace(kn.SpaceID, spaceID); err != nil {
-			return nil, 0, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", err.Error()))
+		if kn.SpaceID != spaceID {
+			return nil, 0, errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", "dataset not found"))
 		}
 		return kn, 0, nil
 	}
@@ -116,34 +131,30 @@ func (k *KnowledgeApplicationService) checkDocumentAccess(ctx context.Context, d
 	if len(docIDs) == 0 {
 		return 0, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "document ids is empty"))
 	}
-	listResp, err := k.DomainSVC.ListDocument(ctx, &service.ListDocumentRequest{
-		DocumentIDs: docIDs,
-		SelectAll:   true,
-	})
+	listResp, err := k.DomainSVC.ListDocument(ctx, &service.ListDocumentRequest{DocumentIDs: docIDs, SelectAll: true})
 	if err != nil {
 		return 0, err
 	}
-	if len(listResp.Documents) != len(docIDs) {
-		return 0, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "document not found or permission denied"))
-	}
-	var uid int64
-	var apiSpaceID int64
-	if fromOpenAPI {
-		apiSpaceID, err = k.requireOpenAPISpace(ctx, 0)
+	found := make(map[int64]bool, len(listResp.Documents))
+	seenKB := make(map[int64]bool)
+	uid := int64(0)
+	for _, doc := range listResp.Documents {
+		found[doc.ID] = true
+		if seenKB[doc.KnowledgeID] {
+			continue
+		}
+		seenKB[doc.KnowledgeID] = true
+		_, u, err := k.checkKnowledgeAccess(ctx, doc.KnowledgeID, fromOpenAPI, action)
 		if err != nil {
 			return 0, err
 		}
+		if u > 0 {
+			uid = u
+		}
 	}
-	for _, doc := range listResp.Documents {
-		if fromOpenAPI {
-			if err := permission.AssertResourceInSpace(doc.SpaceID, apiSpaceID); err != nil {
-				return 0, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", err.Error()))
-			}
-		} else {
-			uid, err = k.requireWebSpaceRole(ctx, doc.SpaceID, action)
-			if err != nil {
-				return 0, err
-			}
+	for _, id := range docIDs {
+		if !found[id] {
+			return 0, errorx.New(errno.ErrKnowledgeDocumentNotExistCode, errorx.KV("msg", "document not found"))
 		}
 	}
 	return uid, nil
@@ -154,36 +165,22 @@ func (k *KnowledgeApplicationService) checkSliceAccess(ctx context.Context, slic
 		return 0, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "slice ids is empty"))
 	}
 	docIDs := make([]int64, 0, len(sliceIDs))
-	seen := make(map[int64]struct{}, len(sliceIDs))
+	seen := make(map[int64]bool, len(sliceIDs))
 	for _, sid := range sliceIDs {
 		getSliceResp, err := k.DomainSVC.GetSlice(ctx, &service.GetSliceRequest{SliceID: sid})
 		if err != nil || getSliceResp == nil || getSliceResp.Slice == nil {
-			return 0, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "slice not found"))
+			return 0, errorx.New(errno.ErrKnowledgeSliceNotExistCode, errorx.KV("msg", "slice not found in draft"))
 		}
-		if _, ok := seen[getSliceResp.Slice.DocumentID]; !ok {
-			seen[getSliceResp.Slice.DocumentID] = struct{}{}
+		if !seen[getSliceResp.Slice.DocumentID] {
+			seen[getSliceResp.Slice.DocumentID] = true
 			docIDs = append(docIDs, getSliceResp.Slice.DocumentID)
 		}
 	}
 	return k.checkDocumentAccess(ctx, docIDs, false, action)
 }
 
-func (k *KnowledgeApplicationService) deleteKnowledgeInternal(ctx context.Context, knowledgeID int64) error {
-	err := k.DomainSVC.DeleteKnowledge(ctx, &service.DeleteKnowledgeRequest{
-		KnowledgeID: knowledgeID,
-	})
-	if err != nil {
-		logs.CtxErrorf(ctx, "delete knowledge failed, err: %v", err)
-		return err
-	}
-	return nil
-}
-
-func (k *KnowledgeApplicationService) updateKnowledgeInternal(ctx context.Context, knowledgeID int64, name, description *string, iconURI *string, status *dataset.DatasetStatus) error {
-	updateReq := service.UpdateKnowledgeRequest{
-		KnowledgeID: knowledgeID,
-	}
-
+func (k *KnowledgeApplicationService) updateKnowledgeInternal(ctx context.Context, knowledgeID int64, name, description *string, iconURI *string, status *dataset.DatasetStatus, gateConfig *string) error {
+	updateReq := service.UpdateKnowledgeRequest{KnowledgeID: knowledgeID}
 	if name != nil && len(*name) != 0 {
 		updateReq.Name = name
 	}
@@ -196,101 +193,94 @@ func (k *KnowledgeApplicationService) updateKnowledgeInternal(ctx context.Contex
 	if status != nil {
 		updateReq.Status = ptr.Of(convertDatasetStatus2Entity(*status))
 	}
-
-	err := k.DomainSVC.UpdateKnowledge(ctx, &updateReq)
-	if err != nil {
+	if gateConfig != nil {
+		if err := validateGateConfigJSON(*gateConfig); err != nil {
+			return err
+		}
+		canon := canonicalGateConfigJSON(*gateConfig)
+		updateReq.GateConfig = &canon
+	}
+	if err := k.DomainSVC.UpdateKnowledge(ctx, &updateReq); err != nil {
 		logs.CtxErrorf(ctx, "update knowledge failed, err: %v", err)
 		return err
 	}
-
 	return nil
 }
 
-func (k *KnowledgeApplicationService) buildListKnowledgeRequest(ctx context.Context, spaceID int64, name *string, formatType *dataset.FormatType, page, pageSize int) (*service.ListKnowledgeRequest, error) {
+func (k *KnowledgeApplicationService) buildListKnowledgeRequest(ctx context.Context, spaceID int64, name *string, page, pageSize int) (*service.ListKnowledgeRequest, error) {
 	if spaceID <= 0 {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "space_id is required"))
+		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "space_id is required"))
 	}
 	request := service.ListKnowledgeRequest{}
-
 	if page > 0 {
 		request.Page = &page
 	}
 	if pageSize > 0 {
 		request.PageSize = &pageSize
 	}
-
 	orderBy := model.OrderUpdatedAt
-	request.Order = &orderBy
 	orderType := model.OrderTypeDesc
+	request.Order = &orderBy
 	request.OrderType = &orderType
-
 	if name != nil && *name != "" {
 		request.Query = name
 	}
-	if formatType != nil {
-		request.FormatType = ptr.Of(convertFormatType2Entity(*formatType))
-	}
-
 	request.SpaceID = &spaceID
-
 	return &request, nil
 }
 
-func (k *KnowledgeApplicationService) createKnowledgeInternal(ctx context.Context, name, description string, spaceID, creatorID int64, formatType dataset.FormatType, iconURI string) (*service.CreateKnowledgeResponse, error) {
-	documentType := convertDocumentTypeDataset2Entity(formatType)
-	if documentType == model.DocumentTypeUnknown {
-		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "unknown document type"))
+func (k *KnowledgeApplicationService) createKnowledgeInternal(ctx context.Context, name, description string, spaceID, creatorID, embeddingProfileID int64, iconURI string, chunkStrategy *dataset.ChunkStrategy) (*service.CreateKnowledgeResponse, error) {
+	if chunkStrategy != nil && chunkStrategy.ChunkType == dataset.ChunkType_LevelChunk {
+		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "level chunk (chunk_type=2) is not supported"))
 	}
-
-	createReq := service.CreateKnowledgeRequest{
-		Name:        name,
-		Description: description,
-		CreatorID:   creatorID,
-		SpaceID:     spaceID,
-		FormatType:  documentType,
-		IconUri:     iconURI,
+	csStr := "{}"
+	if chunkStrategy != nil {
+		csBytes, mErr := sonic.Marshal(convertChunkingStrategy2Entity(chunkStrategy))
+		if mErr != nil {
+			return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", mErr.Error()))
+		}
+		csStr = string(csBytes)
 	}
 	if iconURI == "" {
-		createReq.IconUri = getIconURI(formatType)
+		iconURI = getIconURI()
 	}
-
-	domainResp, err := k.DomainSVC.CreateKnowledge(ctx, &createReq)
-	if err != nil {
-		logs.CtxErrorf(ctx, "create knowledge failed, err: %v", err)
-		return nil, err
-	}
-
-	return domainResp, nil
+	return k.DomainSVC.CreateKnowledge(ctx, &service.CreateKnowledgeRequest{
+		Name:               name,
+		Description:        description,
+		CreatorID:          creatorID,
+		SpaceID:            spaceID,
+		IconUri:            iconURI,
+		EmbeddingProfileID: embeddingProfileID,
+		ChunkStrategy:      csStr,
+	})
 }
 
 func (k *KnowledgeApplicationService) CreateKnowledge(ctx context.Context, req *dataset.CreateDatasetRequest) (*dataset.CreateDatasetResponse, error) {
-	documentType := convertDocumentTypeDataset2Entity(req.FormatType)
-	if documentType == model.DocumentTypeUnknown {
-		return dataset.NewCreateDatasetResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "unknown document type"))
-	}
-	uid, err := k.requireWebSpaceRole(ctx, req.SpaceID, permission.ActionWrite)
+	uid, err := k.requireWebSpaceRole(ctx, req.GetSpaceID(), permission.ActionWrite)
 	if err != nil {
 		return dataset.NewCreateDatasetResponse(), err
 	}
-
-	domainResp, err := k.createKnowledgeInternal(ctx, req.Name, req.Description, req.SpaceID, uid, req.FormatType, req.IconURI)
+	domainResp, err := k.createKnowledgeInternal(ctx, req.GetName(), req.GetDescription(), req.GetSpaceID(), uid, req.GetEmbeddingProfileID(), req.GetIconURI(), req.ChunkStrategy)
 	if err != nil {
 		return dataset.NewCreateDatasetResponse(), err
 	}
-
-	return &dataset.CreateDatasetResponse{
-		DatasetID: domainResp.KnowledgeID,
-	}, nil
+	return &dataset.CreateDatasetResponse{DatasetID: domainResp.KnowledgeID}, nil
 }
 
 func (k *KnowledgeApplicationService) DatasetDetail(ctx context.Context, req *dataset.DatasetDetailRequest) (*dataset.DatasetDetailResponse, error) {
-	var err error
-	var datasetIDs []int64
-
-	hasSpace := req.GetSpaceID() > 0
+	datasetIDs, err := slices.TransformWithErrorCheck(req.GetDatasetIds(), func(s string) (int64, error) {
+		return strconv.ParseInt(s, 10, 64)
+	})
+	if err != nil {
+		return dataset.NewDatasetDetailResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "invalid dataset_id in list"))
+	}
+	if len(datasetIDs) == 0 {
+		return dataset.NewDatasetDetailResponse(), nil
+	}
+	spaceID := req.GetSpaceID()
 	var uid int64
-	if hasSpace {
-		uid, err = k.requireWebSpaceRole(ctx, req.SpaceID, permission.ActionRead)
+	if spaceID > 0 {
+		uid, err = k.requireWebSpaceRole(ctx, spaceID, permission.ActionRead)
 		if err != nil {
 			return dataset.NewDatasetDetailResponse(), err
 		}
@@ -301,61 +291,41 @@ func (k *KnowledgeApplicationService) DatasetDetail(ctx context.Context, req *da
 		}
 		uid = *ctxUID
 	}
-
-	datasetIDs, err = slices.TransformWithErrorCheck(req.GetDatasetIDs(), func(s string) (int64, error) {
-		id, err := strconv.ParseInt(s, 10, 64)
-		return id, err
-	})
-	if err != nil {
-		logs.CtxErrorf(ctx, "convert string ids failed, err: %v", err)
-		return dataset.NewDatasetDetailResponse(), err
-	}
-	if len(datasetIDs) == 0 {
-		return dataset.NewDatasetDetailResponse(), nil
-	}
-
 	var spaceFilter *int64
-	if hasSpace {
-		spaceFilter = &req.SpaceID
+	if spaceID > 0 {
+		spaceFilter = &spaceID
 	}
-	domainResp, err := k.DomainSVC.ListKnowledge(ctx, &service.ListKnowledgeRequest{
-		IDs:     datasetIDs,
-		SpaceID: spaceFilter,
-	})
+	domainResp, err := k.DomainSVC.ListKnowledge(ctx, &service.ListKnowledgeRequest{IDs: datasetIDs, SpaceID: spaceFilter})
 	if err != nil {
-		logs.CtxErrorf(ctx, "get knowledge failed, err: %v", err)
 		return dataset.NewDatasetDetailResponse(), err
 	}
-	if len(datasetIDs) == 1 && len(domainResp.KnowledgeList) == 0 {
+	if len(domainResp.KnowledgeList) == 0 {
 		return dataset.NewDatasetDetailResponse(), errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", "knowledge not found"))
 	}
-	resolvedSpaceID := req.SpaceID
 	for _, kn := range domainResp.KnowledgeList {
-		if hasSpace {
-			if err = permission.AssertResourceInSpace(kn.SpaceID, req.SpaceID); err != nil {
-				return dataset.NewDatasetDetailResponse(), errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", err.Error()))
-			}
-		} else if err = permission.RequireSpaceRole(ctx, kn.SpaceID, uid, permission.ActionRead); err != nil {
-			return dataset.NewDatasetDetailResponse(), errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", err.Error()))
+		if spaceID > 0 && kn.SpaceID != spaceID {
+			return dataset.NewDatasetDetailResponse(), errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", "dataset not found"))
 		}
-		if resolvedSpaceID == 0 {
-			resolvedSpaceID = kn.SpaceID
+		if spaceID == 0 {
+			if _, _, err := k.checkKnowledgeAccess(ctx, kn.ID, false, permission.ActionRead); err != nil {
+				return dataset.NewDatasetDetailResponse(), err
+			}
 		}
 	}
-	canEdit, err := k.isWebSpaceEditor(ctx, resolvedSpaceID, uid)
+	canEdit, err := k.isWebSpaceEditor(ctx, domainResp.KnowledgeList[0].SpaceID, uid)
 	if err != nil {
 		return dataset.NewDatasetDetailResponse(), err
 	}
 	knowledgeMap, err := batchConvertKnowledgeEntity2Model(ctx, domainResp.KnowledgeList, canEdit)
 	if err != nil {
-		logs.CtxErrorf(ctx, "batch convert knowledge entity failed, err: %v", err)
 		return dataset.NewDatasetDetailResponse(), err
 	}
-	response := dataset.NewDatasetDetailResponse()
-	response.DatasetDetails = maps.TransformKey(knowledgeMap, func(key int64) string {
-		return strconv.FormatInt(key, 10)
-	})
-	return response, nil
+	resp := dataset.NewDatasetDetailResponse()
+	resp.DatasetDetails = make(map[string]*dataset.Dataset, len(knowledgeMap))
+	for id, d := range knowledgeMap {
+		resp.DatasetDetails[strconv.FormatInt(id, 10)] = d
+	}
+	return resp, nil
 }
 
 func (k *KnowledgeApplicationService) ListKnowledge(ctx context.Context, req *dataset.ListDatasetRequest) (*dataset.ListDatasetResponse, error) {
@@ -363,74 +333,411 @@ func (k *KnowledgeApplicationService) ListKnowledge(ctx context.Context, req *da
 	if err != nil {
 		return dataset.NewListDatasetResponse(), err
 	}
-
 	var name *string
-	var formatType *dataset.FormatType
-	if req.Filter != nil {
-		if req.GetFilter().GetName() != "" {
-			nameValue := req.GetFilter().GetName()
-			name = &nameValue
-		}
-		if req.GetFilter().GetFormatType() != 0 {
-			formatTypeValue := req.GetFilter().GetFormatType()
-			formatType = &formatTypeValue
-		}
+	if req.GetFilter() != nil && req.GetFilter().GetName() != "" {
+		nv := req.GetFilter().GetName()
+		name = &nv
 	}
-
-	var page, pageSize int
+	page, pageSize := 0, 0
 	if req.Page != nil && *req.Page > 0 {
 		page = int(*req.Page)
 	}
 	if req.Size != nil && *req.Size > 0 {
 		pageSize = int(*req.Size)
 	}
-
-	request, err := k.buildListKnowledgeRequest(ctx, req.GetSpaceID(), name, formatType, page, pageSize)
+	request, err := k.buildListKnowledgeRequest(ctx, req.GetSpaceID(), name, page, pageSize)
 	if err != nil {
-		logs.CtxErrorf(ctx, "build list knowledge request failed, err: %v", err)
 		return dataset.NewListDatasetResponse(), err
 	}
-
-	if req.Filter != nil && len(req.GetFilter().DatasetIds) > 0 {
+	if req.GetFilter() != nil && len(req.GetFilter().GetDatasetIds()) > 0 {
 		request.IDs, err = slices.TransformWithErrorCheck(req.GetFilter().GetDatasetIds(), func(s string) (int64, error) {
-			id, err := strconv.ParseInt(s, 10, 64)
-			return id, err
+			return strconv.ParseInt(s, 10, 64)
 		})
 		if err != nil {
-			logs.CtxErrorf(ctx, "convert string ids failed, err: %v", err)
-			return dataset.NewListDatasetResponse(), err
+			return dataset.NewListDatasetResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "invalid dataset_ids"))
 		}
 	}
-
 	if req.GetOrderField() == dataset.OrderField_CreateTime {
 		request.Order = ptr.Of(model.OrderCreatedAt)
 	}
 	if req.GetOrderType() == dataset.OrderType_Asc {
 		request.OrderType = ptr.Of(model.OrderTypeAsc)
 	}
-
 	domainResp, err := k.DomainSVC.ListKnowledge(ctx, request)
 	if err != nil {
-		logs.CtxErrorf(ctx, "mget knowledge failed, err: %v", err)
 		return dataset.NewListDatasetResponse(), err
 	}
-
-	canEdit, err := k.isWebSpaceEditor(ctx, req.GetSpaceID(), uid)
+	editorFlag, err := k.isWebSpaceEditor(ctx, req.GetSpaceID(), uid)
 	if err != nil {
 		return dataset.NewListDatasetResponse(), err
 	}
-	resp := dataset.ListDatasetResponse{}
+	resp := dataset.NewListDatasetResponse()
 	resp.Total = int32(domainResp.Total)
-	knowledgeMap, err := batchConvertKnowledgeEntity2Model(ctx, domainResp.KnowledgeList, canEdit)
+	knowledgeMap, err := batchConvertKnowledgeEntity2Model(ctx, domainResp.KnowledgeList, editorFlag)
 	if err != nil {
-		logs.CtxErrorf(ctx, "batch convert knowledge entity failed, err: %v", err)
 		return dataset.NewListDatasetResponse(), err
 	}
-	resp.DatasetList = make([]*dataset.Dataset, 0)
+	resp.DatasetList = make([]*dataset.Dataset, 0, len(domainResp.KnowledgeList))
 	for i := range domainResp.KnowledgeList {
-		resp.DatasetList = append(resp.DatasetList, knowledgeMap[domainResp.KnowledgeList[i].ID])
+		if d := knowledgeMap[domainResp.KnowledgeList[i].ID]; d != nil {
+			resp.DatasetList = append(resp.DatasetList, d)
+		}
 	}
-	return &resp, nil
+	return resp, nil
+}
+
+func (k *KnowledgeApplicationService) UpdateKnowledge(ctx context.Context, req *dataset.UpdateDatasetRequest) (*dataset.UpdateDatasetResponse, error) {
+	if _, _, err := k.checkKnowledgeAccess(ctx, req.GetDatasetID(), false, permission.ActionWrite); err != nil {
+		return dataset.NewUpdateDatasetResponse(), err
+	}
+	if err := k.updateKnowledgeInternal(ctx, req.GetDatasetID(), &req.Name, &req.Description, &req.IconURI, req.Status, req.GateConfig); err != nil {
+		return dataset.NewUpdateDatasetResponse(), err
+	}
+	return &dataset.UpdateDatasetResponse{}, nil
+}
+
+func (k *KnowledgeApplicationService) CreateDocument(ctx context.Context, req *dataset.CreateDocumentRequest, fromOpenAPI bool) (*dataset.CreateDocumentResponse, error) {
+	knowledgeInfo, uid, err := k.checkKnowledgeAccess(ctx, req.GetDatasetID(), fromOpenAPI, permission.ActionWrite)
+	if err != nil {
+		return dataset.NewCreateDocumentResponse(), err
+	}
+	if len(req.DocumentBases) == 0 || len(req.DocumentBases) > 50 {
+		return dataset.NewCreateDocumentResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "document_bases count must be in 1..50"))
+	}
+	if req.GetChunkStrategy() != nil && req.GetChunkStrategy().ChunkType == dataset.ChunkType_LevelChunk {
+		return dataset.NewCreateDocumentResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "chunk_type=2 level chunk is not supported"))
+	}
+	hasLocal, hasInline := false, false
+	for _, db := range req.DocumentBases {
+		if db == nil || db.SourceInfo == nil {
+			return dataset.NewCreateDocumentResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "document_bases item or source_info is nil"))
+		}
+		si := db.SourceInfo
+		nLocal := strings.TrimSpace(si.GetTosURI()) != ""
+		nInline := strings.TrimSpace(si.GetFileBase64()) != "" || si.GetCustomContent() != ""
+		if (nLocal && nInline) || (!nLocal && !nInline) {
+			return dataset.NewCreateDocumentResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "each document_base must specify exactly one of tos_uri, file_base64, custom_content"))
+		}
+		if nLocal {
+			hasLocal = true
+		} else {
+			hasInline = true
+		}
+	}
+	if hasLocal && hasInline {
+		return dataset.NewCreateDocumentResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "tos_uri and inline content cannot be mixed in one CreateDocument request"))
+	}
+	documents := make([]*entity.Document, 0, len(req.DocumentBases))
+	for i, db := range req.DocumentBases {
+		si := db.SourceInfo
+		doc := entity.Document{
+			KnowledgeID:      req.GetDatasetID(),
+			ParsingStrategy:  convertParsingStrategy2Entity(req.GetParsingStrategy()),
+			ChunkingStrategy: convertChunkingStrategy2Entity(req.GetChunkStrategy()),
+		}
+		doc.Info.Name = strings.TrimSpace(db.GetName())
+		doc.Info.CreatorID = uid
+		doc.Info.SpaceID = knowledgeInfo.SpaceID
+
+		if uri := strings.TrimSpace(si.GetTosURI()); uri != "" {
+			ext := strings.ToLower(GetExtension(uri))
+			if ext == "markdown" {
+				ext = "md"
+			}
+			if !isAllowedKnowledgeExt(ext) {
+				return dataset.NewCreateDocumentResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "unsupported file extension: "+ext))
+			}
+			if doc.Info.Name == "" {
+				doc.Info.Name = path.Base(uri)
+			}
+			doc.Source = entity.DocumentSourceLocal
+			doc.URI = uri
+			doc.FileExtension = parser.FileExtension(ext)
+			if k.storage != nil {
+				if fi, headErr := k.storage.HeadObject(ctx, uri); headErr == nil && fi != nil {
+					doc.Size = fi.Size
+				} else {
+					logs.CtxWarnf(ctx, "head document object %s failed: %v", uri, headErr)
+				}
+			}
+		} else {
+			ext := strings.ToLower(GetExtension(doc.Info.Name))
+			if ext == "markdown" {
+				ext = "md"
+			}
+			if rawB64 := strings.TrimSpace(si.GetFileBase64()); rawB64 != "" {
+				cleanB64 := strings.NewReplacer("\r", "", "\n", "").Replace(rawB64)
+				b, decErr := base64.StdEncoding.DecodeString(cleanB64)
+				if decErr != nil {
+					return dataset.NewCreateDocumentResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "file_base64 decode failed"))
+				}
+				if len(b) > 50*1024*1024 {
+					return dataset.NewCreateDocumentResponse(), errorx.New(errno.ErrKnowledgeDocOversizeCode, errorx.KV("msg", "file exceeds 50 MiB limit"))
+				}
+				if ext == "" {
+					ext = strings.ToLower(strings.TrimPrefix(strings.TrimSpace(si.GetFileType()), "."))
+					if ext == "markdown" {
+						ext = "md"
+					}
+				}
+				if !isAllowedKnowledgeExt(ext) {
+					return dataset.NewCreateDocumentResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "unsupported inline file extension: "+ext))
+				}
+				doc.RawContent = string(b)
+				doc.Size = int64(len(b))
+			} else {
+				content := si.GetCustomContent()
+				if strings.TrimSpace(content) == "" {
+					return dataset.NewCreateDocumentResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "custom_content must not be blank"))
+				}
+				if len([]byte(content)) > 50*1024*1024 {
+					return dataset.NewCreateDocumentResponse(), errorx.New(errno.ErrKnowledgeDocOversizeCode, errorx.KV("msg", "custom_content exceeds 50 MiB limit"))
+				}
+				if ext == "" {
+					ext = "txt"
+				}
+				if !isAllowedKnowledgeExt(ext) {
+					return dataset.NewCreateDocumentResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "unsupported custom_content extension: "+ext))
+				}
+				doc.RawContent = content
+				doc.Size = int64(len(content))
+			}
+			if doc.Info.Name == "" {
+				doc.Info.Name = fmt.Sprintf("doc_%d.%s", i+1, ext)
+			} else if GetExtension(doc.Info.Name) == "" {
+				doc.Info.Name = doc.Info.Name + "." + ext
+			}
+			doc.Source = entity.DocumentSourceCustom
+			doc.FileExtension = parser.FileExtension(ext)
+		}
+		documents = append(documents, &doc)
+	}
+	resp := dataset.NewCreateDocumentResponse()
+	createResp, err := k.DomainSVC.CreateDocument(ctx, &service.CreateDocumentRequest{Documents: documents})
+	if err != nil {
+		logs.CtxErrorf(ctx, "create document failed, err: %v", err)
+		return resp, err
+	}
+	resp.DocumentInfos = make([]*dataset.DocumentInfo, 0, len(createResp.Documents))
+	for i := range createResp.Documents {
+		resp.DocumentInfos = append(resp.DocumentInfos, convertDocument2Model(createResp.Documents[i]))
+	}
+	return resp, nil
+}
+
+func (k *KnowledgeApplicationService) ListDocument(ctx context.Context, req *dataset.ListDocumentRequest, fromOpenAPI bool) (*dataset.ListDocumentResponse, error) {
+	if _, _, err := k.checkKnowledgeAccess(ctx, req.GetDatasetID(), fromOpenAPI, permission.ActionRead); err != nil {
+		return dataset.NewListDocumentResponse(), err
+	}
+	limit := int(req.GetSize())
+	if limit <= 0 {
+		limit = 20
+	}
+	page := int(req.GetPage())
+	if page <= 0 {
+		page = 1
+	}
+	offset := (page - 1) * limit
+	var docIDs []int64
+	var err error
+	if len(req.GetDocumentIds()) != 0 {
+		docIDs, err = slices.TransformWithErrorCheck(req.GetDocumentIds(), func(s string) (int64, error) {
+			return strconv.ParseInt(s, 10, 64)
+		})
+		if err != nil {
+			return dataset.NewListDocumentResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "invalid document_ids"))
+		}
+	}
+	listResp, err := k.DomainSVC.ListDocument(ctx, &service.ListDocumentRequest{
+		KnowledgeID: req.GetDatasetID(),
+		DocumentIDs: docIDs,
+		Keyword:     req.Keyword,
+		Limit:       &limit,
+		Offset:      &offset,
+	})
+	if err != nil {
+		return dataset.NewListDocumentResponse(), err
+	}
+	resp := dataset.NewListDocumentResponse()
+	resp.Total = int32(listResp.Total)
+	resp.DocumentInfos = make([]*dataset.DocumentInfo, 0, len(listResp.Documents))
+	for i := range listResp.Documents {
+		resp.DocumentInfos = append(resp.DocumentInfos, convertDocument2Model(listResp.Documents[i]))
+	}
+	return resp, nil
+}
+
+func (k *KnowledgeApplicationService) UpdateDocument(ctx context.Context, req *dataset.UpdateDocumentRequest, fromOpenAPI bool) (*dataset.UpdateDocumentResponse, error) {
+	if _, err := k.checkDocumentAccess(ctx, []int64{req.GetDocumentID()}, fromOpenAPI, permission.ActionWrite); err != nil {
+		return dataset.NewUpdateDocumentResponse(), err
+	}
+	if req.DocumentName != nil {
+		name := strings.TrimSpace(*req.DocumentName)
+		if name == "" || len([]rune(name)) > 128 {
+			return dataset.NewUpdateDocumentResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "document_name length must be 1..128 chars"))
+		}
+		req.DocumentName = &name
+	}
+	if err := k.DomainSVC.UpdateDocument(ctx, &service.UpdateDocumentRequest{
+		DocumentID:   req.GetDocumentID(),
+		DocumentName: req.DocumentName,
+	}); err != nil {
+		return dataset.NewUpdateDocumentResponse(), err
+	}
+	return &dataset.UpdateDocumentResponse{}, nil
+}
+
+func (k *KnowledgeApplicationService) Resegment(ctx context.Context, req *dataset.ResegmentRequest) (*dataset.ResegmentResponse, error) {
+	docIDs, err := slices.TransformWithErrorCheck(req.GetDocumentIds(), func(s string) (int64, error) {
+		return strconv.ParseInt(s, 10, 64)
+	})
+	if err != nil {
+		return dataset.NewResegmentResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "invalid document_ids"))
+	}
+	if _, err = k.checkDocumentAccess(ctx, docIDs, false, permission.ActionWrite); err != nil {
+		return dataset.NewResegmentResponse(), err
+	}
+	if req.GetChunkStrategy() != nil && req.GetChunkStrategy().ChunkType == dataset.ChunkType_LevelChunk {
+		return dataset.NewResegmentResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "chunk_type=2 level chunk is not supported"))
+	}
+	resp := dataset.NewResegmentResponse()
+	resp.DocumentInfos = make([]*dataset.DocumentInfo, 0, len(docIDs))
+	for _, docID := range docIDs {
+		var cs *entity.ChunkingStrategy
+		if req.GetChunkStrategy() != nil {
+			cs = convertChunkingStrategy2Entity(req.GetChunkStrategy())
+		}
+		var ps *entity.ParsingStrategy
+		if req.GetParsingStrategy() != nil {
+			ps = convertParsingStrategy2Entity(req.GetParsingStrategy())
+		}
+		resegmentResp, err := k.DomainSVC.ResegmentDocument(ctx, &service.ResegmentDocumentRequest{
+			DocumentID:       docID,
+			ChunkingStrategy: cs,
+			ParsingStrategy:  ps,
+		})
+		if err != nil {
+			return dataset.NewResegmentResponse(), err
+		}
+		resp.DocumentInfos = append(resp.DocumentInfos, &dataset.DocumentInfo{
+			Name: resegmentResp.Document.Name, DocumentID: resegmentResp.Document.ID,
+		})
+	}
+	return resp, nil
+}
+
+func (k *KnowledgeApplicationService) CreateSlice(ctx context.Context, req *dataset.CreateSliceRequest) (*dataset.CreateSliceResponse, error) {
+	uid, err := k.checkDocumentAccess(ctx, []int64{req.GetDocumentID()}, false, permission.ActionWrite)
+	if err != nil {
+		return dataset.NewCreateSliceResponse(), err
+	}
+	rawText := strings.TrimSpace(req.GetRawText())
+	if rawText == "" {
+		return dataset.NewCreateSliceResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "raw_text must not be empty"))
+	}
+	createResp, err := k.DomainSVC.CreateSlice(ctx, &service.CreateSliceRequest{
+		DocumentID: req.GetDocumentID(),
+		CreatorID:  uid,
+		Position:   req.GetSequence(),
+		RawContent: []*model.SliceContent{{Type: model.SliceContentTypeText, Text: ptr.Of(rawText)}},
+	})
+	if err != nil {
+		return dataset.NewCreateSliceResponse(), err
+	}
+	return &dataset.CreateSliceResponse{SliceID: createResp.SliceID}, nil
+}
+
+func (k *KnowledgeApplicationService) DeleteSlice(ctx context.Context, req *dataset.DeleteSliceRequest) (*dataset.DeleteSliceResponse, error) {
+	sliceIDs := make([]int64, 0, len(req.GetSliceIds()))
+	for _, s := range req.GetSliceIds() {
+		sliceID, err := strconv.ParseInt(s, 10, 64)
+		if err != nil || sliceID <= 0 {
+			return dataset.NewDeleteSliceResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "invalid slice_id"))
+		}
+		sliceIDs = append(sliceIDs, sliceID)
+	}
+	if len(sliceIDs) == 0 {
+		return dataset.NewDeleteSliceResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "slice_ids must not be empty"))
+	}
+	if _, err := k.checkSliceAccess(ctx, sliceIDs, permission.ActionWrite); err != nil {
+		return dataset.NewDeleteSliceResponse(), err
+	}
+	// 领域 DeleteSlice 保持单切片 DTO 签名，逐条独立原子执行（每条失败时已完成的删除已落库，调用方按返回错误重新拉取列表）。
+	for _, sliceID := range sliceIDs {
+		if err := k.DomainSVC.DeleteSlice(ctx, &service.DeleteSliceRequest{SliceID: sliceID}); err != nil {
+			return dataset.NewDeleteSliceResponse(), err
+		}
+	}
+	return &dataset.DeleteSliceResponse{}, nil
+}
+
+func (k *KnowledgeApplicationService) UpdateSlice(ctx context.Context, req *dataset.UpdateSliceRequest) (*dataset.UpdateSliceResponse, error) {
+	uid, err := k.checkSliceAccess(ctx, []int64{req.GetSliceID()}, permission.ActionWrite)
+	if err != nil {
+		return dataset.NewUpdateSliceResponse(), err
+	}
+	rawText := strings.TrimSpace(req.GetRawText())
+	if rawText == "" {
+		return dataset.NewUpdateSliceResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "raw_text must not be empty"))
+	}
+	getSliceResp, err := k.DomainSVC.GetSlice(ctx, &service.GetSliceRequest{SliceID: req.GetSliceID()})
+	if err != nil || getSliceResp == nil || getSliceResp.Slice == nil {
+		return dataset.NewUpdateSliceResponse(), errorx.New(errno.ErrKnowledgeSliceNotExistCode, errorx.KV("msg", "slice not found"))
+	}
+	docID := getSliceResp.Slice.DocumentID
+	err = k.DomainSVC.UpdateSlice(ctx, &service.UpdateSliceRequest{
+		SliceID:    req.GetSliceID(),
+		DocumentID: docID,
+		CreatorID:  uid,
+		RawContent: []*model.SliceContent{{Type: model.SliceContentTypeText, Text: ptr.Of(rawText)}},
+	})
+	if err != nil {
+		return dataset.NewUpdateSliceResponse(), err
+	}
+	return &dataset.UpdateSliceResponse{}, nil
+}
+
+func (k *KnowledgeApplicationService) ListSlice(ctx context.Context, req *dataset.ListSliceRequest) (*dataset.ListSliceResponse, error) {
+	if req.DatasetID != nil && *req.DatasetID > 0 {
+		if _, _, err := k.checkKnowledgeAccess(ctx, *req.DatasetID, false, permission.ActionRead); err != nil {
+			return dataset.NewListSliceResponse(), err
+		}
+	} else if req.DocumentID != nil && *req.DocumentID > 0 {
+		if _, err := k.checkDocumentAccess(ctx, []int64{*req.DocumentID}, false, permission.ActionRead); err != nil {
+			return dataset.NewListSliceResponse(), err
+		}
+	} else {
+		return dataset.NewListSliceResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "dataset_id or document_id is required"))
+	}
+	listResp, err := k.DomainSVC.ListSlice(ctx, &service.ListSliceRequest{
+		KnowledgeID: req.DatasetID,
+		DocumentID:  req.DocumentID,
+		Keyword:     req.Keyword,
+		Sequence:    req.GetSequence(),
+		Limit:       req.GetPageSize(),
+	})
+	if err != nil {
+		return dataset.NewListSliceResponse(), err
+	}
+	resp := dataset.NewListSliceResponse()
+	resp.Total = int64(listResp.Total)
+	resp.Hasmore = listResp.HasMore
+	resp.Slices = make([]*dataset.SliceInfo, 0, len(listResp.Slices))
+	for i := range listResp.Slices {
+		resp.Slices = append(resp.Slices, convertSlice2Model(listResp.Slices[i]))
+	}
+	return resp, nil
+}
+
+func (k *KnowledgeApplicationService) deleteKnowledgeInternal(ctx context.Context, knowledgeID int64) error {
+	err := k.DomainSVC.DeleteKnowledge(ctx, &service.DeleteKnowledgeRequest{
+		KnowledgeID: knowledgeID,
+	})
+	if err != nil {
+		logs.CtxErrorf(ctx, "delete knowledge failed, err: %v", err)
+		return err
+	}
+	return nil
 }
 
 func (k *KnowledgeApplicationService) DeleteKnowledge(ctx context.Context, req *dataset.DeleteDatasetRequest) (*dataset.DeleteDatasetResponse, error) {
@@ -447,120 +754,6 @@ func (k *KnowledgeApplicationService) DeleteKnowledge(ctx context.Context, req *
 	_ = star.Default().Delete(ctx, kn.SpaceID, star.ResTypeKnowledge, req.GetDatasetID())
 
 	return &dataset.DeleteDatasetResponse{}, nil
-}
-
-func (k *KnowledgeApplicationService) UpdateKnowledge(ctx context.Context, req *dataset.UpdateDatasetRequest) (*dataset.UpdateDatasetResponse, error) {
-	_, _, err := k.checkKnowledgeAccess(ctx, req.GetDatasetID(), false, permission.ActionWrite)
-	if err != nil {
-		return nil, err
-	}
-
-	err = k.updateKnowledgeInternal(ctx, req.GetDatasetID(), &req.Name, &req.Description, &req.IconURI, req.Status)
-	if err != nil {
-		return dataset.NewUpdateDatasetResponse(), err
-	}
-
-	return &dataset.UpdateDatasetResponse{}, nil
-}
-
-func (k *KnowledgeApplicationService) CreateDocument(ctx context.Context, req *dataset.CreateDocumentRequest, fromOpenAPI bool) (*dataset.CreateDocumentResponse, error) {
-	knowledgeInfo, uid, err := k.checkKnowledgeAccess(ctx, req.GetDatasetID(), fromOpenAPI, permission.ActionWrite)
-	if err != nil {
-		return dataset.NewCreateDocumentResponse(), err
-	}
-
-	documents := []*entity.Document{}
-	if len(req.GetDocumentBases()) == 0 {
-		return dataset.NewCreateDocumentResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "document base is empty"))
-	}
-	if req.FormatType == dataset.FormatType_Table && req.DocumentBases[0].GetName() == "" {
-		req.DocumentBases[0].Name = knowledgeInfo.Name
-	}
-	for i := range req.GetDocumentBases() {
-		if req.GetDocumentBases()[i] == nil {
-			continue
-		}
-		docSource := entity.DocumentSourceCustom
-		if req.GetDocumentBases()[i].GetSourceInfo().GetTosURI() != "" {
-			docSource = entity.DocumentSourceLocal
-		}
-		var captionType *dataset.CaptionType
-		if req.GetChunkStrategy() != nil {
-			captionType = req.GetChunkStrategy().CaptionType
-		}
-		document := entity.Document{
-			Info: model.Info{
-				Name:      req.GetDocumentBases()[i].GetName(),
-				CreatorID: uid,
-				SpaceID:   knowledgeInfo.SpaceID,
-			},
-			KnowledgeID:      req.GetDatasetID(),
-			Type:             convertDocumentTypeDataset2Entity(req.GetFormatType()),
-			RawContent:       req.GetDocumentBases()[i].GetSourceInfo().GetCustomContent(),
-			URI:              req.GetDocumentBases()[i].GetSourceInfo().GetTosURI(),
-			FileExtension:    parser.FileExtension(GetExtension(req.GetDocumentBases()[i].GetSourceInfo().GetTosURI())),
-			Source:           docSource,
-			IsAppend:         req.GetIsAppend(),
-			ParsingStrategy:  convertParsingStrategy2Entity(req.GetParsingStrategy(), req.GetDocumentBases()[i].TableSheet, captionType, req.GetDocumentBases()[i].FilterStrategy),
-			ChunkingStrategy: convertChunkingStrategy2Entity(req.GetChunkStrategy()),
-			TableInfo: entity.TableInfo{
-				Columns: convertTableColumns2Entity(req.GetDocumentBases()[i].GetTableMeta()),
-			},
-		}
-		documents = append(documents, &document)
-	}
-	resp := dataset.NewCreateDocumentResponse()
-	createResp, err := k.DomainSVC.CreateDocument(ctx, &service.CreateDocumentRequest{
-		Documents: documents,
-	})
-	if err != nil {
-		logs.CtxErrorf(ctx, "create document failed, err: %v", err)
-		return resp, err
-	}
-	resp.DocumentInfos = make([]*dataset.DocumentInfo, 0)
-	for i := range createResp.Documents {
-		resp.DocumentInfos = append(resp.DocumentInfos, convertDocument2Model(createResp.Documents[i]))
-	}
-	return resp, nil
-}
-
-func (k *KnowledgeApplicationService) ListDocument(ctx context.Context, req *dataset.ListDocumentRequest, fromOpenAPI bool) (*dataset.ListDocumentResponse, error) {
-	if _, _, err := k.checkKnowledgeAccess(ctx, req.GetDatasetID(), fromOpenAPI, permission.ActionRead); err != nil {
-		return dataset.NewListDocumentResponse(), err
-	}
-	var err error
-	var limit int = int(req.GetSize())
-	var offset int = int(req.GetPage() * req.GetSize())
-
-	docIDs := make([]int64, 0)
-	if len(req.GetDocumentIds()) != 0 {
-		docIDs, err = slices.TransformWithErrorCheck(req.GetDocumentIds(), func(s string) (int64, error) {
-			id, err := strconv.ParseInt(s, 10, 64)
-			return id, err
-		})
-		if err != nil {
-			logs.CtxErrorf(ctx, "convert string ids failed, err: %v", err)
-			return dataset.NewListDocumentResponse(), err
-		}
-	}
-	listResp, err := k.DomainSVC.ListDocument(ctx, &service.ListDocumentRequest{
-		KnowledgeID: req.GetDatasetID(),
-		DocumentIDs: docIDs,
-		Limit:       &limit,
-		Offset:      &offset,
-	})
-	if err != nil {
-		logs.CtxErrorf(ctx, "list document failed, err: %v", err)
-		return dataset.NewListDocumentResponse(), err
-	}
-	documents := listResp.Documents
-	resp := dataset.NewListDocumentResponse()
-	resp.Total = int32(listResp.Total)
-	resp.DocumentInfos = make([]*dataset.DocumentInfo, 0)
-	for i := range documents {
-		resp.DocumentInfos = append(resp.DocumentInfos, convertDocument2Model(documents[i]))
-	}
-	return resp, nil
 }
 
 func (k *KnowledgeApplicationService) DeleteDocument(ctx context.Context, req *dataset.DeleteDocumentRequest, fromOpenAPI bool) (*dataset.DeleteDocumentResponse, error) {
@@ -591,25 +784,6 @@ func (k *KnowledgeApplicationService) DeleteDocument(ctx context.Context, req *d
 		}
 	}
 	return &dataset.DeleteDocumentResponse{}, nil
-}
-
-func (k *KnowledgeApplicationService) UpdateDocument(ctx context.Context, req *dataset.UpdateDocumentRequest, fromOpenAPI bool) (*dataset.UpdateDocumentResponse, error) {
-	if _, err := k.checkDocumentAccess(ctx, []int64{req.GetDocumentID()}, fromOpenAPI, permission.ActionWrite); err != nil {
-		return dataset.NewUpdateDocumentResponse(), err
-	}
-
-	err := k.DomainSVC.UpdateDocument(ctx, &service.UpdateDocumentRequest{
-		DocumentID:   req.GetDocumentID(),
-		DocumentName: req.DocumentName,
-		TableInfo: &entity.TableInfo{
-			Columns: convertTableColumns2Entity(req.GetTableMeta()),
-		},
-	})
-	if err != nil {
-		logs.CtxErrorf(ctx, "update document failed, err: %v", err)
-		return dataset.NewUpdateDocumentResponse(), err
-	}
-	return &dataset.UpdateDocumentResponse{}, nil
 }
 
 func (k *KnowledgeApplicationService) GetDocumentProgress(ctx context.Context, req *dataset.GetDocumentProgressRequest) (*dataset.GetDocumentProgressResponse, error) {
@@ -646,414 +820,6 @@ func (k *KnowledgeApplicationService) GetDocumentProgress(ctx context.Context, r
 			Type:           &domainResp.ProgressList[i].FileExtension,
 			URL:            ptr.Of(domainResp.ProgressList[i].URL),
 		})
-	}
-	return resp, nil
-}
-
-func (k *KnowledgeApplicationService) Resegment(ctx context.Context, req *dataset.ResegmentRequest) (*dataset.ResegmentResponse, error) {
-	docIDs, err := slices.TransformWithErrorCheck(req.GetDocumentIds(), func(s string) (int64, error) {
-		return strconv.ParseInt(s, 10, 64)
-	})
-	if err != nil {
-		logs.CtxErrorf(ctx, "parse int failed, err: %v", err)
-		return dataset.NewResegmentResponse(), err
-	}
-	if _, err = k.checkDocumentAccess(ctx, docIDs, false, permission.ActionWrite); err != nil {
-		return dataset.NewResegmentResponse(), err
-	}
-	resp := dataset.NewResegmentResponse()
-	resp.DocumentInfos = make([]*dataset.DocumentInfo, 0)
-	for _, docID := range docIDs {
-		var captionType *dataset.CaptionType
-		if req.GetChunkStrategy() != nil {
-			captionType = req.GetChunkStrategy().CaptionType
-		}
-		resegmentResp, err := k.DomainSVC.ResegmentDocument(ctx, &service.ResegmentDocumentRequest{
-			DocumentID:       docID,
-			ChunkingStrategy: convertChunkingStrategy2Entity(req.GetChunkStrategy()),
-			ParsingStrategy:  convertParsingStrategy2Entity(req.GetParsingStrategy(), nil, captionType, req.FilterStrategy),
-		})
-		if err != nil {
-			logs.CtxErrorf(ctx, "resegment document failed, err: %v", err)
-			return dataset.NewResegmentResponse(), err
-		}
-
-		resp.DocumentInfos = append(resp.DocumentInfos, &dataset.DocumentInfo{
-			Name:       resegmentResp.Document.Name,
-			DocumentID: resegmentResp.Document.ID,
-		})
-	}
-	return resp, nil
-}
-
-func (k *KnowledgeApplicationService) CreateSlice(ctx context.Context, req *dataset.CreateSliceRequest) (*dataset.CreateSliceResponse, error) {
-	uid, err := k.checkDocumentAccess(ctx, []int64{req.GetDocumentID()}, false, permission.ActionWrite)
-	if err != nil {
-		return dataset.NewCreateSliceResponse(), err
-	}
-	listResp, err := k.DomainSVC.ListDocument(ctx, &service.ListDocumentRequest{
-		DocumentIDs: []int64{req.GetDocumentID()},
-	})
-	if err != nil {
-		logs.CtxErrorf(ctx, "list document failed, err: %v", err)
-		return dataset.NewCreateSliceResponse(), err
-	}
-	if len(listResp.Documents) != 1 {
-		return dataset.NewCreateSliceResponse(), errorx.New(errno.ErrKnowledgeDocumentNotExistCode, errorx.KV("msg", "document not found"))
-	}
-	sliceEntity := &model.Slice{
-		Info: model.Info{
-			CreatorID: uid,
-		},
-		DocumentID: req.GetDocumentID(),
-		Sequence:   req.GetSequence(),
-	}
-	if listResp.Documents[0].Type == model.DocumentTypeTable {
-		err = packTableSliceColumnData(ctx, sliceEntity, req.GetRawText(), listResp.Documents[0])
-		if err != nil {
-			logs.CtxErrorf(ctx, "pack table slice column data failed, err: %v", err)
-			return dataset.NewCreateSliceResponse(), errorx.New(errno.ErrKnowledgeCheckTableSliceValidCode, errorx.KV("msg", err.Error()))
-		}
-	} else {
-		sliceEntity.RawContent = []*model.SliceContent{
-			{
-				Type: model.SliceContentTypeText,
-				Text: req.RawText,
-			},
-		}
-	}
-	createResp, err := k.DomainSVC.CreateSlice(ctx, &service.CreateSliceRequest{
-		DocumentID: req.GetDocumentID(),
-		CreatorID:  uid,
-		Position:   req.GetSequence(),
-		RawContent: sliceEntity.RawContent,
-	})
-	if err != nil {
-		logs.CtxErrorf(ctx, "create slice failed, err: %v", err)
-		return dataset.NewCreateSliceResponse(), err
-	}
-	resp := dataset.NewCreateSliceResponse()
-	resp.SliceID = createResp.SliceID
-	return resp, nil
-}
-
-func (k *KnowledgeApplicationService) DeleteSlice(ctx context.Context, req *dataset.DeleteSliceRequest) (*dataset.DeleteSliceResponse, error) {
-	sliceIDs := make([]int64, 0, len(req.GetSliceIds()))
-	for i := range req.GetSliceIds() {
-		sliceID, err := strconv.ParseInt(req.GetSliceIds()[i], 10, 64)
-		if err != nil {
-			logs.CtxErrorf(ctx, "parse int failed, err: %v", err)
-			return dataset.NewDeleteSliceResponse(), err
-		}
-		sliceIDs = append(sliceIDs, sliceID)
-	}
-
-	if _, err := k.checkSliceAccess(ctx, sliceIDs, permission.ActionWrite); err != nil {
-		return dataset.NewDeleteSliceResponse(), err
-	}
-	for _, sliceID := range sliceIDs {
-		err := k.DomainSVC.DeleteSlice(ctx, &service.DeleteSliceRequest{
-			SliceID: sliceID,
-		})
-		if err != nil {
-			logs.CtxErrorf(ctx, "delete slice failed, err: %v", err)
-			return dataset.NewDeleteSliceResponse(), err
-		}
-	}
-	return &dataset.DeleteSliceResponse{}, nil
-}
-
-func (k *KnowledgeApplicationService) UpdateSlice(ctx context.Context, req *dataset.UpdateSliceRequest) (*dataset.UpdateSliceResponse, error) {
-	uid, err := k.checkSliceAccess(ctx, []int64{req.GetSliceID()}, permission.ActionWrite)
-	if err != nil {
-		return nil, err
-	}
-	getSliceResp, err := k.DomainSVC.GetSlice(ctx, &service.GetSliceRequest{
-		SliceID: req.GetSliceID(),
-	})
-	if err != nil {
-		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "slice not found"))
-	}
-	docID := getSliceResp.Slice.DocumentID
-
-	listResp, err := k.DomainSVC.ListDocument(ctx, &service.ListDocumentRequest{
-		DocumentIDs: []int64{docID},
-	})
-	if err != nil {
-		logs.CtxErrorf(ctx, "list document failed, err: %v", err)
-		return dataset.NewUpdateSliceResponse(), err
-	}
-	if len(listResp.Documents) != 1 {
-		return dataset.NewUpdateSliceResponse(), errorx.New(errno.ErrKnowledgeDocumentNotExistCode, errorx.KV("msg", "document not found"))
-	}
-	sliceEntity := &model.Slice{
-		Info: model.Info{
-			ID:        req.GetSliceID(),
-			CreatorID: uid,
-		},
-		DocumentID: docID,
-	}
-	if listResp.Documents[0].Type == model.DocumentTypeTable {
-		err = packTableSliceColumnData(ctx, sliceEntity, req.GetRawText(), listResp.Documents[0])
-		if err != nil {
-			logs.CtxErrorf(ctx, "pack table slice column data failed, err: %v", err)
-			return dataset.NewUpdateSliceResponse(), errorx.New(errno.ErrKnowledgeCheckTableSliceValidCode, errorx.KV("msg", err.Error()))
-		}
-	} else {
-		sliceEntity.RawContent = []*model.SliceContent{
-			{
-				Type: model.SliceContentTypeText,
-				Text: req.RawText,
-			},
-		}
-	}
-	err = k.DomainSVC.UpdateSlice(ctx, &service.UpdateSliceRequest{
-		SliceID:    req.GetSliceID(),
-		DocumentID: docID,
-		CreatorID:  uid,
-		RawContent: sliceEntity.RawContent,
-	})
-	if err != nil {
-		logs.CtxErrorf(ctx, "update slice failed, err: %v", err)
-		return dataset.NewUpdateSliceResponse(), err
-	}
-	return &dataset.UpdateSliceResponse{}, nil
-}
-
-func packTableSliceColumnData(ctx context.Context, slice *model.Slice, text string, doc *entity.Document) error {
-	columnMap := map[int64]string{}
-	columnTypeMap := map[int64]cd.TableColumnType{}
-	for i := range doc.TableInfo.Columns {
-		columnMap[doc.TableInfo.Columns[i].ID] = doc.TableInfo.Columns[i].Name
-		columnTypeMap[doc.TableInfo.Columns[i].ID] = doc.TableInfo.Columns[i].Type
-	}
-	dataMap := map[string]string{}
-	err := sonic.Unmarshal([]byte(text), &dataMap)
-	if err != nil {
-		logs.CtxErrorf(ctx, "unmarshal raw text failed, err: %v", err)
-		return err
-	}
-	slice.RawContent = []*model.SliceContent{
-		{
-			Type: model.SliceContentTypeTable,
-			Table: &model.SliceTable{
-				Columns: make([]*cd.ColumnData, 0, len(dataMap)),
-			},
-		},
-	}
-	for columnID, val := range dataMap {
-		cid, err := strconv.ParseInt(columnID, 10, 64)
-		if err != nil {
-			logs.CtxErrorf(ctx, "parse column id failed, err: %v", err)
-			return err
-		}
-		value := val
-		column, err := assertValAs(columnTypeMap[cid], value)
-		if err != nil {
-			logs.CtxErrorf(ctx, "assert val as failed, err: %v", err)
-			return err
-		}
-		column.ColumnID = cid
-		column.ColumnName = columnMap[cid]
-		slice.RawContent[0].Table.Columns = append(slice.RawContent[0].Table.Columns, column)
-	}
-	return nil
-}
-
-func (k *KnowledgeApplicationService) ListSlice(ctx context.Context, req *dataset.ListSliceRequest) (*dataset.ListSliceResponse, error) {
-	if req.DatasetID != nil && *req.DatasetID > 0 {
-		if _, _, err := k.checkKnowledgeAccess(ctx, *req.DatasetID, false, permission.ActionRead); err != nil {
-			return nil, err
-		}
-	} else if req.DocumentID != nil && *req.DocumentID > 0 {
-		if _, err := k.checkDocumentAccess(ctx, []int64{*req.DocumentID}, false, permission.ActionRead); err != nil {
-			return nil, err
-		}
-	} else {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "dataset_id or document_id is required"))
-	}
-
-	listResp, err := k.DomainSVC.ListSlice(ctx, &service.ListSliceRequest{
-		KnowledgeID: req.DatasetID,
-		DocumentID:  req.DocumentID,
-		Keyword:     req.Keyword,
-		Sequence:    req.GetSequence(),
-		Limit:       req.GetPageSize(),
-	})
-	if err != nil {
-		logs.CtxErrorf(ctx, "list slice failed, err: %v", err)
-		return dataset.NewListSliceResponse(), err
-	}
-	resp := dataset.NewListSliceResponse()
-	resp.Total = int64(listResp.Total)
-	resp.Hasmore = listResp.HasMore
-	resp.Slices = make([]*dataset.SliceInfo, 0)
-	for i := range listResp.Slices {
-		resp.Slices = append(resp.Slices, convertSlice2Model(listResp.Slices[i]))
-	}
-	return resp, nil
-}
-
-func (k *KnowledgeApplicationService) GetTableSchema(ctx context.Context, req *dataset.GetTableSchemaRequest) (*dataset.GetTableSchemaResponse, error) {
-	resp := dataset.NewGetTableSchemaResponse()
-	if req.TableSheet == nil {
-		req.TableSheet = &dataset.TableSheet{
-			SheetID:       0,
-			HeaderLineIdx: 0,
-			StartLineIdx:  1,
-		}
-	}
-	if req.TableDataType == nil {
-		req.TableDataType = dataset.TableDataTypePtr(dataset.TableDataType(service.AllData))
-	}
-
-	var (
-		domainResp *service.TableSchemaResponse
-		err        error
-	)
-	uid := ctxutil.GetUIDFromCtx(ctx)
-	if uid == nil {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
-	}
-
-	if req.GetDocumentID() > 0 {
-		if _, err = k.checkDocumentAccess(ctx, []int64{req.GetDocumentID()}, false, permission.ActionRead); err != nil {
-			return nil, err
-		}
-	}
-
-	if req.SourceFile == nil { // alter table
-		domainResp, err = k.DomainSVC.GetAlterTableSchema(ctx, &service.AlterTableSchemaRequest{
-			DocumentID:       req.GetDocumentID(),
-			TableDataType:    convertTableDataType2Entity(req.GetTableDataType()),
-			OriginTableMeta:  convertTableColumns2Entity(req.GetOriginTableMeta()),
-			PreviewTableMeta: convertTableColumns2Entity(req.GetPreviewTableMeta()),
-		})
-	} else {
-		var srcInfo *service.TableSourceInfo
-		srcInfo, err = convertSourceInfo(req.SourceFile)
-		if err != nil {
-			return resp, err
-		}
-
-		domainResp, err = k.DomainSVC.GetImportDataTableSchema(ctx, &service.ImportDataTableSchemaRequest{
-			SourceInfo:       *srcInfo,
-			TableSheet:       convertTableSheet2Entity(req.TableSheet),
-			TableDataType:    convertTableDataType2Entity(req.GetTableDataType()),
-			DocumentID:       req.DocumentID,
-			OriginTableMeta:  convertTableColumns2Entity(req.GetOriginTableMeta()),
-			PreviewTableMeta: convertTableColumns2Entity(req.GetPreviewTableMeta()),
-		})
-	}
-	if err != nil {
-		logs.CtxErrorf(ctx, "get table schema failed, err: %v", err)
-		return resp, err
-	}
-
-	prevData := make([]map[string]string, 0, len(domainResp.PreviewData))
-	for _, data := range domainResp.PreviewData {
-		if len(data) == 0 {
-			continue
-		}
-		if len(data) != len(domainResp.TableMeta) {
-			data = append(data, make([]*cd.ColumnData, len(domainResp.TableMeta)-len(data))...)
-		}
-		prev, err := convertTableColumnDataSlice(domainResp.TableMeta, data)
-		if err != nil {
-			return resp, err
-		}
-		prevData = append(prevData, prev)
-	}
-
-	resp.PreviewData = prevData
-
-	resp.TableMeta = convertTableColumns2Model(domainResp.TableMeta)
-
-	resp.SheetList = make([]*dataset.DocTableSheet, 0)
-	for i := range domainResp.AllTableSheets {
-		if domainResp.AllTableSheets[i] == nil {
-			continue
-		}
-		resp.SheetList = append(resp.SheetList, convertDocTableSheet2Model(*domainResp.AllTableSheets[i]))
-	}
-	return resp, nil
-}
-
-func (k *KnowledgeApplicationService) ValidateTableSchema(ctx context.Context, req *dataset.ValidateTableSchemaRequest) (*dataset.ValidateTableSchemaResponse, error) {
-	resp := dataset.NewValidateTableSchemaResponse()
-	srcInfo, err := convertSourceInfo(req.SourceInfo)
-	if err != nil {
-		return resp, err
-	}
-	if srcInfo == nil {
-		return nil, fmt.Errorf("source info not provided")
-	}
-
-	uid := ctxutil.GetUIDFromCtx(ctx)
-	if uid == nil {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
-	}
-	if req.GetDocumentID() > 0 {
-		if _, err = k.checkDocumentAccess(ctx, []int64{req.GetDocumentID()}, false, permission.ActionRead); err != nil {
-			return nil, err
-		}
-	}
-
-	var tableSheet *entity.TableSheet
-	if req.TableSheet != nil {
-		tableSheet = &entity.TableSheet{
-			SheetId:       req.TableSheet.SheetID,
-			HeaderLineIdx: req.TableSheet.HeaderLineIdx,
-			StartLineIdx:  req.TableSheet.StartLineIdx,
-		}
-	}
-	domainResp, err := k.DomainSVC.ValidateTableSchema(ctx, &service.ValidateTableSchemaRequest{
-		DocumentID: req.GetDocumentID(),
-		SourceInfo: *srcInfo,
-		TableSheet: tableSheet,
-	})
-	if err != nil {
-		logs.CtxErrorf(ctx, "validate table schema failed, err: %v", err)
-		return resp, err
-	}
-	resp.ColumnValidResult = domainResp.ColumnValidResult
-	return resp, nil
-}
-
-func (k *KnowledgeApplicationService) GetDocumentTableInfo(ctx context.Context, req *document.GetDocumentTableInfoRequest) (*document.GetDocumentTableInfoResponse, error) {
-
-	uid := ctxutil.GetUIDFromCtx(ctx)
-	if uid == nil {
-		return nil, errorx.New(errno.ErrKnowledgePermissionCode, errorx.KV("msg", "session required"))
-	}
-	if req.GetDocumentID() > 0 {
-		if _, err := k.checkDocumentAccess(ctx, []int64{req.GetDocumentID()}, false, permission.ActionRead); err != nil {
-			return nil, err
-		}
-	}
-
-	domainResp, err := k.DomainSVC.GetDocumentTableInfo(ctx, &service.GetDocumentTableInfoRequest{
-		DocumentID: req.DocumentID,
-		SourceInfo: &service.TableSourceInfo{
-			Uri: req.TosURI,
-		},
-	})
-	if err != nil {
-		logs.CtxErrorf(ctx, "get document table info failed, err: %v", err)
-		return document.NewGetDocumentTableInfoResponse(), err
-	}
-	resp := document.NewGetDocumentTableInfoResponse()
-	resp.PreviewData = domainResp.PreviewData
-	resp.SheetList = make([]*modelCommon.DocTableSheet, 0)
-	for i := range domainResp.TableSheet {
-		if domainResp.TableSheet[i] == nil {
-			continue
-		}
-		resp.SheetList = append(resp.SheetList, convertDocTableSheet(domainResp.TableSheet[i]))
-	}
-	resp.TableMeta = map[string][]*modelCommon.DocTableColumn{}
-	for index, rows := range domainResp.TableMeta {
-		resp.TableMeta[index] = convertTableMeta(rows)
 	}
 	return resp, nil
 }
@@ -1137,164 +903,4 @@ func (k *KnowledgeApplicationService) SaveDocumentReview(ctx context.Context, re
 		return dataset.NewSaveDocumentReviewResponse(), err
 	}
 	return &dataset.SaveDocumentReviewResponse{}, nil
-}
-
-func (k *KnowledgeApplicationService) UpdatePhotoCaption(ctx context.Context, req *dataset.UpdatePhotoCaptionRequest) (*dataset.UpdatePhotoCaptionResponse, error) {
-	uid, err := k.checkDocumentAccess(ctx, []int64{req.DocumentID}, false, permission.ActionWrite)
-	if err != nil {
-		return nil, err
-	}
-
-	resp := dataset.NewUpdatePhotoCaptionResponse()
-	listResp, err := k.DomainSVC.ListSlice(ctx, &service.ListSliceRequest{DocumentID: ptr.Of(req.DocumentID)})
-	if err != nil {
-		logs.CtxErrorf(ctx, "list slice failed, err: %v", err)
-		return resp, err
-	}
-	if len(listResp.Slices) == 0 {
-		return resp, nil
-	}
-	err = k.DomainSVC.UpdateSlice(ctx, &service.UpdateSliceRequest{
-		SliceID:    listResp.Slices[0].ID,
-		DocumentID: req.DocumentID,
-		CreatorID:  uid,
-		RawContent: []*model.SliceContent{{
-			Type: model.SliceContentTypeText,
-			Text: ptr.Of(req.Caption),
-		}},
-	})
-	if err != nil {
-		logs.CtxErrorf(ctx, "update slice failed, err: %v", err)
-		return resp, err
-	}
-	return resp, nil
-}
-
-func (k *KnowledgeApplicationService) ListPhoto(ctx context.Context, req *dataset.ListPhotoRequest) (*dataset.ListPhotoResponse, error) {
-	if _, _, err := k.checkKnowledgeAccess(ctx, req.GetDatasetID(), false, permission.ActionRead); err != nil {
-		return nil, err
-	}
-
-	resp := dataset.NewListPhotoResponse()
-	var offset int
-	if req.GetPage() >= 1 {
-		offset = int(req.GetSize() * (req.GetPage() - 1))
-	}
-	listPhotoSliceReq := service.ListPhotoSliceRequest{
-		KnowledgeID: req.GetDatasetID(),
-		Limit:       ptr.Of(int(req.GetSize())),
-		Offset:      &offset,
-	}
-	if req.Filter != nil {
-		listPhotoSliceReq.HasCaption = req.Filter.HasCaption
-	}
-	listResp, err := k.DomainSVC.ListPhotoSlice(ctx, &listPhotoSliceReq)
-	if err != nil {
-		logs.CtxErrorf(ctx, "list document failed, err: %v", err)
-		return resp, err
-	}
-	if len(listResp.Slices) == 0 {
-		resp.Total = int32(listResp.Total)
-		return resp, nil
-	}
-	docIDs := slices.Transform(listResp.Slices, func(item *entity.Slice) int64 {
-		return item.DocumentID
-	})
-	listDocResp, err := k.DomainSVC.ListDocument(ctx, &service.ListDocumentRequest{DocumentIDs: docIDs, SelectAll: true})
-	if err != nil {
-		logs.CtxErrorf(ctx, "get documents by slice ids failed, err: %v", err)
-		return resp, err
-	}
-	photos := k.packPhotoInfo(listResp.Slices, listDocResp.Documents)
-	sort.SliceStable(photos, func(i, j int) bool {
-		return photos[i].UpdateTime > photos[j].UpdateTime
-	})
-	resp.PhotoInfos = photos
-	resp.Total = int32(listResp.Total)
-	return resp, nil
-}
-
-func (k *KnowledgeApplicationService) packPhotoInfo(slices []*entity.Slice, documents []*entity.Document) []*dataset.PhotoInfo {
-	captions := map[int64]string{}
-	for i := range slices {
-		captions[slices[i].DocumentID] = slices[i].GetSliceContent()
-	}
-	photoInfo := make([]*dataset.PhotoInfo, 0, len(documents))
-	for _, document := range documents {
-		photoStatus := convertDocumentStatus2Model(document.Status)
-		photoInfo = append(photoInfo, &dataset.PhotoInfo{
-			Name:       document.Name,
-			DocumentID: document.ID,
-			URL:        document.URL,
-			Caption:    captions[document.ID],
-			CreateTime: int32(document.CreatedAtMs / 1000),
-			UpdateTime: int32(document.UpdatedAtMs / 1000),
-			CreatorID:  document.CreatorID,
-			Type:       string(document.FileExtension),
-			Size:       int32(document.Size),
-			Status:     photoStatus,
-			SourceType: dataset.DocumentSource_Document,
-		})
-	}
-	return photoInfo
-}
-
-func (k *KnowledgeApplicationService) PhotoDetail(ctx context.Context, req *dataset.PhotoDetailRequest) (*dataset.PhotoDetailResponse, error) {
-	resp := dataset.NewPhotoDetailResponse()
-	if len(req.GetDocumentIds()) == 0 {
-		resp.Code = 400
-		resp.Msg = "document ids is empty"
-		return resp, nil
-	}
-
-	if _, _, err := k.checkKnowledgeAccess(ctx, req.GetDatasetID(), false, permission.ActionRead); err != nil {
-		return nil, err
-	}
-
-	docIDs, err := slices.TransformWithErrorCheck(req.GetDocumentIds(), func(s string) (int64, error) {
-		id, err := strconv.ParseInt(s, 10, 64)
-		return id, err
-	})
-	if err != nil {
-		logs.CtxErrorf(ctx, "parse int failed, err: %v", err)
-		return resp, err
-	}
-	listResp, err := k.DomainSVC.ListPhotoSlice(ctx, &service.ListPhotoSliceRequest{DocumentIDs: docIDs})
-	if err != nil {
-		logs.CtxErrorf(ctx, "list photo slice failed, err: %v", err)
-		return resp, err
-	}
-	listDocResp, err := k.DomainSVC.ListDocument(ctx, &service.ListDocumentRequest{DocumentIDs: docIDs, SelectAll: true, KnowledgeID: req.GetDatasetID()})
-	if err != nil {
-		logs.CtxErrorf(ctx, "get documents by slice ids failed, err: %v", err)
-		return resp, err
-	}
-
-	photos := k.packPhotoInfo(listResp.Slices, listDocResp.Documents)
-	sort.SliceStable(photos, func(i, j int) bool {
-		return photos[i].UpdateTime > photos[j].UpdateTime
-	})
-	resp.PhotoInfos = slices.ToMap(photos, func(item *dataset.PhotoInfo) (string, *dataset.PhotoInfo) {
-		return strconv.FormatInt(item.DocumentID, 10), item
-	})
-	return resp, nil
-}
-
-func (k *KnowledgeApplicationService) ExtractPhotoCaption(ctx context.Context, req *dataset.ExtractPhotoCaptionRequest) (*dataset.ExtractPhotoCaptionResponse, error) {
-	resp := dataset.NewExtractPhotoCaptionResponse()
-	if req.GetDocumentID() == 0 {
-		resp.Code = 400
-		resp.Msg = "document id is empty"
-		return resp, nil
-	}
-	if _, err := k.checkDocumentAccess(ctx, []int64{req.GetDocumentID()}, false, permission.ActionRead); err != nil {
-		return nil, err
-	}
-
-	extractResp, err := k.DomainSVC.ExtractPhotoCaption(ctx, &service.ExtractPhotoCaptionRequest{DocumentID: req.GetDocumentID()})
-	if err != nil {
-		return resp, err
-	}
-	resp.Caption = extractResp.Caption
-	return resp, nil
 }

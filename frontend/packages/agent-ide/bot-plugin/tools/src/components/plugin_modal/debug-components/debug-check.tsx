@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { useState, type PropsWithChildren, type FC } from 'react';
+import { useEffect, useState, type PropsWithChildren, type FC } from 'react';
 
 import classNames from 'classnames';
 import { I18n } from '@newcoze-arch/i18n';
@@ -89,9 +89,18 @@ const LLMAndAPIContent: FC<{
   toolMessageUnit: CheckParamsProps;
 }> = ({ toolMessageUnit }) => {
   const { request, response, failReason, rawResp } = toolMessageUnit;
-  const [activeTab, setActiveTab] = useState(1);
+  const [activeTab, setActiveTab] = useState(HeadingType.Request);
 
   const [showRaw, setShowRaw] = useState(false);
+
+  // A failed debug run reports the reason on the Response tab. Switch to it
+  // automatically, otherwise the user only sees the "debug failed" tag and an
+  // empty payload without knowing why the call failed.
+  useEffect(() => {
+    if (failReason) {
+      setActiveTab(HeadingType.Response);
+    }
+  }, [failReason]);
   return (
     <>
       {!request && !response ? (

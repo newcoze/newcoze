@@ -38,7 +38,6 @@ import (
 	"github.com/newcoze/newcoze/backend/bizpkg/config/modelmgr"
 	"github.com/newcoze/newcoze/backend/bizpkg/llm/modelbuilder"
 	"github.com/newcoze/newcoze/backend/infra/embedding/impl"
-	"github.com/newcoze/newcoze/backend/pkg/envkey"
 	"github.com/newcoze/newcoze/backend/pkg/lang/conv"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
@@ -265,13 +264,6 @@ func UpdateKnowledgeConfig(ctx context.Context, c *app.RequestContext) {
 		invalidParamRequestResponse(c, fmt.Sprintf("embed test string failed: dims not match, expect %d, got %d",
 			req.KnowledgeConfig.EmbeddingConfig.Connection.EmbeddingInfo.Dims, len(denseEmbeddings[0])))
 		return
-	}
-	if strings.EqualFold(envkey.GetStringD("VECTOR_STORE_TYPE", "pgvector"), "pgvector") {
-		if pgDim := envkey.GetIntD("PGVECTOR_DIM", 1536); pgDim > 0 && len(denseEmbeddings[0]) != pgDim {
-			invalidParamRequestResponse(c, fmt.Sprintf("embedding dimension %d does not match PGVECTOR_DIM %d (update PGVECTOR_DIM and schema vector column, or choose a %d-dim model)",
-				len(denseEmbeddings[0]), pgDim, pgDim))
-			return
-		}
 	}
 
 	err = bizConf.Knowledge().SaveKnowledgeConfig(ctx, req.KnowledgeConfig)

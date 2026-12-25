@@ -20,7 +20,7 @@ import { IllustrationNoResult } from '@douyinfe/semi-illustrations';
 import { getDataTypeText } from '@newcoze-data/utils';
 import { KnowledgeE2e } from '@newcoze-data/e2e';
 import { ImageRender, type TableViewColumns } from '@newcoze-common/table-view';
-import { ColumnType } from '@newcoze-arch/idl/knowledge';
+import { ColumnType } from '@newcoze-arch/bot-api/memory';
 import { I18n } from '@newcoze-arch/i18n';
 import { type ColumnProps } from '@newcoze-arch/bot-semi/Table';
 import { Table, Tag, Typography } from '@coze-arch/coze-design';

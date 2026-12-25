@@ -152,7 +152,7 @@ func shardingKey(opts []eventbus.SendOpt) string {
 }
 
 func (p *pgProducer) Send(ctx context.Context, body []byte, opts ...eventbus.SendOpt) error {
-	_, err := p.enqueue(ctx, [][]byte{body}, shardingKey(opts))
+	_, err := p.enqueue(ctx, nil, [][]byte{body}, shardingKey(opts))
 	return err
 }
 
@@ -160,54 +160,86 @@ func (p *pgProducer) BatchSend(ctx context.Context, bodyArr [][]byte, opts ...ev
 	if len(bodyArr) == 0 {
 		return nil
 	}
-	_, err := p.enqueue(ctx, bodyArr, shardingKey(opts))
+	_, err := p.enqueue(ctx, nil, bodyArr, shardingKey(opts))
 	return err
 }
 
-func (p *pgProducer) enqueue(ctx context.Context, bodies [][]byte, shardKey string) (int64, error) {
+// SendTx inserts the outbox row into the caller's transaction. Unlike Send, it never
+// starts or commits its own transaction. If insert or pg_notify fails, the error is
+// returned to the caller so the surrounding business transaction rolls back.
+func (p *pgProducer) SendTx(ctx context.Context, tx *gorm.DB, body []byte, opts ...eventbus.SendOpt) error {
+	if tx == nil {
+		return fmt.Errorf("[eventbus-postgres] SendTx called with nil tx: refusing non-transactional outbox write")
+	}
+	_, err := p.enqueue(ctx, tx, [][]byte{body}, shardingKey(opts))
+	return err
+}
+
+// enqueue inserts into sys_event_queue. When tx != nil it runs directly on tx
+// (caller controls commit/rollback); when tx == nil it wraps its own short transaction
+// (legacy non-transactional Send path).
+func (p *pgProducer) enqueue(ctx context.Context, tx *gorm.DB, bodies [][]byte, shardKey string) (int64, error) {
 	if len(bodies) == 0 {
 		return 0, nil
 	}
-	// $1 topic, $2 group, $3 sharding_key, $4 max_retries, payloads start at $5.
-	args := make([]interface{}, 0, len(bodies)+4)
-	args = append(args, p.topic, p.group, shardKey, p.maxRetries)
-	placeholders := make([]string, 0, len(bodies))
-	for _, body := range bodies {
-		if body == nil {
-			body = []byte{}
+	run := func(exec *gorm.DB) (int64, error) {
+		// $1 topic, $2 group, $3 sharding_key, $4 max_retries, payloads start at $5.
+		args := make([]interface{}, 0, len(bodies)+4)
+		args = append(args, p.topic, p.group, shardKey, p.maxRetries)
+		placeholders := make([]string, 0, len(bodies))
+		for _, body := range bodies {
+			if body == nil {
+				body = []byte{}
+			}
+			args = append(args, body)
+			placeholders = append(placeholders, fmt.Sprintf("($1, $2, $%d, $3, 0, $4)", len(args)))
 		}
-		args = append(args, body)
-		placeholders = append(placeholders, fmt.Sprintf("($1, $2, $%d, $3, 0, $4)", len(args)))
-	}
-	query := fmt.Sprintf(`INSERT INTO sys_event_queue
-		(topic, consumer_group, payload, sharding_key, status, max_retries)
-		VALUES %s RETURNING id`, strings.Join(placeholders, ", "))
+		query := fmt.Sprintf(`INSERT INTO sys_event_queue
+			(topic, consumer_group, payload, sharding_key, status, max_retries)
+			VALUES %s RETURNING id`, strings.Join(placeholders, ", "))
 
-	var lastID int64
-	err := p.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		rows, err := tx.Raw(query, args...).Rows()
+		rows, err := exec.WithContext(ctx).Raw(query, args...).Rows()
 		if err != nil {
-			return err
+			return 0, err
 		}
 		defer rows.Close()
+
+		var lastID int64
 		for rows.Next() {
 			var id int64
 			if err := rows.Scan(&id); err != nil {
-				return err
+				return 0, err
 			}
 			lastID = id
 		}
 		if err := rows.Err(); err != nil {
-			return err
+			return 0, err
 		}
-		// NOTIFY is delivered only if this transaction commits, so the whole
-		// enqueue stays a single round trip/transaction.
-		if err := tx.Exec("SELECT pg_notify(?, ?)", notifyChannel(p.topic),
+		if err := exec.WithContext(ctx).Exec("SELECT pg_notify(?, ?)", notifyChannel(p.topic),
 			strconv.FormatInt(lastID, 10)).Error; err != nil {
-			// NOTIFY failure is not fatal: consumers still poll every 2 seconds.
-			logs.CtxWarnf(ctx, "[eventbus-postgres] pg_notify failed, topic=%s err=%v", p.topic, err)
+			// SendTx 内：NOTIFY 失败直接返回 error 触发业务回滚（保证「成功提交必有唤醒」）；
+			// 非事务 Send 同样返回 error，避免调用方误以为已可靠投递。
+			return 0, fmt.Errorf("pg_notify failed: %w", err)
 		}
-		return nil
+		return lastID, nil
+	}
+
+	var (
+		lastID int64
+		err    error
+	)
+	if tx != nil {
+		lastID, err = run(tx)
+		if err != nil {
+			return 0, fmt.Errorf("[eventbus-postgres] enqueue in tx failed: %w", err)
+		}
+		return lastID, nil
+	}
+
+	err = p.db.WithContext(ctx).Transaction(func(t *gorm.DB) error {
+		id, err := run(t)
+		lastID = id
+		return err
 	})
 	if err != nil {
 		return 0, fmt.Errorf("[eventbus-postgres] enqueue failed: %w", err)
@@ -492,7 +524,7 @@ func (c *pgConsumer) consumeOne(ctx context.Context) (bool, bool) {
 		}
 	}()
 
-	msg := &eventbus.Message{Topic: c.topic, Group: c.group, Body: ev.Payload}
+	msg := &eventbus.Message{Topic: c.topic, Group: c.group, Body: ev.Payload, ID: ev.ID, RetryCount: ev.RetryCount, MaxRetries: ev.MaxRetries}
 	handleErr := c.handler.HandleMessage(ctx, msg)
 	close(hbStop)
 	<-hbDone

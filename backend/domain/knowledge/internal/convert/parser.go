@@ -32,7 +32,7 @@ func DocumentToParseConfig(doc *entity.Document) *parser.Config {
 
 func ToParseConfig(fileExtension parser.FileExtension, ps *entity.ParsingStrategy, cs *entity.ChunkingStrategy, isAppend bool, columns []*entity.TableColumn) *parser.Config {
 	if ps == nil {
-		ps = &entity.ParsingStrategy{HeaderLine: 0, DataStartLine: 1}
+		ps = &entity.ParsingStrategy{ExtractTable: true, HeaderLine: 0, DataStartLine: 1}
 	}
 
 	p := &parser.ParsingStrategy{
@@ -40,7 +40,6 @@ func ToParseConfig(fileExtension parser.FileExtension, ps *entity.ParsingStrateg
 		ExtractTable:        ps.ExtractTable,
 		ImageOCR:            ps.ImageOCR,
 		FilterPages:         ps.FilterPages,
-		SheetID:             ptr.Of(int(ps.SheetID)),
 		HeaderLine:          ps.HeaderLine,
 		DataStartLine:       ps.DataStartLine,
 		RowsCount:           ps.RowsCount,
@@ -48,6 +47,10 @@ func ToParseConfig(fileExtension parser.FileExtension, ps *entity.ParsingStrateg
 		Columns:             convColumns(columns),
 		IgnoreColumnTypeErr: true, // default true
 		ImageAnnotationType: ptr.From(ptr.From(ps).CaptionType),
+	}
+
+	if ps.SheetID > 0 {
+		p.SheetID = ptr.Of(int(ps.SheetID))
 	}
 
 	var c *parser.ChunkingStrategy

@@ -52,7 +52,6 @@ export const KnowledgeSettingFormModal: FC<
     updateSetting({
       use_rerank: newSetting.recall_strategy?.use_rerank ?? true,
       use_rewrite: newSetting.recall_strategy?.use_rewrite ?? true,
-      use_nl2_sql: newSetting.recall_strategy?.use_nl2sql ?? true,
       ...omit(newSetting, ['recall_strategy']),
     });
   };
@@ -61,9 +60,8 @@ export const KnowledgeSettingFormModal: FC<
     recall_strategy: {
       use_rerank: value.use_rerank ?? true,
       use_rewrite: value.use_rewrite ?? true,
-      use_nl2sql: value.use_nl2_sql ?? true,
     },
-    ...omit(value, ['use_rerank', 'use_rewrite', 'use_nl2_sql']),
+    ...omit(value, ['use_rerank', 'use_rewrite']),
   });
 
   return (

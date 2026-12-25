@@ -22,7 +22,6 @@ import (
 	"github.com/cloudwego/eino/compose"
 
 	"github.com/newcoze/newcoze/backend/api/model/workflow"
-	"github.com/newcoze/newcoze/backend/bizpkg/llm/modelbuilder"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/infra/idgen"
@@ -61,7 +60,8 @@ type Service interface {
 
 type Repository interface {
 	CreateMeta(ctx context.Context, meta *vo.Meta) (int64, error)
-	CreateVersion(ctx context.Context, id int64, info *vo.VersionInfo, newRefs map[entity.WorkflowReferenceKey]struct{}) (err error)
+	QueryKnowledgeForLock(ctx context.Context, spaceID, kbID int64, concreteVersion string) (*entity.KnowledgeReleaseLookup, error)
+	CreateVersion(ctx context.Context, id int64, info *vo.VersionInfo, newRefs map[entity.WorkflowReferenceKey]struct{}, knowledgeDeps []*entity.KnowledgeVersionDependency, roleSnapshot *entity.ChatFlowRole) (err error)
 	CreateOrUpdateDraft(ctx context.Context, id int64, draft *vo.DraftInfo) error
 	CreateChatFlowRoleConfig(ctx context.Context, chatFlowRole *entity.ChatFlowRole) (int64, error)
 	UpdateChatFlowRoleConfig(ctx context.Context, workflowID int64, chatFlowRole *vo.ChatFlowRoleUpdate) error
@@ -101,8 +101,6 @@ type Repository interface {
 
 	compose.CheckPointStore
 	idgen.IDGenerator
-
-	GetKnowledgeRecallChatModel() modelbuilder.BaseChatModel
 	WorkflowConfig
 	Suggester
 }

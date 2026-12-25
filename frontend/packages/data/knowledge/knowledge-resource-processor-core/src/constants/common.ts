@@ -34,26 +34,8 @@ export enum UnitType {
   TEXT_WECHAT = 'text_wechat',
   /** Text format: Lark document, imported into the knowledge base */
   TEXT_LARK = 'text_lark',
-  /** Table format: local document, upload Excel or CSV format document */
-  TABLE_DOC = 'table_doc',
-  /** Table format: API fetches API content in JSON format */
-  TABLE_API = 'table_api',
-  /** Table format: custom, custom content, support for creation & editing */
-  TABLE_CUSTOM = 'table_custom',
-  /** Table Format: Import Google Sheets into the Knowledge Base */
-  TABLE_GOOGLE_DRIVE = 'table_google_drive',
-  /** Table format: Import the Feishu table into the knowledge base */
-  TABLE_FEISHU = 'table_feishu',
-  /** Table format: Import Lark tables into the knowledge base */
-  TABLE_LARK = 'table_lark',
-  /** Image format: local image, upload PNG, JPG, JPEG and other format images */
-  IMAGE_FILE = 'image_file',
-  /** table format */
-  TABLE = 'table',
   /** text format */
   TEXT = 'text',
-  /** image format */
-  IMAGE = 'image',
 }
 
 /**

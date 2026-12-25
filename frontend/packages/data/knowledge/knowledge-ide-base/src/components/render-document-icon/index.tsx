@@ -14,21 +14,19 @@
  * limitations under the License.
  */
 
-import { DocumentSource, FormatType } from '@newcoze-arch/bot-api/knowledge';
+import { DocumentSource } from '@newcoze-arch/bot-api/knowledge';
 import { isFeishuOrLarkDocumentSource } from '@newcoze-data/utils';
-import { IconUnitsTable, IconUnitsFile } from '@newcoze-arch/bot-icons';
+import { IconUnitsFile } from '@newcoze-arch/bot-icons';
 
 import { IconWithSuffix } from './suffix';
 
 // Get icon
 export const RenderDocumentIcon = ({
-  formatType,
   sourceType,
   isDisconnect,
   className,
   iconSuffixClassName,
 }: {
-  formatType?: FormatType;
   sourceType?: DocumentSource;
   isDisconnect?: boolean;
   className?: string;
@@ -36,21 +34,16 @@ export const RenderDocumentIcon = ({
 }) => {
   if (
     sourceType &&
-    ([DocumentSource.Notion, DocumentSource.GoogleDrive].includes(sourceType) ||
+    ([(-1 as number), (-1 as number)].includes(sourceType) ||
       isFeishuOrLarkDocumentSource(sourceType))
   ) {
     return (
       <IconWithSuffix
         hasSuffix={!!isDisconnect}
-        formatType={formatType}
         className={iconSuffixClassName}
       />
     );
   } else {
-    return formatType === FormatType.Table ? (
-      <IconUnitsTable className={className} />
-    ) : (
-      <IconUnitsFile className={className} />
-    );
+    return <IconUnitsFile className={className} />;
   }
 };

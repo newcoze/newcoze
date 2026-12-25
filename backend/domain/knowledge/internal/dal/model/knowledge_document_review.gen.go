@@ -18,7 +18,6 @@ type KnowledgeDocumentReview struct {
 	Name         string         `gorm:"column:name;not null;comment:name" json:"name"`                                            // name
 	Type         string         `gorm:"column:type;not null;default:0;comment:document type" json:"type"`                         // document type
 	URI          string         `gorm:"column:uri;comment:uri" json:"uri"`                                                        // uri
-	FormatType   int32          `gorm:"column:format_type;not null;comment:0 text, 1 table, 2 images" json:"format_type"`         // 0 text, 1 table, 2 images
 	Status       int32          `gorm:"column:status;not null;comment:0 Processing 1 Completed 2 Failed 3 Expired" json:"status"` // 0 Processing 1 Completed 2 Failed 3 Expired
 	ChunkRespURI string         `gorm:"column:chunk_resp_uri;comment:pre-sliced uri" json:"chunk_resp_uri"`                       // pre-sliced uri
 	DeletedAt    gorm.DeletedAt `gorm:"column:deleted_at;comment:Delete Time" json:"deleted_at"`                                  // Delete Time

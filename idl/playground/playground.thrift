@@ -137,14 +137,6 @@ struct KnowledgeDetail {
     1: optional string id
     2: optional string name
     3: optional string icon_url
-    4: DataSetType format_type
-}
-
-
-enum DataSetType {
-    Text = 0 // Text
-    Table = 1 // table
-    Image = 2 // image
 }
 
 

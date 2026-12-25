@@ -21,6 +21,7 @@ import (
 	"context"
 	"encoding/csv"
 	"fmt"
+	table "github.com/newcoze/newcoze/backend/api/model/data/database/table"
 	"io"
 	"math/rand"
 	"os"
@@ -35,7 +36,6 @@ import (
 	"github.com/extrame/xls"
 	"github.com/xuri/excelize/v2"
 
-	"github.com/newcoze/newcoze/backend/api/model/data/knowledge"
 	"github.com/newcoze/newcoze/backend/crossdomain/database/model"
 	database "github.com/newcoze/newcoze/backend/crossdomain/database/model"
 	"github.com/newcoze/newcoze/backend/domain/memory/database/entity"
@@ -48,8 +48,8 @@ import (
 
 type CellTypeIdentifier struct {
 	Priority         int64
-	IdentifyCellType func(cellValue string) *knowledge.ColumnType
-	TargetColumnType knowledge.ColumnType
+	IdentifyCellType func(cellValue string) *table.ColumnType
+	TargetColumnType table.ColumnType
 }
 
 var (
@@ -103,7 +103,7 @@ func (t *TosTableParser) GetTableDataBySheetIDx(ctx context.Context, rMeta entit
 		return nil, nil, ocErr
 	}
 	for i := range meta.SheetsRowCount {
-		extra.Sheets = append(extra.Sheets, &knowledge.DocTableSheet{
+		extra.Sheets = append(extra.Sheets, &table.TableSchemaSheet{
 			ID:        int64(i),
 			SheetName: meta.SheetsNameList[i],
 			TotalRow:  int64(meta.SheetsRowCount[i]),
@@ -206,7 +206,7 @@ func (t *TosTableParser) getTableDataBySheetIdx(ctx context.Context, rMeta entit
 	}
 
 	res := &entity.TableReaderSheetData{
-		Columns: make([]*knowledge.DocTableColumn, 0),
+		Columns: make([]*table.TableSchemaColumn, 0),
 	}
 	defer func() {
 		if localMeta != nil && localMeta.ExcelFile != nil {
@@ -227,7 +227,7 @@ func (t *TosTableParser) getTableDataBySheetIdx(ctx context.Context, rMeta entit
 	}
 
 	for colIndex, cell := range headLine {
-		res.Columns = append(res.Columns, &knowledge.DocTableColumn{
+		res.Columns = append(res.Columns, &table.TableSchemaColumn{
 			ColumnName: cell,
 			Sequence:   int64(colIndex),
 		})
@@ -455,10 +455,10 @@ func getXlsLocalSheetMetaWithTmpFileCallback(ctx context.Context, tmpFile string
 	}, nil
 }
 
-func (t *TosTableParser) PredictColumnType(columns []*knowledge.DocTableColumn, sampleData [][]string, sheetIdx, startLineIdx int64) ([]*knowledge.DocTableColumn, error) {
+func (t *TosTableParser) PredictColumnType(columns []*table.TableSchemaColumn, sampleData [][]string, sheetIdx, startLineIdx int64) ([]*table.TableSchemaColumn, error) {
 	if len(sampleData) == 0 {
 		for _, column := range columns {
-			column.ColumnType = knowledge.ColumnTypePtr(knowledge.ColumnType_Text) // bottom line display
+			column.ColumnType = table.ColumnTypePtr(table.ColumnType_Text) // bottom line display
 			column.ContainsEmptyValue = ptr.Of(true)
 		}
 		return columns, nil
@@ -517,8 +517,8 @@ func transposeExcelContent(excelContent [][]string, columnCount int) [][]string 
 	return transposedExcelContent
 }
 
-func predictColumnType(columnContent []string) (knowledge.ColumnType, bool) {
-	columnType := knowledge.ColumnType_Text
+func predictColumnType(columnContent []string) (table.ColumnType, bool) {
+	columnType := table.ColumnType_Text
 	containsEmptyValue := false
 	for i, col := range columnContent {
 		if col == "" {
@@ -533,7 +533,7 @@ func predictColumnType(columnContent []string) (knowledge.ColumnType, bool) {
 		}
 
 		if GetColumnTypeCategory(columnType) != GetColumnTypeCategory(cellType) {
-			return knowledge.ColumnType_Text, containsEmptyValue
+			return table.ColumnType_Text, containsEmptyValue
 		}
 
 		if GetColumnTypePriority(cellType) < GetColumnTypePriority(columnType) {
@@ -543,7 +543,7 @@ func predictColumnType(columnContent []string) (knowledge.ColumnType, bool) {
 	return columnType, containsEmptyValue
 }
 
-func GetColumnTypePriority(columnType knowledge.ColumnType) int64 {
+func GetColumnTypePriority(columnType table.ColumnType) int64 {
 	for _, identifier := range identifierChain {
 		if identifier.TargetColumnType == columnType {
 			return identifier.Priority
@@ -552,16 +552,16 @@ func GetColumnTypePriority(columnType knowledge.ColumnType) int64 {
 	return 0
 }
 
-func GetColumnTypeCategory(columnType knowledge.ColumnType) model.ColumnTypeCategory {
-	if columnType == knowledge.ColumnType_Number || columnType == knowledge.ColumnType_Float {
+func GetColumnTypeCategory(columnType table.ColumnType) model.ColumnTypeCategory {
+	if columnType == table.ColumnType_Number || columnType == table.ColumnType_Float {
 		return model.ColumnTypeCategoryNumber
 	}
 	return model.ColumnTypeCategoryText
 }
 
-func GetCellType(cellValue string) knowledge.ColumnType {
+func GetCellType(cellValue string) table.ColumnType {
 	InitIdentifier()
-	cellTypeResult := knowledge.ColumnType_Text
+	cellTypeResult := table.ColumnType_Text
 	for _, identifier := range identifierChain {
 		cellType := identifier.IdentifyCellType(cellValue)
 		if cellType != nil {
@@ -572,40 +572,40 @@ func GetCellType(cellValue string) knowledge.ColumnType {
 	return cellTypeResult
 }
 
-func IdentifyNumber(cellValue string) *knowledge.ColumnType {
+func IdentifyNumber(cellValue string) *table.ColumnType {
 	_, err := strconv.ParseInt(cellValue, 10, 64)
 	if err != nil {
 		return nil
 	}
-	return knowledge.ColumnTypePtr(knowledge.ColumnType_Number)
+	return table.ColumnTypePtr(table.ColumnType_Number)
 }
 
-func IdentifyFloat(cellValue string) *knowledge.ColumnType {
+func IdentifyFloat(cellValue string) *table.ColumnType {
 	_, err := strconv.ParseFloat(cellValue, 64)
 	if err != nil {
 		return nil
 	}
-	return knowledge.ColumnTypePtr(knowledge.ColumnType_Float)
+	return table.ColumnTypePtr(table.ColumnType_Float)
 }
 
-func IdentifyBoolean(cellValue string) *knowledge.ColumnType {
+func IdentifyBoolean(cellValue string) *table.ColumnType {
 	lowerCellValue := strings.ToLower(cellValue)
 	if lowerCellValue != "true" && lowerCellValue != "false" {
 		return nil
 	}
-	return knowledge.ColumnTypePtr(knowledge.ColumnType_Boolean)
+	return table.ColumnTypePtr(table.ColumnType_Boolean)
 }
 
-func IdentifyDate(cellValue string) *knowledge.ColumnType {
+func IdentifyDate(cellValue string) *table.ColumnType {
 	matched, err := regexp.MatchString(dateTimePattern, cellValue)
 	if err != nil || !matched {
 		return nil
 	}
-	return knowledge.ColumnTypePtr(knowledge.ColumnType_Date)
+	return table.ColumnTypePtr(table.ColumnType_Date)
 }
 
-func IdentifyText(cellValue string) *knowledge.ColumnType {
-	return knowledge.ColumnTypePtr(knowledge.ColumnType_Text)
+func IdentifyText(cellValue string) *table.ColumnType {
+	return table.ColumnTypePtr(table.ColumnType_Text)
 }
 
 func InitIdentifier() {
@@ -614,27 +614,27 @@ func InitIdentifier() {
 			{
 				Priority:         5,
 				IdentifyCellType: IdentifyNumber,
-				TargetColumnType: knowledge.ColumnType_Number,
+				TargetColumnType: table.ColumnType_Number,
 			},
 			{
 				Priority:         4,
 				IdentifyCellType: IdentifyFloat,
-				TargetColumnType: knowledge.ColumnType_Float,
+				TargetColumnType: table.ColumnType_Float,
 			},
 			{
 				Priority:         3,
 				IdentifyCellType: IdentifyBoolean,
-				TargetColumnType: knowledge.ColumnType_Boolean,
+				TargetColumnType: table.ColumnType_Boolean,
 			},
 			{
 				Priority:         2,
 				IdentifyCellType: IdentifyDate,
-				TargetColumnType: knowledge.ColumnType_Date,
+				TargetColumnType: table.ColumnType_Date,
 			},
 			{
 				Priority:         1,
 				IdentifyCellType: IdentifyText,
-				TargetColumnType: knowledge.ColumnType_Text,
+				TargetColumnType: table.ColumnType_Text,
 			},
 		}
 
@@ -687,7 +687,7 @@ func getDateTimeRegExp(datePatternList []string, timePatterList []string) string
 	return fmt.Sprintf("^(%s)( +(%s))?$", datePattern, timePattern)
 }
 
-func (t *TosTableParser) TransferPreviewData(ctx context.Context, columns []*knowledge.DocTableColumn, sampleData [][]string, previewLine int) (previewData []map[int64]string, err error) {
+func (t *TosTableParser) TransferPreviewData(ctx context.Context, columns []*table.TableSchemaColumn, sampleData [][]string, previewLine int) (previewData []map[int64]string, err error) {
 	previewData = make([]map[int64]string, 0)
 
 	for idx, line := range sampleData {
@@ -711,7 +711,7 @@ func (t *TosTableParser) TransferPreviewData(ctx context.Context, columns []*kno
 	return previewData, nil
 }
 
-func CheckSheetIsValid(fields []*model.FieldItem, parsedColumns []*knowledge.DocTableColumn, sheet *entity.ExcelExtraInfo) (bool, *string) {
+func CheckSheetIsValid(fields []*model.FieldItem, parsedColumns []*table.TableSchemaColumn, sheet *entity.ExcelExtraInfo) (bool, *string) {
 	if len(fields) != len(parsedColumns) {
 		return false, ptr.Of("field number not match")
 	}

@@ -31,10 +31,7 @@ import {
 import { useErrorHandler } from '@newcoze-arch/logger';
 import { I18n } from '@newcoze-arch/i18n';
 import { CustomError } from '@newcoze-arch/bot-error';
-import {
-  type PhotoDetailResponse,
-  type DocumentInfo,
-} from '@newcoze-arch/bot-api/knowledge';
+import { type DocumentInfo } from '@newcoze-arch/bot-api/knowledge';
 import { KnowledgeApi } from '@newcoze-arch/bot-api';
 import { Toast } from '@coze-arch/coze-design';
 
@@ -123,27 +120,11 @@ export const usePollingTaskProgress = () => {
         document_ids: documentIds,
       });
 
-      let photoInfos: PhotoDetailResponse['photo_infos'];
-
-      // Check photo details separately
-      if (options.isImage) {
-        photoInfos = (
-          await KnowledgeApi.PhotoDetail({
-            document_ids: documentIds,
-            // @ts-expect-error -- linter-disable-autofix
-            dataset_id: options.dataSetId,
-          })
-        )?.photo_infos;
-      }
       const updatedProgressMap = data.reduce((res, item) => {
-        // Add photo details separately
-        // @ts-expect-error -- linter-disable-autofix
-        const detail = photoInfos?.[item.document_id] || {};
-        // @ts-expect-error -- linter-disable-autofix
+        // @ts-expect-error -- progress map key may be optional
         res[item.document_id] = {
           status: item.status,
           progress: item.progress,
-          ...detail,
         };
         return res as ProgressMap;
       }, {}) as ProgressMap;

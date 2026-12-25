@@ -15,7 +15,6 @@
  */
 
 export { HeaderTags } from './header-tags';
-export { RelatedBotsList } from './related-bots-list';
 export { FailedTag } from './tag';
 export { IconWithSuffix } from './Icon-with-suffix';
 export { KnowledgePreviewNavigation } from './preview-navigation';

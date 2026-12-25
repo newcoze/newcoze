@@ -141,7 +141,7 @@ func (dao *KnowledgeDocumentDAO) DeleteDocuments(ctx context.Context, ids []int6
 		return err
 	}
 	// Delete document_slice
-	err = tx.WithContext(ctx).Model(&model.KnowledgeDocumentSlice{}).Where("document_id in?", ids).Delete(&model.KnowledgeDocumentSlice{}).Error
+	err = tx.WithContext(ctx).Exec("DELETE FROM knowledge_draft_slice WHERE document_id IN ?", ids).Error
 	if err != nil {
 		return err
 	}
@@ -179,28 +179,4 @@ func (dao *KnowledgeDocumentDAO) GetByID(ctx context.Context, id int64) (*model.
 		return nil, err
 	}
 	return document, nil
-}
-
-func (dao *KnowledgeDocumentDAO) UpdateDocumentSliceInfo(ctx context.Context, documentID int64) error {
-	s := dao.Query.KnowledgeDocumentSlice
-	var err error
-	var sliceCount int64
-	var totalSize *int64
-	sliceCount, err = s.WithContext(ctx).Debug().Where(s.DocumentID.Eq(documentID)).Count()
-	if err != nil {
-		return err
-	}
-	err = dao.DB.Raw("SELECT COALESCE(SUM(CHAR_LENGTH(content)), 0) FROM knowledge_document_slice WHERE document_id = ? AND deleted_at IS NULL", documentID).Scan(&totalSize).Error
-	if err != nil {
-		return err
-	}
-	k := dao.Query.KnowledgeDocument
-	updates := map[string]any{}
-	updates[k.SliceCount.ColumnName().String()] = sliceCount
-	if totalSize != nil {
-		updates[k.Size.ColumnName().String()] = ptr.From(totalSize)
-	}
-	updates[k.UpdatedAt.ColumnName().String()] = time.Now().UnixMilli()
-	_, err = k.WithContext(ctx).Debug().Where(k.ID.Eq(documentID)).Updates(updates)
-	return err
 }

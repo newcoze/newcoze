@@ -36,8 +36,29 @@ export interface BaseResp {
   Extra?: Record<string, string>;
 }
 
+export interface EmptyData {
+
+}
+
+export interface EmptyReq {
+
+}
+
+export interface EmptyResp {
+  code?: Int64;
+  msg?: string;
+  data?: EmptyData;
+}
+
+export interface EmptyRpcReq {
+  Base?: Base;
+}
+
+export interface EmptyRpcResp {
+  BaseResp?: BaseResp;
+}
+
 export interface TrafficEnv {
   Open?: boolean;
   Env?: string;
 }
-/* eslint-enable */

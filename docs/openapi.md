@@ -349,7 +349,6 @@ Content-Type: application/json
 | 参数 | 类型 | 必选 | 默认值 | 说明 |
 |---|---|---|---|---|
 | `name` | string | 否 | 空 | 按名称模糊搜索 |
-| `format_type` | integer | 否 | 空（全部） | `0` = 文本，`1` = 表格，`2` = 图片 |
 | `page_num` | integer | 否 | `1` | 页码（≥ 1） |
 | `page_size` | integer | 否 | `20` | 每页数量（1 ~ 100） |
 
@@ -361,7 +360,6 @@ Content-Type: application/json
       "dataset_id": "7446689358658300001",
       "name": "产品手册",
       "description": "面向客户的产品使用指南",
-      "format_type": 0,
       "status": 1,
       "doc_count": 12,
       "slice_count": 340

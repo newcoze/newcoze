@@ -82,8 +82,8 @@ export const TextSegment: FC<
     }
     setSegmentMode(segmentParams.segmentMode);
     setSegmentRule(segmentParams.segmentRule);
-    setParsingStrategyByMerge(resDocumentInfo.parsing_strategy ?? {});
-    parseFormApi.current?.setValues(resDocumentInfo.parsing_strategy ?? {});
+    setParsingStrategyByMerge({});
+    parseFormApi.current?.setValues({});
     setLevelChunkStrategy('maxLevel', chunkStrategy.max_level ?? 3);
     setLevelChunkStrategy('isSaveTitle', chunkStrategy.save_title);
     setDocumentInfo(resDocumentInfo);

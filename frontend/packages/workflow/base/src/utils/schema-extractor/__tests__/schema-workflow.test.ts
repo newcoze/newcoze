@@ -112,7 +112,10 @@ it('extract workflow schema', () => {
         title: '知识库',
         inputs: [{ name: 'Query', value: 'start_input_b', isImage: false }],
         datasetParam: {
-          datasetList: ['7330215302133268524', '7330215302133268524'],
+          datasetList: [
+            { id: '7330215302133268524', version: 'latest' },
+            { id: '7330215302133268524', version: 'latest' },
+          ],
         },
       },
     },

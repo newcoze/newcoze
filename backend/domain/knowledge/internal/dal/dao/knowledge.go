@@ -75,7 +75,7 @@ func (dao *KnowledgeDAO) FilterEnableKnowledge(ctx context.Context, knowledgeIDs
 	}
 	k := dao.Query.Knowledge
 	knowledgeModels, err := k.WithContext(ctx).
-		Select(k.ID, k.FormatType).
+		Select(k.ID).
 		Where(k.ID.In(knowledgeIDs...)).
 		Where(k.Status.Eq(int32(entity.DocumentStatusEnable))).
 		Find()
@@ -122,9 +122,6 @@ func (dao *KnowledgeDAO) FindKnowledgeByCondition(ctx context.Context, opts *ent
 	}
 	if opts.UserID != nil && ptr.From(opts.UserID) != 0 {
 		do = do.Where(k.CreatorID.Eq(*opts.UserID))
-	}
-	if opts.FormatType != nil {
-		do = do.Where(k.FormatType.Eq(int32(*opts.FormatType)))
 	}
 	if opts.Order != nil {
 		if *opts.Order == entity.OrderCreatedAt {

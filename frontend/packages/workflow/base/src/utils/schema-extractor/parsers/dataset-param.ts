@@ -30,6 +30,6 @@ export const datasetParamParser: SchemaExtractorDatasetParamParser =
       };
     }
     return {
-      datasetList,
+      datasetList: datasetList as Array<{ id: string; version: string }>,
     };
   };

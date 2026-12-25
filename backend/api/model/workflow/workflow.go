@@ -57010,10 +57010,9 @@ func (p *WorkflowDetail) String() string {
 }
 
 type DatasetDetail struct {
-	ID         string `thrift:"id,1" form:"id" json:"id" query:"id"`
-	IconURL    string `thrift:"icon_url,2" form:"icon_url" json:"icon_url" query:"icon_url"`
-	Name       string `thrift:"name,3" form:"name" json:"name" query:"name"`
-	FormatType int64  `thrift:"format_type,4" form:"format_type" json:"format_type" query:"format_type"`
+	ID      string `thrift:"id,1" form:"id" json:"id" query:"id"`
+	IconURL string `thrift:"icon_url,2" form:"icon_url" json:"icon_url" query:"icon_url"`
+	Name    string `thrift:"name,3" form:"name" json:"name" query:"name"`
 }
 
 func NewDatasetDetail() *DatasetDetail {
@@ -57035,15 +57034,10 @@ func (p *DatasetDetail) GetName() (v string) {
 	return p.Name
 }
 
-func (p *DatasetDetail) GetFormatType() (v int64) {
-	return p.FormatType
-}
-
 var fieldIDToName_DatasetDetail = map[int16]string{
 	1: "id",
 	2: "icon_url",
 	3: "name",
-	4: "format_type",
 }
 
 func (p *DatasetDetail) Read(iprot thrift.TProtocol) (err error) {
@@ -57083,14 +57077,6 @@ func (p *DatasetDetail) Read(iprot thrift.TProtocol) (err error) {
 		case 3:
 			if fieldTypeId == thrift.STRING {
 				if err = p.ReadField3(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 4:
-			if fieldTypeId == thrift.I64 {
-				if err = p.ReadField4(iprot); err != nil {
 					goto ReadFieldError
 				}
 			} else if err = iprot.Skip(fieldTypeId); err != nil {
@@ -57158,17 +57144,6 @@ func (p *DatasetDetail) ReadField3(iprot thrift.TProtocol) error {
 	p.Name = _field
 	return nil
 }
-func (p *DatasetDetail) ReadField4(iprot thrift.TProtocol) error {
-
-	var _field int64
-	if v, err := iprot.ReadI64(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.FormatType = _field
-	return nil
-}
 
 func (p *DatasetDetail) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
@@ -57186,10 +57161,6 @@ func (p *DatasetDetail) Write(oprot thrift.TProtocol) (err error) {
 		}
 		if err = p.writeField3(oprot); err != nil {
 			fieldId = 3
-			goto WriteFieldError
-		}
-		if err = p.writeField4(oprot); err != nil {
-			fieldId = 4
 			goto WriteFieldError
 		}
 	}
@@ -57257,22 +57228,6 @@ WriteFieldBeginError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 3 begin error: ", p), err)
 WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 3 end error: ", p), err)
-}
-func (p *DatasetDetail) writeField4(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("format_type", thrift.I64, 4); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteI64(p.FormatType); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 4 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 4 end error: ", p), err)
 }
 
 func (p *DatasetDetail) String() string {

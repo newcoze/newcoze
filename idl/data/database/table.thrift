@@ -857,3 +857,25 @@ struct UpdateDatabaseBotSwitchResponse{
     254: required string msg
     255: optional base.BaseResp BaseResp
 }
+struct TableSchemaColumn {
+    1: i64 id (agw.js_conv="str", api.js_conv="true", api.body="id")
+    2: string column_name
+    3: bool is_semantic
+    4: i64 sequence (agw.js_conv="str", api.js_conv="true", api.body="sequence")
+    5: optional ColumnType column_type
+    6: optional bool contains_empty_value
+    7: optional string desc
+}
+struct TableSchemaSheet {
+    1: i64 id
+    2: string sheet_name
+    3: i64 total_row
+}
+struct GetTableSchemaInfoResponse {
+    1: i32 code
+    2: string msg
+    3: list<TableSchemaSheet> sheet_list
+    4: list<TableSchemaColumn> table_meta
+    5: list<map<i64, string>> preview_data
+    255: optional base.BaseResp BaseResp
+}

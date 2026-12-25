@@ -16,12 +16,17 @@
 
 package eventbus
 
-import "context"
+import (
+	"context"
 
-//go:generate  mockgen -destination ../../internal/mock/infra/eventbus/eventbus_mock.go -package mock -source eventbus.go Factory
+	"gorm.io/gorm"
+)
+
+//go:generate  mockgen -destination ../../internal/mock/infra/eventbus/eventbus_mock.go -package mock -source eventbus.go
 type Producer interface {
 	Send(ctx context.Context, body []byte, opts ...SendOpt) error
 	BatchSend(ctx context.Context, bodyArr [][]byte, opts ...SendOpt) error
+	SendTx(ctx context.Context, tx *gorm.DB, body []byte, opts ...SendOpt) error
 }
 
 var defaultSVC ConsumerService
@@ -43,7 +48,10 @@ type ConsumerHandler interface {
 }
 
 type Message struct {
-	Topic string
-	Group string
-	Body  []byte
+	Topic      string
+	Group      string
+	Body       []byte
+	ID         int64
+	RetryCount int
+	MaxRetries int
 }

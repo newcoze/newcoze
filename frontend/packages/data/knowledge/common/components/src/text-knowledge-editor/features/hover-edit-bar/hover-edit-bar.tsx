@@ -39,7 +39,7 @@ export const HoverEditBar: React.FC<HoverEditBarProps> = ({
   hoverEditBarActionsRegistry,
   onChunksChange,
 }) => {
-  const isAudiFailed = chunk.status === SliceStatus.AuditFailed;
+  const isAudiFailed = chunk.status === (-1 as number);
   const iconButtonCommonClasses = 'coz-fg-secondary leading-none !w-6 !h-6';
 
   if (!hoverEditBarActionsRegistry) {

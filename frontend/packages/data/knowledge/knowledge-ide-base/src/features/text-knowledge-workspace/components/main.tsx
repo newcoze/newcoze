@@ -17,7 +17,7 @@
 /* eslint-disable @newcoze-arch/max-line-per-function */
 
 /* eslint-disable complexity */
-import { type ReactNode, useRef } from 'react';
+import { type ReactNode, Suspense, useRef, useState } from 'react';
 
 import classnames from 'classnames';
 import {
@@ -31,11 +31,8 @@ import {
 } from '@newcoze-data/knowledge-resource-processor-core';
 import { SegmentMenu } from '@newcoze-data/knowledge-common-components';
 import { Spin } from '@coze-arch/coze-design';
-import {
-  ChunkType,
-  DocumentSource,
-  type DocumentInfo,
-} from '@newcoze-arch/bot-api/knowledge';
+import { TabPane, Tabs } from '@newcoze-arch/bot-semi';
+import { ChunkType, DocumentSource, type DocumentInfo } from '@newcoze-arch/bot-api/knowledge';
 
 import { type ProgressMap } from '@/types';
 
@@ -54,6 +51,7 @@ import { TextToolbar } from './text-toolbar';
 import { LevelContent } from './level-content';
 import { FilePreview } from './file-preview';
 import { BaseContent } from './base-content';
+import { HitTestPanel, ReleasePanel } from '../release-panel';
 
 export interface TextKnowledgeWorkspaceProps {
   onChangeDocList?: (docList: DocumentInfo[]) => void;
@@ -63,7 +61,7 @@ export interface TextKnowledgeWorkspaceProps {
   fetchSliceButton?: ReactNode;
 }
 
-export const TextKnowledgeWorkspace = ({
+const DocumentWorkspaceContent = ({
   onChangeDocList,
   reload: reloadDataset,
   progressMap,
@@ -124,32 +122,11 @@ export const TextKnowledgeWorkspace = ({
     useSliceCounter();
 
   // modal box
-  const {
-    deleteModalNode,
-    showDeleteModal,
-    updateFrequencyModalNode,
-    showUpdateFrequencyModal,
-  } = useModals({
+  const { deleteModalNode, showDeleteModal } = useModals({
     docId: curDoc?.document_id,
-    documentType: curDoc?.format_type,
-    documentSource: curDoc?.source_type,
     onDelete: () => {
       reloadDataset?.();
       handleSelectDocument('');
-    },
-    onUpdateFrequency: formData => {
-      if (!onChangeDocList || !curDoc) {
-        return;
-      }
-
-      const updatedDocList = handleUpdateDocumentFrequency(
-        curDoc.document_id ?? '',
-        formData,
-      );
-
-      if (updatedDocList) {
-        onChangeDocList(updatedDocList);
-      }
     },
   });
 
@@ -178,8 +155,8 @@ export const TextKnowledgeWorkspace = ({
         className={classnames(
           'flex grow border-solid coz-stroke-primary coz-bg-max',
           fromProject
-            ? 'h-[calc(100%-64px)] border-0 border-t'
-            : 'h-[calc(100%-112px)] border rounded-[8px]',
+            ? 'min-h-[480px] h-full w-full border-0'
+            : 'min-h-[480px] h-full w-full border rounded-[8px]',
         )}
       >
         <div
@@ -221,7 +198,6 @@ export const TextKnowledgeWorkspace = ({
             documentData={{
               curDoc,
               curDocId,
-              curFormatType: curDoc?.format_type,
               docOptions,
             }}
             filePreviewData={{
@@ -233,11 +209,7 @@ export const TextKnowledgeWorkspace = ({
               onRenameDoc: handleRenameDocument,
               onToggleOriginalFile: handleToggleOriginalFile,
               onResegment: handleResegment,
-              onUpdateFrequency: () =>
-                showUpdateFrequencyModal({
-                  updateInterval: curDoc?.update_interval,
-                  updateType: curDoc?.update_type,
-                }),
+              onUpdateFrequency: () => {},
               onDelete: showDeleteModal,
               reloadDataset,
             }}
@@ -292,7 +264,47 @@ export const TextKnowledgeWorkspace = ({
       </div>
 
       {deleteModalNode}
-      {updateFrequencyModalNode}
     </>
+  );
+};
+
+const ReleaseTabLazy = () => (
+  <Suspense fallback={<Spin size="large" />}>
+    <ReleasePanel />
+  </Suspense>
+);
+
+const HitTestTabLazy = () => (
+  <Suspense fallback={<Spin size="large" />}>
+    <HitTestPanel />
+  </Suspense>
+);
+
+export const TextKnowledgeWorkspace = (
+  props: TextKnowledgeWorkspaceProps,
+) => {
+  const [activeKey, setActiveKey] = useState<string>('documents');
+  const fromProject = useKnowledgeParams().biz === 'project';
+  return (
+    <div className="flex w-full flex-col">
+      <Tabs
+        type="line"
+        activeKey={activeKey}
+        onChange={key => setActiveKey(String(key))}
+      >
+        <TabPane tab="文档" itemKey="documents" />
+        <TabPane tab="版本" itemKey="releases" />
+        <TabPane tab="命中测试" itemKey="hit-test" />
+      </Tabs>
+      <div className={fromProject ? 'mt-[12px]' : 'mt-[12px]'}>
+        {activeKey === 'documents' ? (
+          <DocumentWorkspaceContent {...props} />
+        ) : activeKey === 'releases' ? (
+          <ReleaseTabLazy />
+        ) : (
+          <HitTestTabLazy />
+        )}
+      </div>
+    </div>
   );
 };

@@ -771,10 +771,10 @@ func (cv *CanvasValidator) CheckSubWorkflowMode(ctx context.Context) ([]*Issue, 
 }
 
 type subWorkflowRef struct {
-	nodeID      string
-	nodeName    string
-	workflowID  int64
-	version     string
+	nodeID     string
+	nodeName   string
+	workflowID int64
+	version    string
 }
 
 func collectCanvasWorkflowRefs(nodes []*vo.Node) []subWorkflowRef {

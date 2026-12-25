@@ -17,7 +17,6 @@
 import { useState } from 'react';
 
 import classNames from 'classnames';
-import { FilterKnowledgeType } from '@newcoze-data/utils';
 import { type UnitType } from '@newcoze-data/knowledge-resource-processor-core';
 import { I18n } from '@newcoze-arch/i18n';
 import { useSpaceStore } from '@newcoze-arch/bot-studio-store';
@@ -53,8 +52,6 @@ export interface UseKnowledgeListModalParams {
   onClickKnowledgeDetail?: (knowledgeID: string) => void;
   modalProps?: UIModalProps;
   canCreate?: boolean;
-  defaultType?: FilterKnowledgeType;
-  knowledgeTypeConfigList?: FilterKnowledgeType[];
 
   projectID?: string;
   hideCreate?: boolean;
@@ -79,8 +76,6 @@ export const useKnowledgeListModal = ({
   onClickKnowledgeDetail,
   modalProps,
   canCreate = true,
-  defaultType,
-  knowledgeTypeConfigList,
   createKnowledgeModal,
 }: UseKnowledgeListModalParams): UseKnowledgeListReturnValue => {
   const [visible, setVisible] = useState(false);
@@ -114,8 +109,6 @@ export const useKnowledgeListModal = ({
     beforeCreate,
     onClickKnowledgeDetail,
     canCreate,
-    defaultType,
-    knowledgeTypeConfigList,
     filterIds,
     createKnowledgeModal,
   });
@@ -163,7 +156,6 @@ export { KnowledgeCard } from './knowledge-card';
 export {
   KnowledgeListModalContent,
   useKnowledgeListModalContent,
-  FilterKnowledgeType,
 };
 
 export { KnowledgeCardListVertical } from './knowledge-card-list';

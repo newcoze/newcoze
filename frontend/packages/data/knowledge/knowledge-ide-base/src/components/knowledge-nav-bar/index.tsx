@@ -17,38 +17,21 @@
 /* eslint-disable @newcoze-arch/max-line-per-function */
 /* eslint-disable complexity */
 import { useNavigate } from 'react-router-dom';
-import { useMemo } from 'react';
 
 import classNames from 'classnames';
-import {
-  useKnowledgeParams,
-  useKnowledgeStore,
-} from '@newcoze-data/knowledge-stores';
-import { UnitType } from '@newcoze-data/knowledge-resource-processor-core';
+import { useKnowledgeParams, useKnowledgeStore } from '@newcoze-data/knowledge-stores';
 import { useEditKnowledgeModal } from '@newcoze-data/knowledge-modal-adapter';
 import { KnowledgeE2e } from '@newcoze-data/e2e';
 import { I18n } from '@newcoze-arch/i18n';
 import { useFlags } from '@newcoze-arch/bot-flags';
-import { FormatType, type Dataset } from '@newcoze-arch/bot-api/knowledge';
+import { type Dataset } from '@newcoze-arch/bot-api/knowledge';
 import { KnowledgeApi } from '@newcoze-arch/bot-api';
-import {
-  IconCozArrowLeft,
-  IconCozEdit,
-  IconCozInfoCircle,
-} from '@coze-arch/coze-design/icons';
-import {
-  Space,
-  IconButton,
-  Avatar,
-  Tooltip,
-  Typography,
-} from '@coze-arch/coze-design';
+import { IconCozArrowLeft, IconCozEdit } from '@coze-arch/coze-design/icons';
+import { Space, IconButton, Avatar, Typography } from '@coze-arch/coze-design';
 
-import { getUnitType } from '@/utils';
 import { type ProgressMap } from '@/types';
 import { RenderDocumentIcon } from '@/components/render-document-icon';
-import { PhotoFilter } from '@/components/photo-filter';
-import { HeaderTags, RelatedBotsList } from '@/components';
+import { HeaderTags } from '@/components';
 
 import styles from './index.module.less';
 
@@ -64,7 +47,6 @@ export interface KnowledgeIDENavBarProps {
 
 export const KnowledgeIDENavBar = ({
   onChangeDataset,
-  progressMap,
   hideBackButton,
   textConfigButton,
   tableConfigButton,
@@ -97,39 +79,14 @@ export const KnowledgeIDENavBar = ({
     },
   });
 
-  const isTableFormat = dataSetDetail?.format_type === FormatType.Table;
-  const isImageFormat = dataSetDetail?.format_type === FormatType.Image;
   const isShowResegmentBtn =
     canEdit &&
-    !isTableFormat &&
     !!dataSetDetail?.doc_count &&
-    !dataSetDetail?.processing_file_id_list?.length &&
-    !isImageFormat;
+    !dataSetDetail?.processing_file_id_list?.length;
 
   const documentInfo = documentList?.[0];
-  const unitType = useMemo(() => {
-    if (documentInfo) {
-      return getUnitType({
-        format_type: FormatType.Table,
-        source_type: documentInfo?.source_type,
-      });
-    }
-    return UnitType.TABLE_API;
-  }, [documentInfo]);
-  const isShowLinkUrl = useMemo(
-    () =>
-      unitType &&
-      [
-        UnitType.TABLE_API,
-        UnitType.TABLE_GOOGLE_DRIVE,
-        UnitType.TABLE_FEISHU,
-        UnitType.TABLE_LARK,
-      ].includes(unitType),
-    [unitType],
-  );
   // Link or action will only be displayed when one exists
-  const showTableConfigButton =
-    (isShowLinkUrl || canEdit) && isTableFormat && documentList?.length;
+  const showTableConfigButton = false;
 
   const handleBack = () => {
     onBack?.();
@@ -166,7 +123,6 @@ export const KnowledgeIDENavBar = ({
             />
           ) : (
             <RenderDocumentIcon
-              formatType={dataSetDetail?.format_type || FormatType.Text}
               className={styles['doc-icon-note']}
               iconSuffixClassName="icon-with-suffix-overlay"
             />
@@ -216,38 +172,20 @@ export const KnowledgeIDENavBar = ({
               <div className={styles['bot-count']}>
                 <div className={styles['bot-count-text']}>
                   {I18n.t('knowledge_optimize_019', {
-                    n: dataSetDetail?.bot_used_count ?? 0,
+                    n: 0,
                   })}
                 </div>
-                {!!dataSetDetail?.bot_used_count && (
-                  <Tooltip
-                    autoAdjustOverflow={true}
-                    position={
-                      dataSetDetail?.bot_used_count > 2 ? 'bottom' : 'top'
-                    }
-                    content={
-                      <RelatedBotsList
-                        datasetId={dataSetDetail?.dataset_id ?? ''}
-                        classNameItem={styles['bot-used-count']}
-                      />
-                    }
-                  >
-                    <IconCozInfoCircle className={styles['bot-count-icon']} />
-                  </Tooltip>
-                )}
               </div>
             ) : null}
           </div>
           <HeaderTags
             dataSetDetail={dataSetDetail}
             docInfo={documentList?.[0]}
-            progressMap={progressMap}
           />
         </div>
       </div>
       <div>
         <Space spacing={10}>
-          {isImageFormat ? <PhotoFilter /> : null}
           {isShowResegmentBtn ? textConfigButton : null}
           {showTableConfigButton ? tableConfigButton : null}
           {canEdit ? importKnowledgeSourceButton : null}

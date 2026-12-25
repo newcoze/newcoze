@@ -17,23 +17,13 @@
 import React, { useEffect } from 'react';
 
 import classNames from 'classnames';
-import {
-  useKnowledgeParams,
-  useKnowledgeStore,
-} from '@newcoze-data/knowledge-stores';
-import { UnitType } from '@newcoze-data/knowledge-resource-processor-core';
+import { useKnowledgeStore } from '@newcoze-data/knowledge-stores';
 import { KnowledgeE2e } from '@newcoze-data/e2e';
-import {
-  FormatType,
-  type Dataset,
-  type DocumentInfo,
-} from '@newcoze-arch/bot-api/knowledge';
+import { type Dataset, type DocumentInfo } from '@newcoze-arch/bot-api/knowledge';
 import { IconCozCross } from '@coze-arch/coze-design/icons';
 import { IconButton, Avatar, Space } from '@coze-arch/coze-design';
 
-import { getFormatTypeFromUnitType } from '@/utils';
 import { RenderDocumentIcon } from '@/components/render-document-icon';
-import { PhotoFilter } from '@/components/photo-filter';
 import { HeaderTags } from '@/components/header-tags';
 
 import styles from './index.module.less';
@@ -61,16 +51,12 @@ export const KnowledgeModalNavBar: React.FC<KnowledgeModalNavBarProps> = ({
   const dataSetDetail = useKnowledgeStore(state => state.dataSetDetail);
   const canEdit = useKnowledgeStore(state => state.canEdit);
 
-  const params = useKnowledgeParams();
-
   useEffect(
     () => () => {
       setSearchValue('');
     },
     [],
   );
-
-  const isImageFormat = dataSetDetail?.format_type === FormatType.Image;
 
   return (
     <div
@@ -95,7 +81,6 @@ export const KnowledgeModalNavBar: React.FC<KnowledgeModalNavBarProps> = ({
           <Avatar src={datasetDetail?.icon_url} shape="square" />
         ) : (
           <RenderDocumentIcon
-            formatType={getFormatTypeFromUnitType(params.type ?? UnitType.TEXT)}
             className={styles['doc-icon-note']}
             iconSuffixClassName="icon-with-suffix-overlay"
           />
@@ -110,7 +95,6 @@ export const KnowledgeModalNavBar: React.FC<KnowledgeModalNavBarProps> = ({
 
       <div className={styles.toolbar}>
         <Space spacing={12}>
-          {isImageFormat ? <PhotoFilter /> : null}
           {/* import button */}
           {canEdit ? importKnowledgeSourceButton : null}
           {actionButtons}

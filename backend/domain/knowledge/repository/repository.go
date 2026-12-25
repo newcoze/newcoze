@@ -39,10 +39,6 @@ func NewKnowledgeDocumentReviewDAO(db *gorm.DB) KnowledgeDocumentReviewRepo {
 	return &dao.KnowledgeDocumentReviewDAO{DB: db, Query: query.Use(db)}
 }
 
-func NewKnowledgeDocumentSliceDAO(db *gorm.DB) KnowledgeDocumentSliceRepo {
-	return &dao.KnowledgeDocumentSliceDAO{DB: db, Query: query.Use(db)}
-}
-
 //go:generate mockgen -destination ../internal/mock/dal/dao/knowledge.go --package dao -source knowledge.go
 type KnowledgeRepo interface {
 	Create(ctx context.Context, knowledge *model.Knowledge) error
@@ -69,7 +65,6 @@ type KnowledgeDocumentRepo interface {
 	DeleteDocuments(ctx context.Context, ids []int64) error
 	SetStatus(ctx context.Context, documentID int64, status int32, reason string) error
 	CreateWithTx(ctx context.Context, tx *gorm.DB, document []*model.KnowledgeDocument) error
-	UpdateDocumentSliceInfo(ctx context.Context, documentID int64) error
 }
 
 type KnowledgeDocumentReviewRepo interface {
@@ -77,25 +72,4 @@ type KnowledgeDocumentReviewRepo interface {
 	MGetByIDs(ctx context.Context, reviewIDs []int64) ([]*model.KnowledgeDocumentReview, error)
 	GetByID(ctx context.Context, reviewID int64) (*model.KnowledgeDocumentReview, error)
 	UpdateReview(ctx context.Context, reviewID int64, mp map[string]interface{}) error
-}
-
-//go:generate mockgen -destination ../../mock/dal/dao/knowledge_document_slice.go --package dao -source knowledge_document_slice.go
-type KnowledgeDocumentSliceRepo interface {
-	Create(ctx context.Context, slice *model.KnowledgeDocumentSlice) error
-	Update(ctx context.Context, slice *model.KnowledgeDocumentSlice) error
-	Delete(ctx context.Context, slice *model.KnowledgeDocumentSlice) error
-	BatchCreateWithTX(ctx context.Context, tx *gorm.DB, slices []*model.KnowledgeDocumentSlice) error
-	BatchCreate(ctx context.Context, slices []*model.KnowledgeDocumentSlice) error
-	BatchSetStatus(ctx context.Context, ids []int64, status int32, reason string) error
-	DeleteByDocument(ctx context.Context, documentID int64) error
-	MGetSlices(ctx context.Context, sliceIDs []int64) ([]*model.KnowledgeDocumentSlice, error)
-	ListPhotoSlice(ctx context.Context, opts *entity.WherePhotoSliceOpt) ([]*model.KnowledgeDocumentSlice, int64, error)
-	FindSliceByCondition(ctx context.Context, opts *entity.WhereSliceOpt) (
-		[]*model.KnowledgeDocumentSlice, int64, error)
-	GetDocumentSliceIDs(ctx context.Context, docIDs []int64) (sliceIDs []int64, err error)
-	GetSliceBySequence(ctx context.Context, documentID int64, sequence int64) (
-		[]*model.KnowledgeDocumentSlice, error)
-	IncrementHitCount(ctx context.Context, sliceIDs []int64) error
-	GetSliceHitByKnowledgeID(ctx context.Context, knowledgeID int64) (int64, error)
-	GetLastSequence(ctx context.Context, documentID int64) (float64, error)
 }

@@ -64,13 +64,13 @@ export interface BoundPluginItem {
 
 export interface BoundKnowledgeItem {
   id: string;
+  version?: string;
   name: string;
 }
 
 export type KnowledgeGlobalSetting = Omit<IDataSetInfo, 'recall_strategy'> & {
   use_rerank: boolean;
   use_rewrite: boolean;
-  use_nl2_sql: boolean;
 };
 
 export interface BoundSkills {

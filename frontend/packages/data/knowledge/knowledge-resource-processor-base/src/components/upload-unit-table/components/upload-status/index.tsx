@@ -27,7 +27,6 @@ import {
   IconUploadFileSuccess,
   IconUploadFileFail,
 } from '@newcoze-arch/bot-icons';
-import { WebStatus } from '@newcoze-arch/bot-api/knowledge';
 
 import { type UploadStateProps } from '../../types';
 
@@ -47,7 +46,7 @@ export const UploadStatusComp: React.FC<UploadStateProps> = ({
     status === UploadStatus.UPLOADING ||
     status === UploadStatus.VALIDATING ||
     status === UploadStatus.WAIT ||
-    status === WebStatus.Handling ||
+    status === (0 as number) ||
     status === EntityStatus.EntityStatusProcess
   ) {
     return (
@@ -66,7 +65,7 @@ export const UploadStatusComp: React.FC<UploadStateProps> = ({
   }
   if (
     status === UploadStatus.SUCCESS ||
-    status === WebStatus.Finish ||
+    status === (1 as number) ||
     status === EntityStatus.EntityStatusSuccess
   ) {
     return (
@@ -91,7 +90,7 @@ export const UploadStatusComp: React.FC<UploadStateProps> = ({
   }
   if (
     status === UploadStatus.UPLOAD_FAIL ||
-    status === WebStatus.Failed ||
+    status === (2 as number) ||
     status === EntityStatus.EntityStatusFail
   ) {
     return (

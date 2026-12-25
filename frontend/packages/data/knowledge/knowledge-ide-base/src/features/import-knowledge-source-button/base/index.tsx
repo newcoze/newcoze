@@ -20,34 +20,27 @@ import {
   useDataNavigate,
   useKnowledgeStore,
 } from '@newcoze-data/knowledge-stores';
-import { OptType } from '@newcoze-data/knowledge-resource-processor-core';
 import { getKnowledgeIDEQuery } from '@newcoze-data/knowledge-common-services/use-case';
 import { KnowledgeE2e } from '@newcoze-data/e2e';
 import { I18n } from '@newcoze-arch/i18n';
 import { IconCozArrowDown } from '@newcoze-arch/bot-icons';
-import { FormatType } from '@newcoze-arch/bot-api/knowledge';
 import { IconCozArrowUp } from '@coze-arch/coze-design/icons';
 import { Button, Tooltip } from '@coze-arch/coze-design';
 
 import { ImportKnowledgeSourceMenu } from '@/features/import-knowledge-source-menu';
 
 import { type ImportKnowledgeSourceButtonProps } from '../module';
-import {
-  createBtnDisableToolTip,
-  getTableFormatTooltip,
-  getDefaultFormatTooltip,
-} from './services/use-case/disabled-tooltip';
+import { createBtnDisableToolTip } from './services/use-case/disabled-tooltip';
 
 export const ImportKnowledgeSourceButton = ({
   disabledTooltip: disabledTooltipProp,
   onSourceChange,
 }: ImportKnowledgeSourceButtonProps) => {
-  const documentList = useKnowledgeStore(state => state.documentList);
   const dataSetDetail = useKnowledgeStore(state => state.dataSetDetail);
   const [visible, setVisible] = useState<boolean>(false);
   const resourceNavigate = useDataNavigate();
   const disabledTooltip =
-    disabledTooltipProp ?? createBtnDisableToolTip(dataSetDetail, documentList);
+    disabledTooltipProp ?? createBtnDisableToolTip(dataSetDetail);
   const query = getKnowledgeIDEQuery() as Record<string, string>;
   if (disabledTooltip) {
     return (
@@ -79,16 +72,10 @@ export const ImportKnowledgeSourceButton = ({
           return;
         }
         /** Default jump to upload */
-        const formatType = dataSetDetail?.format_type;
-        const docID = documentList?.[0]?.document_id;
         const params: Record<string, string> = {
           type: unitType,
           ...query,
         };
-        if (formatType === FormatType.Table && docID) {
-          params.opt = OptType.INCREMENTAL;
-          params.doc_id = docID;
-        }
         resourceNavigate.upload?.(params);
       }}
       triggerComponent={
@@ -110,8 +97,5 @@ export const ImportKnowledgeSourceButton = ({
   );
 };
 
-export {
-  getTableFormatTooltip,
-  getDefaultFormatTooltip,
-  createBtnDisableToolTip,
-};
+export { getDefaultFormatTooltip, createBtnDisableToolTip };
+

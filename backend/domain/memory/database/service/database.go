@@ -22,7 +22,6 @@ import (
 	database "github.com/newcoze/newcoze/backend/crossdomain/database/model"
 
 	"github.com/newcoze/newcoze/backend/api/model/data/database/table"
-	"github.com/newcoze/newcoze/backend/api/model/data/knowledge"
 	"github.com/newcoze/newcoze/backend/domain/memory/database/entity"
 )
 
@@ -153,8 +152,8 @@ type GetDatabaseTableSchemaRequest struct {
 }
 
 type GetDatabaseTableSchemaResponse struct {
-	SheetList   []*knowledge.DocTableSheet
-	TableMeta   []*knowledge.DocTableColumn
+	SheetList   []*table.TableSchemaSheet
+	TableMeta   []*table.TableSchemaColumn
 	PreviewData []map[int64]string
 }
 

@@ -18,7 +18,6 @@ import type { FC, ReactNode } from 'react';
 
 import classNames from 'classnames';
 import { useBotInfoStore } from '@newcoze/bot-detail-store/bot-info';
-import { type FilterKnowledgeType } from '@newcoze-data/utils';
 import { type UnitType } from '@newcoze-data/knowledge-resource-processor-core';
 import { EVENT_NAMES, sendTeaEvent } from '@newcoze-arch/bot-tea';
 import { type Dataset } from '@newcoze-arch/bot-api/knowledge';
@@ -45,8 +44,6 @@ export interface DataSetModalContentProps {
   beforeCreate?: (shouldUpload: boolean) => void;
   onClickKnowledgeDetail?: (knowledgeID: string) => void;
   canCreate?: boolean;
-  defaultType?: FilterKnowledgeType;
-  knowledgeTypeConfigList?: FilterKnowledgeType[];
 
   projectID?: string;
   showFilters?: DatasetFilterType[];
@@ -70,8 +67,6 @@ const useKnowledgeListModalContent = ({
   beforeCreate,
   onClickKnowledgeDetail,
   canCreate = true,
-  defaultType,
-  knowledgeTypeConfigList,
   projectID,
   showFilters = ['scope-type', 'search-type', 'query-input'],
   hideHeader,
@@ -92,8 +87,6 @@ const useKnowledgeListModalContent = ({
       onClickAddKnowledge,
       beforeCreate,
       canCreate,
-      defaultType,
-      knowledgeTypeConfigList,
       projectID,
       createKnowledgeModal,
       children: ({ list, loading, noMore, searchType }) => (
@@ -165,8 +158,6 @@ const KnowledgeListModalContent: FC<DataSetModalContentProps> = ({
   beforeCreate,
   onClickKnowledgeDetail,
   canCreate = true,
-  defaultType,
-  knowledgeTypeConfigList,
   projectID,
   createKnowledgeModal,
 }) => {
@@ -177,8 +168,6 @@ const KnowledgeListModalContent: FC<DataSetModalContentProps> = ({
     beforeCreate,
     onClickKnowledgeDetail,
     canCreate,
-    defaultType,
-    knowledgeTypeConfigList,
     projectID,
     createKnowledgeModal,
   });

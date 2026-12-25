@@ -15,7 +15,7 @@
  */
 
 import { type Agent } from '@newcoze/bot-detail-store';
-import { type Dataset, FormatType } from '@newcoze-arch/bot-api/knowledge';
+import { type Dataset } from '@newcoze-arch/bot-api/knowledge';
 import {
   type Model,
   ModelFuncConfigStatus,
@@ -40,20 +40,17 @@ const getAgentHasValidDataMethodMap: {
   [ModelFuncConfigType.KnowledgeText]: (agent, { getDatasetById }) =>
     !!agent.skills.knowledge.dataSetList?.some(
       item =>
-        (getDatasetById(item.dataset_id ?? '') ?? item).format_type ===
-        FormatType.Text,
+        true,
     ),
   [ModelFuncConfigType.KnowledgeTable]: (agent, { getDatasetById }) =>
     !!agent.skills.knowledge.dataSetList?.some(
       item =>
-        (getDatasetById(item.dataset_id ?? '') ?? item).format_type ===
-        FormatType.Table,
+        false,
     ),
   [ModelFuncConfigType.KnowledgePhoto]: (agent, { getDatasetById }) =>
     !!agent.skills.knowledge.dataSetList?.some(
       item =>
-        (getDatasetById(item.dataset_id ?? '') ?? item).format_type ===
-        FormatType.Image,
+        false,
     ),
   [ModelFuncConfigType.KnowledgeAutoCall]: agent =>
     !!agent.skills.knowledge.dataSetInfo.auto,

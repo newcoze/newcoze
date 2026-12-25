@@ -17,10 +17,7 @@
 import { useEffect } from 'react';
 
 import classNames from 'classnames';
-import {
-  type UnitItem,
-  UnitType,
-} from '@newcoze-data/knowledge-resource-processor-core';
+import { type UnitItem } from '@newcoze-data/knowledge-resource-processor-core';
 import { ActionRenderByDelete } from '@newcoze-data/knowledge-resource-processor-base/components/upload-unit-table';
 import {
   UploadUnitFile,
@@ -88,7 +85,6 @@ export function StepUpload({
       </Typography.Paragraph>
       <UploadUnitTable
         edit={false}
-        type={UnitType.TABLE_DOC}
         unitList={unitList}
         onChange={onUnitListChange}
         disableRetry
@@ -100,7 +96,6 @@ export function StepUpload({
               params={{
                 unitList,
                 onChange: onUnitListChange,
-                type: UnitType.TABLE_DOC,
                 edit: false,
               }}
             />,

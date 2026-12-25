@@ -20,7 +20,6 @@ import { useShallow } from 'zustand/react/shallow';
 import { useKnowledgeStore } from '@newcoze-data/knowledge-stores';
 import { I18n } from '@newcoze-arch/i18n';
 import { Toast } from '@coze-arch/coze-design';
-import { UpdateType } from '@newcoze-arch/bot-api/knowledge';
 
 import { useUpdateDocument } from '@/service/document';
 
@@ -63,7 +62,7 @@ export const useDocumentManagement = (props?: {
   // Update document frequency
   const handleUpdateDocumentFrequency = (
     docId: string,
-    formData: { updateInterval?: number; updateType?: UpdateType },
+    formData: { updateInterval?: number; updateType?: number },
   ) => {
     if (!documentList) {
       return;
@@ -75,8 +74,8 @@ export const useDocumentManagement = (props?: {
           ...doc,
           update_interval: formData?.updateInterval,
           update_type: formData.updateInterval
-            ? UpdateType.Cover
-            : UpdateType.NoUpdate,
+            ? (1 as number)
+            : (0 as number),
         };
       }
       return doc;

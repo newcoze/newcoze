@@ -114,7 +114,7 @@ func TestVariableAssigner_AdaptBuildAndInvoke(t *testing.T) {
 		assert.ErrorContains(t, err, "must have parent")
 
 		parent := &vo.Node{
-			ID: "loop_1",
+			ID:   "loop_1",
 			Data: &vo.Data{Inputs: &vo.Inputs{Loop: &vo.Loop{VariableParameters: []*vo.Param{{Name: "acc"}}}}},
 		}
 		child := &vo.Node{

@@ -429,7 +429,6 @@ export default class MemoryService<T> {
       creator_id: _req['creator_id'],
       dataset_id: _req['dataset_id'],
       document_info: _req['document_info'],
-      formatType: _req['formatType'],
       Base: _req['Base'],
     };
     return this.request({ url, method, data }, options);
@@ -720,7 +719,6 @@ export default class MemoryService<T> {
       dataset_id: _req['dataset_id'],
       document_id: _req['document_id'],
       rule: _req['rule'],
-      format_type: _req['format_type'],
       creator_id: _req['creator_id'],
       Base: _req['Base'],
     };
@@ -1222,7 +1220,6 @@ export default class MemoryService<T> {
       space_id: _req['space_id'],
       dataset_id: _req['dataset_id'],
       unit_name: _req['unit_name'],
-      format_type: _req['format_type'],
       document_id: _req['document_id'],
       Base: _req['Base'],
     };

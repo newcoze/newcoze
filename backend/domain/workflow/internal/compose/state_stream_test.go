@@ -182,7 +182,7 @@ func TestGetFullSourcesAndDependencyMerge(t *testing.T) {
 
 	dep := &dependencyInfo{
 		inputs: map[vo.NodeKey][]*compose.FieldMapping{
-			compose.START:  {compose.MapFieldPaths(compose.FieldPath{"in"}, compose.FieldPath{"nested", "a"})},
+			compose.START: {compose.MapFieldPaths(compose.FieldPath{"in"}, compose.FieldPath{"nested", "a"})},
 		},
 		inputsNoDirectDependency: map[vo.NodeKey][]*compose.FieldMapping{
 			entity.EntryNodeKey: {compose.MapFieldPaths(compose.FieldPath{"in"}, compose.FieldPath{"nd"})},
@@ -224,9 +224,9 @@ func TestGetFullSourcesAndDependencyMerge(t *testing.T) {
 
 	// dependencyInfo.merge
 	d := &dependencyInfo{
-		inputs:                   map[vo.NodeKey][]*compose.FieldMapping{"a": {compose.MapFieldPaths(compose.FieldPath{"x"}, compose.FieldPath{"y"})}},
-		inputsFull:               map[vo.NodeKey]struct{}{"full": {}},
-		inputsNoDirectDependency: map[vo.NodeKey][]*compose.FieldMapping{"b": {compose.MapFieldPaths(compose.FieldPath{"x"}, compose.FieldPath{"y"})}},
+		inputs:                       map[vo.NodeKey][]*compose.FieldMapping{"a": {compose.MapFieldPaths(compose.FieldPath{"x"}, compose.FieldPath{"y"})}},
+		inputsFull:                   map[vo.NodeKey]struct{}{"full": {}},
+		inputsNoDirectDependency:     map[vo.NodeKey][]*compose.FieldMapping{"b": {compose.MapFieldPaths(compose.FieldPath{"x"}, compose.FieldPath{"y"})}},
 		inputsNoDirectDependencyFull: map[vo.NodeKey]struct{}{"ndfull": {}},
 	}
 	require.NoError(t, d.merge(map[vo.NodeKey][]*compose.FieldMapping{

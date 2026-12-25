@@ -1,0 +1,363 @@
+/*
+ * Copyright 2026 newcoze Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package service
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"time"
+
+	"gorm.io/gorm"
+
+	knowledgeModel "github.com/newcoze/newcoze/backend/crossdomain/knowledge/model"
+	"github.com/newcoze/newcoze/backend/infra/document/rerank"
+	"github.com/newcoze/newcoze/backend/infra/document/rerank/impl/rrf"
+	"github.com/newcoze/newcoze/backend/pkg/errorx"
+	"github.com/newcoze/newcoze/backend/types/errno"
+)
+
+type gateConfigInternal struct {
+	Mode           string
+	TopK           int
+	MaxHitRateDrop float64
+	MaxMrrDrop     float64
+}
+
+func parseGateConfigInternal(raw string) (gateConfigInternal, error) {
+	cfg := gateConfigInternal{Mode: "block", TopK: 10, MaxHitRateDrop: 0.05, MaxMrrDrop: 0.05}
+	if raw == "" {
+		return cfg, nil
+	}
+	var in struct {
+		Mode           string   `json:"mode"`
+		TopK           *int     `json:"top_k"`
+		MaxHitRateDrop *float64 `json:"max_hit_rate_drop"`
+		MaxMrrDrop     *float64 `json:"max_mrr_drop"`
+	}
+	if err := json.Unmarshal([]byte(raw), &in); err != nil {
+		return cfg, fmt.Errorf("invalid gate_config JSON: %w", err)
+	}
+	if in.Mode != "" {
+		if in.Mode != "block" && in.Mode != "warn" {
+			return cfg, fmt.Errorf("gate_config.mode must be block or warn")
+		}
+		cfg.Mode = in.Mode
+	}
+	if in.TopK != nil {
+		if *in.TopK < 1 || *in.TopK > 50 {
+			return cfg, fmt.Errorf("gate_config.top_k must be in 1..50")
+		}
+		cfg.TopK = *in.TopK
+	}
+	if in.MaxHitRateDrop != nil {
+		if *in.MaxHitRateDrop < 0 || *in.MaxHitRateDrop > 1 {
+			return cfg, fmt.Errorf("gate_config.max_hit_rate_drop must be in 0..1")
+		}
+		cfg.MaxHitRateDrop = *in.MaxHitRateDrop
+	}
+	if in.MaxMrrDrop != nil {
+		if *in.MaxMrrDrop < 0 || *in.MaxMrrDrop > 1 {
+			return cfg, fmt.Errorf("gate_config.max_mrr_drop must be in 0..1")
+		}
+		cfg.MaxMrrDrop = *in.MaxMrrDrop
+	}
+	return cfg, nil
+}
+
+// caseHitStats 纯函数计算单用例 hit、reciprocal_rank、recall_at_k（rankedDocIDs 为已按名次排好且去重的文档 ID 序列）。
+func caseHitStats(rankedDocIDs []int64, expected map[int64]bool) (float64, float64, float64) {
+	if len(expected) == 0 {
+		return 0, 0, 0
+	}
+	hit := 0.0
+	rr := 0.0
+	matched := 0
+	seenDoc := make(map[int64]bool)
+	for idx, docID := range rankedDocIDs {
+		if seenDoc[docID] {
+			continue
+		}
+		seenDoc[docID] = true
+		if expected[docID] {
+			matched++
+			if hit == 0 {
+				hit = 1
+				rr = 1.0 / float64(idx+1)
+			}
+		}
+	}
+	recall := float64(matched) / float64(len(expected))
+	return hit, rr, recall
+}
+
+func aggregateGateMetrics(hits, rrs, recalls []float64) *GateMetricsView {
+	n := len(hits)
+	if n == 0 {
+		return &GateMetricsView{}
+	}
+	var h, m, r float64
+	for i := 0; i < n; i++ {
+		h += hits[i]
+		m += rrs[i]
+		r += recalls[i]
+	}
+	nf := float64(n)
+	return &GateMetricsView{HitRate: h / nf, MRR: m / nf, Recall: r / nf}
+}
+
+func (k *knowledgeSVC) retrieveDocIDsOnPartition(ctx context.Context, part string, profileID int64, dim int32, query, vecStr string, topK int) ([]int64, error) {
+	candidateK := int64(topK * 3)
+	if candidateK < 20 {
+		candidateK = 20
+	}
+	if candidateK > 200 {
+		candidateK = 200
+	}
+	var bmRows, vecRows []retrieveCandidateRow
+	err := k.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		b, err := queryReleaseBM25(tx, part, query, candidateK)
+		if err != nil {
+			return err
+		}
+		bmRows = b
+		maxDist := 2.0
+		v, err := queryReleaseVector(tx, part, dim, profileID, vecStr, maxDist, candidateK)
+		if err != nil {
+			return err
+		}
+		vecRows = v
+		return nil
+	})
+	if err != nil {
+		return nil, errorx.New(errno.ErrKnowledgeRetrieveExecFailCode, errorx.KV("msg", err.Error()))
+	}
+	resolved := knowledgeModel.ResolvedTarget{ReleaseID: 0, Version: "gate"}
+	channels := [][]*rerank.Data{rowsToRerankData(bmRows, resolved), rowsToRerankData(vecRows, resolved)}
+	tn := int64(topK)
+	resp, err := rrf.NewRRFReranker(60).Rerank(ctx, &rerank.Request{Data: channels, TopN: &tn})
+	if err != nil {
+		return nil, err
+	}
+	docIDs := make([]int64, 0, len(resp.SortedData))
+	for _, d := range resp.SortedData {
+		if d == nil || d.Document == nil {
+			continue
+		}
+		docIDs = append(docIDs, metaInt64(d.Document.MetaData, "document_id"))
+	}
+	return docIDs, nil
+}
+
+func (k *knowledgeSVC) embedQueriesForProfile(ctx context.Context, profileID int64, queries []string) ([]string, error) {
+	out := make([]string, len(queries))
+	if len(queries) == 0 {
+		return out, nil
+	}
+	pe, err := k.getProfileEmbedder(ctx, profileID)
+	if err != nil {
+		return nil, err
+	}
+	bsz := pe.maxBatch
+	if bsz <= 0 {
+		bsz = 100
+	}
+	for start := 0; start < len(queries); start += bsz {
+		end := start + bsz
+		if end > len(queries) {
+			end = len(queries)
+		}
+		vecs, err := pe.emb.EmbedStrings(ctx, queries[start:end])
+		if err != nil {
+			return nil, errorx.New(errno.ErrKnowledgeEmbeddingCode, errorx.KV("msg", err.Error()))
+		}
+		if len(vecs) != end-start {
+			return nil, errorx.New(errno.ErrKnowledgeEmbeddingDimMismatchCode, errorx.KV("msg", "gate query embed count mismatch"))
+		}
+		for i, v := range vecs {
+			if len(v) != int(pe.dim) {
+				return nil, errorx.New(errno.ErrKnowledgeEmbeddingDimMismatchCode, errorx.KV("msg", fmt.Sprintf("query vector dim %d != %d", len(v), pe.dim)))
+			}
+			out[start+i] = formatVectorLiteral(v)
+		}
+	}
+	return out, nil
+}
+
+func (k *knowledgeSVC) evalPartitionMetrics(ctx context.Context, part string, profileID int64, dim int32, queries []string, vecStrs []string, expectedList []map[int64]bool, topK int) (*GateMetricsView, error) {
+	hits := make([]float64, len(queries))
+	rrs := make([]float64, len(queries))
+	recalls := make([]float64, len(queries))
+	for i, q := range queries {
+		ranked, err := k.retrieveDocIDsOnPartition(ctx, part, profileID, dim, q, vecStrs[i], topK)
+		if err != nil {
+			return nil, err
+		}
+		hits[i], rrs[i], recalls[i] = caseHitStats(ranked, expectedList[i])
+	}
+	return aggregateGateMetrics(hits, rrs, recalls), nil
+}
+
+// evaluateGateJSON 执行 G1–G7 门禁判定；返回可落库的 gate_result JSON，或（G6 failed 已写回）105000047。
+func (k *knowledgeSVC) evaluateGateJSON(ctx context.Context, rel *releaseBuildRow) ([]byte, error) {
+	var gcRaw string
+	_ = k.db.WithContext(ctx).Raw("SELECT gate_config FROM knowledge WHERE id = ?", rel.KnowledgeID).Scan(&gcRaw).Error
+	cfg, err := parseGateConfigInternal(gcRaw)
+	if err != nil {
+		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", err.Error()))
+	}
+	gv := &GateResultView{
+		Mode:              cfg.Mode,
+		TopK:              int32(cfg.TopK),
+		BaselineReleaseID: rel.BaselineReleaseID,
+		Thresholds:        &GateThresholdsView{MaxHitRateDrop: cfg.MaxHitRateDrop, MaxMrrDrop: cfg.MaxMrrDrop},
+		EvaluatedAt:       time.Now().UnixMilli(),
+	}
+	if rel.ForceGate {
+		gv.ForceReason = rel.ForceReason
+	}
+	finish := func() ([]byte, error) { return json.Marshal(gv) }
+
+	cases := make([]struct {
+		ID           int64  `gorm:"column:id"`
+		Query        string `gorm:"column:query"`
+		ExpectedText string `gorm:"column:expected_text"`
+	}, 0)
+	if err := k.db.WithContext(ctx).Raw(`SELECT id, query, COALESCE(expected_document_ids, '[]'::jsonb)::text AS expected_text
+		FROM knowledge_release_eval_case
+		WHERE knowledge_id = ? AND enabled = TRUE AND deleted_at IS NULL
+		ORDER BY id ASC`, rel.KnowledgeID).Scan(&cases).Error; err != nil {
+		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+	}
+	queries := make([]string, 0, len(cases))
+	expectedList := make([]map[int64]bool, 0, len(cases))
+	for _, c := range cases {
+		var idsStr []string
+		_ = json.Unmarshal([]byte(c.ExpectedText), &idsStr)
+		em := make(map[int64]bool, len(idsStr))
+		for _, s := range idsStr {
+			id, perr := strconv.ParseInt(s, 10, 64)
+			if perr == nil && id > 0 {
+				em[id] = true
+			}
+		}
+		if len(em) == 0 {
+			continue
+		}
+		queries = append(queries, c.Query)
+		expectedList = append(expectedList, em)
+	}
+	gv.CasesTotal = int32(len(queries))
+
+	// G1：无启用用例 -> skipped 放行（force_gate 不改变 skipped）。
+	if len(queries) == 0 {
+		gv.Status = "skipped"
+		gv.Reason = "no_eval_cases"
+		return finish()
+	}
+
+	// G2：指定了非 0 基线但基线当前非 active -> skipped(reason=baseline_revoked)。
+	baselineActive := false
+	var baseRow struct {
+		Status             int32 `gorm:"column:status"`
+		EmbeddingProfileID int64 `gorm:"column:embedding_profile_id"`
+		EmbeddingDim       int32 `gorm:"column:embedding_dim"`
+	}
+	if rel.BaselineReleaseID > 0 {
+		br := k.db.WithContext(ctx).Raw(`SELECT status, embedding_profile_id, embedding_dim FROM knowledge_release
+			WHERE id = ? AND knowledge_id = ?`, rel.BaselineReleaseID, rel.KnowledgeID).Scan(&baseRow)
+		if br.RowsAffected == 0 || baseRow.Status != ReleaseStatusActive {
+			gv.Status = "skipped"
+			gv.Reason = "baseline_revoked"
+			return finish()
+		}
+		baselineActive = true
+	}
+
+	// 预 embed 一次查询向量（候选侧），基线同 profile 时复用；不同 profile 时基线单独预 embed 一次，绝不跨模型混用向量。
+	candVecs, err := k.embedQueriesForProfile(ctx, rel.EmbeddingProfileID, queries)
+	if err != nil {
+		return nil, err
+	}
+	candPart, err := PartitionName(rel.ID)
+	if err != nil {
+		return nil, err
+	}
+	candM, err := k.evalPartitionMetrics(ctx, candPart, rel.EmbeddingProfileID, rel.EmbeddingDim, queries, candVecs, expectedList, cfg.TopK)
+	if err != nil {
+		return nil, err
+	}
+	gv.Candidate = candM
+	gv.HitDrop = 0
+	gv.MrrDrop = 0
+
+	if baselineActive {
+		basePart, err := PartitionName(rel.BaselineReleaseID)
+		if err != nil {
+			return nil, err
+		}
+		baseVecs := candVecs
+		if baseRow.EmbeddingProfileID != rel.EmbeddingProfileID {
+			baseVecs, err = k.embedQueriesForProfile(ctx, baseRow.EmbeddingProfileID, queries)
+			if err != nil {
+				return nil, err
+			}
+		}
+		baseM, err := k.evalPartitionMetrics(ctx, basePart, baseRow.EmbeddingProfileID, baseRow.EmbeddingDim, queries, baseVecs, expectedList, cfg.TopK)
+		if err != nil {
+			return nil, err
+		}
+		gv.Baseline = baseM
+		if d := baseM.HitRate - candM.HitRate; d > 0 {
+			gv.HitDrop = d
+		}
+		if d := baseM.MRR - candM.MRR; d > 0 {
+			gv.MrrDrop = d
+		}
+	}
+
+	// G3：未超阈值（<=，含等号；首次发布无基线 drop=0 恒满足）恒 passed（即使 force_gate=true）。
+	if gv.HitDrop <= cfg.MaxHitRateDrop && gv.MrrDrop <= cfg.MaxMrrDrop {
+		gv.Status = "passed"
+		return finish()
+	}
+	// G4：超阈值且 force_gate=true -> forced。
+	if rel.ForceGate {
+		gv.Status = "forced"
+		return finish()
+	}
+	// G5：warn 模式超阈值且未强制 -> warn 放行。
+	if cfg.Mode == "warn" {
+		gv.Status = "warn"
+		return finish()
+	}
+	// G6：block 模式超阈值 -> failed，停放 status=1, stage=3，返回 105000047。
+	gv.Status = "failed"
+	gateJSON, jerr := json.Marshal(gv)
+	if jerr != nil {
+		return nil, jerr
+	}
+	lastErr := fmt.Sprintf("gate failed: hit_drop=%.4f > %.4f or mrr_drop=%.4f > %.4f", gv.HitDrop, cfg.MaxHitRateDrop, gv.MrrDrop, cfg.MaxMrrDrop)
+	now := time.Now().UnixMilli()
+	if err := k.db.WithContext(ctx).Exec(`UPDATE knowledge_release
+		SET gate_result = CAST(? AS jsonb), last_error = ?, updated_at = ?
+		WHERE id = ? AND status = 1`, string(gateJSON), lastErr, now, rel.ID).Error; err != nil {
+		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+	}
+	return nil, errorx.New(errno.ErrKnowledgeGateFailedCode, errorx.KV("msg", lastErr))
+}

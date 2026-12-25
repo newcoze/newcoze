@@ -12,233 +12,278 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
- *
- * This file has been modified by newcoze Authors ("newcoze Modifications").
- * All newcoze Modifications are Copyright 2026 newcoze Authors.
  */
 
 package knowledge
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"path"
 	"strconv"
 	"strings"
-	"time"
 
 	dataset "github.com/newcoze/newcoze/backend/api/model/data/knowledge"
 	"github.com/newcoze/newcoze/backend/application/upload"
-	"github.com/newcoze/newcoze/backend/crossdomain/knowledge/model"
+	model "github.com/newcoze/newcoze/backend/crossdomain/knowledge/model"
 	"github.com/newcoze/newcoze/backend/domain/knowledge/entity"
 	"github.com/newcoze/newcoze/backend/domain/knowledge/service"
-	"github.com/newcoze/newcoze/backend/infra/document"
 	"github.com/newcoze/newcoze/backend/infra/document/parser"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 	"github.com/newcoze/newcoze/backend/pkg/lang/slices"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
 )
 
-func assertValAs(typ document.TableColumnType, val string) (*document.ColumnData, error) {
-	cd := &document.ColumnData{
-		Type: typ,
-	}
-	if val == "" {
-		return cd, nil
-	}
-	switch typ {
-	case document.TableColumnTypeString:
-		return &document.ColumnData{
-			Type:      document.TableColumnTypeString,
-			ValString: &val,
-		}, nil
-
-	case document.TableColumnTypeInteger:
-		i, err := strconv.ParseInt(val, 10, 64)
-		if err != nil {
-			return nil, err
-		}
-		return &document.ColumnData{
-			Type:       document.TableColumnTypeInteger,
-			ValInteger: &i,
-		}, nil
-
-	case document.TableColumnTypeTime:
-		// Supports timestamp and time string
-		i, err := strconv.ParseInt(val, 10, 64)
-		if err == nil {
-			t := time.Unix(i, 0)
-			return &document.ColumnData{
-				Type:    document.TableColumnTypeTime,
-				ValTime: &t,
-			}, nil
-
-		}
-		t, err := time.Parse(time.DateTime, val)
-		if err != nil {
-			return nil, err
-		}
-		return &document.ColumnData{
-			Type:    document.TableColumnTypeTime,
-			ValTime: &t,
-		}, nil
-
-	case document.TableColumnTypeNumber:
-		f, err := strconv.ParseFloat(val, 64)
-		if err != nil {
-			return nil, err
-		}
-
-		return &document.ColumnData{
-			Type:      document.TableColumnTypeNumber,
-			ValNumber: &f,
-		}, nil
-
-	case document.TableColumnTypeBoolean:
-		t, err := strconv.ParseBool(val)
-		if err != nil {
-			return nil, err
-		}
-		return &document.ColumnData{
-			Type:       document.TableColumnTypeBoolean,
-			ValBoolean: &t,
-		}, nil
-	case document.TableColumnTypeImage:
-		return &document.ColumnData{
-			Type:     document.TableColumnTypeImage,
-			ValImage: &val,
-		}, nil
-	default:
-		return nil, fmt.Errorf("[assertValAs] type not support, type=%d, val=%s", typ, val)
-	}
-}
-
-func convertTableDataType2Entity(t dataset.TableDataType) service.TableDataType {
-	switch t {
-	case dataset.TableDataType_AllData:
-		return service.AllData
-	case dataset.TableDataType_OnlySchema:
-		return service.OnlySchema
-	case dataset.TableDataType_OnlyPreview:
-		return service.OnlyPreview
-	default:
-		return service.AllData
-	}
-}
-
-func convertTableSheet2Entity(sheet *dataset.TableSheet) *entity.TableSheet {
-	if sheet == nil {
+func convertSlice2Model(s *entity.Slice) *dataset.SliceInfo {
+	if s == nil {
 		return nil
 	}
-	return &entity.TableSheet{
-		SheetId:       sheet.GetSheetID(),
-		StartLineIdx:  sheet.GetStartLineIdx(),
-		HeaderLineIdx: sheet.GetHeaderLineIdx(),
+	contentHash := s.ContentHash
+	if contentHash == "" && s.Extra != nil {
+		contentHash = s.Extra["content_hash"]
 	}
-}
-
-func convertDocTableSheet2Model(sheet entity.TableSheet) *dataset.DocTableSheet {
-	return &dataset.DocTableSheet{
-		ID:        sheet.SheetId,
-		SheetName: sheet.SheetName,
-		TotalRow:  sheet.TotalRows,
-	}
-}
-
-func convertTableMeta(t []*entity.TableColumn) []*dataset.DocTableColumn {
-	if len(t) == 0 {
-		return nil
-	}
-	resp := make([]*dataset.DocTableColumn, 0)
-	for i := range t {
-		if t[i] == nil {
-			continue
-		}
-
-		resp = append(resp, &dataset.DocTableColumn{
-			ID:         t[i].ID,
-			ColumnName: t[i].Name,
-			IsSemantic: t[i].Indexing,
-			Desc:       &t[i].Description,
-			Sequence:   t[i].Sequence,
-			ColumnType: convertColumnType(t[i].Type),
-		})
-	}
-	return resp
-}
-
-func convertColumnType(t document.TableColumnType) *dataset.ColumnType {
-	switch t {
-	case document.TableColumnTypeString:
-		return dataset.ColumnTypePtr(dataset.ColumnType_Text)
-	case document.TableColumnTypeBoolean:
-		return dataset.ColumnTypePtr(dataset.ColumnType_Boolean)
-	case document.TableColumnTypeNumber:
-		return dataset.ColumnTypePtr(dataset.ColumnType_Float)
-	case document.TableColumnTypeTime:
-		return dataset.ColumnTypePtr(dataset.ColumnType_Date)
-	case document.TableColumnTypeInteger:
-		return dataset.ColumnTypePtr(dataset.ColumnType_Number)
-	case document.TableColumnTypeImage:
-		return dataset.ColumnTypePtr(dataset.ColumnType_Image)
-	default:
-		return dataset.ColumnTypePtr(dataset.ColumnType_Text)
-	}
-}
-
-func convertDocTableSheet(t *entity.TableSheet) *dataset.DocTableSheet {
-	if t == nil {
-		return nil
-	}
-	return &dataset.DocTableSheet{
-		ID:        t.SheetId,
-		SheetName: t.SheetName,
-		TotalRow:  t.TotalRows,
-	}
-}
-
-func convertSlice2Model(sliceEntity *entity.Slice) *dataset.SliceInfo {
-	if sliceEntity == nil {
-		return nil
-	}
+	ready := s.EmbeddingReady || s.SliceStatus == model.SliceStatusFinishStore
 	return &dataset.SliceInfo{
-		SliceID:    sliceEntity.ID,
-		Content:    convertSliceContent(sliceEntity),
-		Status:     convertSliceStatus2Model(sliceEntity.SliceStatus),
-		HitCount:   sliceEntity.Hit,
-		CharCount:  sliceEntity.CharCount,
-		Sequence:   sliceEntity.Sequence,
-		DocumentID: sliceEntity.DocumentID,
-		ChunkInfo:  "",
+		SliceID:        s.ID,
+		Content:        convertSliceContent(s),
+		Status:         convertSliceStatus2Model(s.SliceStatus),
+		HitCount:       s.Hit,
+		CharCount:      s.CharCount,
+		Sequence:       s.Sequence,
+		DocumentID:     s.DocumentID,
+		ChunkInfo:      "",
+		ContextContent: s.ContextContent,
+		ContentHash:    contentHash,
+		EmbeddingReady: ready,
 	}
 }
 
 func convertSliceContent(s *entity.Slice) string {
-	if len(s.RawContent) == 0 {
+	if s == nil || len(s.RawContent) == 0 {
 		return ""
-	}
-	if s.RawContent[0].Type == model.SliceContentTypeTable {
-		tableData := make([]sliceContentData, 0, len(s.RawContent[0].Table.Columns))
-		for _, col := range s.RawContent[0].Table.Columns {
-			tableData = append(tableData, sliceContentData{
-				ColumnID:   strconv.FormatInt(col.ColumnID, 10),
-				ColumnName: col.ColumnName,
-				Value:      col.GetNullableStringValue(),
-				Desc:       "",
-			})
-		}
-		b, _ := json.Marshal(tableData)
-		return string(b)
 	}
 	return s.GetSliceContent()
 }
 
-type sliceContentData struct {
-	ColumnID   string `json:"column_id"`
-	ColumnName string `json:"column_name"`
-	Value      string `json:"value"`
-	Desc       string `json:"desc"`
+func convertDocument2Model(e *entity.Document) *dataset.DocumentInfo {
+	if e == nil {
+		return nil
+	}
+	var tosURI *string
+	if e.URI != "" {
+		u := e.URI
+		tosURI = &u
+	}
+	return &dataset.DocumentInfo{
+		Name:            e.Name,
+		DocumentID:      e.ID,
+		TosURI:          tosURI,
+		CreateTime:      int32(e.CreatedAtMs / 1000),
+		UpdateTime:      int32(e.UpdatedAtMs / 1000),
+		CreatorID:       ptr.Of(e.CreatorID),
+		SliceCount:      int32(e.SliceCount),
+		Type:            string(e.FileExtension),
+		Size:            int32(e.Size),
+		CharCount:       int32(e.CharCount),
+		Status:          convertDocumentStatus2Model(e.Status),
+		HitCount:        int32(e.Hits),
+		SourceType:      convertDocumentSource2Model(e.Source),
+		StatusDescript:  ptr.Of(e.StatusMsg),
+		SpaceID:         ptr.Of(e.SpaceID),
+		ChunkStrategy:   convertChunkingStrategy2Model(e.ChunkingStrategy),
+		PreviewTosURL:   previewTosURL(e),
+		DraftRev:        e.DraftRev,
+		IndexedDraftRev: e.IndexedDraftRev,
+	}
+}
+
+func convertDocumentStatus2Model(status entity.DocumentStatus) dataset.DocumentStatus {
+	switch status {
+	case entity.DocumentStatusEnable:
+		return dataset.DocumentStatus_Enable
+	case entity.DocumentStatusChunking:
+		return dataset.DocumentStatus_Resegment
+	case entity.DocumentStatusFailed:
+		return dataset.DocumentStatus_Failed
+	default:
+		return dataset.DocumentStatus_Processing
+	}
+}
+
+// convertParsingStrategy2Entity 单参数版本：table_extraction 默认 true，FastParsing 只关闭图片提取与 OCR（不关闭表格提取）。
+func convertParsingStrategy2Entity(strategy *dataset.ParsingStrategy) *entity.ParsingStrategy {
+	if strategy == nil {
+		return &entity.ParsingStrategy{
+			ExtractTable: true, ExtractImage: false, ImageOCR: false,
+			ParsingType: entity.ParsingType_FastParsing, HeaderLine: 0, DataStartLine: 1,
+		}
+	}
+	extractTable := true
+	if strategy.TableExtraction != nil {
+		extractTable = *strategy.TableExtraction
+	}
+	res := &entity.ParsingStrategy{
+		ExtractImage:  strategy.GetImageExtraction(),
+		ExtractTable:  extractTable,
+		ImageOCR:      strategy.GetImageOcr(),
+		ParsingType:   convertParsingType2Entity(strategy.GetParsingType()),
+		HeaderLine:    0,
+		DataStartLine: 1,
+	}
+	if strategy.GetParsingType() == dataset.ParsingType_FastParsing {
+		res.ExtractImage = false
+		res.ImageOCR = false
+	}
+	return res
+}
+
+func convertParsingStrategy2Model(ps *entity.ParsingStrategy) *dataset.ParsingStrategy {
+	if ps == nil {
+		return nil
+	}
+	return &dataset.ParsingStrategy{
+		ParsingType:     ptr.Of(convertParsingType2Model(ps.ParsingType)),
+		ImageExtraction: ptr.Of(ps.ExtractImage),
+		TableExtraction: ptr.Of(ps.ExtractTable),
+		ImageOcr:        ptr.Of(ps.ImageOCR),
+	}
+}
+
+func convertChunkingStrategy2Entity(strategy *dataset.ChunkStrategy) *entity.ChunkingStrategy {
+	res := &entity.ChunkingStrategy{
+		ChunkType: parser.ChunkTypeDefault,
+		ChunkSize: 800,
+		Separator: "\n",
+		Overlap:   0,
+	}
+	if strategy == nil {
+		return res
+	}
+	res.ChunkType = convertChunkType2Entity(strategy.ChunkType)
+	if strategy.GetMaxTokens() > 0 {
+		res.ChunkSize = strategy.GetMaxTokens()
+	}
+	if strategy.GetSeparator() != "" {
+		res.Separator = strategy.GetSeparator()
+	}
+	res.Overlap = strategy.GetOverlap()
+	res.TrimSpace = strategy.GetRemoveExtraSpaces()
+	res.TrimURLAndEmail = strategy.GetRemoveUrlsEmails()
+	return res
+}
+
+func convertChunkingStrategy2Model(cs *entity.ChunkingStrategy) *dataset.ChunkStrategy {
+	if cs == nil {
+		return &dataset.ChunkStrategy{
+			ChunkType: dataset.ChunkType_DefaultChunk, MaxTokens: 800, Separator: "\n",
+		}
+	}
+	return &dataset.ChunkStrategy{
+		Separator:         cs.Separator,
+		MaxTokens:         cs.ChunkSize,
+		RemoveExtraSpaces: cs.TrimSpace,
+		RemoveUrlsEmails:  cs.TrimURLAndEmail,
+		ChunkType:         convertChunkType2model(cs.ChunkType),
+		Overlap:           ptr.Of(cs.Overlap),
+		MaxLevel:          ptr.Of(cs.MaxDepth),
+		SaveTitle:         ptr.Of(cs.SaveTitle),
+	}
+}
+
+func batchConvertKnowledgeEntity2Model(ctx context.Context, knowledgeEntity []*model.Knowledge, canEdit bool) (map[int64]*dataset.Dataset, error) {
+	knowledgeMap := make(map[int64]*dataset.Dataset, len(knowledgeEntity))
+	for _, k := range knowledgeEntity {
+		if k == nil {
+			continue
+		}
+		documentEntity, err := KnowledgeSVC.DomainSVC.ListDocument(ctx, &service.ListDocumentRequest{
+			KnowledgeID: k.ID,
+			SelectAll:   true,
+		})
+		if err != nil {
+			logs.CtxErrorf(ctx, "list document failed, err: %v", err)
+			return nil, err
+		}
+		datasetStatus := dataset.DatasetStatus_DatasetReady
+		if k.Status == model.KnowledgeStatusDisable {
+			datasetStatus = dataset.DatasetStatus_DatasetForbid
+		}
+		var (
+			rule                 *entity.ChunkingStrategy
+			totalSize            int64
+			sliceCount           int32
+			processingFileList   []string
+			processingFileIDList []string
+			fileList             []string
+		)
+		for i := range documentEntity.Documents {
+			doc := documentEntity.Documents[i]
+			totalSize += doc.Size
+			sliceCount += int32(doc.SliceCount)
+			if doc.Status == entity.DocumentStatusChunking || doc.Status == entity.DocumentStatusUploading {
+				processingFileList = append(processingFileList, doc.Name)
+				processingFileIDList = append(processingFileIDList, strconv.FormatInt(doc.ID, 10))
+			}
+			if i == 0 {
+				rule = doc.ChunkingStrategy
+			}
+			fileList = append(fileList, doc.Name)
+		}
+		knowledgeMap[k.ID] = &dataset.Dataset{
+			DatasetID:            k.ID,
+			Name:                 k.Name,
+			FileList:             fileList,
+			AllFileSize:          totalSize,
+			Status:               datasetStatus,
+			ProcessingFileList:   processingFileList,
+			UpdateTime:           int32(k.UpdatedAtMs / 1000),
+			IconURI:              k.IconURI,
+			IconURL:              k.IconURL,
+			Description:          k.Description,
+			CanEdit:              canEdit,
+			CreateTime:           int32(k.CreatedAtMs / 1000),
+			CreatorID:            k.CreatorID,
+			SpaceID:              k.SpaceID,
+			SliceCount:           sliceCount,
+			DocCount:             int32(len(documentEntity.Documents)),
+			HitCount:             int32(k.SliceHit),
+			ChunkStrategy:        convertChunkingStrategy2Model(rule),
+			ProcessingFileIDList: processingFileIDList,
+			LatestReleaseID:      k.LatestReleaseID,
+			DraftRev:             k.DraftRev,
+			EmbeddingProfileID:   k.EmbeddingProfileID,
+			GateConfig:           k.GateConfig,
+		}
+	}
+	items := make([]*dataset.Dataset, 0, len(knowledgeMap))
+	for _, d := range knowledgeMap {
+		items = append(items, d)
+	}
+	fillDatasetLatestReleaseInfo(ctx, items)
+	return knowledgeMap, nil
+}
+
+func convertCreateDocReviewReq(req *dataset.CreateDocumentReviewRequest) *service.CreateDocumentReviewRequest {
+	if req == nil {
+		return nil
+	}
+	resp := &service.CreateDocumentReviewRequest{
+		ChunkStrategy:   convertChunkingStrategy2Entity(req.ChunkStrategy),
+		ParsingStrategy: convertParsingStrategy2Entity(req.ParsingStrategy),
+	}
+	resp.KnowledgeID = req.GetDatasetID()
+	resp.Reviews = slices.Transform(req.GetReviews(), func(r *dataset.ReviewInput) *service.ReviewInput {
+		return &service.ReviewInput{
+			DocumentName: r.GetDocumentName(),
+			DocumentType: r.GetDocumentType(),
+			TosUri:       r.GetTosURI(),
+			DocumentID:   ptr.Of(r.GetDocumentID()),
+		}
+	})
+	return resp
+}
+
+func getIconURI() string {
+	return upload.TextKnowledgeDefaultIcon
 }
 
 func convertSliceStatus2Model(status model.SliceStatus) dataset.SliceStatus {
@@ -252,53 +297,6 @@ func convertSliceStatus2Model(status model.SliceStatus) dataset.SliceStatus {
 	default:
 		return dataset.SliceStatus_PendingVectoring
 	}
-}
-func convertFilterStrategy2Model(strategy *entity.ParsingStrategy) *dataset.FilterStrategy {
-	if strategy == nil {
-		return nil
-	}
-	if len(strategy.FilterPages) != 0 {
-		return &dataset.FilterStrategy{
-			FilterPage: slices.Transform(strategy.FilterPages, func(page int) int32 {
-				return int32(page)
-			}),
-		}
-	}
-	return nil
-}
-func convertDocument2Model(documentEntity *entity.Document) *dataset.DocumentInfo {
-	if documentEntity == nil {
-		return nil
-	}
-	chunkStrategy := convertChunkingStrategy2Model(documentEntity.ChunkingStrategy)
-	filterStrategy := convertFilterStrategy2Model(documentEntity.ParsingStrategy)
-	parseStrategy, _ := convertParsingStrategy2Model(documentEntity.ParsingStrategy)
-	docInfo := &dataset.DocumentInfo{
-		Name:                  documentEntity.Name,
-		DocumentID:            documentEntity.ID,
-		TosURI:                &documentEntity.URI,
-		CreateTime:            int32(documentEntity.CreatedAtMs / 1000),
-		UpdateTime:            int32(documentEntity.UpdatedAtMs / 1000),
-		CreatorID:             ptr.Of(documentEntity.CreatorID),
-		SliceCount:            int32(documentEntity.SliceCount),
-		Type:                  string(documentEntity.FileExtension),
-		Size:                  int32(documentEntity.Size),
-		CharCount:             int32(documentEntity.CharCount),
-		Status:                convertDocumentStatus2Model(documentEntity.Status),
-		HitCount:              int32(documentEntity.Hits),
-		SourceType:            convertDocumentSource2Model(documentEntity.Source),
-		FormatType:            convertDocumentTypeEntity2Dataset(documentEntity.Type),
-		WebURL:                &documentEntity.URL,
-		TableMeta:             convertTableColumns2Model(documentEntity.TableInfo.Columns),
-		StatusDescript:        &documentEntity.StatusMsg,
-		SpaceID:               ptr.Of(documentEntity.SpaceID),
-		EditableAppendContent: nil,
-		FilterStrategy:        filterStrategy,
-		PreviewTosURL:         previewTosURL(documentEntity),
-		ChunkStrategy:         chunkStrategy,
-		ParsingStrategy:       parseStrategy,
-	}
-	return docInfo
 }
 
 func convertDocumentSource2Entity(sourceType dataset.DocumentSource) entity.DocumentSource {
@@ -323,142 +321,6 @@ func convertDocumentSource2Model(sourceType entity.DocumentSource) dataset.Docum
 	}
 }
 
-func convertDocumentStatus2Model(status entity.DocumentStatus) dataset.DocumentStatus {
-	switch status {
-	case entity.DocumentStatusDeleted:
-		return dataset.DocumentStatus_Deleted
-	case entity.DocumentStatusEnable, entity.DocumentStatusInit:
-		return dataset.DocumentStatus_Enable
-	case entity.DocumentStatusFailed:
-		return dataset.DocumentStatus_Failed
-	default:
-		return dataset.DocumentStatus_Processing
-	}
-}
-
-func convertTableColumns2Entity(columns []*dataset.TableColumn) []*entity.TableColumn {
-	if len(columns) == 0 {
-		return nil
-	}
-	columnEntities := make([]*entity.TableColumn, 0, len(columns))
-	for i := range columns {
-		columnEntities = append(columnEntities, &entity.TableColumn{
-			ID:          columns[i].GetID(),
-			Name:        columns[i].GetColumnName(),
-			Type:        convertColumnType2Entity(columns[i].GetColumnType()),
-			Description: columns[i].GetDesc(),
-			Indexing:    columns[i].GetIsSemantic(),
-			Sequence:    columns[i].GetSequence(),
-		})
-	}
-	return columnEntities
-}
-
-func convertTableColumns2Model(columns []*entity.TableColumn) []*dataset.TableColumn {
-	if len(columns) == 0 {
-		return nil
-	}
-	columnModels := make([]*dataset.TableColumn, 0, len(columns))
-	for i := range columns {
-		columnType := convertColumnType2Model(columns[i].Type)
-		columnModels = append(columnModels, &dataset.TableColumn{
-			ID:         columns[i].ID,
-			ColumnName: columns[i].Name,
-			ColumnType: &columnType,
-			Desc:       &columns[i].Description,
-			IsSemantic: columns[i].Indexing,
-			Sequence:   columns[i].Sequence,
-		})
-	}
-	return columnModels
-}
-
-func convertTableColumnDataSlice(cols []*entity.TableColumn, data []*document.ColumnData) (map[string]string, error) {
-	if len(cols) != len(data) {
-		return nil, fmt.Errorf("[convertTableColumnDataSlice] invalid cols and vals, len(cols)=%d, len(vals)=%d", len(cols), len(data))
-	}
-
-	resp := make(map[string]string, len(data))
-	for i := range data {
-		col := cols[i]
-		val := data[i]
-		content := ""
-		if val != nil {
-			content = val.GetStringValue()
-		}
-		resp[strconv.FormatInt(col.Sequence, 10)] = content
-	}
-
-	return resp, nil
-}
-
-func convertColumnType2Model(columnType document.TableColumnType) dataset.ColumnType {
-	switch columnType {
-	case document.TableColumnTypeString:
-		return dataset.ColumnType_Text
-	case document.TableColumnTypeInteger:
-		return dataset.ColumnType_Number
-	case document.TableColumnTypeImage:
-		return dataset.ColumnType_Image
-	case document.TableColumnTypeBoolean:
-		return dataset.ColumnType_Boolean
-	case document.TableColumnTypeTime:
-		return dataset.ColumnType_Date
-	case document.TableColumnTypeNumber:
-		return dataset.ColumnType_Float
-	default:
-		return dataset.ColumnType_Text
-	}
-}
-
-func convertColumnType2Entity(columnType dataset.ColumnType) document.TableColumnType {
-	switch columnType {
-	case dataset.ColumnType_Text:
-		return document.TableColumnTypeString
-	case dataset.ColumnType_Number:
-		return document.TableColumnTypeInteger
-	case dataset.ColumnType_Image:
-		return document.TableColumnTypeImage
-	case dataset.ColumnType_Boolean:
-		return document.TableColumnTypeBoolean
-	case dataset.ColumnType_Date:
-		return document.TableColumnTypeTime
-	case dataset.ColumnType_Float:
-		return document.TableColumnTypeNumber
-	default:
-		return document.TableColumnTypeString
-	}
-}
-
-func convertParsingStrategy2Entity(strategy *dataset.ParsingStrategy, sheet *dataset.TableSheet, captionType *dataset.CaptionType, filterStrategy *dataset.FilterStrategy) *entity.ParsingStrategy {
-	if strategy == nil && sheet == nil && captionType == nil {
-		return nil
-	}
-	res := &entity.ParsingStrategy{}
-	if strategy != nil {
-		res.ExtractImage = strategy.GetImageExtraction()
-		res.ExtractTable = strategy.GetTableExtraction()
-		res.ImageOCR = strategy.GetImageOcr()
-		res.ParsingType = convertParsingType2Entity(strategy.GetParsingType())
-		if strategy.GetParsingType() == dataset.ParsingType_FastParsing {
-			res.ExtractImage = false
-			res.ExtractTable = false
-			res.ImageOCR = false
-		}
-	}
-	if sheet != nil {
-		res.SheetID = sheet.GetSheetID()
-		res.HeaderLine = int(sheet.GetHeaderLineIdx())
-		res.DataStartLine = int(sheet.GetStartLineIdx())
-	}
-	if filterStrategy != nil {
-		res.FilterPages = slices.Transform(filterStrategy.GetFilterPage(), func(page int32) int { return int(page) })
-	}
-	res.CaptionType = convertCaptionType2Entity(captionType)
-
-	return res
-}
-
 func convertParsingType2Entity(pt dataset.ParsingType) entity.ParsingType {
 	switch pt {
 	case dataset.ParsingType_AccurateParsing:
@@ -470,22 +332,6 @@ func convertParsingType2Entity(pt dataset.ParsingType) entity.ParsingType {
 	}
 }
 
-func convertParsingStrategy2Model(strategy *entity.ParsingStrategy) (s *dataset.ParsingStrategy, sheet *dataset.TableSheet) {
-	if strategy == nil {
-		return nil, nil
-	}
-	sheet = &dataset.TableSheet{
-		SheetID:       strategy.SheetID,
-		HeaderLineIdx: int64(strategy.HeaderLine),
-		StartLineIdx:  int64(strategy.DataStartLine),
-	}
-	return &dataset.ParsingStrategy{
-		ParsingType:     ptr.Of(convertParsingType2Model(strategy.ParsingType)),
-		ImageExtraction: &strategy.ExtractImage,
-		TableExtraction: &strategy.ExtractTable,
-		ImageOcr:        &strategy.ImageOCR,
-	}, sheet
-}
 func convertParsingType2Model(pt entity.ParsingType) dataset.ParsingType {
 	switch pt {
 	case entity.ParsingType_AccurateParsing:
@@ -494,26 +340,6 @@ func convertParsingType2Model(pt entity.ParsingType) dataset.ParsingType {
 		return dataset.ParsingType_FastParsing
 	default:
 		return dataset.ParsingType_FastParsing
-	}
-}
-func convertChunkingStrategy2Entity(strategy *dataset.ChunkStrategy) *entity.ChunkingStrategy {
-	if strategy == nil {
-		return nil
-	}
-	if strategy.ChunkType == dataset.ChunkType_DefaultChunk {
-		return &entity.ChunkingStrategy{
-			ChunkType: convertChunkType2Entity(dataset.ChunkType_DefaultChunk),
-		}
-	}
-	return &entity.ChunkingStrategy{
-		ChunkType:       convertChunkType2Entity(strategy.ChunkType),
-		ChunkSize:       strategy.GetMaxTokens(),
-		Separator:       strategy.GetSeparator(),
-		Overlap:         strategy.GetOverlap(),
-		TrimSpace:       strategy.GetRemoveExtraSpaces(),
-		TrimURLAndEmail: strategy.GetRemoveUrlsEmails(),
-		MaxDepth:        strategy.GetMaxLevel(),
-		SaveTitle:       strategy.GetSaveTitle(),
 	}
 }
 
@@ -528,19 +354,7 @@ func GetExtension(uri string) string {
 	}
 	return ""
 }
-func convertCaptionType2Entity(ct *dataset.CaptionType) *parser.ImageAnnotationType {
-	if ct == nil {
-		return nil
-	}
-	switch ptr.From(ct) {
-	case dataset.CaptionType_Auto:
-		return ptr.Of(parser.ImageAnnotationTypeModel)
-	case dataset.CaptionType_Manual:
-		return ptr.Of(parser.ImageAnnotationTypeManual)
-	default:
-		return ptr.Of(parser.ImageAnnotationTypeModel)
-	}
-}
+
 func convertDatasetStatus2Entity(status dataset.DatasetStatus) model.KnowledgeStatus {
 	switch status {
 	case dataset.DatasetStatus_DatasetReady:
@@ -578,164 +392,6 @@ func convertChunkType2Entity(chunkType dataset.ChunkType) parser.ChunkType {
 	}
 }
 
-func convertChunkingStrategy2Model(chunkingStrategy *entity.ChunkingStrategy) *dataset.ChunkStrategy {
-	if chunkingStrategy == nil {
-		return nil
-	}
-	return &dataset.ChunkStrategy{
-		Separator:         chunkingStrategy.Separator,
-		MaxTokens:         chunkingStrategy.ChunkSize,
-		RemoveExtraSpaces: chunkingStrategy.TrimSpace,
-		RemoveUrlsEmails:  chunkingStrategy.TrimURLAndEmail,
-		ChunkType:         convertChunkType2model(chunkingStrategy.ChunkType),
-		Overlap:           &chunkingStrategy.Overlap,
-		MaxLevel:          &chunkingStrategy.MaxDepth,
-		SaveTitle:         &chunkingStrategy.SaveTitle,
-	}
-}
-
-func convertDocumentTypeEntity2Dataset(formatType model.DocumentType) dataset.FormatType {
-	switch formatType {
-	case model.DocumentTypeText:
-		return dataset.FormatType_Text
-	case model.DocumentTypeTable:
-		return dataset.FormatType_Table
-	case model.DocumentTypeImage:
-		return dataset.FormatType_Image
-	default:
-		return dataset.FormatType_Text
-	}
-}
-
-func convertDocumentTypeDataset2Entity(formatType dataset.FormatType) model.DocumentType {
-	switch formatType {
-	case dataset.FormatType_Text:
-		return model.DocumentTypeText
-	case dataset.FormatType_Table:
-		return model.DocumentTypeTable
-	case dataset.FormatType_Image:
-		return model.DocumentTypeImage
-	default:
-		return model.DocumentTypeUnknown
-	}
-}
-
-func batchConvertKnowledgeEntity2Model(ctx context.Context, knowledgeEntity []*model.Knowledge, canEdit bool) (map[int64]*dataset.Dataset, error) {
-	knowledgeMap := map[int64]*dataset.Dataset{}
-	for _, k := range knowledgeEntity {
-		documentEntity, err := KnowledgeSVC.DomainSVC.ListDocument(ctx, &service.ListDocumentRequest{
-			KnowledgeID: k.ID,
-			SelectAll:   true,
-		})
-		if err != nil {
-			logs.CtxErrorf(ctx, "list document failed, err: %v", err)
-			return nil, err
-		}
-		datasetStatus := dataset.DatasetStatus_DatasetReady
-		if k.Status == model.KnowledgeStatusDisable {
-			datasetStatus = dataset.DatasetStatus_DatasetForbid
-		}
-
-		var (
-			rule                 *entity.ChunkingStrategy
-			totalSize            int64
-			sliceCount           int32
-			processingFileList   []string
-			processingFileIDList []string
-			fileList             []string
-		)
-		for i := range documentEntity.Documents {
-			doc := documentEntity.Documents[i]
-			totalSize += doc.Size
-			sliceCount += int32(doc.SliceCount)
-			if doc.Status == entity.DocumentStatusChunking || doc.Status == entity.DocumentStatusUploading {
-				processingFileList = append(processingFileList, doc.Name)
-				processingFileIDList = append(processingFileIDList, strconv.FormatInt(doc.ID, 10))
-			}
-			if i == 0 {
-				rule = doc.ChunkingStrategy
-			}
-			fileList = append(fileList, doc.Name)
-		}
-		knowledgeMap[k.ID] = &dataset.Dataset{
-			DatasetID:            k.ID,
-			Name:                 k.Name,
-			FileList:             fileList,
-			AllFileSize:          totalSize,
-			BotUsedCount:         0,
-			Status:               datasetStatus,
-			ProcessingFileList:   processingFileList,
-			UpdateTime:           int32(k.UpdatedAtMs / 1000),
-			IconURI:              k.IconURI,
-			IconURL:              k.IconURL,
-			Description:          k.Description,
-			CanEdit:              canEdit,
-			CreateTime:           int32(k.CreatedAtMs / 1000),
-			CreatorID:            k.CreatorID,
-			SpaceID:              k.SpaceID,
-			FailedFileList:       nil,
-			FormatType:           convertDocumentTypeEntity2Dataset(k.Type),
-			SliceCount:           sliceCount,
-			DocCount:             int32(len(documentEntity.Documents)),
-			HitCount:             int32(k.SliceHit),
-			ChunkStrategy:        convertChunkingStrategy2Model(rule),
-			ProcessingFileIDList: processingFileIDList,
-			ProjectID:            "0",
-		}
-	}
-	return knowledgeMap, nil
-}
-
-func convertSourceInfo(sourceInfo *dataset.SourceInfo) (*service.TableSourceInfo, error) {
-	if sourceInfo == nil {
-		return nil, nil
-	}
-
-	fType := sourceInfo.FileType
-	if fType == nil && sourceInfo.TosURI != nil {
-		split := strings.Split(sourceInfo.GetTosURI(), ".")
-		fType = &split[len(split)-1]
-	}
-
-	var customContent []map[string]string
-	if sourceInfo.CustomContent != nil {
-		if err := json.Unmarshal([]byte(sourceInfo.GetCustomContent()), &customContent); err != nil {
-			return nil, err
-		}
-	}
-
-	return &service.TableSourceInfo{
-		FileType:      fType,
-		Uri:           sourceInfo.TosURI,
-		FileBase64:    sourceInfo.FileBase64,
-		CustomContent: customContent,
-	}, nil
-}
-
-func convertCreateDocReviewReq(req *dataset.CreateDocumentReviewRequest) *service.CreateDocumentReviewRequest {
-	if req == nil {
-		return nil
-	}
-	var captionType *dataset.CaptionType
-	if req.GetChunkStrategy() != nil {
-		captionType = req.GetChunkStrategy().CaptionType
-	}
-	resp := &service.CreateDocumentReviewRequest{
-		ChunkStrategy:   convertChunkingStrategy2Entity(req.ChunkStrategy),
-		ParsingStrategy: convertParsingStrategy2Entity(req.ParsingStrategy, nil, captionType, nil),
-	}
-	resp.KnowledgeID = req.GetDatasetID()
-	resp.Reviews = slices.Transform(req.GetReviews(), func(r *dataset.ReviewInput) *service.ReviewInput {
-		return &service.ReviewInput{
-			DocumentName: r.GetDocumentName(),
-			DocumentType: r.GetDocumentType(),
-			TosUri:       r.GetTosURI(),
-			DocumentID:   ptr.Of(r.GetDocumentID()),
-		}
-	})
-	return resp
-}
-
 func convertReviewStatus2Model(status *entity.ReviewStatus) *dataset.ReviewStatus {
 	if status == nil {
 		return nil
@@ -751,32 +407,6 @@ func convertReviewStatus2Model(status *entity.ReviewStatus) *dataset.ReviewStatu
 		return dataset.ReviewStatusPtr(dataset.ReviewStatus_ForceStop)
 	default:
 		return dataset.ReviewStatusPtr(dataset.ReviewStatus_Processing)
-	}
-}
-
-func getIconURI(tp dataset.FormatType) string {
-	switch tp {
-	case dataset.FormatType_Text:
-		return upload.TextKnowledgeDefaultIcon
-	case dataset.FormatType_Table:
-		return upload.TableKnowledgeDefaultIcon
-	case dataset.FormatType_Image:
-		return upload.ImageKnowledgeDefaultIcon
-	default:
-		return upload.TextKnowledgeDefaultIcon
-	}
-}
-
-func convertFormatType2Entity(tp dataset.FormatType) model.DocumentType {
-	switch tp {
-	case dataset.FormatType_Text:
-		return model.DocumentTypeText
-	case dataset.FormatType_Table:
-		return model.DocumentTypeTable
-	case dataset.FormatType_Image:
-		return model.DocumentTypeImage
-	default:
-		return model.DocumentTypeUnknown
 	}
 }
 

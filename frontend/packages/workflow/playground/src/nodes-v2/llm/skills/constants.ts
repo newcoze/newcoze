@@ -27,7 +27,6 @@ export const defaultKnowledgeGlobalSetting = {
   top_k: 3,
   use_rerank: true,
   use_rewrite: true,
-  use_nl2_sql: true,
 };
 
 export const defaultResponseStyleMode = 0;

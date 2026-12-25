@@ -92,7 +92,7 @@ export enum DocumentUpdateType {
 }
 
 /** 文件类型 */
-export enum FormatType {
+export enum number {
   /** 文本 */
   Text = 0,
   /** 表格 */
@@ -167,7 +167,6 @@ export interface DataSetInfo {
   avatar_url?: string;
   /** 处理失败的文件 */
   failed_file_list?: Array<string>;
-  format_type?: FormatType;
   /** 0=newcoze知识库 1=火山知识库 */
   dataset_type?: DatasetType;
   /** storage_config详细信息 */
@@ -232,8 +231,6 @@ export interface DocumentInfo {
   update_interval?: number;
   /** 切片规则 */
   rule?: string;
-  /** 文件类型 */
-  format_type?: FormatType;
   /** 表格类型元数据 */
   table_meta?: Array<DocTableColumn>;
   /** url 地址 */
@@ -281,8 +278,6 @@ export interface VolcanoDataset {
   id?: string;
   /** 名称 */
   name?: string;
-  /** 类型 结构化 or 非结构化知识库 */
-  format_type?: FormatType;
   /** 火山知识库详情链接 */
   link?: string;
   /** 火山知识库状态 是否已失效 */

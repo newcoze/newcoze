@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { isNil } from 'lodash-es';
 import { I18n } from '@newcoze-arch/i18n';
 import {
   ValidateTrigger,
@@ -46,6 +47,23 @@ export const DATASET_NODE_FORM_META: FormMetaV2<FormData> = {
     [datasetParamFieldName]: ({ value }) => {
       if (!value || value.length === 0) {
         return I18n.t('workflow_detail_knowledge_error_empty');
+      }
+      return undefined;
+    },
+    'inputs.datasetParameters.datasetSetting': ({ value }) => {
+      if (
+        value &&
+        value.strategy !== 0 &&
+        !isNil(value.strategy) &&
+        !value.use_rerank &&
+        !isNil(value.min_score) &&
+        value.min_score !== 0
+      ) {
+        return I18n.t(
+          'knowledge_min_score_rerank_required',
+          {},
+          '混合/全文检索未开启 Rerank 时 min_score 必须为 0',
+        );
       }
       return undefined;
     },

@@ -23,10 +23,7 @@ import {
 } from '@newcoze-arch/report-events';
 import { I18n } from '@newcoze-arch/i18n';
 import { CustomError } from '@newcoze-arch/bot-error';
-import {
-  type CreateSliceRequest,
-  type ListSliceRequest,
-} from '@newcoze-arch/bot-api/knowledge';
+import { type CreateSliceRequest, type ListSliceRequest } from '@newcoze-arch/bot-api/knowledge';
 import { KnowledgeApi } from '@newcoze-arch/bot-api';
 import { Toast } from '@coze-arch/coze-design';
 
@@ -56,7 +53,7 @@ export const useScrollListSliceReq = ({
   target = null,
   dataReady = true,
 }: UseScrollListSliceReqParams) => {
-  const { loading, data, loadingMore, mutate, cancel, reload, loadMore } =
+  const { loading, data, mutate, reload } =
     useInfiniteScroll<DatasetDataScrollList>(
       async d => {
         if (!params.dataset_id && !params.document_id) {
@@ -98,11 +95,11 @@ export const useScrollListSliceReq = ({
       {
         isNoMore: res => Boolean(!res?.hasMore),
         target,
-        onBefore: () => {
-          if (loadingMore || loading) {
-            cancel();
-          }
-        },
+        // Do not call cancel() from onBefore: useRequest increments its internal
+        // request count before invoking onBefore, so cancelling an in-flight
+        // request here also invalidates the newly started run and drops its
+        // onSuccess result (leaving the segment list permanently empty).
+        // useRequest already supersedes stale requests by request count.
         onSuccess,
         onError,
         reloadDeps,
@@ -111,11 +108,8 @@ export const useScrollListSliceReq = ({
   return {
     loading,
     data,
-    loadingMore,
     mutate,
-    cancel,
     reload,
-    loadMore,
     pageSize,
   };
 };
@@ -145,7 +139,6 @@ export const updateSlice = async (
   await KnowledgeApi.UpdateSlice({
     slice_id: sliceId,
     raw_text: updateContent,
-    table_unit_text: updateValue,
   });
   Toast.success(I18n.t('Update_success'));
 

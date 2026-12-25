@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -12,45 +12,32 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
- *
- * This file has been modified by newcoze Authors ("newcoze Modifications").
- * All newcoze Modifications are Copyright 2026 newcoze Authors.
  */
 
 package service
 
 import (
-	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/base64"
 	"errors"
 	"fmt"
-	"io"
-	"math/rand"
-	"net/http"
+	"path"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	"github.com/bytedance/sonic"
 	"gorm.io/gorm"
 
-	"github.com/newcoze/newcoze/backend/api/model/app/developer_api"
 	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
 	knowledgeModel "github.com/newcoze/newcoze/backend/crossdomain/knowledge/model"
 	"github.com/newcoze/newcoze/backend/domain/knowledge/entity"
 	"github.com/newcoze/newcoze/backend/domain/knowledge/internal/consts"
-	"github.com/newcoze/newcoze/backend/domain/knowledge/internal/convert"
 	"github.com/newcoze/newcoze/backend/domain/knowledge/internal/dal/model"
 	"github.com/newcoze/newcoze/backend/domain/knowledge/internal/events"
-	"github.com/newcoze/newcoze/backend/domain/knowledge/processor/impl"
 	"github.com/newcoze/newcoze/backend/domain/knowledge/repository"
 	"github.com/newcoze/newcoze/backend/infra/cache"
 	"github.com/newcoze/newcoze/backend/infra/document/messages2query"
-	"github.com/newcoze/newcoze/backend/infra/document/nl2sql"
 	"github.com/newcoze/newcoze/backend/infra/document/parser"
 	"github.com/newcoze/newcoze/backend/infra/document/progressbar"
 	"github.com/newcoze/newcoze/backend/infra/document/rerank"
@@ -58,20 +45,76 @@ import (
 	"github.com/newcoze/newcoze/backend/infra/eventbus"
 	"github.com/newcoze/newcoze/backend/infra/idgen"
 	"github.com/newcoze/newcoze/backend/infra/rdb"
-	rdbEntity "github.com/newcoze/newcoze/backend/infra/rdb/entity"
 	"github.com/newcoze/newcoze/backend/infra/storage"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
-	"github.com/newcoze/newcoze/backend/pkg/lang/slices"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
 	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
+const (
+	KnowledgeStatusEnabled  = 1
+	KnowledgeStatusDisabled = 3
+	defaultGateConfigJSON   = `{"mode":"block","top_k":10,"max_hit_rate_drop":0.05,"max_mrr_drop":0.05}`
+	expireTime              = 21600
+	cacheTime               = 7200
+)
+
+var allowedKnowledgeExts = map[string]bool{
+	"pdf": true, "docx": true, "md": true, "txt": true, "xlsx": true, "csv": true,
+}
+
+func normalizeKnowledgeExt(ext string) string {
+	e := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(ext, ".")))
+	if e == "markdown" {
+		return "md"
+	}
+	return e
+}
+
+type knowledgeSVC struct {
+	db            *gorm.DB
+	knowledgeRepo repository.KnowledgeRepo
+	documentRepo  repository.KnowledgeDocumentRepo
+	reviewRepo    repository.KnowledgeDocumentReviewRepo
+
+	idgen                 idgen.IDGenerator
+	rdb                   rdb.RDB
+	producer              eventbus.Producer
+	searchStoreManagersMu sync.RWMutex
+	searchStoreManagers   []searchstore.Manager
+	parseManager          parser.Manager
+	rewriter              messages2query.MessagesToQuery
+	reranker              rerank.Reranker
+	storage               storage.Storage
+	cacheCli              cache.Cmdable
+	enableCompactTable    bool
+
+	builder      *ReleaseBuilder
+	embCache     *embedderLRU
+	hitCh        chan hitStatItem
+	hitDropCount int64
+}
+
+type KnowledgeSVCConfig struct {
+	DB                  *gorm.DB
+	IDGen               idgen.IDGenerator
+	RDB                 rdb.RDB
+	Producer            eventbus.Producer
+	SearchStoreManagers []searchstore.Manager
+	ParseManager        parser.Manager
+	Storage             storage.Storage
+	Rewriter            messages2query.MessagesToQuery
+	Reranker            rerank.Reranker
+	EnableCompactTable  *bool
+	CacheCli            cache.Cmdable
+}
+
 func NewKnowledgeSVC(config *KnowledgeSVCConfig) (Knowledge, eventbus.ConsumerHandler) {
 	svc := &knowledgeSVC{
+		db:                  config.DB,
 		knowledgeRepo:       repository.NewKnowledgeDAO(config.DB),
 		documentRepo:        repository.NewKnowledgeDocumentDAO(config.DB),
-		sliceRepo:           repository.NewKnowledgeDocumentSliceDAO(config.DB),
 		reviewRepo:          repository.NewKnowledgeDocumentReviewDAO(config.DB),
 		idgen:               config.IDGen,
 		rdb:                 config.RDB,
@@ -81,198 +124,223 @@ func NewKnowledgeSVC(config *KnowledgeSVCConfig) (Knowledge, eventbus.ConsumerHa
 		storage:             config.Storage,
 		reranker:            config.Reranker,
 		rewriter:            config.Rewriter,
-		nl2Sql:              config.NL2Sql,
-		enableCompactTable:  ptr.FromOrDefault(config.EnableCompactTable, true),
 		cacheCli:            config.CacheCli,
+		enableCompactTable:  ptr.FromOrDefault(config.EnableCompactTable, true),
+		embCache:            newEmbedderLRU(64),
+		hitCh:               make(chan hitStatItem, 10000),
 	}
-
+	svc.builder = NewReleaseBuilder(svc)
+	if config.DB != nil {
+		go svc.builder.StartScanner(context.Background())
+		go svc.runHitStatLoop(context.Background())
+	}
 	return svc, svc
 }
 
-type KnowledgeSVCConfig struct {
-	DB                  *gorm.DB                       // required
-	IDGen               idgen.IDGenerator              // required
-	RDB                 rdb.RDB                        // Required: Form storage
-	Producer            eventbus.Producer              // Required: Document indexing process goes through mq asynchronous processing
-	SearchStoreManagers []searchstore.Manager          // Required: Vector/Full Text
-	ParseManager        parser.Manager                 // Optional: document segmentation and processing capability, default builtin parser
-	Storage             storage.Storage                // required: oss
-	Rewriter            messages2query.MessagesToQuery // Optional: Do not overwrite when not configured
-	Reranker            rerank.Reranker                // Optional: default rrf when not configured
-	NL2Sql              nl2sql.NL2SQL                  // Optional: Not supported by default when not configured
-	EnableCompactTable  *bool                          // Optional: Table data compression, default true
-	CacheCli            cache.Cmdable                  // Optional: cache implementation
+func isUniqueViolationErr(err error) bool {
+	return err != nil && (strings.Contains(err.Error(), "23505") || strings.Contains(err.Error(), "uk_knowledge_"))
 }
 
-type knowledgeSVC struct {
-	knowledgeRepo repository.KnowledgeRepo
-	documentRepo  repository.KnowledgeDocumentRepo
-	sliceRepo     repository.KnowledgeDocumentSliceRepo
-	reviewRepo    repository.KnowledgeDocumentReviewRepo
-
-	idgen               idgen.IDGenerator
-	rdb                 rdb.RDB
-	producer            eventbus.Producer
-	searchStoreManagersMu sync.RWMutex
-	searchStoreManagers   []searchstore.Manager
-	parseManager          parser.Manager
-	rewriter            messages2query.MessagesToQuery
-	reranker            rerank.Reranker
-	storage             storage.Storage
-	nl2Sql              nl2sql.NL2SQL
-	cacheCli            cache.Cmdable
-	enableCompactTable bool // Table data compression
-}
-
-func (k *knowledgeSVC) getSearchStoreManagers() []searchstore.Manager {
-	k.searchStoreManagersMu.RLock()
-	defer k.searchStoreManagersMu.RUnlock()
-	return k.searchStoreManagers
-}
-
-// SetSearchStoreManagers hot-swaps the vector/full-text managers after the
-// knowledge embedding configuration changes at runtime.
-func (k *knowledgeSVC) SetSearchStoreManagers(managers []searchstore.Manager) {
-	k.searchStoreManagersMu.Lock()
-	defer k.searchStoreManagersMu.Unlock()
-	k.searchStoreManagers = managers
-}
-
-func (k *knowledgeSVC) CreateKnowledge(ctx context.Context, request *CreateKnowledgeRequest) (response *CreateKnowledgeResponse, err error) {
-	now := time.Now().UnixMilli()
-	if len(request.Name) == 0 {
+func (k *knowledgeSVC) CreateKnowledge(ctx context.Context, request *CreateKnowledgeRequest) (*CreateKnowledgeResponse, error) {
+	if request == nil || strings.TrimSpace(request.Name) == "" {
 		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "knowledge name is empty"))
 	}
-	if request.CreatorID < 0 {
-		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "knowledge creator id is invalid"))
+	if len([]rune(request.Name)) > 150 {
+		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "knowledge name length must be <= 150"))
 	}
-	if request.SpaceID == 0 {
-		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "knowledge space id is empty"))
+	if request.SpaceID <= 0 {
+		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "space_id is required"))
+	}
+	chunkStrategy := strings.TrimSpace(request.ChunkStrategy)
+	if chunkStrategy == "" {
+		chunkStrategy = "{}"
+	}
+	var rawCS map[string]any
+	if err := sonic.UnmarshalString(chunkStrategy, &rawCS); err != nil {
+		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "chunk_strategy must be a JSON object"))
+	}
+	embProfileID := request.EmbeddingProfileID
+	if embProfileID == 0 {
+		if err := k.db.WithContext(ctx).Raw("SELECT id FROM knowledge_embedding_profile WHERE is_default = true ORDER BY id ASC LIMIT 1").Scan(&embProfileID).Error; err != nil {
+			return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+		}
+	}
+	if embProfileID == 0 {
+		return nil, errorx.New(errno.ErrKnowledgeEmbeddingProfileNotFoundCode, errorx.KV("msg", "no default embedding profile configured; save one via embedding_profile/save first"))
+	}
+	var profExists int64
+	if err := k.db.WithContext(ctx).Raw("SELECT COUNT(*) FROM knowledge_embedding_profile WHERE id = ?", embProfileID).Scan(&profExists).Error; err != nil {
+		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+	}
+	if profExists == 0 {
+		return nil, errorx.New(errno.ErrKnowledgeEmbeddingProfileNotFoundCode, errorx.KV("msg", "embedding profile not found"))
 	}
 	id, err := k.idgen.GenID(ctx)
 	if err != nil {
-		return nil, errorx.New(errno.ErrKnowledgeIDGenCode)
+		return nil, errorx.New(errno.ErrKnowledgeIDGenCode, errorx.KV("msg", err.Error()))
 	}
-
-	if err = k.knowledgeRepo.Create(ctx, &model.Knowledge{
-		ID:          id,
-		Name:        request.Name,
-		CreatorID:   request.CreatorID,
-		SpaceID:     request.SpaceID,
-		CreatedAt:   now,
-		UpdatedAt:   now,
-		Status:      int32(knowledgeModel.KnowledgeStatusEnable), // At present, the initialization of the vector library is triggered by the document, and the knowledge base has no init process
-		Description: request.Description,
-		IconURI:     request.IconUri,
-		FormatType:  int32(request.FormatType),
-	}); err != nil {
+	now := time.Now().UnixMilli()
+	if err := k.db.WithContext(ctx).Create(&model.Knowledge{
+		ID:                 id,
+		Name:               strings.TrimSpace(request.Name),
+		CreatorID:          request.CreatorID,
+		SpaceID:            request.SpaceID,
+		CreatedAt:          now,
+		UpdatedAt:          now,
+		Status:             KnowledgeStatusEnabled,
+		Description:        request.Description,
+		IconURI:            request.IconUri,
+		EmbeddingProfileID: embProfileID,
+		ChunkStrategy:      chunkStrategy,
+		GateConfig:         defaultGateConfigJSON,
+	}).Error; err != nil {
 		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
 	}
-
-	return &CreateKnowledgeResponse{
-		KnowledgeID: id,
-		CreatedAtMs: now,
-	}, nil
+	return &CreateKnowledgeResponse{KnowledgeID: id, CreatedAtMs: now}, nil
 }
 
 func (k *knowledgeSVC) UpdateKnowledge(ctx context.Context, request *UpdateKnowledgeRequest) error {
-	if request.KnowledgeID == 0 {
-		return errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "knowledge id is empty"))
+	if request == nil || request.KnowledgeID <= 0 {
+		return errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "knowledge id is invalid"))
 	}
-	if request.Name != nil && len(*request.Name) == 0 {
+	if request.Name != nil && strings.TrimSpace(*request.Name) == "" {
 		return errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "knowledge name is empty"))
 	}
-	knModel, err := k.knowledgeRepo.GetByID(ctx, request.KnowledgeID)
-	if err != nil {
-		return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-	if knModel == nil {
-		return errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", "knowledge not found"))
-	}
 	now := time.Now().UnixMilli()
-	if request.Status != nil {
-		knModel.Status = int32(*request.Status)
-	}
-	if request.Name != nil {
-		knModel.Name = *request.Name
-	}
-	if request.IconUri != nil {
-		knModel.IconURI = *request.IconUri
-	}
-	if request.Description != nil {
-		knModel.Description = *request.Description
-	}
-	knModel.UpdatedAt = now
-	if err := k.knowledgeRepo.Update(ctx, knModel); err != nil {
-		return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-	knowledge, err := k.fromModelKnowledge(ctx, knModel)
-	if err != nil {
-		return err
-	}
-	knowledge.UpdatedAtMs = now
-	return err
-}
-
-func (k *knowledgeSVC) DeleteKnowledge(ctx context.Context, request *DeleteKnowledgeRequest) error {
-	// Get some knowledge first
-	knModel, err := k.knowledgeRepo.GetByID(ctx, request.KnowledgeID)
-	if err != nil {
-		return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-	if knModel == nil || knModel.ID == 0 {
-		return errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", "knowledge not found"))
-	}
-	docs, _, err := k.documentRepo.FindDocumentByCondition(ctx, &entity.WhereDocumentOpt{
-		KnowledgeIDs: []int64{request.KnowledgeID},
-		SelectAll:    true,
+	err := k.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var row struct {
+			ID     int64 `gorm:"column:id"`
+			Status int32 `gorm:"column:status"`
+		}
+		r := tx.Raw("SELECT id, status FROM knowledge WHERE id = ? AND deleted_at IS NULL FOR UPDATE", request.KnowledgeID).Scan(&row)
+		if r.Error != nil {
+			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", r.Error.Error()))
+		}
+		if r.RowsAffected == 0 {
+			return errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", "knowledge not found"))
+		}
+		if request.Status != nil {
+			st := int32(*request.Status)
+			if st != KnowledgeStatusEnabled && st != KnowledgeStatusDisabled {
+				return errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "knowledge status can only be 1 or 3"))
+			}
+		}
+		updates := map[string]any{"updated_at": now}
+		if request.Name != nil {
+			updates["name"] = strings.TrimSpace(*request.Name)
+		}
+		if request.IconUri != nil {
+			updates["icon_uri"] = *request.IconUri
+		}
+		if request.Description != nil {
+			updates["description"] = *request.Description
+		}
+		if request.Status != nil {
+			updates["status"] = int32(*request.Status)
+		}
+		if request.GateConfig != nil {
+			gc := strings.TrimSpace(*request.GateConfig)
+			if gc == "" || !strings.HasPrefix(gc, "{") {
+				return errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "gate_config must be JSON object"))
+			}
+			updates["gate_config"] = gorm.Expr("CAST(? AS jsonb)", gc)
+		}
+		return tx.Model(&model.Knowledge{}).Where("id = ?", request.KnowledgeID).Updates(updates).Error
 	})
 	if err != nil {
-		return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-	if knModel.FormatType == int32(knowledgeModel.DocumentTypeTable) {
-		for _, doc := range docs {
-			if doc == nil {
-				continue
-			}
-			if doc.TableInfo != nil {
-				resp, err := k.rdb.DropTable(ctx, &rdb.DropTableRequest{
-					TableName: doc.TableInfo.PhysicalTableName,
-					IfExists:  true,
-				})
-				if err != nil {
-					logs.CtxWarnf(ctx, "[DeleteKnowledge] drop table failed, err %v", err)
-				}
-				if !resp.Success {
-					logs.CtxWarnf(ctx, "[DeleteKnowledge] drop table failed")
-				}
-			}
-		}
-	}
-	collectionName := getCollectionName(request.KnowledgeID)
-	for _, mgr := range k.getSearchStoreManagers() {
-		if err = mgr.Drop(ctx, &searchstore.DropRequest{CollectionName: collectionName}); err != nil {
-			return errorx.New(errno.ErrKnowledgeSearchStoreCode, errorx.KV("msg", err.Error()))
-		}
-	}
-
-	err = k.knowledgeRepo.Delete(ctx, request.KnowledgeID)
-	if err != nil {
 		return err
 	}
-
-	if err = k.documentRepo.DeleteDocuments(ctx, slices.Transform(docs, func(a *model.KnowledgeDocument) int64 {
-		return a.ID
-	})); err != nil {
-		logs.CtxErrorf(ctx, "[DeleteKnowledge] delete documents failed, err %v", err)
-		return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-
 	return nil
 }
 
-func (k *knowledgeSVC) ListKnowledge(ctx context.Context, request *ListKnowledgeRequest) (response *ListKnowledgeResponse, err error) {
-	if len(request.IDs) == 0 && ptr.From(request.SpaceID) <= 0 {
+func (k *knowledgeSVC) DeleteKnowledge(ctx context.Context, request *DeleteKnowledgeRequest) error {
+	if request == nil || request.KnowledgeID <= 0 {
+		return errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "knowledge_id is required"))
+	}
+	kbID := request.KnowledgeID
+	docURIs := make([]string, 0)
+	err := k.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		r := tx.Exec("SELECT id FROM knowledge WHERE id = ? AND deleted_at IS NULL FOR UPDATE", kbID)
+		if r.Error != nil {
+			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", r.Error.Error()))
+		}
+		// 校验 KB 存在
+		var kbCnt int64
+		if err := tx.Raw("SELECT COUNT(*) FROM knowledge WHERE id = ? AND deleted_at IS NULL", kbID).Scan(&kbCnt).Error; err != nil || kbCnt == 0 {
+			return errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", "knowledge not found"))
+		}
+		deps := make([]struct {
+			WorkflowID int64  `gorm:"column:workflow_id"`
+			Version    string `gorm:"column:version"`
+		}, 0)
+		if err := tx.Raw(`SELECT workflow_id, version FROM workflow_version_dependency
+			WHERE resource_type = 1 AND resource_id = ? AND deleted_at IS NULL LIMIT 20`, kbID).Scan(&deps).Error; err != nil {
+			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+		}
+		if len(deps) > 0 {
+			parts := make([]string, 0, len(deps))
+			for _, d := range deps {
+				parts = append(parts, fmt.Sprintf("%d:%s", d.WorkflowID, d.Version))
+			}
+			return errorx.New(errno.ErrKnowledgeInUseCode, errorx.KV("msg", strings.Join(parts, ", ")))
+		}
+		relIDs := make([]int64, 0)
+		if err := tx.Raw("SELECT id FROM knowledge_release WHERE knowledge_id = ?", kbID).Scan(&relIDs).Error; err != nil {
+			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+		}
+		for _, rid := range relIDs {
+			part, perr := PartitionName(rid)
+			if perr != nil {
+				return perr
+			}
+			if err := tx.Exec("DROP TABLE IF EXISTS " + part).Error; err != nil {
+				return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+			}
+		}
+		uris := make([]string, 0)
+		if err := tx.Raw("SELECT COALESCE(uri, '') FROM knowledge_document WHERE knowledge_id = ? AND uri <> ''", kbID).Scan(&uris).Error; err == nil {
+			docURIs = append(docURIs, uris...)
+		}
+		for _, stmt := range []string{
+			"DELETE FROM knowledge_draft_slice WHERE knowledge_id = ?",
+			"DELETE FROM knowledge_document_review WHERE knowledge_id = ?",
+			"DELETE FROM knowledge_release_eval_case WHERE knowledge_id = ?",
+			"DELETE FROM knowledge_slice_hit_stat WHERE knowledge_id = ?",
+			"DELETE FROM knowledge_release WHERE knowledge_id = ?",
+		} {
+			if err := tx.Exec(stmt, kbID).Error; err != nil {
+				return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+			}
+		}
+		if err := tx.Exec("UPDATE knowledge_document SET deleted_at = NOW() WHERE knowledge_id = ? AND deleted_at IS NULL", kbID).Error; err != nil {
+			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+		}
+		if err := tx.Exec("UPDATE knowledge SET deleted_at = NOW(), updated_at = ? WHERE id = ?", time.Now().UnixMilli(), kbID).Error; err != nil {
+			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	// 只异步删除本库文档原文件 URI（独占对象）；BIZ_KNOWLEDGE/ 下图片对象绝不按前缀或猜测 key 物理删除。
+	go func(uris []string) {
+		cctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		for _, u := range uris {
+			if u == "" || strings.HasPrefix(u, "http://") || strings.HasPrefix(u, "https://") {
+				continue
+			}
+			if derr := k.storage.DeleteObject(cctx, u); derr != nil {
+				logs.CtxWarnf(cctx, "[DeleteKnowledge] async delete doc object failed key=%s err=%v", u, derr)
+			}
+		}
+	}(append([]string(nil), docURIs...))
+	return nil
+}
+
+func (k *knowledgeSVC) ListKnowledge(ctx context.Context, request *ListKnowledgeRequest) (*ListKnowledgeResponse, error) {
+	if request == nil || (len(request.IDs) == 0 && ptr.From(request.SpaceID) <= 0) {
 		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "space_id is required when knowledge ids are empty"))
 	}
 	opts := &entity.WhereKnowledgeOption{
@@ -287,178 +355,409 @@ func (k *knowledgeSVC) ListKnowledge(ctx context.Context, request *ListKnowledge
 		Order:        convertOrder(request.Order),
 		OrderType:    convertOrderType(request.OrderType),
 	}
-	if request.FormatType != nil {
-		opts.FormatType = ptr.Of(int64(*request.FormatType))
-	}
 	pos, total, err := k.knowledgeRepo.FindKnowledgeByCondition(ctx, opts)
 	if err != nil {
 		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
 	}
-	knList := make([]*knowledgeModel.Knowledge, len(pos))
+	knList := make([]*knowledgeModel.Knowledge, 0, len(pos))
 	for i := range pos {
 		if pos[i] == nil {
 			continue
 		}
-		knList[i], err = k.fromModelKnowledge(ctx, pos[i])
+		kn, err := k.fromModelKnowledge(ctx, pos[i])
 		if err != nil {
 			return nil, err
 		}
+		knList = append(knList, kn)
 	}
-
-	return &ListKnowledgeResponse{
-		KnowledgeList: knList,
-		Total:         total,
-	}, nil
+	return &ListKnowledgeResponse{KnowledgeList: knList, Total: total}, nil
 }
 
-func (k *knowledgeSVC) checkRequest(request *CreateDocumentRequest) error {
-	if len(request.Documents) == 0 {
-		return errors.New("document is empty")
+func (k *knowledgeSVC) GetKnowledgeByID(ctx context.Context, request *GetKnowledgeByIDRequest) (*GetKnowledgeByIDResponse, error) {
+	if request == nil || request.KnowledgeID <= 0 {
+		return &GetKnowledgeByIDResponse{}, nil
 	}
-	for i := range request.Documents {
-		if request.Documents[i].Type == knowledgeModel.DocumentTypeImage && ptr.From(request.Documents[i].ParsingStrategy.CaptionType) == parser.ImageAnnotationTypeModel {
-			if !k.parseManager.IsAutoAnnotationSupported() {
-				return errors.New("auto caption type is not supported")
+	m, err := k.knowledgeRepo.GetByID(ctx, request.KnowledgeID)
+	if err != nil {
+		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+	}
+	if m == nil || m.DeletedAt.Valid {
+		return &GetKnowledgeByIDResponse{}, nil
+	}
+	kn, err := k.fromModelKnowledge(ctx, m)
+	if err != nil {
+		return nil, err
+	}
+	return &GetKnowledgeByIDResponse{Knowledge: kn}, nil
+}
+
+func (k *knowledgeSVC) MGetKnowledgeByID(ctx context.Context, request *MGetKnowledgeByIDRequest) (*MGetKnowledgeByIDResponse, error) {
+	if request == nil || len(request.KnowledgeIDs) == 0 {
+		return &MGetKnowledgeByIDResponse{Knowledge: []*knowledgeModel.Knowledge{}}, nil
+	}
+	models, err := k.knowledgeRepo.MGetByID(ctx, request.KnowledgeIDs)
+	if err != nil {
+		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+	}
+	out := make([]*knowledgeModel.Knowledge, 0, len(models))
+	for _, m := range models {
+		if m == nil || m.DeletedAt.Valid {
+			continue
+		}
+		kn, err := k.fromModelKnowledge(ctx, m)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, kn)
+	}
+	return &MGetKnowledgeByIDResponse{Knowledge: out}, nil
+}
+
+func (k *knowledgeSVC) fromModelKnowledge(ctx context.Context, kn *model.Knowledge) (*knowledgeModel.Knowledge, error) {
+	if kn == nil {
+		return nil, nil
+	}
+	var hit int64
+	_ = k.db.WithContext(ctx).Raw("SELECT COALESCE(SUM(hit), 0) FROM knowledge_slice_hit_stat WHERE knowledge_id = ?", kn.ID).Scan(&hit).Error
+	out := &knowledgeModel.Knowledge{
+		Info: knowledgeModel.Info{
+			ID:          kn.ID,
+			Name:        kn.Name,
+			Description: kn.Description,
+			IconURI:     kn.IconURI,
+			CreatorID:   kn.CreatorID,
+			SpaceID:     kn.SpaceID,
+			CreatedAtMs: kn.CreatedAt,
+			UpdatedAtMs: kn.UpdatedAt,
+		},
+		SliceHit:           hit,
+		Status:             knowledgeModel.KnowledgeStatus(kn.Status),
+		EmbeddingProfileID: kn.EmbeddingProfileID,
+		DraftRev:           kn.DraftRev,
+		LatestReleaseID:    kn.LatestReleaseID,
+		GateConfig:         kn.GateConfig,
+	}
+	if kn.IconURI != "" {
+		objURL, err := k.storage.GetObjectUrl(ctx, kn.IconURI)
+		if err != nil {
+			logs.CtxWarnf(ctx, "fromModelKnowledge get icon url failed, err=%v", err)
+		} else {
+			out.IconURL = objURL
+		}
+	}
+	return out, nil
+}
+
+func (k *knowledgeSVC) fromModelDocument(ctx context.Context, doc *model.KnowledgeDocument) (*entity.Document, error) {
+	if doc == nil {
+		return nil, nil
+	}
+	out := &entity.Document{
+		Info: knowledgeModel.Info{
+			ID:          doc.ID,
+			Name:        doc.Name,
+			CreatorID:   doc.CreatorID,
+			SpaceID:     doc.SpaceID,
+			CreatedAtMs: doc.CreatedAt,
+			UpdatedAtMs: doc.UpdatedAt,
+		},
+		KnowledgeID:     doc.KnowledgeID,
+		URI:             doc.URI,
+		Size:            doc.Size,
+		SliceCount:      doc.SliceCount,
+		CharCount:       doc.CharCount,
+		FileExtension:   parser.FileExtension(doc.FileExtension),
+		Source:          entity.DocumentSource(doc.SourceType),
+		Status:          entity.DocumentStatus(doc.Status),
+		DraftRev:        doc.DraftRev,
+		IndexedDraftRev: doc.IndexedDraftRev,
+	}
+	if doc.ParseRule != nil {
+		out.ParsingStrategy = doc.ParseRule.ParsingStrategy
+		out.ChunkingStrategy = doc.ParseRule.ChunkingStrategy
+	}
+	if doc.FailReason != "" {
+		out.StatusMsg = doc.FailReason
+	}
+	if doc.URI != "" {
+		objURL, err := k.storage.GetObjectUrl(ctx, doc.URI)
+		if err == nil {
+			out.URL = objURL
+		} else {
+			logs.CtxWarnf(ctx, "fromModelDocument get object url failed, err=%v", err)
+		}
+	}
+	return out, nil
+}
+
+func (k *knowledgeSVC) MGetDocument(ctx context.Context, request *MGetDocumentRequest) (*MGetDocumentResponse, error) {
+	if request == nil || len(request.DocumentIDs) == 0 {
+		return &MGetDocumentResponse{Documents: []*entity.Document{}}, nil
+	}
+	docs, err := k.documentRepo.MGetByID(ctx, request.DocumentIDs)
+	if err != nil {
+		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+	}
+	out := make([]*entity.Document, 0, len(docs))
+	for _, d := range docs {
+		if d == nil || d.DeletedAt.Valid {
+			continue
+		}
+		e, err := k.fromModelDocument(ctx, d)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return &MGetDocumentResponse{Documents: out}, nil
+}
+
+func (k *knowledgeSVC) CreateDocument(ctx context.Context, request *CreateDocumentRequest) (*CreateDocumentResponse, error) {
+	if request == nil || len(request.Documents) == 0 || len(request.Documents) > 50 {
+		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "documents count must be in 1..50"))
+	}
+	kbID := request.Documents[0].KnowledgeID
+	creatorID := request.Documents[0].CreatorID
+	spaceID := request.Documents[0].SpaceID
+	if uid := ctxutil.GetUIDFromCtx(ctx); uid != nil && creatorID <= 0 {
+		creatorID = *uid
+	}
+	ids, err := k.genMultiIDs(ctx, len(request.Documents))
+	if err != nil {
+		return nil, errorx.New(errno.ErrKnowledgeIDGenCode, errorx.KV("msg", err.Error()))
+	}
+	type preparedDoc struct {
+		entity *entity.Document
+		model  *model.KnowledgeDocument
+	}
+	prepared := make([]preparedDoc, len(request.Documents))
+	for i, d := range request.Documents {
+		if d == nil || d.KnowledgeID != kbID || kbID <= 0 {
+			return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "all documents in one request must belong to the same dataset"))
+		}
+		ext := normalizeKnowledgeExt(string(d.FileExtension))
+		if ext == "" {
+			ext = normalizeKnowledgeExt(GetExtFromName(d.Name))
+		}
+		if !allowedKnowledgeExts[ext] {
+			return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "unsupported file extension: "+ext))
+		}
+		name := strings.TrimSpace(d.Name)
+		if name == "" {
+			name = fmt.Sprintf("doc_%d.%s", i+1, ext)
+		}
+		now := time.Now().UnixMilli()
+		uri := strings.TrimSpace(d.URI)
+		size := d.Size
+		if uri == "" {
+			b := []byte(d.RawContent)
+			if len(b) == 0 {
+				return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "empty inline document content"))
+			}
+			if len(b) > 50*1024*1024 {
+				return nil, errorx.New(errno.ErrKnowledgeDocOversizeCode, errorx.KV("msg", "document exceeds 50 MiB limit"))
+			}
+			size = int64(len(b))
+			uri = fmt.Sprintf("BIZ_KNOWLEDGE_DOC/%d.%s", ids[i], ext)
+			ct := "application/octet-stream"
+			if ext == "txt" || ext == "md" || ext == "csv" {
+				ct = "text/plain; charset=utf-8"
+			}
+			if perr := k.storage.PutObject(ctx, uri, b, storage.WithContentType(ct)); perr != nil {
+				return nil, errorx.New(errno.ErrKnowledgePutObjectFailCode, errorx.KV("msg", perr.Error()))
+			}
+		} else if strings.HasPrefix(uri, "http://") || strings.HasPrefix(uri, "https://") {
+			return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "tos_uri must be an uploaded object key, not an external URL"))
+		} else if size <= 0 && k.storage != nil {
+			if fi, headErr := k.storage.HeadObject(ctx, uri); headErr == nil && fi != nil {
+				size = fi.Size
+			} else {
+				logs.CtxWarnf(ctx, "head document object %s failed: %v", uri, headErr)
 			}
 		}
-		if request.Documents[i].ChunkingStrategy == nil {
-			request.Documents[i].ChunkingStrategy = getDefaultChunkStrategy()
-		} else if request.Documents[i].ChunkingStrategy.ChunkType == parser.ChunkTypeDefault {
-			request.Documents[i].ChunkingStrategy = getDefaultChunkStrategy()
+		cs, cerr := normalizeKnowledgeChunking(d.ChunkingStrategy)
+		if cerr != nil {
+			return nil, cerr
+		}
+		ps := d.ParsingStrategy
+		if ps == nil {
+			ps = &entity.ParsingStrategy{ExtractTable: true, HeaderLine: 0, DataStartLine: 1}
+		}
+		docEntity := &entity.Document{
+			KnowledgeID:      kbID,
+			URI:              uri,
+			Size:             size,
+			FileExtension:    parser.FileExtension(ext),
+			Source:           d.Source,
+			Status:           entity.DocumentStatusChunking,
+			ParsingStrategy:  ps,
+			ChunkingStrategy: cs,
+		}
+		docEntity.ID = ids[i]
+		docEntity.Name = name
+		docEntity.CreatorID = creatorID
+		docEntity.SpaceID = spaceID
+		docEntity.CreatedAtMs = now
+		docEntity.UpdatedAtMs = now
+		prepared[i] = preparedDoc{
+			entity: docEntity,
+			model: &model.KnowledgeDocument{
+				ID:            ids[i],
+				KnowledgeID:   kbID,
+				Name:          name,
+				FileExtension: ext,
+				DocumentType:  0,
+				URI:           uri,
+				Size:          size,
+				SliceCount:    0,
+				CharCount:     0,
+				CreatorID:     creatorID,
+				SpaceID:       spaceID,
+				CreatedAt:     now,
+				UpdatedAt:     now,
+				SourceType:    int32(d.Source),
+				Status:        int32(entity.DocumentStatusChunking),
+				ParseRule:     &model.DocumentParseRule{ParsingStrategy: ps, ChunkingStrategy: cs},
+			},
 		}
 	}
-	return nil
+	err = k.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var kbRow struct {
+			Status             int32 `gorm:"column:status"`
+			DraftRev           int64 `gorm:"column:draft_rev"`
+			EmbeddingProfileID int64 `gorm:"column:embedding_profile_id"`
+		}
+		r := tx.Raw("SELECT status, draft_rev, embedding_profile_id FROM knowledge WHERE id = ? AND deleted_at IS NULL FOR UPDATE", kbID).Scan(&kbRow)
+		if r.Error != nil {
+			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", r.Error.Error()))
+		}
+		if r.RowsAffected == 0 {
+			return errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", "knowledge not found"))
+		}
+		if kbRow.Status != KnowledgeStatusEnabled {
+			return errorx.New(errno.ErrKnowledgeDisabledCode)
+		}
+		if kbRow.EmbeddingProfileID <= 0 {
+			return errorx.New(errno.ErrKnowledgeEmbeddingProfileNotFoundCode, errorx.KV("msg", "knowledge has no embedding profile"))
+		}
+		now := time.Now().UnixMilli()
+		newRev := kbRow.DraftRev + 1
+		if err := tx.Exec("UPDATE knowledge SET draft_rev = ?, updated_at = ? WHERE id = ?", newRev, now, kbID).Error; err != nil {
+			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+		}
+		for i := range prepared {
+			pm := prepared[i].model
+			pm.DraftRev = newRev
+			pm.IndexedDraftRev = 0
+			if err := tx.Create(pm).Error; err != nil {
+				return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+			}
+			prepared[i].entity.DraftRev = newRev
+			if err := k.sendKnowledgeEventTx(ctx, tx, &KnowledgeOutboxEvent{
+				EventType:       OutboxEventIndexDocument,
+				KnowledgeID:     kbID,
+				DocumentID:      pm.ID,
+				TargetDraftRev:  newRev,
+				TargetProfileID: kbRow.EmbeddingProfileID,
+				OperatorID:      creatorID,
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	docsOut := make([]*entity.Document, 0, len(prepared))
+	for i := range prepared {
+		docsOut = append(docsOut, prepared[i].entity)
+	}
+	return &CreateDocumentResponse{Documents: docsOut}, nil
 }
 
-func (k *knowledgeSVC) CreateDocument(ctx context.Context, request *CreateDocumentRequest) (response *CreateDocumentResponse, err error) {
-	if err = k.checkRequest(request); err != nil {
-		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", err.Error()))
-	}
-	if err = k.documentsURL2URI(ctx, request.Documents); err != nil {
-		return nil, errorx.New(errno.ErrKnowledgeDownloadFailedCode, errorx.KV("msg", err.Error()))
-	}
-	userID := request.Documents[0].CreatorID
-	spaceID := request.Documents[0].SpaceID
-	documentSource := request.Documents[0].Source
-	docProcessor := impl.NewDocProcessor(ctx, &impl.DocProcessorConfig{
-		UserID:         userID,
-		SpaceID:        spaceID,
-		DocumentSource: documentSource,
-		Documents:      request.Documents,
-		KnowledgeRepo:  k.knowledgeRepo,
-		DocumentRepo:   k.documentRepo,
-		SliceRepo:      k.sliceRepo,
-		Idgen:          k.idgen,
-		Producer:       k.producer,
-		ParseManager:   k.parseManager,
-		Storage:        k.storage,
-		Rdb:            k.rdb,
-	})
-	// 1. Front action, upload tos, etc
-	err = docProcessor.BeforeCreate()
-	if err != nil {
-		return nil, err
-	}
-	// 2. Build, drop library
-	err = docProcessor.BuildDBModel()
-	if err != nil {
-		return nil, err
-	}
-	// 3. Insert into the database
-	err = docProcessor.InsertDBModel()
-	if err != nil {
-		return nil, err
-	}
-	// 4. Initiate the indexing task
-	err = docProcessor.Indexing()
-	if err != nil {
-		return nil, err
-	}
-	// 5. Return the processed document information
-	docs := docProcessor.GetResp()
-	return &CreateDocumentResponse{
-		Documents: docs,
-	}, nil
+func GetExtFromName(name string) string {
+	ext := path.Ext(path.Base(name))
+	return strings.TrimPrefix(ext, ".")
 }
 
 func (k *knowledgeSVC) UpdateDocument(ctx context.Context, request *UpdateDocumentRequest) error {
-	if request == nil {
-		return errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "request is empty"))
+	if request == nil || request.DocumentID <= 0 {
+		return errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "document_id is required"))
 	}
-	doc, err := k.documentRepo.GetByID(ctx, request.DocumentID)
-	if err != nil {
-		return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+	if request.DocumentName == nil {
+		return nil
 	}
-	if request.DocumentName != nil {
-		doc.Name = *request.DocumentName
+	name := strings.TrimSpace(*request.DocumentName)
+	if name == "" || len([]rune(name)) > 128 {
+		return errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "document_name length must be 1..128 chars"))
 	}
-
-	if doc.DocumentType == int32(knowledgeModel.DocumentTypeTable) {
-		// If it is a table type, it may be necessary to change the meta of the table.
-		if doc.TableInfo != nil {
-			finalColumns, err := k.alterTableSchema(ctx, doc.TableInfo.Columns, request.TableInfo.Columns, doc.TableInfo.PhysicalTableName)
-			if err != nil {
-				return err
-			}
-			doc.TableInfo.VirtualTableName = doc.Name
-			if len(request.TableInfo.Columns) != 0 {
-				doc.TableInfo.Columns = finalColumns
-			}
+	now := time.Now().UnixMilli()
+	return k.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		info, err := lockKBAndDocumentTx(tx, request.DocumentID)
+		if err != nil {
+			return err
 		}
+		if err := tx.Exec("UPDATE knowledge_document SET name = ?, updated_at = ? WHERE id = ?", name, now, request.DocumentID).Error; err != nil {
+			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+		}
+		// 重命名不改 doc.draft_rev / indexed_draft_rev、不失效向量；只推进 kb.draft_rev（document_name 计入 Release 行摘要）。
+		return tx.Exec("UPDATE knowledge SET draft_rev = draft_rev + 1, updated_at = ? WHERE id = ?", now, info.KBID).Error
+	})
+}
+
+func (k *knowledgeSVC) DeleteDocument(ctx context.Context, request *DeleteDocumentRequest) error {
+	if request == nil || request.DocumentID <= 0 {
+		return errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "document_id is required"))
 	}
-	doc.UpdatedAt = time.Now().UnixMilli()
-	err = k.documentRepo.Update(ctx, doc)
+	var docURI string
+	err := k.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		info, err := lockKBAndDocumentTx(tx, request.DocumentID)
+		if err != nil {
+			return err
+		}
+		if err := tx.Raw("SELECT COALESCE(uri, '') FROM knowledge_document WHERE id = ?", request.DocumentID).Scan(&docURI).Error; err != nil {
+			return err
+		}
+		now := time.Now().UnixMilli()
+		if err := tx.Exec(`DELETE FROM knowledge_slice_hit_stat WHERE release_id = 0 AND knowledge_id = ? AND slice_id IN
+			(SELECT id FROM knowledge_draft_slice WHERE document_id = ?)`, info.KBID, request.DocumentID).Error; err != nil {
+			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+		}
+		if err := tx.Exec("DELETE FROM knowledge_draft_slice WHERE document_id = ?", request.DocumentID).Error; err != nil {
+			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+		}
+		newRev := info.KBDraftRev + 1
+		if err := tx.Exec("UPDATE knowledge SET draft_rev = ?, updated_at = ? WHERE id = ?", newRev, now, info.KBID).Error; err != nil {
+			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+		}
+		return tx.Exec("UPDATE knowledge_document SET deleted_at = NOW(), draft_rev = ?, updated_at = ? WHERE id = ?", newRev, now, request.DocumentID).Error
+	})
 	if err != nil {
-		logs.CtxErrorf(ctx, "[UpdateDocument] update document failed, err: %v", err)
-		return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+		return err
+	}
+	if docURI != "" && !strings.HasPrefix(docURI, "http://") && !strings.HasPrefix(docURI, "https://") {
+		go func(u string) {
+			cctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			if derr := k.storage.DeleteObject(cctx, u); derr != nil {
+				logs.CtxWarnf(cctx, "[DeleteDocument] delete object failed key=%s err=%v", u, derr)
+			}
+		}(docURI)
 	}
 	return nil
 }
 
-func (k *knowledgeSVC) DeleteDocument(ctx context.Context, request *DeleteDocumentRequest) error {
-	if request == nil {
-		return errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "request is empty"))
-	}
-	doc, err := k.documentRepo.GetByID(ctx, request.DocumentID)
-	if err != nil {
-		return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-	if doc == nil || doc.ID == 0 {
-		logs.CtxWarnf(ctx, "[DeleteDocument] document not found, doc_id: %d", request.DocumentID)
-		return nil
-	}
+func (k *knowledgeSVC) getSearchStoreManagers() []searchstore.Manager {
+	k.searchStoreManagersMu.RLock()
+	defer k.searchStoreManagersMu.RUnlock()
+	return k.searchStoreManagers
+}
 
-	if doc.DocumentType == int32(knowledgeModel.DocumentTypeTable) && doc.TableInfo != nil {
-		resp, err := k.rdb.DropTable(ctx, &rdb.DropTableRequest{
-			TableName: doc.TableInfo.PhysicalTableName,
-			IfExists:  true,
-		})
-		if err != nil {
-			logs.CtxWarnf(ctx, "[DeleteDocument] drop table failed, err: %v", err)
-			return errorx.New(errno.ErrKnowledgeCrossDomainCode, errorx.KV("msg", err.Error()))
-		}
-		if !resp.Success {
-			logs.CtxWarnf(ctx, "[DeleteDocument] drop table failed")
-			return errorx.New(errno.ErrKnowledgeCrossDomainCode, errorx.KV("msg", "drop table failed"))
-		}
-	}
-
-	sliceIDs, err := k.sliceRepo.GetDocumentSliceIDs(ctx, []int64{request.DocumentID})
-	if err != nil {
-		logs.CtxErrorf(ctx, "[DeleteDocument] get document slice ids failed, err: %v", err)
-		return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-
-	err = k.documentRepo.DeleteDocuments(ctx, []int64{request.DocumentID})
-	if err != nil {
-		return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-
-	if err = k.emitDeleteKnowledgeDataEvent(ctx, doc.KnowledgeID, sliceIDs, strconv.FormatInt(request.DocumentID, 10)); err != nil {
-		return err
-	}
-
-	return nil
+func (k *knowledgeSVC) SetSearchStoreManagers(managers []searchstore.Manager) {
+	k.searchStoreManagersMu.Lock()
+	defer k.searchStoreManagersMu.Unlock()
+	k.searchStoreManagers = managers
 }
 
 func (k *knowledgeSVC) ListDocument(ctx context.Context, request *ListDocumentRequest) (response *ListDocumentResponse, err error) {
@@ -535,13 +834,6 @@ func (k *knowledgeSVC) MGetDocumentProgress(ctx context.Context, request *MGetDo
 			Status:        entity.DocumentStatus(documents[i].Status),
 			StatusMsg:     entity.DocumentStatus(documents[i].Status).String(),
 		}
-		if documents[i].DocumentType == int32(knowledgeModel.DocumentTypeImage) && len(documents[i].URI) != 0 {
-			item.URL, err = k.storage.GetObjectUrl(ctx, documents[i].URI)
-			if err != nil {
-				logs.CtxErrorf(ctx, "get object url failed, err: %v", err)
-				return nil, errorx.New(errno.ErrKnowledgeGetObjectURLFailCode, errorx.KV("msg", err.Error()))
-			}
-		}
 		if documents[i].Status == int32(entity.DocumentStatusEnable) || documents[i].Status == int32(entity.DocumentStatusFailed) {
 			item.Progress = progressbar.ProcessDone
 		} else {
@@ -577,368 +869,6 @@ func (k *knowledgeSVC) getProgressFromCache(ctx context.Context, documentProgres
 	return err
 }
 
-func (k *knowledgeSVC) ResegmentDocument(ctx context.Context, request *ResegmentDocumentRequest) (response *ResegmentDocumentResponse, err error) {
-	if request == nil {
-		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "request is empty"))
-	}
-	if request.ChunkingStrategy != nil {
-		if request.ChunkingStrategy.ChunkType == parser.ChunkTypeDefault {
-			request.ChunkingStrategy = getDefaultChunkStrategy()
-		}
-	}
-	doc, err := k.documentRepo.GetByID(ctx, request.DocumentID)
-	if err != nil {
-		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-	if doc == nil || doc.ID == 0 {
-		return nil, errorx.New(errno.ErrKnowledgeDocumentNotExistCode, errorx.KV("msg", "document not found"))
-	}
-	docEntity, err := k.fromModelDocument(ctx, doc)
-	if err != nil {
-		return nil, err
-	}
-	docEntity.ChunkingStrategy = request.ChunkingStrategy
-	docEntity.ParsingStrategy = request.ParsingStrategy
-	event := events.NewIndexDocumentEvent(docEntity.KnowledgeID, docEntity)
-	body, err := sonic.Marshal(event)
-	if err != nil {
-		return nil, errorx.New(errno.ErrKnowledgeParseJSONCode, errorx.KV("msg", err.Error()))
-	}
-	doc.ParseRule.ChunkingStrategy = request.ChunkingStrategy
-	doc.ParseRule.ParsingStrategy = request.ParsingStrategy
-	doc.Status = int32(entity.DocumentStatusChunking)
-	err = k.documentRepo.Update(ctx, doc)
-	if err != nil {
-		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-	if err = k.producer.Send(ctx, body, eventbus.WithShardingKey(strconv.FormatInt(docEntity.KnowledgeID, 10))); err != nil {
-		return nil, errorx.New(errno.ErrKnowledgeMQSendFailCode, errorx.KV("msg", err.Error()))
-	}
-	docEntity.Status = entity.DocumentStatusChunking
-	return &ResegmentDocumentResponse{
-		Document: docEntity,
-	}, nil
-}
-
-func (k *knowledgeSVC) CreateSlice(ctx context.Context, request *CreateSliceRequest) (response *CreateSliceResponse, err error) {
-	if request == nil {
-		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "request is empty"))
-	}
-	docInfo, err := k.documentRepo.GetByID(ctx, request.DocumentID)
-	if err != nil {
-		logs.CtxErrorf(ctx, "find document failed, err: %v", err)
-		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-	if docInfo == nil || docInfo.ID == 0 {
-		return nil, errorx.New(errno.ErrKnowledgeDocumentNotExistCode, errorx.KV("msg", "document not found"))
-	}
-	if docInfo.DocumentType == int32(knowledgeModel.DocumentTypeTable) {
-		_, total, err := k.sliceRepo.FindSliceByCondition(ctx, &entity.WhereSliceOpt{
-			DocumentID: docInfo.ID,
-		})
-		if err != nil {
-			logs.CtxErrorf(ctx, "FindSliceByCondition err:%v", err)
-			return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-		}
-		request.Position = total + 1
-	}
-	slices, err := k.sliceRepo.GetSliceBySequence(ctx, request.DocumentID, request.Position)
-	if err != nil {
-		logs.CtxErrorf(ctx, "get slice by sequence failed, err: %v", err)
-		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-	now := time.Now().UnixMilli()
-	id, err := k.idgen.GenID(ctx)
-	if err != nil {
-		logs.CtxErrorf(ctx, "gen id failed, err: %v", err)
-		return nil, errorx.New(errno.ErrKnowledgeIDGenCode)
-	}
-	sliceInfo := model.KnowledgeDocumentSlice{
-		ID:          id,
-		KnowledgeID: docInfo.KnowledgeID,
-		DocumentID:  docInfo.ID,
-		CreatedAt:   now,
-		UpdatedAt:   now,
-		CreatorID:   request.CreatorID,
-		SpaceID:     docInfo.SpaceID,
-		Status:      int32(knowledgeModel.SliceStatusInit),
-	}
-	if len(slices) == 0 {
-		if request.Position == 0 {
-			request.Position = 1
-			sliceInfo.Sequence = 1
-		} else {
-			return nil, errorx.New(errno.ErrKnowledgeSliceInsertPositionIllegalCode)
-		}
-	}
-	if len(slices) == 1 {
-		if request.Position == 1 || request.Position == 0 {
-			// Insert to the front
-			sliceInfo.Sequence = slices[0].Sequence - 1
-		} else {
-			sliceInfo.Sequence = slices[0].Sequence + 1
-		}
-	}
-	if len(slices) == 2 {
-		if request.Position == 0 || request.Position == 1 {
-			sliceInfo.Sequence = slices[0].Sequence - 1
-		} else {
-			if slices[0].Sequence+1 < slices[1].Sequence {
-				sliceInfo.Sequence = float64(int(slices[0].Sequence) + 1)
-			} else {
-				sliceInfo.Sequence = (slices[0].Sequence + slices[1].Sequence) / 2
-			}
-		}
-	}
-	sliceEntity := entity.Slice{
-		Info: knowledgeModel.Info{
-			ID:        id,
-			CreatorID: request.CreatorID,
-		},
-		DocumentID: request.DocumentID,
-		RawContent: request.RawContent,
-	}
-	docEntity, err := k.fromModelDocument(ctx, docInfo)
-	if err != nil {
-		logs.CtxErrorf(ctx, "fromModelDocument failed, err: %v", err)
-		return nil, err
-	}
-	indexSliceEvent := events.NewIndexSliceEvent(&sliceEntity, docEntity)
-	if docInfo.DocumentType == int32(knowledgeModel.DocumentTypeText) ||
-		docInfo.DocumentType == int32(knowledgeModel.DocumentTypeTable) {
-		sliceInfo.Content = sliceEntity.GetSliceContent()
-	}
-	if docInfo.DocumentType == int32(knowledgeModel.DocumentTypeTable) {
-		sliceEntity.ID = sliceInfo.ID
-		err = k.upsertDataToTable(ctx, docInfo.TableInfo, []*entity.Slice{&sliceEntity})
-		if err != nil {
-			logs.CtxErrorf(ctx, "insert data to table failed, err: %v", err)
-			return nil, err
-		}
-	}
-	err = k.sliceRepo.Create(ctx, &sliceInfo)
-	if err != nil {
-		logs.CtxErrorf(ctx, "create slice failed, err: %v", err)
-		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-	body, err := sonic.Marshal(&indexSliceEvent)
-	if err != nil {
-		logs.CtxErrorf(ctx, "marshal event failed, err: %v", err)
-		return nil, errorx.New(errno.ErrKnowledgeParseJSONCode, errorx.KV("msg", err.Error()))
-	}
-	if err = k.producer.Send(ctx, body, eventbus.WithShardingKey(strconv.FormatInt(sliceInfo.DocumentID, 10))); err != nil {
-		logs.CtxErrorf(ctx, "send message failed, err: %v", err)
-		return nil, errorx.New(errno.ErrKnowledgeMQSendFailCode, errorx.KV("msg", err.Error()))
-	}
-	if err = k.documentRepo.UpdateDocumentSliceInfo(ctx, docInfo.ID); err != nil {
-		logs.CtxErrorf(ctx, "update document slice info failed, err: %v", err)
-		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-	return &CreateSliceResponse{
-		SliceID: id,
-	}, nil
-}
-
-func (k *knowledgeSVC) UpdateSlice(ctx context.Context, request *UpdateSliceRequest) error {
-	if request == nil {
-		return errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "request is empty"))
-	}
-	sliceInfo, err := k.sliceRepo.MGetSlices(ctx, []int64{request.SliceID})
-	if err != nil {
-		logs.CtxErrorf(ctx, "mget slice failed, err: %v", err)
-		return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-	if len(sliceInfo) != 1 {
-		return errorx.New(errno.ErrKnowledgeSliceNotExistCode)
-	}
-	docInfo, err := k.documentRepo.GetByID(ctx, request.DocumentID)
-	if err != nil {
-		logs.CtxErrorf(ctx, "find document failed, err: %v", err)
-		return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-	if docInfo == nil || docInfo.ID == 0 {
-		return errorx.New(errno.ErrKnowledgeDocumentNotExistCode)
-	}
-	// Update storage in the database
-	if docInfo.DocumentType == int32(knowledgeModel.DocumentTypeText) ||
-		docInfo.DocumentType == int32(knowledgeModel.DocumentTypeTable) {
-		sliceEntity := entity.Slice{RawContent: request.RawContent}
-		sliceInfo[0].Content = sliceEntity.GetSliceContent()
-	}
-	if docInfo.DocumentType == int32(knowledgeModel.DocumentTypeImage) && len(request.RawContent) > 0 {
-		sliceInfo[0].Content = ptr.From(request.RawContent[0].Text)
-	}
-	docEntity, err := k.fromModelDocument(ctx, docInfo)
-	if err != nil {
-		logs.CtxErrorf(ctx, "fromModelDocument failed, err: %v", err)
-		return err
-	}
-	sliceInfo[0].UpdatedAt = time.Now().UnixMilli()
-	sliceInfo[0].Status = int32(knowledgeModel.SliceStatusInit)
-	indexSliceEvent := events.NewIndexSliceEvent(&entity.Slice{
-		Info: knowledgeModel.Info{
-			ID: sliceInfo[0].ID,
-		},
-		KnowledgeID: sliceInfo[0].KnowledgeID,
-		DocumentID:  sliceInfo[0].DocumentID,
-		RawContent:  request.RawContent,
-	}, docEntity)
-	if docInfo.DocumentType == int32(knowledgeModel.DocumentTypeTable) {
-		indexSliceEvent.Slice.ID = sliceInfo[0].ID
-		err = k.upsertDataToTable(ctx, docInfo.TableInfo, []*entity.Slice{indexSliceEvent.Slice})
-		if err != nil {
-			logs.CtxErrorf(ctx, "upsert data to table failed, err: %v", err)
-			return err
-		}
-	}
-	err = k.sliceRepo.Update(ctx, sliceInfo[0])
-	if err != nil {
-		logs.CtxErrorf(ctx, "update slice failed, err: %v", err)
-		return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-	body, err := sonic.Marshal(&indexSliceEvent)
-	if err != nil {
-		logs.CtxErrorf(ctx, "marshal event failed, err: %v", err)
-		return errorx.New(errno.ErrKnowledgeParseJSONCode, errorx.KV("msg", err.Error()))
-	}
-	if err = k.producer.Send(ctx, body, eventbus.WithShardingKey(strconv.FormatInt(sliceInfo[0].DocumentID, 10))); err != nil {
-		logs.CtxErrorf(ctx, "send message failed, err: %v", err)
-		return errorx.New(errno.ErrKnowledgeMQSendFailCode, errorx.KV("msg", err.Error()))
-	}
-	if err = k.documentRepo.UpdateDocumentSliceInfo(ctx, docInfo.ID); err != nil {
-		logs.CtxErrorf(ctx, "update document slice info failed, err: %v", err)
-		return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-	return nil
-}
-
-func (k *knowledgeSVC) DeleteSlice(ctx context.Context, request *DeleteSliceRequest) error {
-	if request == nil {
-		return errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "request is empty"))
-	}
-	sliceInfo, err := k.sliceRepo.MGetSlices(ctx, []int64{request.SliceID})
-	if err != nil {
-		logs.CtxErrorf(ctx, "mget slice failed, err: %v", err)
-		return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-	if len(sliceInfo) != 1 {
-		logs.CtxWarnf(ctx, "slice not found, slice_id: %d", request.SliceID)
-		return nil
-	}
-	docInfo, err := k.documentRepo.GetByID(ctx, sliceInfo[0].DocumentID)
-	if err != nil {
-		logs.CtxErrorf(ctx, "find document failed, err: %v", err)
-		return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-	if docInfo == nil || docInfo.ID == 0 {
-		return errorx.New(errno.ErrKnowledgeDocumentNotExistCode)
-	}
-	if docInfo.DocumentType == int32(knowledgeModel.DocumentTypeTable) {
-		_, err := k.rdb.DeleteData(ctx, &rdb.DeleteDataRequest{
-			TableName: docInfo.TableInfo.PhysicalTableName,
-			Where: &rdb.ComplexCondition{
-				Conditions: []*rdb.Condition{
-					{
-						Field:    consts.RDBFieldID,
-						Operator: rdbEntity.OperatorEqual,
-						Value:    request.SliceID,
-					},
-				},
-			},
-		})
-		if err != nil {
-			logs.CtxErrorf(ctx, "delete data failed, err: %v", err)
-			return errorx.New(errno.ErrKnowledgeCrossDomainCode, errorx.KV("msg", err.Error()))
-		}
-	}
-	// Delete storage in the database
-	err = k.sliceRepo.Delete(ctx, &model.KnowledgeDocumentSlice{ID: request.SliceID})
-	if err != nil {
-		logs.CtxErrorf(ctx, "delete slice failed, err: %v", err)
-		return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-
-	if err = k.emitDeleteKnowledgeDataEvent(ctx, sliceInfo[0].KnowledgeID, []int64{request.SliceID}, strconv.FormatInt(sliceInfo[0].DocumentID, 10)); err != nil {
-		return err
-	}
-	if err = k.documentRepo.UpdateDocumentSliceInfo(ctx, docInfo.ID); err != nil {
-		logs.CtxErrorf(ctx, "update document slice info failed, err: %v", err)
-		return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-	return nil
-}
-
-func (k *knowledgeSVC) ListSlice(ctx context.Context, request *ListSliceRequest) (response *ListSliceResponse, err error) {
-	if request == nil {
-		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "request is empty"))
-	}
-	if request.DocumentID == nil {
-		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "document_id is empty"))
-	}
-	doc, err := k.documentRepo.GetByID(ctx, ptr.From(request.DocumentID))
-	if err != nil {
-		logs.CtxErrorf(ctx, "get document failed, err: %v", err)
-		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-	resp := ListSliceResponse{}
-	if doc.Status == int32(entity.DocumentStatusDeleted) {
-		return &resp, nil
-	}
-
-	slices, total, err := k.sliceRepo.FindSliceByCondition(ctx, &entity.WhereSliceOpt{
-		KnowledgeID: ptr.From(request.KnowledgeID),
-		DocumentID:  ptr.From(request.DocumentID),
-		Keyword:     request.Keyword,
-		Offset:      request.Sequence,
-		PageSize:    request.Limit,
-	})
-	if err != nil {
-		logs.CtxErrorf(ctx, "list slice failed, err: %v", err)
-		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-
-	if total > (request.Sequence + request.Limit) {
-		resp.HasMore = true
-	} else {
-		resp.HasMore = false
-	}
-	resp.Total = int(total)
-	var sliceMap map[int64]*entity.Slice
-	// If it is a table type, then go to the table to get the original data source
-	if doc.DocumentType == int32(knowledgeModel.DocumentTypeTable) {
-		// Query original data source from database
-		sliceMap, err = k.selectTableData(ctx, doc.TableInfo, slices)
-		if err != nil {
-			logs.CtxErrorf(ctx, "select table data failed, err: %v", err)
-			return nil, err
-		}
-	}
-	resp.Slices = []*entity.Slice{}
-	for i := range slices {
-		resp.Slices = append(resp.Slices, k.fromModelSlice(ctx, slices[i]))
-		if sliceMap[slices[i].ID] != nil {
-			resp.Slices[i].RawContent = sliceMap[slices[i].ID].RawContent
-		}
-		resp.Slices[i].Sequence = request.Sequence + 1 + int64(i)
-	}
-	return &resp, nil
-}
-
-func (k *knowledgeSVC) GetSlice(ctx context.Context, request *GetSliceRequest) (response *GetSliceResponse, err error) {
-	slices, err := k.sliceRepo.MGetSlices(ctx, []int64{request.SliceID})
-	if err != nil {
-		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-
-	if len(slices) == 0 {
-		return nil, errorx.New(errno.ErrKnowledgeSliceNotExistCode)
-	}
-
-	return &GetSliceResponse{
-		Slice: k.fromModelSlice(ctx, slices[0]),
-	}, nil
-}
-
 func getDefaultChunkStrategy() *entity.ChunkingStrategy {
 	return &entity.ChunkingStrategy{
 		ChunkType:       parser.ChunkTypeDefault,
@@ -949,6 +879,7 @@ func getDefaultChunkStrategy() *entity.ChunkingStrategy {
 		TrimURLAndEmail: consts.DefaultTrimURLAndEmail,
 	}
 }
+
 func (k *knowledgeSVC) CreateDocumentReview(ctx context.Context, request *CreateDocumentReviewRequest) (response *CreateDocumentReviewResponse, err error) {
 	if request == nil {
 		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "request is empty"))
@@ -968,7 +899,7 @@ func (k *knowledgeSVC) CreateDocumentReview(ctx context.Context, request *Create
 		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
 	}
 	if kn == nil {
-		return nil, errorx.New(errno.ErrKnowledgeNotExistCode)
+		return nil, errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", "knowledge not found or deleted"))
 	}
 	documentIDs := make([]int64, 0, len(request.Reviews))
 	documentMap := make(map[int64]*model.KnowledgeDocument)
@@ -1012,7 +943,7 @@ func (k *knowledgeSVC) CreateDocumentReview(ctx context.Context, request *Create
 	// STEP 1. Generate ID
 	reviewIDs, err := k.genMultiIDs(ctx, len(request.Reviews))
 	if err != nil {
-		return nil, errorx.New(errno.ErrKnowledgeIDGenCode)
+		return nil, errorx.New(errno.ErrKnowledgeIDGenCode, errorx.KV("msg", err.Error()))
 	}
 	for i := range request.Reviews {
 		reviews[i].ReviewID = ptr.Of(reviewIDs[i])
@@ -1040,7 +971,6 @@ func (k *knowledgeSVC) CreateDocumentReview(ctx context.Context, request *Create
 			KnowledgeID:      request.KnowledgeID,
 			ParsingStrategy:  request.ParsingStrategy,
 			ChunkingStrategy: request.ChunkStrategy,
-			Type:             knowledgeModel.DocumentTypeText,
 			URI:              review.Uri,
 			FileExtension:    parser.FileExtension(review.DocumentType),
 			Info: knowledgeModel.Info{
@@ -1124,6 +1054,10 @@ func (k *knowledgeSVC) SaveDocumentReview(ctx context.Context, request *SaveDocu
 	review, err := k.reviewRepo.GetByID(ctx, request.ReviewID)
 	if err != nil {
 		logs.CtxErrorf(ctx, "get review failed, err: %v", err)
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			// review_id 指向的预分片记录不存在（常见于前端带了空/过期的 review_id 调用保存接口）
+			return errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", fmt.Sprintf("review %d not found", request.ReviewID)))
+		}
 		return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
 	}
 	uri := review.ChunkRespURI
@@ -1145,344 +1079,10 @@ func (k *knowledgeSVC) SaveDocumentReview(ctx context.Context, request *SaveDocu
 	return nil
 }
 
-func (k *knowledgeSVC) documentsURL2URI(ctx context.Context, docs []*entity.Document) error {
-	download := func(url string) ([]byte, error) {
-		resp, err := http.Get(url)
-		if err != nil {
-			return nil, fmt.Errorf("http get failed, %w", err)
-		}
-		defer resp.Body.Close()
-		if resp.StatusCode != http.StatusOK {
-			return nil, fmt.Errorf("download file failed, status code=%d", resp.StatusCode)
-		}
-		data, err := io.ReadAll(resp.Body)
-		if err != nil {
-			return nil, fmt.Errorf("read all failed, %w", err)
-		}
-		return data, nil
-	}
-
-	// same as UploadFile
-	const baseWord = "1Aa2Bb3Cc4Dd5Ee6Ff7Gg8Hh9Ii0JjKkLlMmNnOoPpQqRrSsTtUuVvWwXxYyZz"
-	createURI := func(uid int64, fileType string) string {
-		num := 10
-		input := fmt.Sprintf("upload_%d_Ma*9)fhi_%d_gou_%s_rand_%d", uid, time.Now().Unix(), fileType, rand.Intn(100000))
-		hash := sha256.Sum256([]byte(fmt.Sprintf("%s", input)))
-		hashString := base64.StdEncoding.EncodeToString(hash[:])
-		if len(hashString) > num {
-			hashString = hashString[:num]
-		}
-		secret := ""
-		for _, char := range hashString {
-			index := int(char) % 62
-			secret += string(baseWord[index])
-		}
-		suffix := fmt.Sprintf("%d_%d_%s.%s", uid, time.Now().UnixNano(), secret, fileType)
-		uri := fmt.Sprintf("%s/%s", developer_api.FileBizType_BIZ_BOT_DATASET, suffix)
-		return uri
-	}
-
-	for _, doc := range docs {
-		if doc.URI != "" || doc.URL == "" {
-			continue
-		}
-		b, err := download(doc.URL)
-		if err != nil {
-			return fmt.Errorf("[documentsURL2URI] download document failed, %w", err)
-		}
-		uri := createURI(doc.CreatorID, string(doc.FileExtension))
-		if err = k.storage.PutObject(ctx, uri, b); err != nil {
-			return fmt.Errorf("[documentsURL2URI] upload document failed, %w", err)
-		}
-		doc.URI = uri
-	}
-
-	return nil
-}
-
-func (k *knowledgeSVC) emitDeleteKnowledgeDataEvent(ctx context.Context, knowledgeID int64, sliceIDs []int64, shardingKey string) error {
-	deleteSliceEvent := events.NewDeleteKnowledgeDataEvent(knowledgeID, sliceIDs)
-	body, err := sonic.Marshal(&deleteSliceEvent)
-	if err != nil {
-		logs.CtxErrorf(ctx, "marshal event failed, err: %v", err)
-		return errorx.New(errno.ErrKnowledgeParseJSONCode, errorx.KV("msg", err.Error()))
-	}
-	if err = k.producer.Send(ctx, body, eventbus.WithShardingKey(shardingKey)); err != nil {
-		logs.CtxErrorf(ctx, "send message failed, err: %v", err)
-		return errorx.New(errno.ErrKnowledgeMQSendFailCode, errorx.KV("msg", err.Error()))
-	}
-	return nil
-}
-
-func (k *knowledgeSVC) fromModelKnowledge(ctx context.Context, knowledge *model.Knowledge) (*knowledgeModel.Knowledge, error) {
-	if knowledge == nil {
-		return nil, nil
-	}
-	sliceHit, err := k.sliceRepo.GetSliceHitByKnowledgeID(ctx, knowledge.ID)
-	if err != nil {
-		logs.CtxErrorf(ctx, "get slice hit count failed, err: %v", err)
-		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-	knEntity := &knowledgeModel.Knowledge{
-		Info: knowledgeModel.Info{
-			ID:          knowledge.ID,
-			Name:        knowledge.Name,
-			Description: knowledge.Description,
-			IconURI:     knowledge.IconURI,
-			CreatorID:   knowledge.CreatorID,
-			SpaceID:     knowledge.SpaceID,
-			CreatedAtMs: knowledge.CreatedAt,
-			UpdatedAtMs: knowledge.UpdatedAt,
-		},
-		SliceHit: sliceHit,
-		Type:     knowledgeModel.DocumentType(knowledge.FormatType),
-		Status:   knowledgeModel.KnowledgeStatus(knowledge.Status),
-	}
-
-	if knowledge.IconURI != "" {
-		objUrl, err := k.storage.GetObjectUrl(ctx, knowledge.IconURI)
-		if err != nil {
-			logs.CtxErrorf(ctx, "get object url failed, err: %v", err)
-			return nil, errorx.New(errno.ErrKnowledgeGetObjectURLFailCode, errorx.KV("msg", err.Error()))
-		}
-		knEntity.IconURL = objUrl
-	}
-	return knEntity, nil
-}
-
-func (k *knowledgeSVC) fromModelDocument(ctx context.Context, document *model.KnowledgeDocument) (*entity.Document, error) {
-	if document == nil {
-		return nil, nil
-	}
-	documentEntity := &entity.Document{
-		Info: knowledgeModel.Info{
-			ID:          document.ID,
-			Name:        document.Name,
-			CreatorID:   document.CreatorID,
-			SpaceID:     document.SpaceID,
-			CreatedAtMs: document.CreatedAt,
-			UpdatedAtMs: document.UpdatedAt,
-		},
-		Type:             knowledgeModel.DocumentType(document.DocumentType),
-		KnowledgeID:      document.KnowledgeID,
-		URI:              document.URI,
-		Size:             document.Size,
-		SliceCount:       document.SliceCount,
-		CharCount:        document.CharCount,
-		FileExtension:    parser.FileExtension(document.FileExtension),
-		Source:           entity.DocumentSource(document.SourceType),
-		Status:           entity.DocumentStatus(document.Status),
-		ParsingStrategy:  document.ParseRule.ParsingStrategy,
-		ChunkingStrategy: document.ParseRule.ChunkingStrategy,
-	}
-	if document.TableInfo != nil {
-		documentEntity.TableInfo = *document.TableInfo
-		documentEntity.TableInfo.Columns = make([]*entity.TableColumn, 0)
-		for i := range document.TableInfo.Columns {
-			if document.TableInfo.Columns[i] == nil {
-				continue
-			}
-			if document.TableInfo.Columns[i].Name == consts.RDBFieldID {
-				continue
-			}
-			documentEntity.TableInfo.Columns = append(documentEntity.TableInfo.Columns, document.TableInfo.Columns[i])
-		}
-	}
-	switch document.Status {
-	case int32(entity.DocumentStatusChunking), int32(entity.DocumentStatusInit), int32(entity.DocumentStatusUploading):
-		if document.FailReason != "" {
-			documentEntity.Status = entity.DocumentStatusFailed
-			documentEntity.StatusMsg = document.FailReason
-		}
-	case int32(entity.DocumentStatusFailed):
-		documentEntity.StatusMsg = document.FailReason
-	default:
-	}
-	if len(document.URI) != 0 {
-		objUrl, err := k.storage.GetObjectUrl(ctx, document.URI)
-		if err != nil {
-			logs.CtxErrorf(ctx, "get object url failed, err: %v", err)
-			return nil, errorx.New(errno.ErrKnowledgeGetObjectURLFailCode, errorx.KV("msg", err.Error()))
-		}
-		documentEntity.URL = objUrl
-	}
-	return documentEntity, nil
-}
-
-func (k *knowledgeSVC) fromModelSlice(ctx context.Context, slice *model.KnowledgeDocumentSlice) *entity.Slice {
-	if slice == nil {
-		return nil
-	}
-	s := &entity.Slice{
-		Info: knowledgeModel.Info{
-			ID:          slice.ID,
-			CreatorID:   slice.CreatorID,
-			SpaceID:     slice.SpaceID,
-			CreatedAtMs: slice.CreatedAt,
-			UpdatedAtMs: slice.UpdatedAt,
-		},
-		DocumentID:  slice.DocumentID,
-		KnowledgeID: slice.KnowledgeID,
-		ByteCount:   int64(len(slice.Content)),
-		CharCount:   int64(utf8.RuneCountInString(slice.Content)),
-		Hit:         slice.Hit,
-		SliceStatus: knowledgeModel.SliceStatus(slice.Status),
-	}
-	if slice.Content != "" {
-		processedContent := k.formatSliceContent(ctx, slice.Content)
-		s.RawContent = make([]*knowledgeModel.SliceContent, 0)
-		s.RawContent = append(s.RawContent, &knowledgeModel.SliceContent{
-			Type: knowledgeModel.SliceContentTypeText,
-			Text: ptr.Of(processedContent),
-		})
-	}
-	return s
-}
-
-func convertOrderType(orderType *knowledgeModel.OrderType) *entity.OrderType {
-	if orderType == nil {
-		return nil
-	}
-	odType := *orderType
-	switch odType {
-	case knowledgeModel.OrderTypeAsc:
-		return ptr.Of(entity.OrderTypeAsc)
-	case knowledgeModel.OrderTypeDesc:
-		return ptr.Of(entity.OrderTypeDesc)
-	default:
-		return ptr.Of(entity.OrderTypeDesc)
-	}
-}
-
-func convertOrder(order *knowledgeModel.Order) *entity.Order {
-	if order == nil {
-		return nil
-	}
-	od := *order
-	switch od {
-	case knowledgeModel.OrderCreatedAt:
-		return ptr.Of(entity.OrderCreatedAt)
-	case knowledgeModel.OrderUpdatedAt:
-		return ptr.Of(entity.OrderUpdatedAt)
-	default:
-		return ptr.Of(entity.OrderCreatedAt)
-	}
-}
-
-func (k *knowledgeSVC) GetKnowledgeByID(ctx context.Context, request *GetKnowledgeByIDRequest) (response *GetKnowledgeByIDResponse, err error) {
-	if request == nil || request.KnowledgeID == 0 {
-		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "request is empty"))
-	}
-	kn, err := k.knowledgeRepo.GetByID(ctx, request.KnowledgeID)
-	if err != nil {
-		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-	if kn == nil || kn.ID == 0 {
-		return nil, errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", "knowledge not found"))
-	}
-	knEntity, err := k.fromModelKnowledge(ctx, kn)
-	if err != nil {
-		return nil, err
-	}
-	return &GetKnowledgeByIDResponse{
-		Knowledge: knEntity,
-	}, nil
-}
-
-func (k *knowledgeSVC) ListPhotoSlice(ctx context.Context, request *ListPhotoSliceRequest) (response *ListPhotoSliceResponse, err error) {
-	if request == nil {
-		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "request is empty"))
-	}
-	sliceArr, total, err := k.sliceRepo.ListPhotoSlice(ctx, &entity.WherePhotoSliceOpt{
-		KnowledgeID: request.KnowledgeID,
-		DocumentIDs: request.DocumentIDs,
-		Offset:      request.Offset,
-		Limit:       request.Limit,
-		HasCaption:  request.HasCaption,
-	})
-	if err != nil {
-		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-	response = &ListPhotoSliceResponse{
-		Total: int(total),
-		Slices: slices.Transform(sliceArr, func(item *model.KnowledgeDocumentSlice) *entity.Slice {
-			res := k.fromModelSlice(ctx, item)
-			return res
-		}),
-	}
-	return response, nil
-}
-
-func (k *knowledgeSVC) ExtractPhotoCaption(ctx context.Context, request *ExtractPhotoCaptionRequest) (response *ExtractPhotoCaptionResponse, err error) {
-	response = &ExtractPhotoCaptionResponse{}
-	if request == nil {
-		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "request is empty"))
-	}
-	if !k.parseManager.IsAutoAnnotationSupported() {
-		return nil, errorx.New(errno.ErrKnowledgeAutoAnnotationNotSupportedCode, errorx.KV("msg", "auto annotation is not supported"))
-	}
-	docInfo, err := k.documentRepo.GetByID(ctx, request.DocumentID)
-	if err != nil {
-		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-	if docInfo == nil || docInfo.ID == 0 {
-		return nil, errorx.New(errno.ErrKnowledgeDocumentNotExistCode, errorx.KV("msg", "document not found"))
-	}
-	docEntity, err := k.fromModelDocument(ctx, docInfo)
-	if err != nil {
-		return nil, err
-	}
-	docEntity.ParsingStrategy.CaptionType = ptr.Of(parser.ImageAnnotationTypeModel)
-	parser, err := k.parseManager.GetParser(convert.DocumentToParseConfig(docEntity))
-	if err != nil {
-		return nil, errorx.New(errno.ErrKnowledgeGetParserFailCode, errorx.KV("msg", err.Error()))
-	}
-	imageByte, err := k.storage.GetObject(ctx, docEntity.URI)
-	if err != nil {
-		return nil, errorx.New(errno.ErrKnowledgeGetObjectFailCode, errorx.KV("msg", err.Error()))
-	}
-	reader := bytes.NewReader(imageByte)
-	schemaDoc, err := parser.Parse(ctx, reader)
-	if err != nil {
-		return nil, errorx.New(errno.ErrKnowledgeParserParseFailCode, errorx.KV("msg", err.Error()))
-	}
-	if len(schemaDoc) == 0 {
-		return nil, errorx.New(errno.ErrKnowledgeParserParseFailCode, errorx.KV("msg", "parse fail, schema doc is empty"))
-	}
-	response.Caption = schemaDoc[0].Content
-	return response, nil
-}
-
-func (k *knowledgeSVC) MGetKnowledgeByID(ctx context.Context, request *MGetKnowledgeByIDRequest) (response *MGetKnowledgeByIDResponse, err error) {
-	if request == nil || len(request.KnowledgeIDs) == 0 {
-		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "request is empty"))
-	}
-
-	models, err := k.knowledgeRepo.MGetByID(ctx, request.KnowledgeIDs)
-	if err != nil {
-		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-	response = &MGetKnowledgeByIDResponse{}
-	response.Knowledge = make([]*knowledgeModel.Knowledge, 0, len(models))
-	for _, model := range models {
-		if model == nil {
-			continue
-		}
-		kn, err := k.fromModelKnowledge(ctx, model)
-		if err != nil {
-			return nil, err
-		}
-		response.Knowledge = append(response.Knowledge, kn)
-	}
-	return response, nil
-}
-
-const (
-	expireTime = 21600
-	cacheTime  = 7200
-)
-
 func (k *knowledgeSVC) getObjectURL(ctx context.Context, uri string) (string, error) {
+	if k.cacheCli == nil {
+		return k.storage.GetObjectUrl(ctx, uri, storage.WithExpire(expireTime))
+	}
 	cmd := k.cacheCli.Get(ctx, uri)
 	if cmd.Err() != nil {
 		url, err := k.storage.GetObjectUrl(ctx, uri, storage.WithExpire(expireTime))
@@ -1530,44 +1130,32 @@ func (k *knowledgeSVC) genMultiIDs(ctx context.Context, counts int) ([]int64, er
 	return allIDs, nil
 }
 
-func (k *knowledgeSVC) MGetSlice(ctx context.Context, request *MGetSliceRequest) (response *MGetSliceResponse, err error) {
-	slices, err := k.sliceRepo.MGetSlices(ctx, request.SliceIDs)
-	if err != nil {
-		return nil, err
+func convertOrderType(orderType *knowledgeModel.OrderType) *entity.OrderType {
+	if orderType == nil {
+		return nil
 	}
-
-	var result []*entity.Slice
-	for _, slice := range slices {
-		if slice != nil {
-			result = append(result, k.fromModelSlice(ctx, slice))
-		}
+	odType := *orderType
+	switch odType {
+	case knowledgeModel.OrderTypeAsc:
+		return ptr.Of(entity.OrderTypeAsc)
+	case knowledgeModel.OrderTypeDesc:
+		return ptr.Of(entity.OrderTypeDesc)
+	default:
+		return ptr.Of(entity.OrderTypeDesc)
 	}
-
-	return &MGetSliceResponse{
-		Slices: result,
-	}, nil
 }
 
-func (k *knowledgeSVC) MGetDocument(ctx context.Context, request *MGetDocumentRequest) (response *MGetDocumentResponse, err error) {
-	documents, err := k.documentRepo.MGetByID(ctx, request.DocumentIDs)
-	if err != nil {
-		return nil, err
+func convertOrder(order *knowledgeModel.Order) *entity.Order {
+	if order == nil {
+		return nil
 	}
-
-	var result []*entity.Document
-	for _, doc := range documents {
-		if doc != nil {
-			docEntity, err := k.fromModelDocument(ctx, doc)
-			if err != nil {
-				return nil, err
-			}
-			if docEntity != nil {
-				result = append(result, docEntity)
-			}
-		}
+	od := *order
+	switch od {
+	case knowledgeModel.OrderCreatedAt:
+		return ptr.Of(entity.OrderCreatedAt)
+	case knowledgeModel.OrderUpdatedAt:
+		return ptr.Of(entity.OrderUpdatedAt)
+	default:
+		return ptr.Of(entity.OrderCreatedAt)
 	}
-
-	return &MGetDocumentResponse{
-		Documents: result,
-	}, nil
 }

@@ -47,6 +47,7 @@ import {
 } from './skill-knowledge-sider';
 
 import s from './skill-modal.module.less';
+import { KnowledgeVersionSelect } from '@/form-extensions/components/dataset-select/knowledge-version-select';
 
 export interface SkillModalProps {
   visible: boolean;
@@ -187,12 +188,22 @@ export const SkillModal: FC<SkillModalProps> = props => {
   });
 
   const handleKnowledgeListChange = (data: Dataset[]) => {
+    const prevVersions = new Map(
+      (boundSkills?.knowledgeFCParam?.knowledgeList ?? []).map(item => [
+        item.id,
+        item.version || 'latest',
+      ]),
+    );
     onSkillsChange(
       SkillType.Knowledge,
-      data?.map(item => ({
-        id: item.dataset_id as string,
-        name: item.name as string,
-      })),
+      (data ?? []).map(item => {
+        const id = item.dataset_id as string;
+        return {
+          id,
+          name: item.name as string,
+          version: prevVersions.get(id) || 'latest',
+        };
+      }),
     );
   };
 
@@ -298,6 +309,41 @@ export const SkillModal: FC<SkillModalProps> = props => {
                         }
                       }}
                     />
+                    {(boundSkills?.knowledgeFCParam?.knowledgeList ?? []).length >
+                    0 ? (
+                      <div className="mt-[12px] flex flex-col gap-[8px]">
+                        <div className="text-xs font-medium">
+                          知识库版本（发布时锁定 latest 版本）
+                        </div>
+                        {(boundSkills?.knowledgeFCParam?.knowledgeList ?? []).map(
+                          item => (
+                            <div
+                              key={item.id}
+                              className="flex items-center justify-between gap-[8px] rounded-[4px] border border-solid px-[8px] py-[4px]"
+                            >
+                              <span className="truncate text-xs" title={item.name}>
+                                {item.name || item.id}
+                              </span>
+                              <KnowledgeVersionSelect
+                                datasetId={item.id}
+                                value={item.version || 'latest'}
+                                onChange={v => {
+                                  onSkillsChange(
+                                    SkillType.Knowledge,
+                                    (
+                                      boundSkills?.knowledgeFCParam
+                                        ?.knowledgeList ?? []
+                                    ).map(k =>
+                                      k.id === item.id ? { ...k, version: v } : k,
+                                    ),
+                                  );
+                                }}
+                              />
+                            </div>
+                          ),
+                        )}
+                      </div>
+                    ) : null}
                   </div>
                 </div>
               </div>

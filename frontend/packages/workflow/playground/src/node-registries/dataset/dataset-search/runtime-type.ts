@@ -63,19 +63,19 @@ const queryType = t.union([
   }),
 ]);
 
+const datasetRefType = t.type({ id: t.string, version: t.string });
+
 export const datasetNodeFormDataRuntimeType = t.type({
   nodeMeta: nodeMetaType,
   inputs: t.type({
     datasetParameters: t.type({
-      datasetParam: t.array(t.string),
+      datasetParam: t.array(datasetRefType),
       datasetSetting: t.type({
         top_k: t.number,
         min_score: t.union([t.number, t.undefined]),
         strategy: t.union([t.number, t.undefined]),
-        use_nl2sql: t.union([t.boolean, t.undefined]),
-        use_rerank: t.boolean,
-        use_rewrite: t.boolean,
-        is_personal_only: t.boolean,
+        use_rerank: t.union([t.boolean, t.undefined]),
+        use_rewrite: t.union([t.boolean, t.undefined]),
       }),
     }),
     inputParameters: t.type({
@@ -95,11 +95,11 @@ export const datasetNodeActualDataRuntimeType = t.type({
           input: t.type({
             type: t.literal('list'),
             schema: t.type({
-              type: t.literal('string'),
+              type: t.literal('object'),
             }),
             value: t.type({
               type: t.literal('literal'),
-              content: t.array(t.string),
+              content: t.array(datasetRefType),
             }),
           }),
         }),
@@ -116,7 +116,7 @@ export const datasetNodeActualDataRuntimeType = t.type({
         t.type({
           name: t.literal('minScore'),
           input: t.type({
-            type: t.literal('number'),
+            type: t.union([t.literal('float'), t.literal('number')]),
             value: t.type({
               type: t.literal('literal'),
               content: t.number,
@@ -126,20 +126,10 @@ export const datasetNodeActualDataRuntimeType = t.type({
         t.type({
           name: t.literal('strategy'),
           input: t.type({
-            type: t.literal('number'),
+            type: t.literal('integer'),
             value: t.type({
               type: t.literal('literal'),
               content: t.number,
-            }),
-          }),
-        }),
-        t.type({
-          name: t.literal('useNl2sql'),
-          input: t.type({
-            type: t.literal('boolean'),
-            value: t.type({
-              type: t.literal('literal'),
-              content: t.boolean,
             }),
           }),
         }),
@@ -155,16 +145,6 @@ export const datasetNodeActualDataRuntimeType = t.type({
         }),
         t.type({
           name: t.literal('useRewrite'),
-          input: t.type({
-            type: t.literal('boolean'),
-            value: t.type({
-              type: t.literal('literal'),
-              content: t.boolean,
-            }),
-          }),
-        }),
-        t.type({
-          name: t.literal('isPersonalOnly'),
           input: t.type({
             type: t.literal('boolean'),
             value: t.type({

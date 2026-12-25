@@ -36,6 +36,7 @@ import (
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/adaptor"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/convert"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/validate"
+	"github.com/newcoze/newcoze/backend/domain/workflow/internal/knowledgeref"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/repo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/schema"
 	"github.com/newcoze/newcoze/backend/infra/cache"
@@ -734,9 +735,14 @@ func (i *impl) Publish(ctx context.Context, policy *vo.PublishPolicy) (err error
 		return fmt.Errorf("workflow %d's current draft needs to pass the test run before publishing", policy.ID)
 	}
 
+	lockedCanvas, kbDeps, err := i.lockKnowledgeRefs(ctx, meta.SpaceID, draft.Canvas)
+	if err != nil {
+		return err
+	}
+
 	if meta.Mode == cloudworkflow.WorkflowMode_Workflow {
 		var draftCanvas vo.Canvas
-		if uErr := sonic.UnmarshalString(draft.Canvas, &draftCanvas); uErr != nil {
+		if uErr := sonic.UnmarshalString(lockedCanvas, &draftCanvas); uErr != nil {
 			return vo.WrapError(errno.ErrSerializationDeserializationFail, uErr)
 		}
 		issues, cErr := validate.CheckCanvasNoChatFlow(ctx, i.repo, &draftCanvas)
@@ -748,7 +754,7 @@ func (i *impl) Publish(ctx context.Context, policy *vo.PublishPolicy) (err error
 		}
 	}
 
-	wfRefs, err := canvasToRefs(policy.ID, draft.Canvas)
+	wfRefs, err := canvasToRefs(policy.ID, lockedCanvas)
 	if err != nil {
 		return err
 	}
@@ -760,43 +766,35 @@ func (i *impl) Publish(ctx context.Context, policy *vo.PublishPolicy) (err error
 			VersionCreatorID:   policy.CreatorID,
 		},
 		CanvasInfo: vo.CanvasInfo{
-			Canvas:          draft.Canvas,
+			Canvas:          lockedCanvas,
 			InputParamsStr:  draft.InputParamsStr,
 			OutputParamsStr: draft.OutputParamsStr,
 		},
 		CommitID: draft.CommitID,
 	}
 
-	if err = i.repo.CreateVersion(ctx, policy.ID, versionInfo, wfRefs); err != nil {
+	roleSnapshot := (*entity.ChatFlowRole)(nil)
+	if meta.Mode == cloudworkflow.WorkflowMode_ChatFlow {
+		role, rErr, isExist := i.repo.GetChatFlowRoleConfig(ctx, policy.ID, "")
+		if rErr != nil {
+			return rErr
+		}
+		if isExist && role != nil {
+			roleSnapshot = &entity.ChatFlowRole{
+				SpaceID: meta.SpaceID, Name: role.Name, Description: role.Description,
+				WorkflowID: policy.ID, CreatorID: policy.CreatorID,
+				AudioConfig: role.AudioConfig, UserInputConfig: role.UserInputConfig,
+				AvatarUri: role.AvatarUri, BackgroundImageInfo: role.BackgroundImageInfo,
+				OnboardingInfo: role.OnboardingInfo, SuggestReplyInfo: role.SuggestReplyInfo,
+				Version: policy.Version,
+			}
+		}
+	}
+	if err = i.repo.CreateVersion(ctx, policy.ID, versionInfo, wfRefs, kbDeps, roleSnapshot); err != nil {
 		return err
 	}
 
 	// Standalone Chatflow publishing also snapshots chat_flow_role_config.
-	if meta.Mode == cloudworkflow.WorkflowMode_ChatFlow {
-		role, rErr, isExist := i.repo.GetChatFlowRoleConfig(ctx, policy.ID, "")
-		if isExist {
-			if rErr != nil {
-				return rErr
-			}
-			_, err = i.repo.CreateChatFlowRoleConfig(ctx, &entity.ChatFlowRole{
-				SpaceID:             meta.SpaceID,
-				Name:                role.Name,
-				Description:         role.Description,
-				WorkflowID:          policy.ID,
-				CreatorID:           policy.CreatorID,
-				AudioConfig:         role.AudioConfig,
-				UserInputConfig:     role.UserInputConfig,
-				AvatarUri:           role.AvatarUri,
-				BackgroundImageInfo: role.BackgroundImageInfo,
-				OnboardingInfo:      role.OnboardingInfo,
-				SuggestReplyInfo:    role.SuggestReplyInfo,
-				Version:             policy.Version,
-			})
-			if err != nil {
-				return err
-			}
-		}
-	}
 
 	return nil
 }
@@ -930,14 +928,12 @@ func (i *impl) GetWorkflowDependenceResource(ctx context.Context, workflowID int
 			}
 
 			if meta.UseKnowledge {
-				datasetListInfoParam := node.Data.Inputs.DatasetParam[0]
-				datasetIDs := datasetListInfoParam.Input.Value.Content.([]any)
-				for _, id := range datasetIDs {
-					k, err := strconv.ParseInt(id.(string), 10, 64)
-					if err != nil {
-						return err
-					}
-					ds.KnowledgeIDs = append(ds.KnowledgeIDs, k)
+				refs, rErr := knowledgeref.ParseFromRetrieveNode(node)
+				if rErr != nil {
+					return rErr
+				}
+				for _, r := range refs {
+					ds.KnowledgeIDs = append(ds.KnowledgeIDs, r.ID)
 				}
 
 				continue

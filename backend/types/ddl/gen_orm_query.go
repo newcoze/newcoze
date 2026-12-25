@@ -80,11 +80,6 @@ var path2Table2Columns2Model = map[string]map[string]map[string]any{
 	"domain/conversation/message/internal/dal/query": {
 		"message": {},
 	},
-	// "domain/knowledge/internal/query": {
-	//	"knowledge":                {},
-	//	"knowledge_document":       {},
-	//	"knowledge_document_slice": {},
-	// },
 	"domain/memory/variables/internal/dal/query": {
 		"variables_meta": {
 			"variable_list": []*variableEntity.VariableMeta{},

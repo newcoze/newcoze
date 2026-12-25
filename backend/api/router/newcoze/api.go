@@ -136,13 +136,26 @@ func Register(r *server.Hertz) {
 				doc.POST("/progress/get", newcoze.GetDocumentProgress)
 			}
 			knowledge.POST("/icon/get", newcoze.GetIconForDataset)
-			photo := knowledge.Group("/photo")
-			{
-				photo.POST("/caption", newcoze.UpdatePhotoCaption)
-				photo.POST("/detail", newcoze.PhotoDetail)
-				photo.POST("/extract_caption", newcoze.ExtractPhotoCaption)
-				photo.POST("/list", newcoze.ListPhoto)
-			}
+			knowledge.POST("/release/create", newcoze.CreateRelease)
+			knowledge.POST("/release/retry", newcoze.RetryRelease)
+			knowledge.POST("/release/force_pass", newcoze.ForcePassRelease)
+			knowledge.POST("/release/cancel", newcoze.CancelRelease)
+			knowledge.POST("/release/list", newcoze.ListRelease)
+			knowledge.POST("/release/detail", newcoze.GetReleaseDetail)
+			knowledge.POST("/release/revoke", newcoze.RevokeRelease)
+			knowledge.POST("/release/purge", newcoze.PurgeRelease)
+			knowledge.POST("/release/set_latest", newcoze.SetLatestRelease)
+			knowledge.POST("/release/diff", newcoze.DiffRelease)
+			knowledge.POST("/release/slices", newcoze.ListReleaseSlices)
+			knowledge.POST("/release/dependents", newcoze.ListKnowledgeDependents)
+			knowledge.POST("/retrieve/test", newcoze.TestRetrieve)
+			knowledge.POST("/embedding_profile/list", newcoze.ListEmbeddingProfiles)
+			knowledge.POST("/embedding_profile/save", newcoze.SaveEmbeddingProfile)
+			knowledge.POST("/embedding_profile/switch", newcoze.SwitchKnowledgeEmbeddingProfile)
+			knowledge.POST("/eval_case/list", newcoze.ListEvalCases)
+			knowledge.POST("/eval_case/create", newcoze.CreateEvalCase)
+			knowledge.POST("/eval_case/update", newcoze.UpdateEvalCase)
+			knowledge.POST("/eval_case/delete", newcoze.DeleteEvalCase)
 			review := knowledge.Group("/review")
 			{
 				review.POST("/create", newcoze.CreateDocumentReview)
@@ -156,14 +169,11 @@ func Register(r *server.Hertz) {
 				slice.POST("/list", newcoze.ListSlice)
 				slice.POST("/update", newcoze.UpdateSlice)
 			}
-			knowledge.POST("/table_schema/get", newcoze.GetTableSchema)
-			knowledge.POST("/table_schema/validate", newcoze.ValidateTableSchema)
 		}
 
 		// Memory / Database / Variables (Workflow-scoped, no bot bindings)
 		memory := authAPI.Group("/memory")
 		{
-			memory.GET("/doc_table_info", newcoze.GetDocumentTableInfo)
 			memory.GET("/sys_variable_conf", newcoze.GetSysVariableConf)
 			db := memory.Group("/database")
 			{
@@ -288,5 +298,6 @@ func Register(r *server.Hertz) {
 		// Knowledge Datasets (2 endpoints)
 		v1.GET("/datasets", newcoze.ListDatasetOpenAPI)
 		v1.POST("/datasets/retrieve", newcoze.RetrieveDatasetOpenAPI)
+		v1.GET("/datasets/:dataset_id/versions", newcoze.ListDatasetVersionsOpenAPI)
 	}
 }

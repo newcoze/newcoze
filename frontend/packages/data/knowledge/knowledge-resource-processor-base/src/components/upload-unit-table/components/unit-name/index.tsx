@@ -31,7 +31,6 @@ export const UnitName: React.FC<UnitNameProps> = ({
   onChange,
   disabled,
   record,
-  formatType,
 }) => {
   const { type, name, validateMessage } = record;
   const [value, setValue] = useState(name); // You need to use your own state, otherwise there will be a bug that cannot enter Chinese.
@@ -45,7 +44,7 @@ export const UnitName: React.FC<UnitNameProps> = ({
       className={styles['unit-name-wrap']}
       data-testid={`${KnowledgeE2e.FeishuUploadListName}.${name}`}
     >
-      {getTypeIcon({ type, formatType })}
+      {getTypeIcon({ type })}
       {edit ? (
         <div className="unit-name-input">
           <UIInput

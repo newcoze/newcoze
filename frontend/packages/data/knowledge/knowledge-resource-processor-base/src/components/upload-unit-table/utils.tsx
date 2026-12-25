@@ -18,19 +18,15 @@ import {
   EntityStatus,
   UploadStatus,
 } from '@newcoze-data/knowledge-resource-processor-core';
-import { WebStatus } from '@newcoze-arch/idl/knowledge';
-import { Image } from '@newcoze-arch/bot-semi';
 import {
   IconUploadPDF,
   IconUploadCSV,
   IconUploadDoc,
   IconUploadTxt,
-  IconUploadTableUrl,
   IconUploadXLS,
   IconUploadTextUrl,
   IconUploadMD,
 } from '@newcoze-arch/bot-icons';
-import { FormatType } from '@newcoze-arch/bot-api/knowledge';
 
 import { ProcessStatus } from '../../types';
 
@@ -41,40 +37,15 @@ enum UploadType {
   XLSX = 'xlsx',
   XLTX = 'xltx',
   CSV = 'csv',
-  PNG = 'png',
-  JPG = 'jpg',
-  JPEG = 'jpeg',
-  WEBP = 'webp',
   XLS = 'xls',
   MD = 'md',
 }
 export const getTypeIcon = (params: {
   type: string | undefined;
-  formatType?: FormatType;
   url?: string;
   inModal?: boolean;
 }) => {
-  const { type, formatType, url } = params;
-  // const iconClassName = inModal ? styles['icon-size-24'] : styles.icon;
-  if (
-    formatType === FormatType.Image &&
-    [UploadType.JPG, UploadType.JPEG, UploadType.PNG, UploadType.WEBP].includes(
-      type as UploadType,
-    )
-  ) {
-    return (
-      <Image
-        src={url}
-        width={24}
-        height={24}
-        style={{
-          borderRadius: '4px',
-          marginRight: '12px',
-          flexShrink: 0,
-        }}
-      />
-    );
-  }
+  const { type } = params;
   if (type === UploadType.MD) {
     return <IconUploadMD />;
   }
@@ -98,21 +69,17 @@ export const getTypeIcon = (params: {
     return <IconUploadCSV />;
   }
 
-  return formatType === FormatType.Table ? (
-    <IconUploadTableUrl />
-  ) : (
-    <IconUploadTextUrl />
-  );
+  return <IconUploadTextUrl />;
 };
 
 export const getProcessStatus = (
-  status: UploadStatus | WebStatus | EntityStatus,
+  status: UploadStatus | number | EntityStatus,
 ) => {
   if (
     status === UploadStatus.UPLOADING ||
     status === UploadStatus.VALIDATING ||
     status === UploadStatus.WAIT ||
-    status === WebStatus.Handling ||
+    status === (0 as number) ||
     status === EntityStatus.EntityStatusProcess
   ) {
     return ProcessStatus.Processing;
@@ -120,7 +87,7 @@ export const getProcessStatus = (
 
   if (
     status === UploadStatus.SUCCESS ||
-    status === WebStatus.Finish ||
+    status === (1 as number) ||
     status === EntityStatus.EntityStatusSuccess
   ) {
     return ProcessStatus.Complete;
@@ -129,7 +96,7 @@ export const getProcessStatus = (
   if (
     status === UploadStatus.VALIDATE_FAIL ||
     status === UploadStatus.UPLOAD_FAIL ||
-    status === WebStatus.Failed ||
+    status === (2 as number) ||
     status === EntityStatus.EntityStatusFail
   ) {
     return ProcessStatus.Failed;

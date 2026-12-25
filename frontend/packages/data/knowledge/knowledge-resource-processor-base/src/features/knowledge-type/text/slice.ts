@@ -20,10 +20,6 @@ import {
   type ProgressItem,
   type UnitItem,
 } from '@newcoze-data/knowledge-resource-processor-core';
-import {
-  type OpenSearchConfig,
-  StorageLocation,
-} from '@newcoze-arch/idl/knowledge';
 
 import { SegmentMode, type CustomSegmentRule } from '@/types';
 import { defaultCustomSegmentRule } from '@/constants';
@@ -40,7 +36,7 @@ export const getDefaultTextState: () => UploadTextState<number> = () => ({
   segmentRule: defaultCustomSegmentRule,
   segmentMode: SegmentMode.AUTO,
   enableStorageStrategy: false,
-  storageLocation: StorageLocation.Default,
+  storageLocation: (0 as number),
   openSearchConfig: {},
   testConnectionSuccess: false,
 });
@@ -67,10 +63,10 @@ export const createTextSlice: StateCreator<UploadTextStore<number>> = set => ({
   setEnableStorageStrategy: (enableStorageStrategy: boolean) => {
     set({ enableStorageStrategy });
   },
-  setStorageLocation: (storageLocation: StorageLocation) => {
+  setStorageLocation: (storageLocation: number) => {
     set({ storageLocation });
   },
-  setOpenSearchConfig: (openSearchConfig: OpenSearchConfig) => {
+  setOpenSearchConfig: (openSearchConfig: Record<string, any>) => {
     set({ openSearchConfig });
   },
   setTestConnectionSuccess: (testConnectionSuccess: boolean) => {

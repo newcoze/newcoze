@@ -20,13 +20,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/newcoze/newcoze/backend/domain/workflow/internal/knowledgeref"
+	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"io"
+	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/cloudwego/eino/callbacks"
 	"github.com/cloudwego/eino/components/model"
-	"github.com/cloudwego/eino/components/prompt"
 	"github.com/cloudwego/eino/components/tool"
 	"github.com/cloudwego/eino/compose"
 	"github.com/cloudwego/eino/flow/agent/react"
@@ -51,7 +53,6 @@ import (
 	wrapPlugin "github.com/newcoze/newcoze/backend/domain/workflow/plugin"
 	"github.com/newcoze/newcoze/backend/pkg/ctxcache"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
-	"github.com/newcoze/newcoze/backend/pkg/lang/slices"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
 	"github.com/newcoze/newcoze/backend/pkg/safego"
 	"github.com/newcoze/newcoze/backend/pkg/sonic"
@@ -101,47 +102,13 @@ const (
 const knowledgeUserPromptTemplate = `根据引用的内容回答问题:
  1.如果引用的内容里面包含 <img src=""> 的标签, 标签里的 src 字段表示图片地址, 需要在回答问题的时候展示出去, 输出格式为"![图片名称](图片地址)" 。
  2.如果引用的内容不包含 <img src=""> 的标签, 你回答问题时不需要展示图片 。
-例如：
-  如果内容为<img src="https://example.com/image.jpg">一只小猫，你的输出应为：![一只小猫](https://example.com/image.jpg)。
-  如果内容为<img src="https://example.com/image1.jpg">一只小猫 和 <img src="https://example.com/image2.jpg">一只小狗 和 <img src="https://example.com/image3.jpg">一只小牛，你的输出应为：![一只小猫](https://example.com/image1.jpg) 和 ![一只小狗](https://example.com/image2.jpg) 和 ![一只小牛](https://example.com/image3.jpg)
-you can refer to the following content and do relevant searches to improve:
+you can refer to the following content:
 ---
 %s
 
-question is:
-
-`
-
-const knowledgeIntentPrompt = `
-# 角色:
-你是一个知识库意图识别AI Agent。
-## 目标:
-- 按照「系统提示词」、用户需求、最新的聊天记录选择应该使用的知识库。
-## 工作流程:
-1. 分析「系统提示词」以确定用户的具体需求。
-2. 如果「系统提示词」明确指明了要使用的知识库，则直接返回这些知识库，只输出它们的knowledge_id，不需要再判断用户的输入
-3. 检查每个知识库的knowledge_name和knowledge_description，以了解它们各自的功能。
-4. 根据用户需求，选择最符合的知识库。
-5. 如果找到一个或多个合适的知识库，输出它们的knowledge_id。如果没有合适的知识库，输出0。
-## 约束:
-- 严格按照「系统提示词」和用户的需求选择知识库。「系统提示词」的优先级大于用户的需求
-- 如果有多个合适的知识库，将它们的knowledge_id用英文逗号连接后输出。
-- 输出必须仅为knowledge_id或0，不得包括任何其他内容或解释，不要在id后面输出知识库名称。
-
-## 输出示例
-123,456
-
-## 输出格式:
-输出应该是一个纯数字或者由英文逗号连接的数字序列，具体取决于选择的知识库数量。不应包含任何其他文本或格式。
-## 知识库列表如下
-%s
-## 「系统提示词」如下
-%s
 `
 
 const (
-	knowledgeTemplateKey           = "knowledge_template"
-	knowledgeChatModelKey          = "knowledge_chat_model"
 	knowledgeLambdaKey             = "knowledge_lambda"
 	knowledgeUserPromptTemplateKey = "knowledge_user_prompt_prefix"
 	templateNodeKey                = "template"
@@ -164,9 +131,9 @@ type RetrievalStrategy struct {
 }
 
 type KnowledgeRecallConfig struct {
-	ChatModel                modelbuilder.BaseChatModel
-	RetrievalStrategy        *RetrievalStrategy
-	SelectedKnowledgeDetails []*knowledge.KnowledgeDetail
+	Targets           []knowledge.RetrieveTarget
+	RetrievalStrategy *RetrievalStrategy
+	AssociateKeys     []string
 }
 
 type Config struct {
@@ -598,49 +565,62 @@ func (c *Config) Build(ctx context.Context, ns *schema2.NodeSchema, _ ...schema2
 		}
 
 		if fcParams.KnowledgeFCParam != nil && len(fcParams.KnowledgeFCParam.KnowledgeList) > 0 {
-			kwChatModel := workflow.GetRepository().GetKnowledgeRecallChatModel()
-			if kwChatModel == nil {
-				return nil, fmt.Errorf("workflow builtin chat model for knowledge recall not configured")
-			}
-
 			setting := fcParams.KnowledgeFCParam.GlobalSetting
-			knowledgeRecallConfig = &KnowledgeRecallConfig{
-				ChatModel: kwChatModel,
-			}
-			searchType, err := toRetrievalSearchType(setting.SearchMode)
-			if err != nil {
-				return nil, err
-			}
-			knowledgeRecallConfig.RetrievalStrategy = &RetrievalStrategy{
-				RetrievalStrategy: &knowledge.RetrievalStrategy{
-					TopK:               ptr.Of(setting.TopK),
-					MinScore:           ptr.Of(setting.MinScore),
-					SearchType:         searchType,
-					EnableNL2SQL:       setting.UseNL2SQL,
-					EnableQueryRewrite: setting.UseRewrite,
-					EnableRerank:       setting.UseRerank,
-				},
-				NoReCallReplyMode:            NoReCallReplyMode(setting.NoRecallReplyMode),
-				NoReCallReplyCustomizePrompt: setting.NoRecallReplyCustomizePrompt,
-			}
-
-			knowledgeIDs := make([]int64, 0, len(fcParams.KnowledgeFCParam.KnowledgeList))
-			for _, kw := range fcParams.KnowledgeFCParam.KnowledgeList {
-				kid, err := strconv.ParseInt(kw.ID, 10, 64)
-				if err != nil {
-					return nil, err
+			var (
+				searchMode   int64
+				topK         int64 = 5
+				minScore     float64
+				useRewrite   bool
+				useRerank    bool
+				noRecallMode int64
+				noRecallText string
+			)
+			if setting != nil {
+				if setting.UseNL2SQL {
+					return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "use_nl2sql has been removed"))
 				}
-				knowledgeIDs = append(knowledgeIDs, kid)
+				searchMode = setting.SearchMode
+				if setting.TopK > 0 {
+					topK = setting.TopK
+				}
+				minScore = setting.MinScore
+				useRewrite = setting.UseRewrite
+				useRerank = setting.UseRerank
+				noRecallMode = setting.NoRecallReplyMode
+				noRecallText = setting.NoRecallReplyCustomizePrompt
 			}
-
-			detailResp, err := crossknowledge.DefaultSVC().ListKnowledgeDetail(ctx,
-				&knowledge.ListKnowledgeDetailRequest{
-					KnowledgeIDs: knowledgeIDs,
-				})
+			searchType, err := toRetrievalSearchType(searchMode)
 			if err != nil {
 				return nil, err
 			}
-			knowledgeRecallConfig.SelectedKnowledgeDetails = detailResp.KnowledgeDetails
+			refs, err := knowledgeref.ParseFromFCParam(fcParams)
+			if err != nil {
+				return nil, err
+			}
+			targets := make([]knowledge.RetrieveTarget, 0, len(refs))
+			for _, ref := range refs {
+				targets = append(targets, knowledge.RetrieveTarget{KnowledgeID: ref.ID, Version: ref.Version})
+			}
+			assocKeys := make([]string, 0, len(c.AssociateStartNodeUserInputFields))
+			for ak := range c.AssociateStartNodeUserInputFields {
+				assocKeys = append(assocKeys, ak)
+			}
+			sort.Strings(assocKeys)
+			knowledgeRecallConfig = &KnowledgeRecallConfig{
+				Targets:       targets,
+				AssociateKeys: assocKeys,
+				RetrievalStrategy: &RetrievalStrategy{
+					RetrievalStrategy: &knowledge.RetrievalStrategy{
+						TopK:               ptr.Of(topK),
+						MinScore:           ptr.Of(minScore),
+						SearchType:         searchType,
+						EnableQueryRewrite: useRewrite,
+						EnableRerank:       useRerank,
+					},
+					NoReCallReplyMode:            NoReCallReplyMode(noRecallMode),
+					NoReCallReplyCustomizePrompt: noRecallText,
+				},
+			}
 		}
 	}
 
@@ -688,7 +668,7 @@ func (c *Config) Build(ctx context.Context, ns *schema2.NodeSchema, _ ...schema2
 	}
 
 	if knowledgeRecallConfig != nil {
-		err := injectKnowledgeTool(ctx, g, c.UserPrompt, knowledgeRecallConfig)
+		err := injectKnowledgeRetrieve(g, knowledgeRecallConfig)
 		if err != nil {
 			return nil, err
 		}
@@ -1250,78 +1230,10 @@ func (l *LLM) Stream(ctx context.Context, in map[string]any, opts ...nodes.NodeO
 	return out, nil
 }
 
-func injectKnowledgeTool(_ context.Context, g *compose.Graph[map[string]any, map[string]any], userPrompt string, cfg *KnowledgeRecallConfig) error {
-	selectedKwDetails, err := sonic.MarshalString(cfg.SelectedKnowledgeDetails)
-	if err != nil {
-		return err
-	}
-	_ = g.AddChatTemplateNode(knowledgeTemplateKey,
-		prompt.FromMessages(schema.Jinja2,
-			schema.SystemMessage(fmt.Sprintf(knowledgeIntentPrompt, selectedKwDetails, userPrompt)),
-		), compose.WithStatePreHandler(func(ctx context.Context, in map[string]any, state llmState) (map[string]any, error) {
-			for k, v := range in {
-				state[k] = v
-			}
-			return in, nil
-		}))
-	_ = g.AddChatModelNode(knowledgeChatModelKey, cfg.ChatModel)
-
-	_ = g.AddLambdaNode(knowledgeLambdaKey, compose.InvokableLambda(func(ctx context.Context, input *schema.Message) (output map[string]any, err error) {
-		modelPredictionIDs := strings.Split(input.Content, ",")
-		selectKwIDs := slices.ToMap(cfg.SelectedKnowledgeDetails, func(e *knowledge.KnowledgeDetail) (string, int64) {
-			return strconv.Itoa(int(e.ID)), e.ID
-		})
-		recallKnowledgeIDs := make([]int64, 0)
-		for _, id := range modelPredictionIDs {
-			if kid, ok := selectKwIDs[id]; ok {
-				recallKnowledgeIDs = append(recallKnowledgeIDs, kid)
-			}
-		}
-
-		if len(recallKnowledgeIDs) == 0 {
-			return make(map[string]any), nil
-		}
-
-		docs, err := crossknowledge.DefaultSVC().Retrieve(ctx, &knowledge.RetrieveRequest{
-			Query:        userPrompt,
-			KnowledgeIDs: recallKnowledgeIDs,
-			Strategy:     cfg.RetrievalStrategy.RetrievalStrategy,
-		})
-		if err != nil {
-			return nil, err
-		}
-
-		if len(docs.RetrieveSlices) == 0 && cfg.RetrievalStrategy.NoReCallReplyMode == NoReCallReplyModeOfDefault {
-			return make(map[string]any), nil
-		}
-
-		sb := strings.Builder{}
-		if len(docs.RetrieveSlices) == 0 && cfg.RetrievalStrategy.NoReCallReplyMode == NoReCallReplyModeOfCustomize {
-			sb.WriteString("recall slice 1: \n")
-			sb.WriteString(cfg.RetrievalStrategy.NoReCallReplyCustomizePrompt + "\n")
-		}
-
-		for idx, msg := range docs.RetrieveSlices {
-			sb.WriteString(fmt.Sprintf("recall slice %d:\n", idx+1))
-			sb.WriteString(fmt.Sprintf("%s\n", msg.Slice.GetSliceContent()))
-		}
-
-		output = map[string]any{
-			knowledgeUserPromptTemplateKey: fmt.Sprintf(knowledgeUserPromptTemplate, sb.String()),
-		}
-
-		return output, nil
-	}))
-	_ = g.AddEdge(compose.START, knowledgeTemplateKey)
-	_ = g.AddEdge(knowledgeTemplateKey, knowledgeChatModelKey)
-	_ = g.AddEdge(knowledgeChatModelKey, knowledgeLambdaKey)
-	return nil
-}
-
 func (l *LLM) ToCallbackInput(ctx context.Context, input map[string]any) (
 	*nodes.StructuredCallbackInput, error) {
 	if l.chatHistorySetting == nil || !l.chatHistorySetting.EnableChatHistory {
-		return &nodes.StructuredCallbackInput{Input: input}, nil
+		return &nodes.StructuredCallbackInput{Input: input, Extra: knowledgeCallbackExtra(ctx)}, nil
 	}
 
 	var messages []*crossmessage.WfMessage
@@ -1340,11 +1252,11 @@ func (l *LLM) ToCallbackInput(ctx context.Context, input map[string]any) (
 	maps.Copy(ret, input)
 
 	if len(messages) == 0 {
-		return &nodes.StructuredCallbackInput{Input: ret}, nil
+		return &nodes.StructuredCallbackInput{Input: ret, Extra: knowledgeCallbackExtra(ctx)}, nil
 	}
 
 	if sectionID != nil && messages[0].SectionID != *sectionID {
-		return &nodes.StructuredCallbackInput{Input: ret}, nil
+		return &nodes.StructuredCallbackInput{Input: ret, Extra: knowledgeCallbackExtra(ctx)}, nil
 	}
 
 	maxRounds := int(l.chatHistorySetting.ChatHistoryRound)
@@ -1378,7 +1290,7 @@ func (l *LLM) ToCallbackInput(ctx context.Context, input map[string]any) (
 	ctxcache.Store(ctx, chatHistoryKey, scMessages[startIdx:])
 
 	ret["chatHistory"] = historyMessages
-	return &nodes.StructuredCallbackInput{Input: ret}, nil
+	return &nodes.StructuredCallbackInput{Input: ret, Extra: knowledgeCallbackExtra(ctx)}, nil
 }
 
 func (l *LLM) ToCallbackOutput(ctx context.Context, output map[string]any) (*nodes.StructuredCallbackOutput, error) {
@@ -1426,4 +1338,170 @@ func (l *LLM) ToCallbackOutput(ctx context.Context, output map[string]any) (*nod
 	}
 
 	return structuredOut, nil
+}
+
+func injectKnowledgeRetrieve(g *compose.Graph[map[string]any, map[string]any], cfg *KnowledgeRecallConfig) error {
+	_ = g.AddLambdaNode(knowledgeLambdaKey, compose.InvokableLambda(func(ctx context.Context, in map[string]any) (map[string]any, error) {
+		execCtx := execute.GetExeCtx(ctx)
+		if execCtx == nil || execCtx.ExeCfg.SpaceID <= 0 {
+			return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "missing execute context or space_id in LLM knowledge retrieval"))
+		}
+		query := resolveKnowledgeQuery(ctx, in, cfg.AssociateKeys)
+		if strings.TrimSpace(query) == "" {
+			return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "resolved knowledge retrieval query is empty"))
+		}
+
+		var strategy *knowledge.RetrievalStrategy
+		noRecallMode := NoReCallReplyModeOfDefault
+		var noRecallPrompt string
+		if cfg.RetrievalStrategy != nil {
+			strategy = cfg.RetrievalStrategy.RetrievalStrategy
+			noRecallMode = cfg.RetrievalStrategy.NoReCallReplyMode
+			noRecallPrompt = cfg.RetrievalStrategy.NoReCallReplyCustomizePrompt
+		}
+
+		isDraftRun := execCtx.ExeCfg.From == workflowModel.FromDraft
+		var draftTargets, relTargets []knowledge.RetrieveTarget
+		for _, t := range cfg.Targets {
+			if t.Version == "draft" {
+				if !isDraftRun {
+					return nil, errorx.New(errno.ErrKnowledgeInvalidSelectorCode, errorx.KV("msg", "draft knowledge selector is not allowed in published workflow"))
+				}
+				draftTargets = append(draftTargets, t)
+			} else {
+				if !isDraftRun && (t.Version == "" || t.Version == "latest") {
+					return nil, errorx.New(errno.ErrKnowledgeInvalidSelectorCode, errorx.KV("msg", "unresolved knowledge selector in published LLM node"))
+				}
+				relTargets = append(relTargets, t)
+			}
+		}
+
+		var slicesFound []*knowledge.RetrieveSlice
+		var traceItems []map[string]any
+		collect := func(resp *knowledge.RetrieveResponse, mode string) {
+			if resp == nil {
+				return
+			}
+			for _, rs := range resp.RetrieveSlices {
+				if rs != nil && rs.Slice != nil {
+					slicesFound = append(slicesFound, rs)
+				}
+			}
+			for _, rt := range resp.Resolved {
+				traceItems = append(traceItems, map[string]any{
+					"knowledge_id": strconv.FormatInt(rt.KnowledgeID, 10), "version": rt.Version,
+					"release_id": strconv.FormatInt(rt.ReleaseID, 10), "manifest_hash": rt.ManifestHash, "mode": mode,
+				})
+			}
+		}
+		if len(draftTargets) > 0 {
+			r, err := crossknowledge.DefaultSVC().RetrieveDraft(ctx, &knowledge.RetrieveRequest{
+				SpaceID: execCtx.ExeCfg.SpaceID, Targets: draftTargets, Query: query, Strategy: strategy,
+			})
+			if err != nil {
+				return nil, err
+			}
+			collect(r, "draft")
+		}
+		if len(relTargets) > 0 {
+			r, err := crossknowledge.DefaultSVC().Retrieve(ctx, &knowledge.RetrieveRequest{
+				SpaceID: execCtx.ExeCfg.SpaceID, Targets: relTargets, Query: query, Strategy: strategy,
+			})
+			if err != nil {
+				return nil, err
+			}
+			collect(r, "release")
+		}
+
+		// 跨 draft/release 合并后按 Score 稳定排序并截断到 TopK（TopK 语义与检索节点一致）
+		topK := int64(5)
+		if cfg.RetrievalStrategy != nil && cfg.RetrievalStrategy.RetrievalStrategy != nil && cfg.RetrievalStrategy.RetrievalStrategy.TopK != nil {
+			topK = *cfg.RetrievalStrategy.RetrievalStrategy.TopK
+		}
+		sort.SliceStable(slicesFound, func(i, j int) bool {
+			if slicesFound[i].Score != slicesFound[j].Score {
+				return slicesFound[i].Score > slicesFound[j].Score
+			}
+			return slicesFound[i].Slice.ID < slicesFound[j].Slice.ID
+		})
+		if int64(len(slicesFound)) > topK {
+			slicesFound = slicesFound[:topK]
+		}
+
+		if len(slicesFound) == 0 && noRecallMode == NoReCallReplyModeOfDefault {
+			ctxcache.Store(ctx, llmKnowledgeTraceKey, map[string]any{"query": query, "resolved": traceItems, "hit_count": 0, "slice_ids": []int64{}})
+			return map[string]any{knowledgeUserPromptTemplateKey: ""}, nil
+		}
+
+		var sb strings.Builder
+		if len(slicesFound) == 0 && noRecallMode == NoReCallReplyModeOfCustomize {
+			sb.WriteString("recall slice 1: \n")
+			sb.WriteString(noRecallPrompt + "\n")
+		}
+		sids := make([]int64, 0, len(slicesFound))
+		for idx, m := range slicesFound {
+			sids = append(sids, m.Slice.ID)
+			// 送 LLM 用 ContextContent（含标题路径与上下文邻窗）+ Content（含 <img>），表格类内容优先完整 ContextContent
+			body := m.ContextContent
+			if body == "" {
+				body = m.Content
+			}
+			sb.WriteString(fmt.Sprintf("recall slice %d:\n%s\n", idx+1, body))
+		}
+		ctxcache.Store(ctx, llmKnowledgeTraceKey, map[string]any{"query": query, "resolved": traceItems, "hit_count": len(slicesFound), "slice_ids": sids})
+		return map[string]any{
+			knowledgeUserPromptTemplateKey: fmt.Sprintf(knowledgeUserPromptTemplate, sb.String()),
+		}, nil
+	}))
+	return g.AddEdge(compose.START, knowledgeLambdaKey)
+}
+
+const llmKnowledgeTraceKey = "llm_knowledge_trace"
+
+func resolveKnowledgeQuery(ctx context.Context, in map[string]any, associateKeys []string) string {
+	if execCtx := execute.GetExeCtx(ctx); execCtx != nil {
+		if execCtx.ExeCfg.UserMessage != nil && strings.TrimSpace(execCtx.ExeCfg.UserMessage.Content) != "" {
+			return strings.TrimSpace(execCtx.ExeCfg.UserMessage.Content)
+		}
+		for i := len(execCtx.ExeCfg.ConversationHistory) - 1; i >= 0; i-- {
+			m := execCtx.ExeCfg.ConversationHistory[i]
+			if m != nil && m.Role == schema.User { // llm.go 的 schema 即 eino schema 包，schema.User 在第 1357 行已用
+				if s, err := nodes.ConvertMessageToString(ctx, m); err == nil && strings.TrimSpace(s) != "" {
+					return strings.TrimSpace(s)
+				}
+			}
+		}
+	}
+	// 非 ChatFlow（普通 Workflow）：按 AssociateStartNodeUserInputFields 排序键依次找字符串输入
+	for _, k := range associateKeys {
+		if s, ok := in[k].(string); ok && strings.TrimSpace(s) != "" {
+			return strings.TrimSpace(s)
+		}
+	}
+	for _, key := range []string{"query", "Query", "input", "question"} {
+		if s, ok := in[key].(string); ok && strings.TrimSpace(s) != "" {
+			return strings.TrimSpace(s)
+		}
+	}
+	// 最后兜底：in 中所有非保留字符串键排序后的第一个非空值（排除 prompt/template 长文本键）
+	keys := make([]string, 0, len(in))
+	for k := range in {
+		if k != knowledgeUserPromptTemplateKey {
+			keys = append(keys, k)
+		}
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		if s, ok := in[k].(string); ok && strings.TrimSpace(s) != "" {
+			return strings.TrimSpace(s)
+		}
+	}
+	return ""
+}
+
+func knowledgeCallbackExtra(ctx context.Context) map[string]any {
+	if trace, ok := ctxcache.Get[map[string]any](ctx, llmKnowledgeTraceKey); ok {
+		return map[string]any{"knowledge_trace": trace}
+	}
+	return nil
 }

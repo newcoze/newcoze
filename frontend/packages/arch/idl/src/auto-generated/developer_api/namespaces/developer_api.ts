@@ -2653,8 +2653,6 @@ export interface DocumentTaskInfo {
   name?: string;
   uri?: string;
   document_id?: string;
-  /** 格式类型 */
-  format_type?: document.FormatType;
   /** 表格元数据 */
   doc_table_meta?: Array<document.DocTableColumn>;
   /** 表格解析信息 */
@@ -5079,7 +5077,6 @@ export interface ProcessDocumentsTaskResponse {
 export interface ProcessWebDocumentsTaskRequest {
   dataset_id?: string;
   document_info?: Array<WebDocumentInfo>;
-  formatType?: document.FormatType;
 }
 
 export interface ProcessWebDocumentsTaskResponse {
@@ -5515,8 +5512,6 @@ export interface ResegmentRequest {
   dataset_id: string;
   document_id: string;
   rule?: string;
-  /** 格式类型 */
-  format_type?: document.FormatType;
 }
 
 export interface ResegmentResponse {
@@ -5933,7 +5928,7 @@ export interface SubmitWebUrlRequest {
   subpages_count?: number;
   /** 3:                  i64            creator_id
 文件格式类型 */
-  format_type?: document.FormatType;
+  format_type?: document.number;
   /** 网页标题 url 类型必传 */
   title?: string;
 }

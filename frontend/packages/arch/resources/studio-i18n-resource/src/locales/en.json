@@ -2914,5 +2914,6 @@
   "worklfow_without_run": "Workflow is not running",
   "workspace_library_search": "Search resources",
   "workspace_no_permission_access": "No permission to access this workspace.",
-  "plugin_edit_page_plugin_list_plugin_n_bots_using": "{n} workflows/chatflows using"
+  "plugin_edit_page_plugin_list_plugin_n_bots_using": "{n} workflows/chatflows using",
+  "knowledge_min_score_rerank_required": "min_score must be 0 for hybrid or full-text search without Rerank enabled"
 }

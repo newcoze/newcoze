@@ -1,25 +1,15 @@
--- Copyright 2026 newcoze Authors
---
--- Licensed under the Apache License, Version 2.0 (the "License");
--- you may not use this file except in compliance with the License.
--- You may obtain a copy of the License at
---
---     http://www.apache.org/licenses/LICENSE-2.0
---
--- Unless required by applicable law or agreed to in writing, software
--- distributed under the License is distributed on an "AS IS" BASIS,
--- WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
--- See the License for the specific language governing permissions and
--- limitations under the License.
-
 -- Newcoze PostgreSQL infrastructure schema (greenfield v1)
 -- Provides task queue (sys_event_queue), ephemeral KV cache (sys_kv_cache),
--- distributed ID generator (sys_id_segment), and hybrid RAG index (sys_knowledge_chunks).
--- Note: denormalized resource search tables (project_draft / newcoze_resource) have been
--- removed; each resource page queries its primary PostgreSQL table directly.
+-- distributed ID generator (sys_id_segment) and required extensions / text search config.
 
 CREATE EXTENSION IF NOT EXISTS vector;
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE EXTENSION IF NOT EXISTS zhparser;
+CREATE EXTENSION IF NOT EXISTS pg_textsearch;
+
+DROP TEXT SEARCH CONFIGURATION IF EXISTS public.nc_zh;
+CREATE TEXT SEARCH CONFIGURATION public.nc_zh (PARSER = zhparser);
+ALTER TEXT SEARCH CONFIGURATION public.nc_zh ADD MAPPING FOR n,v,a,i,e,l,m,j,x WITH simple;
 
 -- 1. Multi-instance safe task queue (SKIP LOCKED + lease timeout re-poll)
 CREATE TABLE IF NOT EXISTS sys_event_queue (
@@ -62,22 +52,3 @@ CREATE TABLE IF NOT EXISTS sys_id_segment (
 INSERT INTO sys_id_segment (biz_tag, max_id, step)
 VALUES ('global', 1000000, 1000)
 ON CONFLICT DO NOTHING;
-
--- 4. Vector + full-text hybrid RAG knowledge chunks
--- Default embedding dimension: 1536 (must match PGVECTOR_DIM and embedding model dims).
-CREATE TABLE IF NOT EXISTS sys_knowledge_chunks (
-    id BIGINT PRIMARY KEY,
-    collection_name VARCHAR(128) NOT NULL,
-    knowledge_id BIGINT NOT NULL,
-    document_id BIGINT NOT NULL,
-    content TEXT NOT NULL,
-    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
-    embedding vector(1536),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-CREATE INDEX IF NOT EXISTS idx_kc_collection
-    ON sys_knowledge_chunks (collection_name, knowledge_id, document_id);
-CREATE INDEX IF NOT EXISTS idx_kc_content_trgm
-    ON sys_knowledge_chunks USING GIN (content gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS idx_kc_embedding_hnsw
-    ON sys_knowledge_chunks USING hnsw (embedding vector_cosine_ops);

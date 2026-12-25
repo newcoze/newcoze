@@ -32,7 +32,6 @@ export {
   getUint8Array,
   reportProcessDocumentFail,
   getProcessingDescMsg,
-  isThirdResegment,
   isIncremental,
 } from './common';
 

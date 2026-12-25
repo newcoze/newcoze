@@ -46,7 +46,6 @@ export enum StandardNodeType {
   /** Long term memory */
   LTM = '26',
   /** database write node */
-  DatasetWrite = '27',
   Batch = '28',
 
   Continue = '29',

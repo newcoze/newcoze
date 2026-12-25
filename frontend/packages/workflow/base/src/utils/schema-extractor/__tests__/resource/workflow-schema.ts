@@ -357,10 +357,13 @@ export const workflowSchemaJSON = {
               name: 'datasetList',
               input: {
                 type: 'list',
-                schema: { type: 'string' },
+                schema: { type: 'object' },
                 value: {
                   type: 'literal',
-                  content: ['7330215302133268524', '7330215302133268524'],
+                  content: [
+                    { id: '7330215302133268524', version: 'latest' },
+                    { id: '7330215302133268524', version: 'latest' },
+                  ],
                 },
               },
             },

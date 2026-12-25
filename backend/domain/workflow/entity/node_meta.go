@@ -164,9 +164,7 @@ const (
 	NodeTypeDatabaseInsert             NodeType = "DatabaseInsert"
 	NodeTypeDatabaseDelete             NodeType = "DatabaseDelete"
 	NodeTypeDatabaseUpdate             NodeType = "DatabaseUpdate"
-	NodeTypeKnowledgeIndexer           NodeType = "KnowledgeIndexer"
 	NodeTypeKnowledgeRetriever         NodeType = "KnowledgeRetriever"
-	NodeTypeKnowledgeDeleter           NodeType = "KnowledgeDeleter"
 	NodeTypeEntry                      NodeType = "Entry"
 	NodeTypeExit                       NodeType = "Exit"
 	NodeTypeCodeRunner                 NodeType = "CodeRunner"
@@ -933,24 +931,6 @@ var NodeTypeMetas = map[NodeType]*NodeTypeMeta{
 		},
 		EnUSName:        "JSON deserialization",
 		EnUSDescription: "Parse JSON string to variable",
-	},
-	NodeTypeKnowledgeDeleter: {
-		ID:           60,
-		Key:          NodeTypeKnowledgeDeleter,
-		DisplayKey:   "KnowledgeDelete",
-		Name:         "知识库删除",
-		Category:     "data",
-		Desc:         "用于删除知识库中的文档",
-		Color:        "#FF811A",
-		IconURI:      "default_icon/workflow_icon/icon-knowledge-delete.jpg",
-		SupportBatch: false,
-		ExecutableMeta: ExecutableMeta{
-			PreFillZero:  true,
-			PostFillNil:  true,
-			UseKnowledge: true,
-		},
-		EnUSName:        "Knowledge delete",
-		EnUSDescription: "The delete node can delete a document in knowledge base.",
 	},
 	NodeTypeLambda: {
 		ID:       1000,

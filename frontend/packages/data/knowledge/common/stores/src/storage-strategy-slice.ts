@@ -15,22 +15,18 @@
  */
 
 import { type StateCreator } from 'zustand';
-import {
-  type OpenSearchConfig,
-  StorageLocation,
-} from '@newcoze-arch/bot-api/knowledge';
 
 export interface IStorageStrategyState {
   enableStorageStrategy: boolean;
-  storageLocation: StorageLocation;
-  openSearchConfig: OpenSearchConfig;
+  storageLocation: number;
+  openSearchConfig: Record<string, any>;
   testConnectionSuccess: boolean;
 }
 
 export interface IStorageStrategyAction {
   setEnableStorageStrategy: (enableStorageStrategy: boolean) => void;
-  setStorageLocation: (storageLocation: StorageLocation) => void;
-  setOpenSearchConfig: (openSearchConfig: OpenSearchConfig) => void;
+  setStorageLocation: (storageLocation: number) => void;
+  setOpenSearchConfig: (openSearchConfig: Record<string, any>) => void;
   setTestConnectionSuccess: (testConnectionSuccess: boolean) => void;
 }
 
@@ -39,7 +35,7 @@ export type IStorageStrategySlice = IStorageStrategyState &
 
 export const getDefaultStorageStrategyState = (): IStorageStrategyState => ({
   enableStorageStrategy: false,
-  storageLocation: StorageLocation.Default,
+  storageLocation: (0 as number),
   openSearchConfig: {},
   testConnectionSuccess: false,
 });
@@ -50,9 +46,9 @@ export const createStorageStrategySlice: StateCreator<
   ...getDefaultStorageStrategyState(),
   setEnableStorageStrategy: (enableStorageStrategy: boolean) =>
     set({ enableStorageStrategy }),
-  setStorageLocation: (storageLocation: StorageLocation) =>
+  setStorageLocation: (storageLocation: number) =>
     set({ storageLocation }),
-  setOpenSearchConfig: (openSearchConfig: OpenSearchConfig) =>
+  setOpenSearchConfig: (openSearchConfig: Record<string, any>) =>
     set({ openSearchConfig }),
   setTestConnectionSuccess: (testConnectionSuccess: boolean) =>
     set({ testConnectionSuccess }),

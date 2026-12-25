@@ -63,7 +63,7 @@ import { type ColumnProps, type TableProps } from '@newcoze-arch/bot-semi/Table'
 import { UIButton, Typography } from '@newcoze-arch/bot-semi';
 import { IconDragOutlined } from '@newcoze-arch/bot-icons';
 import { type DocTableColumn } from '@newcoze-arch/bot-api/memory';
-import { ColumnType } from '@newcoze-arch/bot-api/knowledge';
+import { ColumnType } from '@newcoze-arch/bot-api/memory';
 
 import { type IValidateRes, validateField, useOptFromQuery } from '@/utils';
 import { type TableItem } from '@/types/table';

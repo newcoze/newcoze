@@ -19,71 +19,18 @@
 package knowledge
 
 import (
-	"database/sql"
-	"database/sql/driver"
 	"fmt"
 	"github.com/apache/thrift/lib/go/thrift"
 	"github.com/newcoze/newcoze/backend/api/model/base"
 )
 
-type TableDataType int64
-
-const (
-	// Schema sheets and preview data
-	TableDataType_AllData TableDataType = 0
-	// Only need schema structure & Sheets
-	TableDataType_OnlySchema TableDataType = 1
-	// Just preview the data
-	TableDataType_OnlyPreview TableDataType = 2
-)
-
-func (p TableDataType) String() string {
-	switch p {
-	case TableDataType_AllData:
-		return "AllData"
-	case TableDataType_OnlySchema:
-		return "OnlySchema"
-	case TableDataType_OnlyPreview:
-		return "OnlyPreview"
-	}
-	return "<UNSET>"
-}
-
-func TableDataTypeFromString(s string) (TableDataType, error) {
-	switch s {
-	case "AllData":
-		return TableDataType_AllData, nil
-	case "OnlySchema":
-		return TableDataType_OnlySchema, nil
-	case "OnlyPreview":
-		return TableDataType_OnlyPreview, nil
-	}
-	return TableDataType(0), fmt.Errorf("not a valid TableDataType string")
-}
-
-func TableDataTypePtr(v TableDataType) *TableDataType { return &v }
-func (p *TableDataType) Scan(value interface{}) (err error) {
-	var result sql.NullInt64
-	err = result.Scan(value)
-	*p = TableDataType(result.Int64)
-	return
-}
-
-func (p *TableDataType) Value() (driver.Value, error) {
-	if p == nil {
-		return nil, nil
-	}
-	return int64(*p), nil
-}
-
 type ListDocumentRequest struct {
-	DatasetID   int64    `thrift:"dataset_id,1,required" form:"dataset_id,required" json:"dataset_id,string,required" query:"dataset_id,required"`
-	DocumentIds []string `thrift:"document_ids,2,optional" form:"document_ids" json:"document_ids,omitempty" query:"document_ids"`
-	Page        *int32   `thrift:"page,3,optional" form:"page" json:"page,omitempty" query:"page"`
-	Size        *int32   `thrift:"size,4,optional" form:"size" json:"size,omitempty" query:"size"`
-	// Search by name
-	Keyword *string    `thrift:"keyword,5,optional" form:"keyword" json:"keyword,omitempty" query:"keyword"`
-	Base    *base.Base `thrift:"Base,255,optional" form:"Base" json:"Base,omitempty" query:"Base"`
+	DatasetID   int64      `thrift:"dataset_id,1,required" json:"dataset_id,string" form:"dataset_id" query:"dataset_id"`
+	DocumentIds []string   `thrift:"document_ids,2,optional" json:"document_ids,omitempty"`
+	Page        *int32     `thrift:"page,3,optional" json:"page,omitempty"`
+	Size        *int32     `thrift:"size,4,optional" json:"size,omitempty"`
+	Keyword     *string    `thrift:"keyword,5,optional" json:"keyword,omitempty"`
+	Base        *base.Base `thrift:"Base,255,optional" json:"Base,omitempty"`
 }
 
 func NewListDocumentRequest() *ListDocumentRequest {
@@ -522,11 +469,11 @@ func (p *ListDocumentRequest) String() string {
 }
 
 type ListDocumentResponse struct {
-	DocumentInfos []*DocumentInfo `thrift:"document_infos,1" form:"document_infos" json:"document_infos" query:"document_infos"`
-	Total         int32           `thrift:"total,2" form:"total" json:"total" query:"total"`
-	Code          int64           `thrift:"code,253,required" form:"code,required" json:"code,required" query:"code,required"`
-	Msg           string          `thrift:"msg,254,required" form:"msg,required" json:"msg,required" query:"msg,required"`
-	BaseResp      *base.BaseResp  `thrift:"BaseResp,255,required" form:"BaseResp,required" json:"BaseResp,required" query:"BaseResp,required"`
+	DocumentInfos []*DocumentInfo `thrift:"document_infos,1" json:"document_infos"`
+	Total         int32           `thrift:"total,2" json:"total"`
+	Code          int32           `thrift:"code,253,required" json:"code"`
+	Msg           string          `thrift:"msg,254,required" json:"msg"`
+	BaseResp      *base.BaseResp  `thrift:"BaseResp,255,required" json:"BaseResp"`
 }
 
 func NewListDocumentResponse() *ListDocumentResponse {
@@ -544,7 +491,7 @@ func (p *ListDocumentResponse) GetTotal() (v int32) {
 	return p.Total
 }
 
-func (p *ListDocumentResponse) GetCode() (v int64) {
+func (p *ListDocumentResponse) GetCode() (v int32) {
 	return p.Code
 }
 
@@ -611,7 +558,7 @@ func (p *ListDocumentResponse) Read(iprot thrift.TProtocol) (err error) {
 				goto SkipFieldError
 			}
 		case 253:
-			if fieldTypeId == thrift.I64 {
+			if fieldTypeId == thrift.I32 {
 				if err = p.ReadField253(iprot); err != nil {
 					goto ReadFieldError
 				}
@@ -718,8 +665,8 @@ func (p *ListDocumentResponse) ReadField2(iprot thrift.TProtocol) error {
 }
 func (p *ListDocumentResponse) ReadField253(iprot thrift.TProtocol) error {
 
-	var _field int64
-	if v, err := iprot.ReadI64(); err != nil {
+	var _field int32
+	if v, err := iprot.ReadI32(); err != nil {
 		return err
 	} else {
 		_field = v
@@ -832,10 +779,10 @@ WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 2 end error: ", p), err)
 }
 func (p *ListDocumentResponse) writeField253(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("code", thrift.I64, 253); err != nil {
+	if err = oprot.WriteFieldBegin("code", thrift.I32, 253); err != nil {
 		goto WriteFieldBeginError
 	}
-	if err := oprot.WriteI64(p.Code); err != nil {
+	if err := oprot.WriteI32(p.Code); err != nil {
 		return err
 	}
 	if err = oprot.WriteFieldEnd(); err != nil {
@@ -889,58 +836,28 @@ func (p *ListDocumentResponse) String() string {
 }
 
 type DocumentInfo struct {
-	Name       string `thrift:"name,1" form:"name" json:"name" query:"name"`
-	DocumentID int64  `thrift:"document_id,2" form:"document_id" json:"document_id,string" query:"document_id"`
-	// file link
-	TosURI *string `thrift:"tos_uri,3,optional" form:"tos_uri" json:"tos_uri,omitempty" query:"tos_uri"`
-	// create_time
-	CreateTime int32 `thrift:"create_time,5" form:"create_time" json:"create_time" query:"create_time"`
-	// update time
-	UpdateTime int32 `thrift:"update_time,6" form:"update_time" json:"update_time" query:"update_time"`
-	// creator_id
-	CreatorID *int64 `thrift:"creator_id,7,optional" form:"creator_id" json:"creator_id,string,omitempty"`
-	// number of segments included
-	SliceCount int32 `thrift:"slice_count,8" form:"slice_count" json:"slice_count" query:"slice_count"`
-	// File suffix csv, pdf, etc
-	Type string `thrift:"type,9" form:"type" json:"type" query:"type"`
-	// File size, number of bytes
-	Size int32 `thrift:"size,10" form:"size" json:"size" query:"size"`
-	// character count
-	CharCount int32 `thrift:"char_count,11" form:"char_count" json:"char_count" query:"char_count"`
-	// status
-	Status DocumentStatus `thrift:"status,12" form:"status" json:"status" query:"status"`
-	// hit count
-	HitCount int32 `thrift:"hit_count,13" form:"hit_count" json:"hit_count" query:"hit_count"`
-	// source
-	SourceType DocumentSource `thrift:"source_type,14" form:"source_type" json:"source_type" query:"source_type"`
-	// file type
-	FormatType FormatType `thrift:"format_type,18" form:"format_type" json:"format_type" query:"format_type"`
-	// Table type metadata
-	TableMeta []*TableColumn `thrift:"table_meta,19,optional" form:"table_meta" json:"table_meta,omitempty" query:"table_meta"`
-	// URL address
-	WebURL *string `thrift:"web_url,20,optional" form:"web_url" json:"web_url,omitempty" query:"web_url"`
-	// Details of the status; if the slice fails, return the failure information
-	StatusDescript *string `thrift:"status_descript,21,optional" form:"status_descript" json:"status_descript,omitempty" query:"status_descript"`
-	// Space ID
-	SpaceID *int64 `thrift:"space_id,24,optional" form:"space_id" json:"space_id,string,omitempty" query:"space_id"`
-	// The following fields are only useful for the reconstructed table type and are used for front-end judgment
-	EditableAppendContent *bool `thrift:"editable_append_content,26,optional" form:"editable_append_content" json:"editable_append_content,omitempty" query:"editable_append_content"`
-	// slicing rule
-	ChunkStrategy *ChunkStrategy `thrift:"chunk_strategy,27" form:"chunk_strategy" json:"chunk_strategy" query:"chunk_strategy"`
-	// File links stored by ImageX
-	ImagexURI *string `thrift:"imagex_uri,28,optional" form:"imagex_uri" json:"imagex_uri,omitempty" query:"imagex_uri"`
-	// Hierarchical Segmentation Document Tree Json (unused)
-	DocOutline *string `thrift:"doc_outline,29,optional" form:"doc_outline" json:"doc_outline,omitempty" query:"doc_outline"`
-	// parsing strategy
-	ParsingStrategy *ParsingStrategy `thrift:"parsing_strategy,30,optional" form:"parsing_strategy" json:"parsing_strategy,omitempty" query:"parsing_strategy"`
-	// filtering strategy
-	FilterStrategy *FilterStrategy `thrift:"filter_strategy,32,optional" form:"filter_strategy" json:"filter_strategy,omitempty" query:"filter_strategy"`
-	// Hierarchical segmented document tree tos_url
-	DocTreeTosURL *string `thrift:"doc_tree_tos_url,33,optional" form:"doc_tree_tos_url" json:"doc_tree_tos_url,omitempty" query:"doc_tree_tos_url"`
-	// Preview the original document tos_url
-	PreviewTosURL *string `thrift:"preview_tos_url,34,optional" form:"preview_tos_url" json:"preview_tos_url,omitempty" query:"preview_tos_url"`
-	// Preview the original document tos_url
-	ReviewID *int64 `thrift:"review_id,35,optional" form:"review_id" json:"review_id,omitempty" query:"review_id"`
+	Name            string         `thrift:"name,1" json:"name"`
+	DocumentID      int64          `thrift:"document_id,2" json:"document_id,string" form:"document_id" query:"document_id"`
+	TosURI          *string        `thrift:"tos_uri,3,optional" json:"tos_uri,omitempty"`
+	CreateTime      int32          `thrift:"create_time,5" json:"create_time"`
+	UpdateTime      int32          `thrift:"update_time,6" json:"update_time"`
+	CreatorID       *int64         `thrift:"creator_id,7,optional" json:"creator_id,string,omitempty" form:"creator_id" query:"creator_id"`
+	SliceCount      int32          `thrift:"slice_count,8" json:"slice_count"`
+	Type            string         `thrift:"type,9" json:"type"`
+	Size            int32          `thrift:"size,10" json:"size"`
+	CharCount       int32          `thrift:"char_count,11" json:"char_count"`
+	Status          DocumentStatus `thrift:"status,12" json:"status"`
+	HitCount        int32          `thrift:"hit_count,13" json:"hit_count"`
+	SourceType      DocumentSource `thrift:"source_type,14" json:"source_type"`
+	StatusDescript  *string        `thrift:"status_descript,21,optional" json:"status_descript,omitempty"`
+	SpaceID         *int64         `thrift:"space_id,24,optional" json:"space_id,string,omitempty" form:"space_id" query:"space_id"`
+	ChunkStrategy   *ChunkStrategy `thrift:"chunk_strategy,27" json:"chunk_strategy"`
+	DocTreeTosURL   *string        `thrift:"doc_tree_tos_url,33,optional" json:"doc_tree_tos_url,omitempty"`
+	PreviewTosURL   *string        `thrift:"preview_tos_url,34,optional" json:"preview_tos_url,omitempty"`
+	ReviewID        *int64         `thrift:"review_id,35,optional" json:"review_id,string,omitempty" form:"review_id" query:"review_id"`
+	DraftRev        int64          `thrift:"draft_rev,36" json:"draft_rev,string" form:"draft_rev" query:"draft_rev"`
+	IndexedDraftRev int64          `thrift:"indexed_draft_rev,37" json:"indexed_draft_rev,string" form:"indexed_draft_rev" query:"indexed_draft_rev"`
+	Base            *base.Base     `thrift:"Base,255,optional" json:"Base,omitempty"`
 }
 
 func NewDocumentInfo() *DocumentInfo {
@@ -1012,28 +929,6 @@ func (p *DocumentInfo) GetSourceType() (v DocumentSource) {
 	return p.SourceType
 }
 
-func (p *DocumentInfo) GetFormatType() (v FormatType) {
-	return p.FormatType
-}
-
-var DocumentInfo_TableMeta_DEFAULT []*TableColumn
-
-func (p *DocumentInfo) GetTableMeta() (v []*TableColumn) {
-	if !p.IsSetTableMeta() {
-		return DocumentInfo_TableMeta_DEFAULT
-	}
-	return p.TableMeta
-}
-
-var DocumentInfo_WebURL_DEFAULT string
-
-func (p *DocumentInfo) GetWebURL() (v string) {
-	if !p.IsSetWebURL() {
-		return DocumentInfo_WebURL_DEFAULT
-	}
-	return *p.WebURL
-}
-
 var DocumentInfo_StatusDescript_DEFAULT string
 
 func (p *DocumentInfo) GetStatusDescript() (v string) {
@@ -1052,15 +947,6 @@ func (p *DocumentInfo) GetSpaceID() (v int64) {
 	return *p.SpaceID
 }
 
-var DocumentInfo_EditableAppendContent_DEFAULT bool
-
-func (p *DocumentInfo) GetEditableAppendContent() (v bool) {
-	if !p.IsSetEditableAppendContent() {
-		return DocumentInfo_EditableAppendContent_DEFAULT
-	}
-	return *p.EditableAppendContent
-}
-
 var DocumentInfo_ChunkStrategy_DEFAULT *ChunkStrategy
 
 func (p *DocumentInfo) GetChunkStrategy() (v *ChunkStrategy) {
@@ -1068,42 +954,6 @@ func (p *DocumentInfo) GetChunkStrategy() (v *ChunkStrategy) {
 		return DocumentInfo_ChunkStrategy_DEFAULT
 	}
 	return p.ChunkStrategy
-}
-
-var DocumentInfo_ImagexURI_DEFAULT string
-
-func (p *DocumentInfo) GetImagexURI() (v string) {
-	if !p.IsSetImagexURI() {
-		return DocumentInfo_ImagexURI_DEFAULT
-	}
-	return *p.ImagexURI
-}
-
-var DocumentInfo_DocOutline_DEFAULT string
-
-func (p *DocumentInfo) GetDocOutline() (v string) {
-	if !p.IsSetDocOutline() {
-		return DocumentInfo_DocOutline_DEFAULT
-	}
-	return *p.DocOutline
-}
-
-var DocumentInfo_ParsingStrategy_DEFAULT *ParsingStrategy
-
-func (p *DocumentInfo) GetParsingStrategy() (v *ParsingStrategy) {
-	if !p.IsSetParsingStrategy() {
-		return DocumentInfo_ParsingStrategy_DEFAULT
-	}
-	return p.ParsingStrategy
-}
-
-var DocumentInfo_FilterStrategy_DEFAULT *FilterStrategy
-
-func (p *DocumentInfo) GetFilterStrategy() (v *FilterStrategy) {
-	if !p.IsSetFilterStrategy() {
-		return DocumentInfo_FilterStrategy_DEFAULT
-	}
-	return p.FilterStrategy
 }
 
 var DocumentInfo_DocTreeTosURL_DEFAULT string
@@ -1133,34 +983,46 @@ func (p *DocumentInfo) GetReviewID() (v int64) {
 	return *p.ReviewID
 }
 
+func (p *DocumentInfo) GetDraftRev() (v int64) {
+	return p.DraftRev
+}
+
+func (p *DocumentInfo) GetIndexedDraftRev() (v int64) {
+	return p.IndexedDraftRev
+}
+
+var DocumentInfo_Base_DEFAULT *base.Base
+
+func (p *DocumentInfo) GetBase() (v *base.Base) {
+	if !p.IsSetBase() {
+		return DocumentInfo_Base_DEFAULT
+	}
+	return p.Base
+}
+
 var fieldIDToName_DocumentInfo = map[int16]string{
-	1:  "name",
-	2:  "document_id",
-	3:  "tos_uri",
-	5:  "create_time",
-	6:  "update_time",
-	7:  "creator_id",
-	8:  "slice_count",
-	9:  "type",
-	10: "size",
-	11: "char_count",
-	12: "status",
-	13: "hit_count",
-	14: "source_type",
-	18: "format_type",
-	19: "table_meta",
-	20: "web_url",
-	21: "status_descript",
-	24: "space_id",
-	26: "editable_append_content",
-	27: "chunk_strategy",
-	28: "imagex_uri",
-	29: "doc_outline",
-	30: "parsing_strategy",
-	32: "filter_strategy",
-	33: "doc_tree_tos_url",
-	34: "preview_tos_url",
-	35: "review_id",
+	1:   "name",
+	2:   "document_id",
+	3:   "tos_uri",
+	5:   "create_time",
+	6:   "update_time",
+	7:   "creator_id",
+	8:   "slice_count",
+	9:   "type",
+	10:  "size",
+	11:  "char_count",
+	12:  "status",
+	13:  "hit_count",
+	14:  "source_type",
+	21:  "status_descript",
+	24:  "space_id",
+	27:  "chunk_strategy",
+	33:  "doc_tree_tos_url",
+	34:  "preview_tos_url",
+	35:  "review_id",
+	36:  "draft_rev",
+	37:  "indexed_draft_rev",
+	255: "Base",
 }
 
 func (p *DocumentInfo) IsSetTosURI() bool {
@@ -1171,14 +1033,6 @@ func (p *DocumentInfo) IsSetCreatorID() bool {
 	return p.CreatorID != nil
 }
 
-func (p *DocumentInfo) IsSetTableMeta() bool {
-	return p.TableMeta != nil
-}
-
-func (p *DocumentInfo) IsSetWebURL() bool {
-	return p.WebURL != nil
-}
-
 func (p *DocumentInfo) IsSetStatusDescript() bool {
 	return p.StatusDescript != nil
 }
@@ -1187,28 +1041,8 @@ func (p *DocumentInfo) IsSetSpaceID() bool {
 	return p.SpaceID != nil
 }
 
-func (p *DocumentInfo) IsSetEditableAppendContent() bool {
-	return p.EditableAppendContent != nil
-}
-
 func (p *DocumentInfo) IsSetChunkStrategy() bool {
 	return p.ChunkStrategy != nil
-}
-
-func (p *DocumentInfo) IsSetImagexURI() bool {
-	return p.ImagexURI != nil
-}
-
-func (p *DocumentInfo) IsSetDocOutline() bool {
-	return p.DocOutline != nil
-}
-
-func (p *DocumentInfo) IsSetParsingStrategy() bool {
-	return p.ParsingStrategy != nil
-}
-
-func (p *DocumentInfo) IsSetFilterStrategy() bool {
-	return p.FilterStrategy != nil
 }
 
 func (p *DocumentInfo) IsSetDocTreeTosURL() bool {
@@ -1221,6 +1055,10 @@ func (p *DocumentInfo) IsSetPreviewTosURL() bool {
 
 func (p *DocumentInfo) IsSetReviewID() bool {
 	return p.ReviewID != nil
+}
+
+func (p *DocumentInfo) IsSetBase() bool {
+	return p.Base != nil
 }
 
 func (p *DocumentInfo) Read(iprot thrift.TProtocol) (err error) {
@@ -1345,30 +1183,6 @@ func (p *DocumentInfo) Read(iprot thrift.TProtocol) (err error) {
 			} else if err = iprot.Skip(fieldTypeId); err != nil {
 				goto SkipFieldError
 			}
-		case 18:
-			if fieldTypeId == thrift.I32 {
-				if err = p.ReadField18(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 19:
-			if fieldTypeId == thrift.LIST {
-				if err = p.ReadField19(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 20:
-			if fieldTypeId == thrift.STRING {
-				if err = p.ReadField20(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
 		case 21:
 			if fieldTypeId == thrift.STRING {
 				if err = p.ReadField21(iprot); err != nil {
@@ -1385,49 +1199,9 @@ func (p *DocumentInfo) Read(iprot thrift.TProtocol) (err error) {
 			} else if err = iprot.Skip(fieldTypeId); err != nil {
 				goto SkipFieldError
 			}
-		case 26:
-			if fieldTypeId == thrift.BOOL {
-				if err = p.ReadField26(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
 		case 27:
 			if fieldTypeId == thrift.STRUCT {
 				if err = p.ReadField27(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 28:
-			if fieldTypeId == thrift.STRING {
-				if err = p.ReadField28(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 29:
-			if fieldTypeId == thrift.STRING {
-				if err = p.ReadField29(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 30:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField30(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 32:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField32(iprot); err != nil {
 					goto ReadFieldError
 				}
 			} else if err = iprot.Skip(fieldTypeId); err != nil {
@@ -1452,6 +1226,30 @@ func (p *DocumentInfo) Read(iprot thrift.TProtocol) (err error) {
 		case 35:
 			if fieldTypeId == thrift.I64 {
 				if err = p.ReadField35(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		case 36:
+			if fieldTypeId == thrift.I64 {
+				if err = p.ReadField36(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		case 37:
+			if fieldTypeId == thrift.I64 {
+				if err = p.ReadField37(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		case 255:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField255(iprot); err != nil {
 					goto ReadFieldError
 				}
 			} else if err = iprot.Skip(fieldTypeId); err != nil {
@@ -1629,51 +1427,6 @@ func (p *DocumentInfo) ReadField14(iprot thrift.TProtocol) error {
 	p.SourceType = _field
 	return nil
 }
-func (p *DocumentInfo) ReadField18(iprot thrift.TProtocol) error {
-
-	var _field FormatType
-	if v, err := iprot.ReadI32(); err != nil {
-		return err
-	} else {
-		_field = FormatType(v)
-	}
-	p.FormatType = _field
-	return nil
-}
-func (p *DocumentInfo) ReadField19(iprot thrift.TProtocol) error {
-	_, size, err := iprot.ReadListBegin()
-	if err != nil {
-		return err
-	}
-	_field := make([]*TableColumn, 0, size)
-	values := make([]TableColumn, size)
-	for i := 0; i < size; i++ {
-		_elem := &values[i]
-		_elem.InitDefault()
-
-		if err := _elem.Read(iprot); err != nil {
-			return err
-		}
-
-		_field = append(_field, _elem)
-	}
-	if err := iprot.ReadListEnd(); err != nil {
-		return err
-	}
-	p.TableMeta = _field
-	return nil
-}
-func (p *DocumentInfo) ReadField20(iprot thrift.TProtocol) error {
-
-	var _field *string
-	if v, err := iprot.ReadString(); err != nil {
-		return err
-	} else {
-		_field = &v
-	}
-	p.WebURL = _field
-	return nil
-}
 func (p *DocumentInfo) ReadField21(iprot thrift.TProtocol) error {
 
 	var _field *string
@@ -1696,61 +1449,12 @@ func (p *DocumentInfo) ReadField24(iprot thrift.TProtocol) error {
 	p.SpaceID = _field
 	return nil
 }
-func (p *DocumentInfo) ReadField26(iprot thrift.TProtocol) error {
-
-	var _field *bool
-	if v, err := iprot.ReadBool(); err != nil {
-		return err
-	} else {
-		_field = &v
-	}
-	p.EditableAppendContent = _field
-	return nil
-}
 func (p *DocumentInfo) ReadField27(iprot thrift.TProtocol) error {
 	_field := NewChunkStrategy()
 	if err := _field.Read(iprot); err != nil {
 		return err
 	}
 	p.ChunkStrategy = _field
-	return nil
-}
-func (p *DocumentInfo) ReadField28(iprot thrift.TProtocol) error {
-
-	var _field *string
-	if v, err := iprot.ReadString(); err != nil {
-		return err
-	} else {
-		_field = &v
-	}
-	p.ImagexURI = _field
-	return nil
-}
-func (p *DocumentInfo) ReadField29(iprot thrift.TProtocol) error {
-
-	var _field *string
-	if v, err := iprot.ReadString(); err != nil {
-		return err
-	} else {
-		_field = &v
-	}
-	p.DocOutline = _field
-	return nil
-}
-func (p *DocumentInfo) ReadField30(iprot thrift.TProtocol) error {
-	_field := NewParsingStrategy()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.ParsingStrategy = _field
-	return nil
-}
-func (p *DocumentInfo) ReadField32(iprot thrift.TProtocol) error {
-	_field := NewFilterStrategy()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.FilterStrategy = _field
 	return nil
 }
 func (p *DocumentInfo) ReadField33(iprot thrift.TProtocol) error {
@@ -1784,6 +1488,36 @@ func (p *DocumentInfo) ReadField35(iprot thrift.TProtocol) error {
 		_field = &v
 	}
 	p.ReviewID = _field
+	return nil
+}
+func (p *DocumentInfo) ReadField36(iprot thrift.TProtocol) error {
+
+	var _field int64
+	if v, err := iprot.ReadI64(); err != nil {
+		return err
+	} else {
+		_field = v
+	}
+	p.DraftRev = _field
+	return nil
+}
+func (p *DocumentInfo) ReadField37(iprot thrift.TProtocol) error {
+
+	var _field int64
+	if v, err := iprot.ReadI64(); err != nil {
+		return err
+	} else {
+		_field = v
+	}
+	p.IndexedDraftRev = _field
+	return nil
+}
+func (p *DocumentInfo) ReadField255(iprot thrift.TProtocol) error {
+	_field := base.NewBase()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.Base = _field
 	return nil
 }
 
@@ -1845,18 +1579,6 @@ func (p *DocumentInfo) Write(oprot thrift.TProtocol) (err error) {
 			fieldId = 14
 			goto WriteFieldError
 		}
-		if err = p.writeField18(oprot); err != nil {
-			fieldId = 18
-			goto WriteFieldError
-		}
-		if err = p.writeField19(oprot); err != nil {
-			fieldId = 19
-			goto WriteFieldError
-		}
-		if err = p.writeField20(oprot); err != nil {
-			fieldId = 20
-			goto WriteFieldError
-		}
 		if err = p.writeField21(oprot); err != nil {
 			fieldId = 21
 			goto WriteFieldError
@@ -1865,28 +1587,8 @@ func (p *DocumentInfo) Write(oprot thrift.TProtocol) (err error) {
 			fieldId = 24
 			goto WriteFieldError
 		}
-		if err = p.writeField26(oprot); err != nil {
-			fieldId = 26
-			goto WriteFieldError
-		}
 		if err = p.writeField27(oprot); err != nil {
 			fieldId = 27
-			goto WriteFieldError
-		}
-		if err = p.writeField28(oprot); err != nil {
-			fieldId = 28
-			goto WriteFieldError
-		}
-		if err = p.writeField29(oprot); err != nil {
-			fieldId = 29
-			goto WriteFieldError
-		}
-		if err = p.writeField30(oprot); err != nil {
-			fieldId = 30
-			goto WriteFieldError
-		}
-		if err = p.writeField32(oprot); err != nil {
-			fieldId = 32
 			goto WriteFieldError
 		}
 		if err = p.writeField33(oprot); err != nil {
@@ -1899,6 +1601,18 @@ func (p *DocumentInfo) Write(oprot thrift.TProtocol) (err error) {
 		}
 		if err = p.writeField35(oprot); err != nil {
 			fieldId = 35
+			goto WriteFieldError
+		}
+		if err = p.writeField36(oprot); err != nil {
+			fieldId = 36
+			goto WriteFieldError
+		}
+		if err = p.writeField37(oprot); err != nil {
+			fieldId = 37
+			goto WriteFieldError
+		}
+		if err = p.writeField255(oprot); err != nil {
+			fieldId = 255
 			goto WriteFieldError
 		}
 	}
@@ -2131,66 +1845,6 @@ WriteFieldBeginError:
 WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 14 end error: ", p), err)
 }
-func (p *DocumentInfo) writeField18(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("format_type", thrift.I32, 18); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteI32(int32(p.FormatType)); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 18 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 18 end error: ", p), err)
-}
-func (p *DocumentInfo) writeField19(oprot thrift.TProtocol) (err error) {
-	if p.IsSetTableMeta() {
-		if err = oprot.WriteFieldBegin("table_meta", thrift.LIST, 19); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := oprot.WriteListBegin(thrift.STRUCT, len(p.TableMeta)); err != nil {
-			return err
-		}
-		for _, v := range p.TableMeta {
-			if err := v.Write(oprot); err != nil {
-				return err
-			}
-		}
-		if err := oprot.WriteListEnd(); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 19 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 19 end error: ", p), err)
-}
-func (p *DocumentInfo) writeField20(oprot thrift.TProtocol) (err error) {
-	if p.IsSetWebURL() {
-		if err = oprot.WriteFieldBegin("web_url", thrift.STRING, 20); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := oprot.WriteString(*p.WebURL); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 20 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 20 end error: ", p), err)
-}
 func (p *DocumentInfo) writeField21(oprot thrift.TProtocol) (err error) {
 	if p.IsSetStatusDescript() {
 		if err = oprot.WriteFieldBegin("status_descript", thrift.STRING, 21); err != nil {
@@ -2227,24 +1881,6 @@ WriteFieldBeginError:
 WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 24 end error: ", p), err)
 }
-func (p *DocumentInfo) writeField26(oprot thrift.TProtocol) (err error) {
-	if p.IsSetEditableAppendContent() {
-		if err = oprot.WriteFieldBegin("editable_append_content", thrift.BOOL, 26); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := oprot.WriteBool(*p.EditableAppendContent); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 26 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 26 end error: ", p), err)
-}
 func (p *DocumentInfo) writeField27(oprot thrift.TProtocol) (err error) {
 	if err = oprot.WriteFieldBegin("chunk_strategy", thrift.STRUCT, 27); err != nil {
 		goto WriteFieldBeginError
@@ -2260,78 +1896,6 @@ WriteFieldBeginError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 27 begin error: ", p), err)
 WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 27 end error: ", p), err)
-}
-func (p *DocumentInfo) writeField28(oprot thrift.TProtocol) (err error) {
-	if p.IsSetImagexURI() {
-		if err = oprot.WriteFieldBegin("imagex_uri", thrift.STRING, 28); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := oprot.WriteString(*p.ImagexURI); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 28 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 28 end error: ", p), err)
-}
-func (p *DocumentInfo) writeField29(oprot thrift.TProtocol) (err error) {
-	if p.IsSetDocOutline() {
-		if err = oprot.WriteFieldBegin("doc_outline", thrift.STRING, 29); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := oprot.WriteString(*p.DocOutline); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 29 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 29 end error: ", p), err)
-}
-func (p *DocumentInfo) writeField30(oprot thrift.TProtocol) (err error) {
-	if p.IsSetParsingStrategy() {
-		if err = oprot.WriteFieldBegin("parsing_strategy", thrift.STRUCT, 30); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.ParsingStrategy.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 30 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 30 end error: ", p), err)
-}
-func (p *DocumentInfo) writeField32(oprot thrift.TProtocol) (err error) {
-	if p.IsSetFilterStrategy() {
-		if err = oprot.WriteFieldBegin("filter_strategy", thrift.STRUCT, 32); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.FilterStrategy.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 32 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 32 end error: ", p), err)
 }
 func (p *DocumentInfo) writeField33(oprot thrift.TProtocol) (err error) {
 	if p.IsSetDocTreeTosURL() {
@@ -2387,6 +1951,56 @@ WriteFieldBeginError:
 WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 35 end error: ", p), err)
 }
+func (p *DocumentInfo) writeField36(oprot thrift.TProtocol) (err error) {
+	if err = oprot.WriteFieldBegin("draft_rev", thrift.I64, 36); err != nil {
+		goto WriteFieldBeginError
+	}
+	if err := oprot.WriteI64(p.DraftRev); err != nil {
+		return err
+	}
+	if err = oprot.WriteFieldEnd(); err != nil {
+		goto WriteFieldEndError
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 36 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 36 end error: ", p), err)
+}
+func (p *DocumentInfo) writeField37(oprot thrift.TProtocol) (err error) {
+	if err = oprot.WriteFieldBegin("indexed_draft_rev", thrift.I64, 37); err != nil {
+		goto WriteFieldBeginError
+	}
+	if err := oprot.WriteI64(p.IndexedDraftRev); err != nil {
+		return err
+	}
+	if err = oprot.WriteFieldEnd(); err != nil {
+		goto WriteFieldEndError
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 37 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 37 end error: ", p), err)
+}
+func (p *DocumentInfo) writeField255(oprot thrift.TProtocol) (err error) {
+	if p.IsSetBase() {
+		if err = oprot.WriteFieldBegin("Base", thrift.STRUCT, 255); err != nil {
+			goto WriteFieldBeginError
+		}
+		if err := p.Base.Write(oprot); err != nil {
+			return err
+		}
+		if err = oprot.WriteFieldEnd(); err != nil {
+			goto WriteFieldEndError
+		}
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 255 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 255 end error: ", p), err)
+}
 
 func (p *DocumentInfo) String() string {
 	if p == nil {
@@ -2396,459 +2010,9 @@ func (p *DocumentInfo) String() string {
 
 }
 
-type TableColumn struct {
-	// Column ID
-	ID int64 `thrift:"id,1" form:"id" json:"id,string"`
-	// column_name
-	ColumnName string `thrift:"column_name,2" form:"column_name" json:"column_name" query:"column_name"`
-	// Is it a semantically matched column?
-	IsSemantic bool `thrift:"is_semantic,3" form:"is_semantic" json:"is_semantic" query:"is_semantic"`
-	// List the serial number originally in excel
-	Sequence int64 `thrift:"sequence,4" form:"sequence" json:"sequence,string"`
-	// column type
-	ColumnType         *ColumnType `thrift:"column_type,5,optional" form:"column_type" json:"column_type,omitempty" query:"column_type"`
-	ContainsEmptyValue *bool       `thrift:"contains_empty_value,6,optional" form:"contains_empty_value" json:"contains_empty_value,omitempty" query:"contains_empty_value"`
-	// describe
-	Desc *string `thrift:"desc,7,optional" form:"desc" json:"desc,omitempty" query:"desc"`
-}
-
-func NewTableColumn() *TableColumn {
-	return &TableColumn{}
-}
-
-func (p *TableColumn) InitDefault() {
-}
-
-func (p *TableColumn) GetID() (v int64) {
-	return p.ID
-}
-
-func (p *TableColumn) GetColumnName() (v string) {
-	return p.ColumnName
-}
-
-func (p *TableColumn) GetIsSemantic() (v bool) {
-	return p.IsSemantic
-}
-
-func (p *TableColumn) GetSequence() (v int64) {
-	return p.Sequence
-}
-
-var TableColumn_ColumnType_DEFAULT ColumnType
-
-func (p *TableColumn) GetColumnType() (v ColumnType) {
-	if !p.IsSetColumnType() {
-		return TableColumn_ColumnType_DEFAULT
-	}
-	return *p.ColumnType
-}
-
-var TableColumn_ContainsEmptyValue_DEFAULT bool
-
-func (p *TableColumn) GetContainsEmptyValue() (v bool) {
-	if !p.IsSetContainsEmptyValue() {
-		return TableColumn_ContainsEmptyValue_DEFAULT
-	}
-	return *p.ContainsEmptyValue
-}
-
-var TableColumn_Desc_DEFAULT string
-
-func (p *TableColumn) GetDesc() (v string) {
-	if !p.IsSetDesc() {
-		return TableColumn_Desc_DEFAULT
-	}
-	return *p.Desc
-}
-
-var fieldIDToName_TableColumn = map[int16]string{
-	1: "id",
-	2: "column_name",
-	3: "is_semantic",
-	4: "sequence",
-	5: "column_type",
-	6: "contains_empty_value",
-	7: "desc",
-}
-
-func (p *TableColumn) IsSetColumnType() bool {
-	return p.ColumnType != nil
-}
-
-func (p *TableColumn) IsSetContainsEmptyValue() bool {
-	return p.ContainsEmptyValue != nil
-}
-
-func (p *TableColumn) IsSetDesc() bool {
-	return p.Desc != nil
-}
-
-func (p *TableColumn) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.I64 {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 2:
-			if fieldTypeId == thrift.STRING {
-				if err = p.ReadField2(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 3:
-			if fieldTypeId == thrift.BOOL {
-				if err = p.ReadField3(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 4:
-			if fieldTypeId == thrift.I64 {
-				if err = p.ReadField4(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 5:
-			if fieldTypeId == thrift.I32 {
-				if err = p.ReadField5(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 6:
-			if fieldTypeId == thrift.BOOL {
-				if err = p.ReadField6(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 7:
-			if fieldTypeId == thrift.STRING {
-				if err = p.ReadField7(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_TableColumn[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *TableColumn) ReadField1(iprot thrift.TProtocol) error {
-
-	var _field int64
-	if v, err := iprot.ReadI64(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.ID = _field
-	return nil
-}
-func (p *TableColumn) ReadField2(iprot thrift.TProtocol) error {
-
-	var _field string
-	if v, err := iprot.ReadString(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.ColumnName = _field
-	return nil
-}
-func (p *TableColumn) ReadField3(iprot thrift.TProtocol) error {
-
-	var _field bool
-	if v, err := iprot.ReadBool(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.IsSemantic = _field
-	return nil
-}
-func (p *TableColumn) ReadField4(iprot thrift.TProtocol) error {
-
-	var _field int64
-	if v, err := iprot.ReadI64(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.Sequence = _field
-	return nil
-}
-func (p *TableColumn) ReadField5(iprot thrift.TProtocol) error {
-
-	var _field *ColumnType
-	if v, err := iprot.ReadI32(); err != nil {
-		return err
-	} else {
-		tmp := ColumnType(v)
-		_field = &tmp
-	}
-	p.ColumnType = _field
-	return nil
-}
-func (p *TableColumn) ReadField6(iprot thrift.TProtocol) error {
-
-	var _field *bool
-	if v, err := iprot.ReadBool(); err != nil {
-		return err
-	} else {
-		_field = &v
-	}
-	p.ContainsEmptyValue = _field
-	return nil
-}
-func (p *TableColumn) ReadField7(iprot thrift.TProtocol) error {
-
-	var _field *string
-	if v, err := iprot.ReadString(); err != nil {
-		return err
-	} else {
-		_field = &v
-	}
-	p.Desc = _field
-	return nil
-}
-
-func (p *TableColumn) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("TableColumn"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-		if err = p.writeField2(oprot); err != nil {
-			fieldId = 2
-			goto WriteFieldError
-		}
-		if err = p.writeField3(oprot); err != nil {
-			fieldId = 3
-			goto WriteFieldError
-		}
-		if err = p.writeField4(oprot); err != nil {
-			fieldId = 4
-			goto WriteFieldError
-		}
-		if err = p.writeField5(oprot); err != nil {
-			fieldId = 5
-			goto WriteFieldError
-		}
-		if err = p.writeField6(oprot); err != nil {
-			fieldId = 6
-			goto WriteFieldError
-		}
-		if err = p.writeField7(oprot); err != nil {
-			fieldId = 7
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *TableColumn) writeField1(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("id", thrift.I64, 1); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteI64(p.ID); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-func (p *TableColumn) writeField2(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("column_name", thrift.STRING, 2); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteString(p.ColumnName); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 end error: ", p), err)
-}
-func (p *TableColumn) writeField3(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("is_semantic", thrift.BOOL, 3); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteBool(p.IsSemantic); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 3 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 3 end error: ", p), err)
-}
-func (p *TableColumn) writeField4(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("sequence", thrift.I64, 4); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteI64(p.Sequence); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 4 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 4 end error: ", p), err)
-}
-func (p *TableColumn) writeField5(oprot thrift.TProtocol) (err error) {
-	if p.IsSetColumnType() {
-		if err = oprot.WriteFieldBegin("column_type", thrift.I32, 5); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := oprot.WriteI32(int32(*p.ColumnType)); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 5 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 5 end error: ", p), err)
-}
-func (p *TableColumn) writeField6(oprot thrift.TProtocol) (err error) {
-	if p.IsSetContainsEmptyValue() {
-		if err = oprot.WriteFieldBegin("contains_empty_value", thrift.BOOL, 6); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := oprot.WriteBool(*p.ContainsEmptyValue); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 6 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 6 end error: ", p), err)
-}
-func (p *TableColumn) writeField7(oprot thrift.TProtocol) (err error) {
-	if p.IsSetDesc() {
-		if err = oprot.WriteFieldBegin("desc", thrift.STRING, 7); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := oprot.WriteString(*p.Desc); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 7 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 7 end error: ", p), err)
-}
-
-func (p *TableColumn) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("TableColumn(%+v)", *p)
-
-}
-
 type DeleteDocumentRequest struct {
-	// List of document IDs to delete
-	DocumentIds []string   `thrift:"document_ids,2" form:"document_ids" json:"document_ids" query:"document_ids"`
-	Base        *base.Base `thrift:"Base,255,optional" form:"Base" json:"Base,omitempty" query:"Base"`
+	DocumentIds []string   `thrift:"document_ids,2" json:"document_ids"`
+	Base        *base.Base `thrift:"Base,255,optional" json:"Base,omitempty"`
 }
 
 func NewDeleteDocumentRequest() *DeleteDocumentRequest {
@@ -3059,9 +2223,9 @@ func (p *DeleteDocumentRequest) String() string {
 }
 
 type DeleteDocumentResponse struct {
-	Code     int64          `thrift:"code,253,required" form:"code,required" json:"code,required" query:"code,required"`
-	Msg      string         `thrift:"msg,254,required" form:"msg,required" json:"msg,required" query:"msg,required"`
-	BaseResp *base.BaseResp `thrift:"BaseResp,255,required" form:"BaseResp,required" json:"BaseResp,required" query:"BaseResp,required"`
+	Code     int32          `thrift:"code,253,required" json:"code"`
+	Msg      string         `thrift:"msg,254,required" json:"msg"`
+	BaseResp *base.BaseResp `thrift:"BaseResp,255,required" json:"BaseResp"`
 }
 
 func NewDeleteDocumentResponse() *DeleteDocumentResponse {
@@ -3071,7 +2235,7 @@ func NewDeleteDocumentResponse() *DeleteDocumentResponse {
 func (p *DeleteDocumentResponse) InitDefault() {
 }
 
-func (p *DeleteDocumentResponse) GetCode() (v int64) {
+func (p *DeleteDocumentResponse) GetCode() (v int32) {
 	return p.Code
 }
 
@@ -3120,7 +2284,7 @@ func (p *DeleteDocumentResponse) Read(iprot thrift.TProtocol) (err error) {
 
 		switch fieldId {
 		case 253:
-			if fieldTypeId == thrift.I64 {
+			if fieldTypeId == thrift.I32 {
 				if err = p.ReadField253(iprot); err != nil {
 					goto ReadFieldError
 				}
@@ -3193,8 +2357,8 @@ RequiredFieldNotSetError:
 
 func (p *DeleteDocumentResponse) ReadField253(iprot thrift.TProtocol) error {
 
-	var _field int64
-	if v, err := iprot.ReadI64(); err != nil {
+	var _field int32
+	if v, err := iprot.ReadI32(); err != nil {
 		return err
 	} else {
 		_field = v
@@ -3259,10 +2423,10 @@ WriteStructEndError:
 }
 
 func (p *DeleteDocumentResponse) writeField253(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("code", thrift.I64, 253); err != nil {
+	if err = oprot.WriteFieldBegin("code", thrift.I32, 253); err != nil {
 		goto WriteFieldBeginError
 	}
-	if err := oprot.WriteI64(p.Code); err != nil {
+	if err := oprot.WriteI32(p.Code); err != nil {
 		return err
 	}
 	if err = oprot.WriteFieldEnd(); err != nil {
@@ -3316,12 +2480,9 @@ func (p *DeleteDocumentResponse) String() string {
 }
 
 type UpdateDocumentRequest struct {
-	DocumentID int64 `thrift:"document_id,1" form:"document_id" json:"document_id,string" query:"document_id"`
-	// If you need to update, please upload it and update the name.
-	DocumentName *string `thrift:"document_name,3,optional" form:"document_name" json:"document_name,omitempty" query:"document_name"`
-	// Update table structure
-	TableMeta []*TableColumn `thrift:"table_meta,5,optional" form:"table_meta" json:"table_meta,omitempty" query:"table_meta"`
-	Base      *base.Base     `thrift:"Base,255,optional" form:"Base" json:"Base,omitempty" query:"Base"`
+	DocumentID   int64      `thrift:"document_id,1" json:"document_id,string" form:"document_id" query:"document_id"`
+	DocumentName *string    `thrift:"document_name,3,optional" json:"document_name,omitempty"`
+	Base         *base.Base `thrift:"Base,255,optional" json:"Base,omitempty"`
 }
 
 func NewUpdateDocumentRequest() *UpdateDocumentRequest {
@@ -3344,15 +2505,6 @@ func (p *UpdateDocumentRequest) GetDocumentName() (v string) {
 	return *p.DocumentName
 }
 
-var UpdateDocumentRequest_TableMeta_DEFAULT []*TableColumn
-
-func (p *UpdateDocumentRequest) GetTableMeta() (v []*TableColumn) {
-	if !p.IsSetTableMeta() {
-		return UpdateDocumentRequest_TableMeta_DEFAULT
-	}
-	return p.TableMeta
-}
-
 var UpdateDocumentRequest_Base_DEFAULT *base.Base
 
 func (p *UpdateDocumentRequest) GetBase() (v *base.Base) {
@@ -3365,16 +2517,11 @@ func (p *UpdateDocumentRequest) GetBase() (v *base.Base) {
 var fieldIDToName_UpdateDocumentRequest = map[int16]string{
 	1:   "document_id",
 	3:   "document_name",
-	5:   "table_meta",
 	255: "Base",
 }
 
 func (p *UpdateDocumentRequest) IsSetDocumentName() bool {
 	return p.DocumentName != nil
-}
-
-func (p *UpdateDocumentRequest) IsSetTableMeta() bool {
-	return p.TableMeta != nil
 }
 
 func (p *UpdateDocumentRequest) IsSetBase() bool {
@@ -3410,14 +2557,6 @@ func (p *UpdateDocumentRequest) Read(iprot thrift.TProtocol) (err error) {
 		case 3:
 			if fieldTypeId == thrift.STRING {
 				if err = p.ReadField3(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 5:
-			if fieldTypeId == thrift.LIST {
-				if err = p.ReadField5(iprot); err != nil {
 					goto ReadFieldError
 				}
 			} else if err = iprot.Skip(fieldTypeId); err != nil {
@@ -3482,29 +2621,6 @@ func (p *UpdateDocumentRequest) ReadField3(iprot thrift.TProtocol) error {
 	p.DocumentName = _field
 	return nil
 }
-func (p *UpdateDocumentRequest) ReadField5(iprot thrift.TProtocol) error {
-	_, size, err := iprot.ReadListBegin()
-	if err != nil {
-		return err
-	}
-	_field := make([]*TableColumn, 0, size)
-	values := make([]TableColumn, size)
-	for i := 0; i < size; i++ {
-		_elem := &values[i]
-		_elem.InitDefault()
-
-		if err := _elem.Read(iprot); err != nil {
-			return err
-		}
-
-		_field = append(_field, _elem)
-	}
-	if err := iprot.ReadListEnd(); err != nil {
-		return err
-	}
-	p.TableMeta = _field
-	return nil
-}
 func (p *UpdateDocumentRequest) ReadField255(iprot thrift.TProtocol) error {
 	_field := base.NewBase()
 	if err := _field.Read(iprot); err != nil {
@@ -3526,10 +2642,6 @@ func (p *UpdateDocumentRequest) Write(oprot thrift.TProtocol) (err error) {
 		}
 		if err = p.writeField3(oprot); err != nil {
 			fieldId = 3
-			goto WriteFieldError
-		}
-		if err = p.writeField5(oprot); err != nil {
-			fieldId = 5
 			goto WriteFieldError
 		}
 		if err = p.writeField255(oprot); err != nil {
@@ -3588,32 +2700,6 @@ WriteFieldBeginError:
 WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 3 end error: ", p), err)
 }
-func (p *UpdateDocumentRequest) writeField5(oprot thrift.TProtocol) (err error) {
-	if p.IsSetTableMeta() {
-		if err = oprot.WriteFieldBegin("table_meta", thrift.LIST, 5); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := oprot.WriteListBegin(thrift.STRUCT, len(p.TableMeta)); err != nil {
-			return err
-		}
-		for _, v := range p.TableMeta {
-			if err := v.Write(oprot); err != nil {
-				return err
-			}
-		}
-		if err := oprot.WriteListEnd(); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 5 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 5 end error: ", p), err)
-}
 func (p *UpdateDocumentRequest) writeField255(oprot thrift.TProtocol) (err error) {
 	if p.IsSetBase() {
 		if err = oprot.WriteFieldBegin("Base", thrift.STRUCT, 255); err != nil {
@@ -3642,9 +2728,9 @@ func (p *UpdateDocumentRequest) String() string {
 }
 
 type UpdateDocumentResponse struct {
-	Code     int64          `thrift:"code,253,required" form:"code,required" json:"code,required" query:"code,required"`
-	Msg      string         `thrift:"msg,254,required" form:"msg,required" json:"msg,required" query:"msg,required"`
-	BaseResp *base.BaseResp `thrift:"BaseResp,255,optional" form:"BaseResp" json:"BaseResp,omitempty" query:"BaseResp"`
+	Code     int32          `thrift:"code,253,required" json:"code"`
+	Msg      string         `thrift:"msg,254,required" json:"msg"`
+	BaseResp *base.BaseResp `thrift:"BaseResp,255,optional" json:"BaseResp,omitempty"`
 }
 
 func NewUpdateDocumentResponse() *UpdateDocumentResponse {
@@ -3654,7 +2740,7 @@ func NewUpdateDocumentResponse() *UpdateDocumentResponse {
 func (p *UpdateDocumentResponse) InitDefault() {
 }
 
-func (p *UpdateDocumentResponse) GetCode() (v int64) {
+func (p *UpdateDocumentResponse) GetCode() (v int32) {
 	return p.Code
 }
 
@@ -3702,7 +2788,7 @@ func (p *UpdateDocumentResponse) Read(iprot thrift.TProtocol) (err error) {
 
 		switch fieldId {
 		case 253:
-			if fieldTypeId == thrift.I64 {
+			if fieldTypeId == thrift.I32 {
 				if err = p.ReadField253(iprot); err != nil {
 					goto ReadFieldError
 				}
@@ -3769,8 +2855,8 @@ RequiredFieldNotSetError:
 
 func (p *UpdateDocumentResponse) ReadField253(iprot thrift.TProtocol) error {
 
-	var _field int64
-	if v, err := iprot.ReadI64(); err != nil {
+	var _field int32
+	if v, err := iprot.ReadI32(); err != nil {
 		return err
 	} else {
 		_field = v
@@ -3835,10 +2921,10 @@ WriteStructEndError:
 }
 
 func (p *UpdateDocumentResponse) writeField253(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("code", thrift.I64, 253); err != nil {
+	if err = oprot.WriteFieldBegin("code", thrift.I32, 253); err != nil {
 		goto WriteFieldBeginError
 	}
-	if err := oprot.WriteI64(p.Code); err != nil {
+	if err := oprot.WriteI32(p.Code); err != nil {
 		return err
 	}
 	if err = oprot.WriteFieldEnd(); err != nil {
@@ -3893,2136 +2979,12 @@ func (p *UpdateDocumentResponse) String() string {
 
 }
 
-type UpdatePhotoCaptionRequest struct {
-	// Document ID
-	DocumentID int64 `thrift:"document_id,1,required" form:"document_id,required" json:"document_id,string,required" query:"document_id,required"`
-	// Picture description information to be updated
-	Caption string     `thrift:"caption,2,required" form:"caption,required" json:"caption,required" query:"caption,required"`
-	Base    *base.Base `thrift:"Base,255,optional" form:"Base" json:"Base,omitempty" query:"Base"`
-}
-
-func NewUpdatePhotoCaptionRequest() *UpdatePhotoCaptionRequest {
-	return &UpdatePhotoCaptionRequest{}
-}
-
-func (p *UpdatePhotoCaptionRequest) InitDefault() {
-}
-
-func (p *UpdatePhotoCaptionRequest) GetDocumentID() (v int64) {
-	return p.DocumentID
-}
-
-func (p *UpdatePhotoCaptionRequest) GetCaption() (v string) {
-	return p.Caption
-}
-
-var UpdatePhotoCaptionRequest_Base_DEFAULT *base.Base
-
-func (p *UpdatePhotoCaptionRequest) GetBase() (v *base.Base) {
-	if !p.IsSetBase() {
-		return UpdatePhotoCaptionRequest_Base_DEFAULT
-	}
-	return p.Base
-}
-
-var fieldIDToName_UpdatePhotoCaptionRequest = map[int16]string{
-	1:   "document_id",
-	2:   "caption",
-	255: "Base",
-}
-
-func (p *UpdatePhotoCaptionRequest) IsSetBase() bool {
-	return p.Base != nil
-}
-
-func (p *UpdatePhotoCaptionRequest) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-	var issetDocumentID bool = false
-	var issetCaption bool = false
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.I64 {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-				issetDocumentID = true
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 2:
-			if fieldTypeId == thrift.STRING {
-				if err = p.ReadField2(iprot); err != nil {
-					goto ReadFieldError
-				}
-				issetCaption = true
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 255:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField255(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	if !issetDocumentID {
-		fieldId = 1
-		goto RequiredFieldNotSetError
-	}
-
-	if !issetCaption {
-		fieldId = 2
-		goto RequiredFieldNotSetError
-	}
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_UpdatePhotoCaptionRequest[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-RequiredFieldNotSetError:
-	return thrift.NewTProtocolExceptionWithType(thrift.INVALID_DATA, fmt.Errorf("required field %s is not set", fieldIDToName_UpdatePhotoCaptionRequest[fieldId]))
-}
-
-func (p *UpdatePhotoCaptionRequest) ReadField1(iprot thrift.TProtocol) error {
-
-	var _field int64
-	if v, err := iprot.ReadI64(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.DocumentID = _field
-	return nil
-}
-func (p *UpdatePhotoCaptionRequest) ReadField2(iprot thrift.TProtocol) error {
-
-	var _field string
-	if v, err := iprot.ReadString(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.Caption = _field
-	return nil
-}
-func (p *UpdatePhotoCaptionRequest) ReadField255(iprot thrift.TProtocol) error {
-	_field := base.NewBase()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Base = _field
-	return nil
-}
-
-func (p *UpdatePhotoCaptionRequest) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("UpdatePhotoCaptionRequest"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-		if err = p.writeField2(oprot); err != nil {
-			fieldId = 2
-			goto WriteFieldError
-		}
-		if err = p.writeField255(oprot); err != nil {
-			fieldId = 255
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *UpdatePhotoCaptionRequest) writeField1(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("document_id", thrift.I64, 1); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteI64(p.DocumentID); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-func (p *UpdatePhotoCaptionRequest) writeField2(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("caption", thrift.STRING, 2); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteString(p.Caption); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 end error: ", p), err)
-}
-func (p *UpdatePhotoCaptionRequest) writeField255(oprot thrift.TProtocol) (err error) {
-	if p.IsSetBase() {
-		if err = oprot.WriteFieldBegin("Base", thrift.STRUCT, 255); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.Base.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 end error: ", p), err)
-}
-
-func (p *UpdatePhotoCaptionRequest) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("UpdatePhotoCaptionRequest(%+v)", *p)
-
-}
-
-type UpdatePhotoCaptionResponse struct {
-	Code     int64          `thrift:"code,253,required" form:"code,required" json:"code,required" query:"code,required"`
-	Msg      string         `thrift:"msg,254,required" form:"msg,required" json:"msg,required" query:"msg,required"`
-	BaseResp *base.BaseResp `thrift:"BaseResp,255,required" form:"-" json:"-" query:"-"`
-}
-
-func NewUpdatePhotoCaptionResponse() *UpdatePhotoCaptionResponse {
-	return &UpdatePhotoCaptionResponse{}
-}
-
-func (p *UpdatePhotoCaptionResponse) InitDefault() {
-}
-
-func (p *UpdatePhotoCaptionResponse) GetCode() (v int64) {
-	return p.Code
-}
-
-func (p *UpdatePhotoCaptionResponse) GetMsg() (v string) {
-	return p.Msg
-}
-
-var UpdatePhotoCaptionResponse_BaseResp_DEFAULT *base.BaseResp
-
-func (p *UpdatePhotoCaptionResponse) GetBaseResp() (v *base.BaseResp) {
-	if !p.IsSetBaseResp() {
-		return UpdatePhotoCaptionResponse_BaseResp_DEFAULT
-	}
-	return p.BaseResp
-}
-
-var fieldIDToName_UpdatePhotoCaptionResponse = map[int16]string{
-	253: "code",
-	254: "msg",
-	255: "BaseResp",
-}
-
-func (p *UpdatePhotoCaptionResponse) IsSetBaseResp() bool {
-	return p.BaseResp != nil
-}
-
-func (p *UpdatePhotoCaptionResponse) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-	var issetCode bool = false
-	var issetMsg bool = false
-	var issetBaseResp bool = false
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 253:
-			if fieldTypeId == thrift.I64 {
-				if err = p.ReadField253(iprot); err != nil {
-					goto ReadFieldError
-				}
-				issetCode = true
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 254:
-			if fieldTypeId == thrift.STRING {
-				if err = p.ReadField254(iprot); err != nil {
-					goto ReadFieldError
-				}
-				issetMsg = true
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 255:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField255(iprot); err != nil {
-					goto ReadFieldError
-				}
-				issetBaseResp = true
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	if !issetCode {
-		fieldId = 253
-		goto RequiredFieldNotSetError
-	}
-
-	if !issetMsg {
-		fieldId = 254
-		goto RequiredFieldNotSetError
-	}
-
-	if !issetBaseResp {
-		fieldId = 255
-		goto RequiredFieldNotSetError
-	}
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_UpdatePhotoCaptionResponse[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-RequiredFieldNotSetError:
-	return thrift.NewTProtocolExceptionWithType(thrift.INVALID_DATA, fmt.Errorf("required field %s is not set", fieldIDToName_UpdatePhotoCaptionResponse[fieldId]))
-}
-
-func (p *UpdatePhotoCaptionResponse) ReadField253(iprot thrift.TProtocol) error {
-
-	var _field int64
-	if v, err := iprot.ReadI64(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.Code = _field
-	return nil
-}
-func (p *UpdatePhotoCaptionResponse) ReadField254(iprot thrift.TProtocol) error {
-
-	var _field string
-	if v, err := iprot.ReadString(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.Msg = _field
-	return nil
-}
-func (p *UpdatePhotoCaptionResponse) ReadField255(iprot thrift.TProtocol) error {
-	_field := base.NewBaseResp()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.BaseResp = _field
-	return nil
-}
-
-func (p *UpdatePhotoCaptionResponse) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("UpdatePhotoCaptionResponse"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField253(oprot); err != nil {
-			fieldId = 253
-			goto WriteFieldError
-		}
-		if err = p.writeField254(oprot); err != nil {
-			fieldId = 254
-			goto WriteFieldError
-		}
-		if err = p.writeField255(oprot); err != nil {
-			fieldId = 255
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *UpdatePhotoCaptionResponse) writeField253(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("code", thrift.I64, 253); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteI64(p.Code); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 253 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 253 end error: ", p), err)
-}
-func (p *UpdatePhotoCaptionResponse) writeField254(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("msg", thrift.STRING, 254); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteString(p.Msg); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 254 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 254 end error: ", p), err)
-}
-func (p *UpdatePhotoCaptionResponse) writeField255(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("BaseResp", thrift.STRUCT, 255); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := p.BaseResp.Write(oprot); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 end error: ", p), err)
-}
-
-func (p *UpdatePhotoCaptionResponse) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("UpdatePhotoCaptionResponse(%+v)", *p)
-
-}
-
-type ListPhotoRequest struct {
-	// Knowledge ID
-	DatasetID int64 `thrift:"dataset_id,1,required" form:"dataset_id,required" json:"dataset_id,string,required" query:"dataset_id,required"`
-	// Number of pages, starting from 1
-	Page *int32 `thrift:"page,2,optional" form:"page" json:"page,omitempty" query:"page"`
-	// page size
-	Size   *int32       `thrift:"size,3,optional" form:"size" json:"size,omitempty" query:"size"`
-	Filter *PhotoFilter `thrift:"filter,4,optional" form:"filter" json:"filter,omitempty" query:"filter"`
-	Base   *base.Base   `thrift:"Base,255,optional" form:"Base" json:"Base,omitempty" query:"Base"`
-}
-
-func NewListPhotoRequest() *ListPhotoRequest {
-	return &ListPhotoRequest{}
-}
-
-func (p *ListPhotoRequest) InitDefault() {
-}
-
-func (p *ListPhotoRequest) GetDatasetID() (v int64) {
-	return p.DatasetID
-}
-
-var ListPhotoRequest_Page_DEFAULT int32
-
-func (p *ListPhotoRequest) GetPage() (v int32) {
-	if !p.IsSetPage() {
-		return ListPhotoRequest_Page_DEFAULT
-	}
-	return *p.Page
-}
-
-var ListPhotoRequest_Size_DEFAULT int32
-
-func (p *ListPhotoRequest) GetSize() (v int32) {
-	if !p.IsSetSize() {
-		return ListPhotoRequest_Size_DEFAULT
-	}
-	return *p.Size
-}
-
-var ListPhotoRequest_Filter_DEFAULT *PhotoFilter
-
-func (p *ListPhotoRequest) GetFilter() (v *PhotoFilter) {
-	if !p.IsSetFilter() {
-		return ListPhotoRequest_Filter_DEFAULT
-	}
-	return p.Filter
-}
-
-var ListPhotoRequest_Base_DEFAULT *base.Base
-
-func (p *ListPhotoRequest) GetBase() (v *base.Base) {
-	if !p.IsSetBase() {
-		return ListPhotoRequest_Base_DEFAULT
-	}
-	return p.Base
-}
-
-var fieldIDToName_ListPhotoRequest = map[int16]string{
-	1:   "dataset_id",
-	2:   "page",
-	3:   "size",
-	4:   "filter",
-	255: "Base",
-}
-
-func (p *ListPhotoRequest) IsSetPage() bool {
-	return p.Page != nil
-}
-
-func (p *ListPhotoRequest) IsSetSize() bool {
-	return p.Size != nil
-}
-
-func (p *ListPhotoRequest) IsSetFilter() bool {
-	return p.Filter != nil
-}
-
-func (p *ListPhotoRequest) IsSetBase() bool {
-	return p.Base != nil
-}
-
-func (p *ListPhotoRequest) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-	var issetDatasetID bool = false
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.I64 {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-				issetDatasetID = true
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 2:
-			if fieldTypeId == thrift.I32 {
-				if err = p.ReadField2(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 3:
-			if fieldTypeId == thrift.I32 {
-				if err = p.ReadField3(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 4:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField4(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 255:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField255(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	if !issetDatasetID {
-		fieldId = 1
-		goto RequiredFieldNotSetError
-	}
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_ListPhotoRequest[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-RequiredFieldNotSetError:
-	return thrift.NewTProtocolExceptionWithType(thrift.INVALID_DATA, fmt.Errorf("required field %s is not set", fieldIDToName_ListPhotoRequest[fieldId]))
-}
-
-func (p *ListPhotoRequest) ReadField1(iprot thrift.TProtocol) error {
-
-	var _field int64
-	if v, err := iprot.ReadI64(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.DatasetID = _field
-	return nil
-}
-func (p *ListPhotoRequest) ReadField2(iprot thrift.TProtocol) error {
-
-	var _field *int32
-	if v, err := iprot.ReadI32(); err != nil {
-		return err
-	} else {
-		_field = &v
-	}
-	p.Page = _field
-	return nil
-}
-func (p *ListPhotoRequest) ReadField3(iprot thrift.TProtocol) error {
-
-	var _field *int32
-	if v, err := iprot.ReadI32(); err != nil {
-		return err
-	} else {
-		_field = &v
-	}
-	p.Size = _field
-	return nil
-}
-func (p *ListPhotoRequest) ReadField4(iprot thrift.TProtocol) error {
-	_field := NewPhotoFilter()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Filter = _field
-	return nil
-}
-func (p *ListPhotoRequest) ReadField255(iprot thrift.TProtocol) error {
-	_field := base.NewBase()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Base = _field
-	return nil
-}
-
-func (p *ListPhotoRequest) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("ListPhotoRequest"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-		if err = p.writeField2(oprot); err != nil {
-			fieldId = 2
-			goto WriteFieldError
-		}
-		if err = p.writeField3(oprot); err != nil {
-			fieldId = 3
-			goto WriteFieldError
-		}
-		if err = p.writeField4(oprot); err != nil {
-			fieldId = 4
-			goto WriteFieldError
-		}
-		if err = p.writeField255(oprot); err != nil {
-			fieldId = 255
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *ListPhotoRequest) writeField1(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("dataset_id", thrift.I64, 1); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteI64(p.DatasetID); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-func (p *ListPhotoRequest) writeField2(oprot thrift.TProtocol) (err error) {
-	if p.IsSetPage() {
-		if err = oprot.WriteFieldBegin("page", thrift.I32, 2); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := oprot.WriteI32(*p.Page); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 end error: ", p), err)
-}
-func (p *ListPhotoRequest) writeField3(oprot thrift.TProtocol) (err error) {
-	if p.IsSetSize() {
-		if err = oprot.WriteFieldBegin("size", thrift.I32, 3); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := oprot.WriteI32(*p.Size); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 3 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 3 end error: ", p), err)
-}
-func (p *ListPhotoRequest) writeField4(oprot thrift.TProtocol) (err error) {
-	if p.IsSetFilter() {
-		if err = oprot.WriteFieldBegin("filter", thrift.STRUCT, 4); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.Filter.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 4 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 4 end error: ", p), err)
-}
-func (p *ListPhotoRequest) writeField255(oprot thrift.TProtocol) (err error) {
-	if p.IsSetBase() {
-		if err = oprot.WriteFieldBegin("Base", thrift.STRUCT, 255); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.Base.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 end error: ", p), err)
-}
-
-func (p *ListPhotoRequest) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("ListPhotoRequest(%+v)", *p)
-
-}
-
-type PhotoFilter struct {
-	// True to filter "marked" images, false to filter "unmarked" images
-	HasCaption *bool `thrift:"has_caption,1,optional" form:"has_caption" json:"has_caption,omitempty" query:"has_caption"`
-	// Search keywords, search for image names and picture descriptions
-	Keyword *string `thrift:"keyword,2,optional" form:"keyword" json:"keyword,omitempty" query:"keyword"`
-	// status
-	Status *DocumentStatus `thrift:"status,3,optional" form:"status" json:"status,omitempty" query:"status"`
-}
-
-func NewPhotoFilter() *PhotoFilter {
-	return &PhotoFilter{}
-}
-
-func (p *PhotoFilter) InitDefault() {
-}
-
-var PhotoFilter_HasCaption_DEFAULT bool
-
-func (p *PhotoFilter) GetHasCaption() (v bool) {
-	if !p.IsSetHasCaption() {
-		return PhotoFilter_HasCaption_DEFAULT
-	}
-	return *p.HasCaption
-}
-
-var PhotoFilter_Keyword_DEFAULT string
-
-func (p *PhotoFilter) GetKeyword() (v string) {
-	if !p.IsSetKeyword() {
-		return PhotoFilter_Keyword_DEFAULT
-	}
-	return *p.Keyword
-}
-
-var PhotoFilter_Status_DEFAULT DocumentStatus
-
-func (p *PhotoFilter) GetStatus() (v DocumentStatus) {
-	if !p.IsSetStatus() {
-		return PhotoFilter_Status_DEFAULT
-	}
-	return *p.Status
-}
-
-var fieldIDToName_PhotoFilter = map[int16]string{
-	1: "has_caption",
-	2: "keyword",
-	3: "status",
-}
-
-func (p *PhotoFilter) IsSetHasCaption() bool {
-	return p.HasCaption != nil
-}
-
-func (p *PhotoFilter) IsSetKeyword() bool {
-	return p.Keyword != nil
-}
-
-func (p *PhotoFilter) IsSetStatus() bool {
-	return p.Status != nil
-}
-
-func (p *PhotoFilter) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.BOOL {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 2:
-			if fieldTypeId == thrift.STRING {
-				if err = p.ReadField2(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 3:
-			if fieldTypeId == thrift.I32 {
-				if err = p.ReadField3(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_PhotoFilter[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *PhotoFilter) ReadField1(iprot thrift.TProtocol) error {
-
-	var _field *bool
-	if v, err := iprot.ReadBool(); err != nil {
-		return err
-	} else {
-		_field = &v
-	}
-	p.HasCaption = _field
-	return nil
-}
-func (p *PhotoFilter) ReadField2(iprot thrift.TProtocol) error {
-
-	var _field *string
-	if v, err := iprot.ReadString(); err != nil {
-		return err
-	} else {
-		_field = &v
-	}
-	p.Keyword = _field
-	return nil
-}
-func (p *PhotoFilter) ReadField3(iprot thrift.TProtocol) error {
-
-	var _field *DocumentStatus
-	if v, err := iprot.ReadI32(); err != nil {
-		return err
-	} else {
-		tmp := DocumentStatus(v)
-		_field = &tmp
-	}
-	p.Status = _field
-	return nil
-}
-
-func (p *PhotoFilter) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("PhotoFilter"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-		if err = p.writeField2(oprot); err != nil {
-			fieldId = 2
-			goto WriteFieldError
-		}
-		if err = p.writeField3(oprot); err != nil {
-			fieldId = 3
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *PhotoFilter) writeField1(oprot thrift.TProtocol) (err error) {
-	if p.IsSetHasCaption() {
-		if err = oprot.WriteFieldBegin("has_caption", thrift.BOOL, 1); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := oprot.WriteBool(*p.HasCaption); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-func (p *PhotoFilter) writeField2(oprot thrift.TProtocol) (err error) {
-	if p.IsSetKeyword() {
-		if err = oprot.WriteFieldBegin("keyword", thrift.STRING, 2); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := oprot.WriteString(*p.Keyword); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 end error: ", p), err)
-}
-func (p *PhotoFilter) writeField3(oprot thrift.TProtocol) (err error) {
-	if p.IsSetStatus() {
-		if err = oprot.WriteFieldBegin("status", thrift.I32, 3); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := oprot.WriteI32(int32(*p.Status)); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 3 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 3 end error: ", p), err)
-}
-
-func (p *PhotoFilter) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("PhotoFilter(%+v)", *p)
-
-}
-
-type ListPhotoResponse struct {
-	PhotoInfos []*PhotoInfo   `thrift:"photo_infos,1" form:"photo_infos" json:"photo_infos" query:"photo_infos"`
-	Total      int32          `thrift:"total,2" form:"total" json:"total" query:"total"`
-	Code       int64          `thrift:"code,253,required" form:"code,required" json:"code,required" query:"code,required"`
-	Msg        string         `thrift:"msg,254,required" form:"msg,required" json:"msg,required" query:"msg,required"`
-	BaseResp   *base.BaseResp `thrift:"BaseResp,255,required" form:"-" json:"-" query:"-"`
-}
-
-func NewListPhotoResponse() *ListPhotoResponse {
-	return &ListPhotoResponse{}
-}
-
-func (p *ListPhotoResponse) InitDefault() {
-}
-
-func (p *ListPhotoResponse) GetPhotoInfos() (v []*PhotoInfo) {
-	return p.PhotoInfos
-}
-
-func (p *ListPhotoResponse) GetTotal() (v int32) {
-	return p.Total
-}
-
-func (p *ListPhotoResponse) GetCode() (v int64) {
-	return p.Code
-}
-
-func (p *ListPhotoResponse) GetMsg() (v string) {
-	return p.Msg
-}
-
-var ListPhotoResponse_BaseResp_DEFAULT *base.BaseResp
-
-func (p *ListPhotoResponse) GetBaseResp() (v *base.BaseResp) {
-	if !p.IsSetBaseResp() {
-		return ListPhotoResponse_BaseResp_DEFAULT
-	}
-	return p.BaseResp
-}
-
-var fieldIDToName_ListPhotoResponse = map[int16]string{
-	1:   "photo_infos",
-	2:   "total",
-	253: "code",
-	254: "msg",
-	255: "BaseResp",
-}
-
-func (p *ListPhotoResponse) IsSetBaseResp() bool {
-	return p.BaseResp != nil
-}
-
-func (p *ListPhotoResponse) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-	var issetCode bool = false
-	var issetMsg bool = false
-	var issetBaseResp bool = false
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.LIST {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 2:
-			if fieldTypeId == thrift.I32 {
-				if err = p.ReadField2(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 253:
-			if fieldTypeId == thrift.I64 {
-				if err = p.ReadField253(iprot); err != nil {
-					goto ReadFieldError
-				}
-				issetCode = true
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 254:
-			if fieldTypeId == thrift.STRING {
-				if err = p.ReadField254(iprot); err != nil {
-					goto ReadFieldError
-				}
-				issetMsg = true
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 255:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField255(iprot); err != nil {
-					goto ReadFieldError
-				}
-				issetBaseResp = true
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	if !issetCode {
-		fieldId = 253
-		goto RequiredFieldNotSetError
-	}
-
-	if !issetMsg {
-		fieldId = 254
-		goto RequiredFieldNotSetError
-	}
-
-	if !issetBaseResp {
-		fieldId = 255
-		goto RequiredFieldNotSetError
-	}
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_ListPhotoResponse[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-RequiredFieldNotSetError:
-	return thrift.NewTProtocolExceptionWithType(thrift.INVALID_DATA, fmt.Errorf("required field %s is not set", fieldIDToName_ListPhotoResponse[fieldId]))
-}
-
-func (p *ListPhotoResponse) ReadField1(iprot thrift.TProtocol) error {
-	_, size, err := iprot.ReadListBegin()
-	if err != nil {
-		return err
-	}
-	_field := make([]*PhotoInfo, 0, size)
-	values := make([]PhotoInfo, size)
-	for i := 0; i < size; i++ {
-		_elem := &values[i]
-		_elem.InitDefault()
-
-		if err := _elem.Read(iprot); err != nil {
-			return err
-		}
-
-		_field = append(_field, _elem)
-	}
-	if err := iprot.ReadListEnd(); err != nil {
-		return err
-	}
-	p.PhotoInfos = _field
-	return nil
-}
-func (p *ListPhotoResponse) ReadField2(iprot thrift.TProtocol) error {
-
-	var _field int32
-	if v, err := iprot.ReadI32(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.Total = _field
-	return nil
-}
-func (p *ListPhotoResponse) ReadField253(iprot thrift.TProtocol) error {
-
-	var _field int64
-	if v, err := iprot.ReadI64(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.Code = _field
-	return nil
-}
-func (p *ListPhotoResponse) ReadField254(iprot thrift.TProtocol) error {
-
-	var _field string
-	if v, err := iprot.ReadString(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.Msg = _field
-	return nil
-}
-func (p *ListPhotoResponse) ReadField255(iprot thrift.TProtocol) error {
-	_field := base.NewBaseResp()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.BaseResp = _field
-	return nil
-}
-
-func (p *ListPhotoResponse) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("ListPhotoResponse"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-		if err = p.writeField2(oprot); err != nil {
-			fieldId = 2
-			goto WriteFieldError
-		}
-		if err = p.writeField253(oprot); err != nil {
-			fieldId = 253
-			goto WriteFieldError
-		}
-		if err = p.writeField254(oprot); err != nil {
-			fieldId = 254
-			goto WriteFieldError
-		}
-		if err = p.writeField255(oprot); err != nil {
-			fieldId = 255
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *ListPhotoResponse) writeField1(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("photo_infos", thrift.LIST, 1); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteListBegin(thrift.STRUCT, len(p.PhotoInfos)); err != nil {
-		return err
-	}
-	for _, v := range p.PhotoInfos {
-		if err := v.Write(oprot); err != nil {
-			return err
-		}
-	}
-	if err := oprot.WriteListEnd(); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-func (p *ListPhotoResponse) writeField2(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("total", thrift.I32, 2); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteI32(p.Total); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 end error: ", p), err)
-}
-func (p *ListPhotoResponse) writeField253(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("code", thrift.I64, 253); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteI64(p.Code); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 253 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 253 end error: ", p), err)
-}
-func (p *ListPhotoResponse) writeField254(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("msg", thrift.STRING, 254); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteString(p.Msg); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 254 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 254 end error: ", p), err)
-}
-func (p *ListPhotoResponse) writeField255(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("BaseResp", thrift.STRUCT, 255); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := p.BaseResp.Write(oprot); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 end error: ", p), err)
-}
-
-func (p *ListPhotoResponse) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("ListPhotoResponse(%+v)", *p)
-
-}
-
-type PhotoDetailRequest struct {
-	// Document ID List
-	DocumentIds []string `thrift:"document_ids,1,required" form:"document_ids,required" json:"document_ids,required" query:"document_ids,required"`
-	// Knowledge ID
-	DatasetID int64      `thrift:"dataset_id,2,required" form:"dataset_id,required" json:"dataset_id,string,required" query:"dataset_id,required"`
-	Base      *base.Base `thrift:"Base,255,optional" form:"Base" json:"Base,omitempty" query:"Base"`
-}
-
-func NewPhotoDetailRequest() *PhotoDetailRequest {
-	return &PhotoDetailRequest{}
-}
-
-func (p *PhotoDetailRequest) InitDefault() {
-}
-
-func (p *PhotoDetailRequest) GetDocumentIds() (v []string) {
-	return p.DocumentIds
-}
-
-func (p *PhotoDetailRequest) GetDatasetID() (v int64) {
-	return p.DatasetID
-}
-
-var PhotoDetailRequest_Base_DEFAULT *base.Base
-
-func (p *PhotoDetailRequest) GetBase() (v *base.Base) {
-	if !p.IsSetBase() {
-		return PhotoDetailRequest_Base_DEFAULT
-	}
-	return p.Base
-}
-
-var fieldIDToName_PhotoDetailRequest = map[int16]string{
-	1:   "document_ids",
-	2:   "dataset_id",
-	255: "Base",
-}
-
-func (p *PhotoDetailRequest) IsSetBase() bool {
-	return p.Base != nil
-}
-
-func (p *PhotoDetailRequest) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-	var issetDocumentIds bool = false
-	var issetDatasetID bool = false
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.LIST {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-				issetDocumentIds = true
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 2:
-			if fieldTypeId == thrift.I64 {
-				if err = p.ReadField2(iprot); err != nil {
-					goto ReadFieldError
-				}
-				issetDatasetID = true
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 255:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField255(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	if !issetDocumentIds {
-		fieldId = 1
-		goto RequiredFieldNotSetError
-	}
-
-	if !issetDatasetID {
-		fieldId = 2
-		goto RequiredFieldNotSetError
-	}
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_PhotoDetailRequest[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-RequiredFieldNotSetError:
-	return thrift.NewTProtocolExceptionWithType(thrift.INVALID_DATA, fmt.Errorf("required field %s is not set", fieldIDToName_PhotoDetailRequest[fieldId]))
-}
-
-func (p *PhotoDetailRequest) ReadField1(iprot thrift.TProtocol) error {
-	_, size, err := iprot.ReadListBegin()
-	if err != nil {
-		return err
-	}
-	_field := make([]string, 0, size)
-	for i := 0; i < size; i++ {
-
-		var _elem string
-		if v, err := iprot.ReadString(); err != nil {
-			return err
-		} else {
-			_elem = v
-		}
-
-		_field = append(_field, _elem)
-	}
-	if err := iprot.ReadListEnd(); err != nil {
-		return err
-	}
-	p.DocumentIds = _field
-	return nil
-}
-func (p *PhotoDetailRequest) ReadField2(iprot thrift.TProtocol) error {
-
-	var _field int64
-	if v, err := iprot.ReadI64(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.DatasetID = _field
-	return nil
-}
-func (p *PhotoDetailRequest) ReadField255(iprot thrift.TProtocol) error {
-	_field := base.NewBase()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Base = _field
-	return nil
-}
-
-func (p *PhotoDetailRequest) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("PhotoDetailRequest"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-		if err = p.writeField2(oprot); err != nil {
-			fieldId = 2
-			goto WriteFieldError
-		}
-		if err = p.writeField255(oprot); err != nil {
-			fieldId = 255
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *PhotoDetailRequest) writeField1(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("document_ids", thrift.LIST, 1); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteListBegin(thrift.STRING, len(p.DocumentIds)); err != nil {
-		return err
-	}
-	for _, v := range p.DocumentIds {
-		if err := oprot.WriteString(v); err != nil {
-			return err
-		}
-	}
-	if err := oprot.WriteListEnd(); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-func (p *PhotoDetailRequest) writeField2(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("dataset_id", thrift.I64, 2); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteI64(p.DatasetID); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 end error: ", p), err)
-}
-func (p *PhotoDetailRequest) writeField255(oprot thrift.TProtocol) (err error) {
-	if p.IsSetBase() {
-		if err = oprot.WriteFieldBegin("Base", thrift.STRUCT, 255); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.Base.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 end error: ", p), err)
-}
-
-func (p *PhotoDetailRequest) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("PhotoDetailRequest(%+v)", *p)
-
-}
-
-type PhotoDetailResponse struct {
-	// Mapping document ID to image information
-	PhotoInfos map[string]*PhotoInfo `thrift:"photo_infos,1" form:"photo_infos" json:"photo_infos" query:"photo_infos"`
-	Code       int64                 `thrift:"code,253,required" form:"code,required" json:"code,required" query:"code,required"`
-	Msg        string                `thrift:"msg,254,required" form:"msg,required" json:"msg,required" query:"msg,required"`
-	BaseResp   *base.BaseResp        `thrift:"BaseResp,255,required" form:"-" json:"-" query:"-"`
-}
-
-func NewPhotoDetailResponse() *PhotoDetailResponse {
-	return &PhotoDetailResponse{}
-}
-
-func (p *PhotoDetailResponse) InitDefault() {
-}
-
-func (p *PhotoDetailResponse) GetPhotoInfos() (v map[string]*PhotoInfo) {
-	return p.PhotoInfos
-}
-
-func (p *PhotoDetailResponse) GetCode() (v int64) {
-	return p.Code
-}
-
-func (p *PhotoDetailResponse) GetMsg() (v string) {
-	return p.Msg
-}
-
-var PhotoDetailResponse_BaseResp_DEFAULT *base.BaseResp
-
-func (p *PhotoDetailResponse) GetBaseResp() (v *base.BaseResp) {
-	if !p.IsSetBaseResp() {
-		return PhotoDetailResponse_BaseResp_DEFAULT
-	}
-	return p.BaseResp
-}
-
-var fieldIDToName_PhotoDetailResponse = map[int16]string{
-	1:   "photo_infos",
-	253: "code",
-	254: "msg",
-	255: "BaseResp",
-}
-
-func (p *PhotoDetailResponse) IsSetBaseResp() bool {
-	return p.BaseResp != nil
-}
-
-func (p *PhotoDetailResponse) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-	var issetCode bool = false
-	var issetMsg bool = false
-	var issetBaseResp bool = false
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.MAP {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 253:
-			if fieldTypeId == thrift.I64 {
-				if err = p.ReadField253(iprot); err != nil {
-					goto ReadFieldError
-				}
-				issetCode = true
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 254:
-			if fieldTypeId == thrift.STRING {
-				if err = p.ReadField254(iprot); err != nil {
-					goto ReadFieldError
-				}
-				issetMsg = true
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 255:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField255(iprot); err != nil {
-					goto ReadFieldError
-				}
-				issetBaseResp = true
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	if !issetCode {
-		fieldId = 253
-		goto RequiredFieldNotSetError
-	}
-
-	if !issetMsg {
-		fieldId = 254
-		goto RequiredFieldNotSetError
-	}
-
-	if !issetBaseResp {
-		fieldId = 255
-		goto RequiredFieldNotSetError
-	}
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_PhotoDetailResponse[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-RequiredFieldNotSetError:
-	return thrift.NewTProtocolExceptionWithType(thrift.INVALID_DATA, fmt.Errorf("required field %s is not set", fieldIDToName_PhotoDetailResponse[fieldId]))
-}
-
-func (p *PhotoDetailResponse) ReadField1(iprot thrift.TProtocol) error {
-	_, _, size, err := iprot.ReadMapBegin()
-	if err != nil {
-		return err
-	}
-	_field := make(map[string]*PhotoInfo, size)
-	values := make([]PhotoInfo, size)
-	for i := 0; i < size; i++ {
-		var _key string
-		if v, err := iprot.ReadString(); err != nil {
-			return err
-		} else {
-			_key = v
-		}
-
-		_val := &values[i]
-		_val.InitDefault()
-		if err := _val.Read(iprot); err != nil {
-			return err
-		}
-
-		_field[_key] = _val
-	}
-	if err := iprot.ReadMapEnd(); err != nil {
-		return err
-	}
-	p.PhotoInfos = _field
-	return nil
-}
-func (p *PhotoDetailResponse) ReadField253(iprot thrift.TProtocol) error {
-
-	var _field int64
-	if v, err := iprot.ReadI64(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.Code = _field
-	return nil
-}
-func (p *PhotoDetailResponse) ReadField254(iprot thrift.TProtocol) error {
-
-	var _field string
-	if v, err := iprot.ReadString(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.Msg = _field
-	return nil
-}
-func (p *PhotoDetailResponse) ReadField255(iprot thrift.TProtocol) error {
-	_field := base.NewBaseResp()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.BaseResp = _field
-	return nil
-}
-
-func (p *PhotoDetailResponse) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("PhotoDetailResponse"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-		if err = p.writeField253(oprot); err != nil {
-			fieldId = 253
-			goto WriteFieldError
-		}
-		if err = p.writeField254(oprot); err != nil {
-			fieldId = 254
-			goto WriteFieldError
-		}
-		if err = p.writeField255(oprot); err != nil {
-			fieldId = 255
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *PhotoDetailResponse) writeField1(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("photo_infos", thrift.MAP, 1); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteMapBegin(thrift.STRING, thrift.STRUCT, len(p.PhotoInfos)); err != nil {
-		return err
-	}
-	for k, v := range p.PhotoInfos {
-		if err := oprot.WriteString(k); err != nil {
-			return err
-		}
-		if err := v.Write(oprot); err != nil {
-			return err
-		}
-	}
-	if err := oprot.WriteMapEnd(); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-func (p *PhotoDetailResponse) writeField253(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("code", thrift.I64, 253); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteI64(p.Code); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 253 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 253 end error: ", p), err)
-}
-func (p *PhotoDetailResponse) writeField254(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("msg", thrift.STRING, 254); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteString(p.Msg); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 254 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 254 end error: ", p), err)
-}
-func (p *PhotoDetailResponse) writeField255(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("BaseResp", thrift.STRUCT, 255); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := p.BaseResp.Write(oprot); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 end error: ", p), err)
-}
-
-func (p *PhotoDetailResponse) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("PhotoDetailResponse(%+v)", *p)
-
-}
-
 type ResegmentRequest struct {
-	// Knowledge ID
-	DatasetID int64 `thrift:"dataset_id,1" form:"dataset_id" json:"dataset_id,string" query:"dataset_id"`
-	// Document to be re-segmented
-	DocumentIds []string `thrift:"document_ids,2" form:"document_ids" json:"document_ids" query:"document_ids"`
-	// segmentation strategy
-	ChunkStrategy *ChunkStrategy `thrift:"chunk_strategy,3" form:"chunk_strategy" json:"chunk_strategy" query:"chunk_strategy"`
-	// parsing strategy
-	ParsingStrategy *ParsingStrategy `thrift:"parsing_strategy,5,optional" form:"parsing_strategy" json:"parsing_strategy,omitempty" query:"parsing_strategy"`
-	// filtering strategy
-	FilterStrategy *FilterStrategy `thrift:"filter_strategy,7,optional" form:"filter_strategy" json:"filter_strategy,omitempty" query:"filter_strategy"`
-	Base           *base.Base      `thrift:"Base,255,optional" form:"Base" json:"Base,omitempty" query:"Base"`
+	DatasetID       int64            `thrift:"dataset_id,1" json:"dataset_id,string" form:"dataset_id" query:"dataset_id"`
+	DocumentIds     []string         `thrift:"document_ids,2" json:"document_ids"`
+	ChunkStrategy   *ChunkStrategy   `thrift:"chunk_strategy,3" json:"chunk_strategy"`
+	ParsingStrategy *ParsingStrategy `thrift:"parsing_strategy,5,optional" json:"parsing_strategy,omitempty"`
+	Base            *base.Base       `thrift:"Base,255,optional" json:"Base,omitempty"`
 }
 
 func NewResegmentRequest() *ResegmentRequest {
@@ -6058,15 +3020,6 @@ func (p *ResegmentRequest) GetParsingStrategy() (v *ParsingStrategy) {
 	return p.ParsingStrategy
 }
 
-var ResegmentRequest_FilterStrategy_DEFAULT *FilterStrategy
-
-func (p *ResegmentRequest) GetFilterStrategy() (v *FilterStrategy) {
-	if !p.IsSetFilterStrategy() {
-		return ResegmentRequest_FilterStrategy_DEFAULT
-	}
-	return p.FilterStrategy
-}
-
 var ResegmentRequest_Base_DEFAULT *base.Base
 
 func (p *ResegmentRequest) GetBase() (v *base.Base) {
@@ -6081,7 +3034,6 @@ var fieldIDToName_ResegmentRequest = map[int16]string{
 	2:   "document_ids",
 	3:   "chunk_strategy",
 	5:   "parsing_strategy",
-	7:   "filter_strategy",
 	255: "Base",
 }
 
@@ -6091,10 +3043,6 @@ func (p *ResegmentRequest) IsSetChunkStrategy() bool {
 
 func (p *ResegmentRequest) IsSetParsingStrategy() bool {
 	return p.ParsingStrategy != nil
-}
-
-func (p *ResegmentRequest) IsSetFilterStrategy() bool {
-	return p.FilterStrategy != nil
 }
 
 func (p *ResegmentRequest) IsSetBase() bool {
@@ -6146,14 +3094,6 @@ func (p *ResegmentRequest) Read(iprot thrift.TProtocol) (err error) {
 		case 5:
 			if fieldTypeId == thrift.STRUCT {
 				if err = p.ReadField5(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 7:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField7(iprot); err != nil {
 					goto ReadFieldError
 				}
 			} else if err = iprot.Skip(fieldTypeId); err != nil {
@@ -6246,14 +3186,6 @@ func (p *ResegmentRequest) ReadField5(iprot thrift.TProtocol) error {
 	p.ParsingStrategy = _field
 	return nil
 }
-func (p *ResegmentRequest) ReadField7(iprot thrift.TProtocol) error {
-	_field := NewFilterStrategy()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.FilterStrategy = _field
-	return nil
-}
 func (p *ResegmentRequest) ReadField255(iprot thrift.TProtocol) error {
 	_field := base.NewBase()
 	if err := _field.Read(iprot); err != nil {
@@ -6283,10 +3215,6 @@ func (p *ResegmentRequest) Write(oprot thrift.TProtocol) (err error) {
 		}
 		if err = p.writeField5(oprot); err != nil {
 			fieldId = 5
-			goto WriteFieldError
-		}
-		if err = p.writeField7(oprot); err != nil {
-			fieldId = 7
 			goto WriteFieldError
 		}
 		if err = p.writeField255(oprot); err != nil {
@@ -6385,24 +3313,6 @@ WriteFieldBeginError:
 WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 5 end error: ", p), err)
 }
-func (p *ResegmentRequest) writeField7(oprot thrift.TProtocol) (err error) {
-	if p.IsSetFilterStrategy() {
-		if err = oprot.WriteFieldBegin("filter_strategy", thrift.STRUCT, 7); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.FilterStrategy.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 7 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 7 end error: ", p), err)
-}
 func (p *ResegmentRequest) writeField255(oprot thrift.TProtocol) (err error) {
 	if p.IsSetBase() {
 		if err = oprot.WriteFieldBegin("Base", thrift.STRUCT, 255); err != nil {
@@ -6431,11 +3341,10 @@ func (p *ResegmentRequest) String() string {
 }
 
 type ResegmentResponse struct {
-	// The old version requires. Just return the id and name.
-	DocumentInfos []*DocumentInfo `thrift:"document_infos,1" form:"document_infos" json:"document_infos" query:"document_infos"`
-	Code          int64           `thrift:"code,253,required" form:"code,required" json:"code,required" query:"code,required"`
-	Msg           string          `thrift:"msg,254,required" form:"msg,required" json:"msg,required" query:"msg,required"`
-	BaseResp      *base.BaseResp  `thrift:"BaseResp,255,optional" form:"BaseResp" json:"BaseResp,omitempty" query:"BaseResp"`
+	DocumentInfos []*DocumentInfo `thrift:"document_infos,1" json:"document_infos"`
+	Code          int32           `thrift:"code,253,required" json:"code"`
+	Msg           string          `thrift:"msg,254,required" json:"msg"`
+	BaseResp      *base.BaseResp  `thrift:"BaseResp,255,required" json:"BaseResp"`
 }
 
 func NewResegmentResponse() *ResegmentResponse {
@@ -6449,7 +3358,7 @@ func (p *ResegmentResponse) GetDocumentInfos() (v []*DocumentInfo) {
 	return p.DocumentInfos
 }
 
-func (p *ResegmentResponse) GetCode() (v int64) {
+func (p *ResegmentResponse) GetCode() (v int32) {
 	return p.Code
 }
 
@@ -6482,6 +3391,7 @@ func (p *ResegmentResponse) Read(iprot thrift.TProtocol) (err error) {
 	var fieldId int16
 	var issetCode bool = false
 	var issetMsg bool = false
+	var issetBaseResp bool = false
 
 	if _, err = iprot.ReadStructBegin(); err != nil {
 		goto ReadStructBeginError
@@ -6506,7 +3416,7 @@ func (p *ResegmentResponse) Read(iprot thrift.TProtocol) (err error) {
 				goto SkipFieldError
 			}
 		case 253:
-			if fieldTypeId == thrift.I64 {
+			if fieldTypeId == thrift.I32 {
 				if err = p.ReadField253(iprot); err != nil {
 					goto ReadFieldError
 				}
@@ -6528,6 +3438,7 @@ func (p *ResegmentResponse) Read(iprot thrift.TProtocol) (err error) {
 				if err = p.ReadField255(iprot); err != nil {
 					goto ReadFieldError
 				}
+				issetBaseResp = true
 			} else if err = iprot.Skip(fieldTypeId); err != nil {
 				goto SkipFieldError
 			}
@@ -6551,6 +3462,11 @@ func (p *ResegmentResponse) Read(iprot thrift.TProtocol) (err error) {
 
 	if !issetMsg {
 		fieldId = 254
+		goto RequiredFieldNotSetError
+	}
+
+	if !issetBaseResp {
+		fieldId = 255
 		goto RequiredFieldNotSetError
 	}
 	return nil
@@ -6596,8 +3512,8 @@ func (p *ResegmentResponse) ReadField1(iprot thrift.TProtocol) error {
 }
 func (p *ResegmentResponse) ReadField253(iprot thrift.TProtocol) error {
 
-	var _field int64
-	if v, err := iprot.ReadI64(); err != nil {
+	var _field int32
+	if v, err := iprot.ReadI32(); err != nil {
 		return err
 	} else {
 		_field = v
@@ -6690,10 +3606,10 @@ WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
 }
 func (p *ResegmentResponse) writeField253(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("code", thrift.I64, 253); err != nil {
+	if err = oprot.WriteFieldBegin("code", thrift.I32, 253); err != nil {
 		goto WriteFieldBeginError
 	}
-	if err := oprot.WriteI64(p.Code); err != nil {
+	if err := oprot.WriteI32(p.Code); err != nil {
 		return err
 	}
 	if err = oprot.WriteFieldEnd(); err != nil {
@@ -6722,16 +3638,14 @@ WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 254 end error: ", p), err)
 }
 func (p *ResegmentResponse) writeField255(oprot thrift.TProtocol) (err error) {
-	if p.IsSetBaseResp() {
-		if err = oprot.WriteFieldBegin("BaseResp", thrift.STRUCT, 255); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.BaseResp.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
+	if err = oprot.WriteFieldBegin("BaseResp", thrift.STRUCT, 255); err != nil {
+		goto WriteFieldBeginError
+	}
+	if err := p.BaseResp.Write(oprot); err != nil {
+		return err
+	}
+	if err = oprot.WriteFieldEnd(); err != nil {
+		goto WriteFieldEndError
 	}
 	return nil
 WriteFieldBeginError:
@@ -6749,19 +3663,11 @@ func (p *ResegmentResponse) String() string {
 }
 
 type CreateDocumentRequest struct {
-	// The knowledge base id of the document to insert.
-	DatasetID int64 `thrift:"dataset_id,1" form:"dataset_id" json:"dataset_id,string" query:"dataset_id"`
-	// Types of knowledge bases, currently supporting text, tables, and images
-	FormatType FormatType `thrift:"format_type,4" form:"format_type" json:"format_type" query:"format_type"`
-	// Only one table type can be created at a time
-	DocumentBases []*DocumentBase `thrift:"document_bases,6" form:"document_bases" json:"document_bases" query:"document_bases"`
-	// Only when there is no document in the knowledge base, it needs to be passed, and if there is one, it will be obtained from the knowledge base. Slicing rules, if it is empty, it will be automatically sliced by paragraph
-	ChunkStrategy *ChunkStrategy `thrift:"chunk_strategy,17,optional" form:"chunk_strategy" json:"chunk_strategy,omitempty" query:"chunk_strategy"`
-	// Appends content to an existing document when true. The text type cannot be used
-	IsAppend *bool `thrift:"is_append,31,optional" form:"is_append" json:"is_append,omitempty" query:"is_append"`
-	// parsing strategy
-	ParsingStrategy *ParsingStrategy `thrift:"parsing_strategy,32,optional" form:"parsing_strategy" json:"parsing_strategy,omitempty" query:"parsing_strategy"`
-	Base            *base.Base       `thrift:"Base,255,optional" form:"Base" json:"Base,omitempty" query:"Base"`
+	DatasetID       int64            `thrift:"dataset_id,1" json:"dataset_id,string" form:"dataset_id" query:"dataset_id"`
+	DocumentBases   []*DocumentBase  `thrift:"document_bases,6" json:"document_bases"`
+	ChunkStrategy   *ChunkStrategy   `thrift:"chunk_strategy,17,optional" json:"chunk_strategy,omitempty"`
+	ParsingStrategy *ParsingStrategy `thrift:"parsing_strategy,32,optional" json:"parsing_strategy,omitempty"`
+	Base            *base.Base       `thrift:"Base,255,optional" json:"Base,omitempty"`
 }
 
 func NewCreateDocumentRequest() *CreateDocumentRequest {
@@ -6775,10 +3681,6 @@ func (p *CreateDocumentRequest) GetDatasetID() (v int64) {
 	return p.DatasetID
 }
 
-func (p *CreateDocumentRequest) GetFormatType() (v FormatType) {
-	return p.FormatType
-}
-
 func (p *CreateDocumentRequest) GetDocumentBases() (v []*DocumentBase) {
 	return p.DocumentBases
 }
@@ -6790,15 +3692,6 @@ func (p *CreateDocumentRequest) GetChunkStrategy() (v *ChunkStrategy) {
 		return CreateDocumentRequest_ChunkStrategy_DEFAULT
 	}
 	return p.ChunkStrategy
-}
-
-var CreateDocumentRequest_IsAppend_DEFAULT bool
-
-func (p *CreateDocumentRequest) GetIsAppend() (v bool) {
-	if !p.IsSetIsAppend() {
-		return CreateDocumentRequest_IsAppend_DEFAULT
-	}
-	return *p.IsAppend
 }
 
 var CreateDocumentRequest_ParsingStrategy_DEFAULT *ParsingStrategy
@@ -6821,20 +3714,14 @@ func (p *CreateDocumentRequest) GetBase() (v *base.Base) {
 
 var fieldIDToName_CreateDocumentRequest = map[int16]string{
 	1:   "dataset_id",
-	4:   "format_type",
 	6:   "document_bases",
 	17:  "chunk_strategy",
-	31:  "is_append",
 	32:  "parsing_strategy",
 	255: "Base",
 }
 
 func (p *CreateDocumentRequest) IsSetChunkStrategy() bool {
 	return p.ChunkStrategy != nil
-}
-
-func (p *CreateDocumentRequest) IsSetIsAppend() bool {
-	return p.IsAppend != nil
 }
 
 func (p *CreateDocumentRequest) IsSetParsingStrategy() bool {
@@ -6871,14 +3758,6 @@ func (p *CreateDocumentRequest) Read(iprot thrift.TProtocol) (err error) {
 			} else if err = iprot.Skip(fieldTypeId); err != nil {
 				goto SkipFieldError
 			}
-		case 4:
-			if fieldTypeId == thrift.I32 {
-				if err = p.ReadField4(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
 		case 6:
 			if fieldTypeId == thrift.LIST {
 				if err = p.ReadField6(iprot); err != nil {
@@ -6890,14 +3769,6 @@ func (p *CreateDocumentRequest) Read(iprot thrift.TProtocol) (err error) {
 		case 17:
 			if fieldTypeId == thrift.STRUCT {
 				if err = p.ReadField17(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 31:
-			if fieldTypeId == thrift.BOOL {
-				if err = p.ReadField31(iprot); err != nil {
 					goto ReadFieldError
 				}
 			} else if err = iprot.Skip(fieldTypeId); err != nil {
@@ -6959,17 +3830,6 @@ func (p *CreateDocumentRequest) ReadField1(iprot thrift.TProtocol) error {
 	p.DatasetID = _field
 	return nil
 }
-func (p *CreateDocumentRequest) ReadField4(iprot thrift.TProtocol) error {
-
-	var _field FormatType
-	if v, err := iprot.ReadI32(); err != nil {
-		return err
-	} else {
-		_field = FormatType(v)
-	}
-	p.FormatType = _field
-	return nil
-}
 func (p *CreateDocumentRequest) ReadField6(iprot thrift.TProtocol) error {
 	_, size, err := iprot.ReadListBegin()
 	if err != nil {
@@ -7001,17 +3861,6 @@ func (p *CreateDocumentRequest) ReadField17(iprot thrift.TProtocol) error {
 	p.ChunkStrategy = _field
 	return nil
 }
-func (p *CreateDocumentRequest) ReadField31(iprot thrift.TProtocol) error {
-
-	var _field *bool
-	if v, err := iprot.ReadBool(); err != nil {
-		return err
-	} else {
-		_field = &v
-	}
-	p.IsAppend = _field
-	return nil
-}
 func (p *CreateDocumentRequest) ReadField32(iprot thrift.TProtocol) error {
 	_field := NewParsingStrategy()
 	if err := _field.Read(iprot); err != nil {
@@ -7039,20 +3888,12 @@ func (p *CreateDocumentRequest) Write(oprot thrift.TProtocol) (err error) {
 			fieldId = 1
 			goto WriteFieldError
 		}
-		if err = p.writeField4(oprot); err != nil {
-			fieldId = 4
-			goto WriteFieldError
-		}
 		if err = p.writeField6(oprot); err != nil {
 			fieldId = 6
 			goto WriteFieldError
 		}
 		if err = p.writeField17(oprot); err != nil {
 			fieldId = 17
-			goto WriteFieldError
-		}
-		if err = p.writeField31(oprot); err != nil {
-			fieldId = 31
 			goto WriteFieldError
 		}
 		if err = p.writeField32(oprot); err != nil {
@@ -7097,22 +3938,6 @@ WriteFieldBeginError:
 WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
 }
-func (p *CreateDocumentRequest) writeField4(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("format_type", thrift.I32, 4); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteI32(int32(p.FormatType)); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 4 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 4 end error: ", p), err)
-}
 func (p *CreateDocumentRequest) writeField6(oprot thrift.TProtocol) (err error) {
 	if err = oprot.WriteFieldBegin("document_bases", thrift.LIST, 6); err != nil {
 		goto WriteFieldBeginError
@@ -7154,24 +3979,6 @@ WriteFieldBeginError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 17 begin error: ", p), err)
 WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 17 end error: ", p), err)
-}
-func (p *CreateDocumentRequest) writeField31(oprot thrift.TProtocol) (err error) {
-	if p.IsSetIsAppend() {
-		if err = oprot.WriteFieldBegin("is_append", thrift.BOOL, 31); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := oprot.WriteBool(*p.IsAppend); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 31 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 31 end error: ", p), err)
 }
 func (p *CreateDocumentRequest) writeField32(oprot thrift.TProtocol) (err error) {
 	if p.IsSetParsingStrategy() {
@@ -7219,10 +4026,10 @@ func (p *CreateDocumentRequest) String() string {
 }
 
 type CreateDocumentResponse struct {
-	DocumentInfos []*DocumentInfo `thrift:"document_infos,2" form:"document_infos" json:"document_infos" query:"document_infos"`
-	Code          int32           `thrift:"code,253,required" form:"code,required" json:"code,required" query:"code,required"`
-	Msg           string          `thrift:"msg,254,required" form:"msg,required" json:"msg,required" query:"msg,required"`
-	BaseResp      *base.BaseResp  `thrift:"BaseResp,255,required" form:"BaseResp,required" json:"BaseResp,required" query:"BaseResp,required"`
+	DocumentInfos []*DocumentInfo `thrift:"document_infos,2" json:"document_infos"`
+	Code          int32           `thrift:"code,253,required" json:"code"`
+	Msg           string          `thrift:"msg,254,required" json:"msg"`
+	BaseResp      *base.BaseResp  `thrift:"BaseResp,255,required" json:"BaseResp"`
 }
 
 func NewCreateDocumentResponse() *CreateDocumentResponse {
@@ -7540,19 +4347,9 @@ func (p *CreateDocumentResponse) String() string {
 
 }
 
-// Basic information for creating a document
 type DocumentBase struct {
-	// Document name
-	Name       string      `thrift:"name,1" form:"name" json:"name" query:"name"`
-	SourceInfo *SourceInfo `thrift:"source_info,2" form:"source_info" json:"source_info" query:"source_info"`
-	// The following parameter table types need to be passed
-	TableMeta []*TableColumn `thrift:"table_meta,4,optional" form:"table_meta" json:"table_meta,omitempty" query:"table_meta"`
-	// Table parsing information
-	TableSheet *TableSheet `thrift:"table_sheet,5,optional" form:"table_sheet" json:"table_sheet,omitempty" query:"table_sheet"`
-	// filtering strategy
-	FilterStrategy *FilterStrategy `thrift:"filter_strategy,6,optional" form:"filter_strategy" json:"filter_strategy,omitempty" query:"filter_strategy"`
-	// Image type knowledge base, picture description when manually annotated
-	Caption *string `thrift:"caption,7,optional" form:"caption" json:"caption,omitempty" query:"caption"`
+	Name       string      `thrift:"name,1" json:"name"`
+	SourceInfo *SourceInfo `thrift:"source_info,2" json:"source_info"`
 }
 
 func NewDocumentBase() *DocumentBase {
@@ -7575,69 +4372,13 @@ func (p *DocumentBase) GetSourceInfo() (v *SourceInfo) {
 	return p.SourceInfo
 }
 
-var DocumentBase_TableMeta_DEFAULT []*TableColumn
-
-func (p *DocumentBase) GetTableMeta() (v []*TableColumn) {
-	if !p.IsSetTableMeta() {
-		return DocumentBase_TableMeta_DEFAULT
-	}
-	return p.TableMeta
-}
-
-var DocumentBase_TableSheet_DEFAULT *TableSheet
-
-func (p *DocumentBase) GetTableSheet() (v *TableSheet) {
-	if !p.IsSetTableSheet() {
-		return DocumentBase_TableSheet_DEFAULT
-	}
-	return p.TableSheet
-}
-
-var DocumentBase_FilterStrategy_DEFAULT *FilterStrategy
-
-func (p *DocumentBase) GetFilterStrategy() (v *FilterStrategy) {
-	if !p.IsSetFilterStrategy() {
-		return DocumentBase_FilterStrategy_DEFAULT
-	}
-	return p.FilterStrategy
-}
-
-var DocumentBase_Caption_DEFAULT string
-
-func (p *DocumentBase) GetCaption() (v string) {
-	if !p.IsSetCaption() {
-		return DocumentBase_Caption_DEFAULT
-	}
-	return *p.Caption
-}
-
 var fieldIDToName_DocumentBase = map[int16]string{
 	1: "name",
 	2: "source_info",
-	4: "table_meta",
-	5: "table_sheet",
-	6: "filter_strategy",
-	7: "caption",
 }
 
 func (p *DocumentBase) IsSetSourceInfo() bool {
 	return p.SourceInfo != nil
-}
-
-func (p *DocumentBase) IsSetTableMeta() bool {
-	return p.TableMeta != nil
-}
-
-func (p *DocumentBase) IsSetTableSheet() bool {
-	return p.TableSheet != nil
-}
-
-func (p *DocumentBase) IsSetFilterStrategy() bool {
-	return p.FilterStrategy != nil
-}
-
-func (p *DocumentBase) IsSetCaption() bool {
-	return p.Caption != nil
 }
 
 func (p *DocumentBase) Read(iprot thrift.TProtocol) (err error) {
@@ -7669,38 +4410,6 @@ func (p *DocumentBase) Read(iprot thrift.TProtocol) (err error) {
 		case 2:
 			if fieldTypeId == thrift.STRUCT {
 				if err = p.ReadField2(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 4:
-			if fieldTypeId == thrift.LIST {
-				if err = p.ReadField4(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 5:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField5(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 6:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField6(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 7:
-			if fieldTypeId == thrift.STRING {
-				if err = p.ReadField7(iprot); err != nil {
 					goto ReadFieldError
 				}
 			} else if err = iprot.Skip(fieldTypeId); err != nil {
@@ -7754,56 +4463,6 @@ func (p *DocumentBase) ReadField2(iprot thrift.TProtocol) error {
 	p.SourceInfo = _field
 	return nil
 }
-func (p *DocumentBase) ReadField4(iprot thrift.TProtocol) error {
-	_, size, err := iprot.ReadListBegin()
-	if err != nil {
-		return err
-	}
-	_field := make([]*TableColumn, 0, size)
-	values := make([]TableColumn, size)
-	for i := 0; i < size; i++ {
-		_elem := &values[i]
-		_elem.InitDefault()
-
-		if err := _elem.Read(iprot); err != nil {
-			return err
-		}
-
-		_field = append(_field, _elem)
-	}
-	if err := iprot.ReadListEnd(); err != nil {
-		return err
-	}
-	p.TableMeta = _field
-	return nil
-}
-func (p *DocumentBase) ReadField5(iprot thrift.TProtocol) error {
-	_field := NewTableSheet()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.TableSheet = _field
-	return nil
-}
-func (p *DocumentBase) ReadField6(iprot thrift.TProtocol) error {
-	_field := NewFilterStrategy()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.FilterStrategy = _field
-	return nil
-}
-func (p *DocumentBase) ReadField7(iprot thrift.TProtocol) error {
-
-	var _field *string
-	if v, err := iprot.ReadString(); err != nil {
-		return err
-	} else {
-		_field = &v
-	}
-	p.Caption = _field
-	return nil
-}
 
 func (p *DocumentBase) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
@@ -7817,22 +4476,6 @@ func (p *DocumentBase) Write(oprot thrift.TProtocol) (err error) {
 		}
 		if err = p.writeField2(oprot); err != nil {
 			fieldId = 2
-			goto WriteFieldError
-		}
-		if err = p.writeField4(oprot); err != nil {
-			fieldId = 4
-			goto WriteFieldError
-		}
-		if err = p.writeField5(oprot); err != nil {
-			fieldId = 5
-			goto WriteFieldError
-		}
-		if err = p.writeField6(oprot); err != nil {
-			fieldId = 6
-			goto WriteFieldError
-		}
-		if err = p.writeField7(oprot); err != nil {
-			fieldId = 7
 			goto WriteFieldError
 		}
 	}
@@ -7885,86 +4528,6 @@ WriteFieldBeginError:
 WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 2 end error: ", p), err)
 }
-func (p *DocumentBase) writeField4(oprot thrift.TProtocol) (err error) {
-	if p.IsSetTableMeta() {
-		if err = oprot.WriteFieldBegin("table_meta", thrift.LIST, 4); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := oprot.WriteListBegin(thrift.STRUCT, len(p.TableMeta)); err != nil {
-			return err
-		}
-		for _, v := range p.TableMeta {
-			if err := v.Write(oprot); err != nil {
-				return err
-			}
-		}
-		if err := oprot.WriteListEnd(); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 4 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 4 end error: ", p), err)
-}
-func (p *DocumentBase) writeField5(oprot thrift.TProtocol) (err error) {
-	if p.IsSetTableSheet() {
-		if err = oprot.WriteFieldBegin("table_sheet", thrift.STRUCT, 5); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.TableSheet.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 5 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 5 end error: ", p), err)
-}
-func (p *DocumentBase) writeField6(oprot thrift.TProtocol) (err error) {
-	if p.IsSetFilterStrategy() {
-		if err = oprot.WriteFieldBegin("filter_strategy", thrift.STRUCT, 6); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.FilterStrategy.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 6 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 6 end error: ", p), err)
-}
-func (p *DocumentBase) writeField7(oprot thrift.TProtocol) (err error) {
-	if p.IsSetCaption() {
-		if err = oprot.WriteFieldBegin("caption", thrift.STRING, 7); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := oprot.WriteString(*p.Caption); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 7 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 7 end error: ", p), err)
-}
 
 func (p *DocumentBase) String() string {
 	if p == nil {
@@ -7974,19 +4537,12 @@ func (p *DocumentBase) String() string {
 
 }
 
-// Supports multiple data sources
 type SourceInfo struct {
-	// Upload the returned URI locally.
-	TosURI         *string         `thrift:"tos_uri,1,optional" form:"tos_uri" json:"tos_uri,omitempty"`
-	DocumentSource *DocumentSource `thrift:"document_source,4,optional" form:"document_source" json:"document_source,omitempty"`
-	// document_source custom raw content: Format required for a tabular knowledge base: json list < map < string, string > >
-	CustomContent *string `thrift:"custom_content,5,optional" form:"custom_content" json:"custom_content,omitempty"`
-	// document_source local: If you don't send the tos address, you need to send the file base64, type
-	FileBase64 *string `thrift:"file_base64,7,optional" form:"file_base64" json:"file_base64,omitempty" query:"file_base64"`
-	// File type, such as PDF
-	FileType *string `thrift:"file_type,8,optional" form:"file_type" json:"file_type,omitempty" query:"file_type"`
-	// imagex_uri, and tos_uri choose one, imagex_uri priority, need to get data and sign url through imagex method
-	ImagexURI *string `thrift:"imagex_uri,10,optional" form:"imagex_uri" json:"imagex_uri,omitempty" query:"imagex_uri"`
+	TosURI         *string         `thrift:"tos_uri,1,optional" json:"tos_uri,omitempty"`
+	DocumentSource *DocumentSource `thrift:"document_source,4,optional" json:"document_source,omitempty"`
+	CustomContent  *string         `thrift:"custom_content,5,optional" json:"custom_content,omitempty"`
+	FileBase64     *string         `thrift:"file_base64,7,optional" json:"file_base64,omitempty"`
+	FileType       *string         `thrift:"file_type,8,optional" json:"file_type,omitempty"`
 }
 
 func NewSourceInfo() *SourceInfo {
@@ -8041,22 +4597,12 @@ func (p *SourceInfo) GetFileType() (v string) {
 	return *p.FileType
 }
 
-var SourceInfo_ImagexURI_DEFAULT string
-
-func (p *SourceInfo) GetImagexURI() (v string) {
-	if !p.IsSetImagexURI() {
-		return SourceInfo_ImagexURI_DEFAULT
-	}
-	return *p.ImagexURI
-}
-
 var fieldIDToName_SourceInfo = map[int16]string{
-	1:  "tos_uri",
-	4:  "document_source",
-	5:  "custom_content",
-	7:  "file_base64",
-	8:  "file_type",
-	10: "imagex_uri",
+	1: "tos_uri",
+	4: "document_source",
+	5: "custom_content",
+	7: "file_base64",
+	8: "file_type",
 }
 
 func (p *SourceInfo) IsSetTosURI() bool {
@@ -8077,10 +4623,6 @@ func (p *SourceInfo) IsSetFileBase64() bool {
 
 func (p *SourceInfo) IsSetFileType() bool {
 	return p.FileType != nil
-}
-
-func (p *SourceInfo) IsSetImagexURI() bool {
-	return p.ImagexURI != nil
 }
 
 func (p *SourceInfo) Read(iprot thrift.TProtocol) (err error) {
@@ -8136,14 +4678,6 @@ func (p *SourceInfo) Read(iprot thrift.TProtocol) (err error) {
 		case 8:
 			if fieldTypeId == thrift.STRING {
 				if err = p.ReadField8(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 10:
-			if fieldTypeId == thrift.STRING {
-				if err = p.ReadField10(iprot); err != nil {
 					goto ReadFieldError
 				}
 			} else if err = iprot.Skip(fieldTypeId); err != nil {
@@ -8234,17 +4768,6 @@ func (p *SourceInfo) ReadField8(iprot thrift.TProtocol) error {
 	p.FileType = _field
 	return nil
 }
-func (p *SourceInfo) ReadField10(iprot thrift.TProtocol) error {
-
-	var _field *string
-	if v, err := iprot.ReadString(); err != nil {
-		return err
-	} else {
-		_field = &v
-	}
-	p.ImagexURI = _field
-	return nil
-}
 
 func (p *SourceInfo) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
@@ -8270,10 +4793,6 @@ func (p *SourceInfo) Write(oprot thrift.TProtocol) (err error) {
 		}
 		if err = p.writeField8(oprot); err != nil {
 			fieldId = 8
-			goto WriteFieldError
-		}
-		if err = p.writeField10(oprot); err != nil {
-			fieldId = 10
 			goto WriteFieldError
 		}
 	}
@@ -8384,24 +4903,6 @@ WriteFieldBeginError:
 WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 8 end error: ", p), err)
 }
-func (p *SourceInfo) writeField10(oprot thrift.TProtocol) (err error) {
-	if p.IsSetImagexURI() {
-		if err = oprot.WriteFieldBegin("imagex_uri", thrift.STRING, 10); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := oprot.WriteString(*p.ImagexURI); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 10 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 10 end error: ", p), err)
-}
 
 func (p *SourceInfo) String() string {
 	if p == nil {
@@ -8411,241 +4912,9 @@ func (p *SourceInfo) String() string {
 
 }
 
-type TableSheet struct {
-	// User selected sheet id
-	SheetID int64 `thrift:"sheet_id,1" form:"sheet_id" json:"sheet_id,string"`
-	// The number of header rows selected by the user, numbered from 0
-	HeaderLineIdx int64 `thrift:"header_line_idx,2" form:"header_line_idx" json:"header_line_idx,string"`
-	// User-selected starting line number, numbered from 0
-	StartLineIdx int64 `thrift:"start_line_idx,3" form:"start_line_idx" json:"start_line_idx,string"`
-}
-
-func NewTableSheet() *TableSheet {
-	return &TableSheet{}
-}
-
-func (p *TableSheet) InitDefault() {
-}
-
-func (p *TableSheet) GetSheetID() (v int64) {
-	return p.SheetID
-}
-
-func (p *TableSheet) GetHeaderLineIdx() (v int64) {
-	return p.HeaderLineIdx
-}
-
-func (p *TableSheet) GetStartLineIdx() (v int64) {
-	return p.StartLineIdx
-}
-
-var fieldIDToName_TableSheet = map[int16]string{
-	1: "sheet_id",
-	2: "header_line_idx",
-	3: "start_line_idx",
-}
-
-func (p *TableSheet) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.I64 {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 2:
-			if fieldTypeId == thrift.I64 {
-				if err = p.ReadField2(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 3:
-			if fieldTypeId == thrift.I64 {
-				if err = p.ReadField3(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_TableSheet[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *TableSheet) ReadField1(iprot thrift.TProtocol) error {
-
-	var _field int64
-	if v, err := iprot.ReadI64(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.SheetID = _field
-	return nil
-}
-func (p *TableSheet) ReadField2(iprot thrift.TProtocol) error {
-
-	var _field int64
-	if v, err := iprot.ReadI64(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.HeaderLineIdx = _field
-	return nil
-}
-func (p *TableSheet) ReadField3(iprot thrift.TProtocol) error {
-
-	var _field int64
-	if v, err := iprot.ReadI64(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.StartLineIdx = _field
-	return nil
-}
-
-func (p *TableSheet) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("TableSheet"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-		if err = p.writeField2(oprot); err != nil {
-			fieldId = 2
-			goto WriteFieldError
-		}
-		if err = p.writeField3(oprot); err != nil {
-			fieldId = 3
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *TableSheet) writeField1(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("sheet_id", thrift.I64, 1); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteI64(p.SheetID); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-func (p *TableSheet) writeField2(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("header_line_idx", thrift.I64, 2); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteI64(p.HeaderLineIdx); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 end error: ", p), err)
-}
-func (p *TableSheet) writeField3(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("start_line_idx", thrift.I64, 3); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteI64(p.StartLineIdx); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 3 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 3 end error: ", p), err)
-}
-
-func (p *TableSheet) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("TableSheet(%+v)", *p)
-
-}
-
 type GetDocumentProgressRequest struct {
-	DocumentIds []string   `thrift:"document_ids,1" form:"document_ids" json:"document_ids" query:"document_ids"`
-	Base        *base.Base `thrift:"Base,255,optional" form:"Base" json:"Base,omitempty" query:"Base"`
+	DocumentIds []string   `thrift:"document_ids,1" json:"document_ids"`
+	Base        *base.Base `thrift:"Base,255,optional" json:"Base,omitempty"`
 }
 
 func NewGetDocumentProgressRequest() *GetDocumentProgressRequest {
@@ -8856,10 +5125,10 @@ func (p *GetDocumentProgressRequest) String() string {
 }
 
 type GetDocumentProgressResponse struct {
-	Data     []*DocumentProgress `thrift:"data,1" form:"data" json:"data" query:"data"`
-	Code     int64               `thrift:"code,253,required" form:"code,required" json:"code,required" query:"code,required"`
-	Msg      string              `thrift:"msg,254,required" form:"msg,required" json:"msg,required" query:"msg,required"`
-	BaseResp *base.BaseResp      `thrift:"BaseResp,255,optional" form:"BaseResp" json:"BaseResp,omitempty" query:"BaseResp"`
+	Data     []*DocumentProgress `thrift:"data,1" json:"data"`
+	Code     int32               `thrift:"code,253,required" json:"code"`
+	Msg      string              `thrift:"msg,254,required" json:"msg"`
+	BaseResp *base.BaseResp      `thrift:"BaseResp,255,required" json:"BaseResp"`
 }
 
 func NewGetDocumentProgressResponse() *GetDocumentProgressResponse {
@@ -8873,7 +5142,7 @@ func (p *GetDocumentProgressResponse) GetData() (v []*DocumentProgress) {
 	return p.Data
 }
 
-func (p *GetDocumentProgressResponse) GetCode() (v int64) {
+func (p *GetDocumentProgressResponse) GetCode() (v int32) {
 	return p.Code
 }
 
@@ -8906,6 +5175,7 @@ func (p *GetDocumentProgressResponse) Read(iprot thrift.TProtocol) (err error) {
 	var fieldId int16
 	var issetCode bool = false
 	var issetMsg bool = false
+	var issetBaseResp bool = false
 
 	if _, err = iprot.ReadStructBegin(); err != nil {
 		goto ReadStructBeginError
@@ -8930,7 +5200,7 @@ func (p *GetDocumentProgressResponse) Read(iprot thrift.TProtocol) (err error) {
 				goto SkipFieldError
 			}
 		case 253:
-			if fieldTypeId == thrift.I64 {
+			if fieldTypeId == thrift.I32 {
 				if err = p.ReadField253(iprot); err != nil {
 					goto ReadFieldError
 				}
@@ -8952,6 +5222,7 @@ func (p *GetDocumentProgressResponse) Read(iprot thrift.TProtocol) (err error) {
 				if err = p.ReadField255(iprot); err != nil {
 					goto ReadFieldError
 				}
+				issetBaseResp = true
 			} else if err = iprot.Skip(fieldTypeId); err != nil {
 				goto SkipFieldError
 			}
@@ -8975,6 +5246,11 @@ func (p *GetDocumentProgressResponse) Read(iprot thrift.TProtocol) (err error) {
 
 	if !issetMsg {
 		fieldId = 254
+		goto RequiredFieldNotSetError
+	}
+
+	if !issetBaseResp {
+		fieldId = 255
 		goto RequiredFieldNotSetError
 	}
 	return nil
@@ -9020,8 +5296,8 @@ func (p *GetDocumentProgressResponse) ReadField1(iprot thrift.TProtocol) error {
 }
 func (p *GetDocumentProgressResponse) ReadField253(iprot thrift.TProtocol) error {
 
-	var _field int64
-	if v, err := iprot.ReadI64(); err != nil {
+	var _field int32
+	if v, err := iprot.ReadI32(); err != nil {
 		return err
 	} else {
 		_field = v
@@ -9114,10 +5390,10 @@ WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
 }
 func (p *GetDocumentProgressResponse) writeField253(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("code", thrift.I64, 253); err != nil {
+	if err = oprot.WriteFieldBegin("code", thrift.I32, 253); err != nil {
 		goto WriteFieldBeginError
 	}
-	if err := oprot.WriteI64(p.Code); err != nil {
+	if err := oprot.WriteI32(p.Code); err != nil {
 		return err
 	}
 	if err = oprot.WriteFieldEnd(); err != nil {
@@ -9146,16 +5422,14 @@ WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 254 end error: ", p), err)
 }
 func (p *GetDocumentProgressResponse) writeField255(oprot thrift.TProtocol) (err error) {
-	if p.IsSetBaseResp() {
-		if err = oprot.WriteFieldBegin("BaseResp", thrift.STRUCT, 255); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.BaseResp.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
+	if err = oprot.WriteFieldBegin("BaseResp", thrift.STRUCT, 255); err != nil {
+		goto WriteFieldBeginError
+	}
+	if err := p.BaseResp.Write(oprot); err != nil {
+		return err
+	}
+	if err = oprot.WriteFieldEnd(); err != nil {
+		goto WriteFieldEndError
 	}
 	return nil
 WriteFieldBeginError:
@@ -9169,3722 +5443,5 @@ func (p *GetDocumentProgressResponse) String() string {
 		return "<nil>"
 	}
 	return fmt.Sprintf("GetDocumentProgressResponse(%+v)", *p)
-
-}
-
-// Get the table file meta information uploaded by the database
-type GetTableSchemaRequest struct {
-	// Table parsing information, the default initial value is 0, 0, 1, which represents the first table, the first row of the table header, and the data row starts from the second row
-	TableSheet *TableSheet `thrift:"table_sheet,1,optional" form:"table_sheet" json:"table_sheet,omitempty" query:"table_sheet"`
-	// All data is returned by default without passing it on.
-	TableDataType *TableDataType `thrift:"table_data_type,2,optional" form:"table_data_type" json:"table_data_type,omitempty" query:"table_data_type"`
-	// Compatible with pre-refactoring versions: pass this value if you need to pull the schema of the current document
-	DocumentID *int64 `thrift:"document_id,3,optional" form:"document_id" json:"document_id,string,omitempty"`
-	// Source file information, add segment/before logic migrate here
-	SourceFile *SourceInfo `thrift:"source_file,4,optional" form:"source_file" json:"source_file,omitempty" query:"source_file"`
-	// The table preview front end needs to pass the original data table structure
-	OriginTableMeta []*TableColumn `thrift:"origin_table_meta,5,optional" form:"origin_table_meta" json:"origin_table_meta,omitempty" query:"origin_table_meta"`
-	// The table preview front end needs to pass the data table structure edited by the user
-	PreviewTableMeta []*TableColumn `thrift:"preview_table_meta,6,optional" form:"preview_table_meta" json:"preview_table_meta,omitempty" query:"preview_table_meta"`
-	Base             *base.Base     `thrift:"Base,255,optional" form:"Base" json:"Base,omitempty" query:"Base"`
-}
-
-func NewGetTableSchemaRequest() *GetTableSchemaRequest {
-	return &GetTableSchemaRequest{}
-}
-
-func (p *GetTableSchemaRequest) InitDefault() {
-}
-
-var GetTableSchemaRequest_TableSheet_DEFAULT *TableSheet
-
-func (p *GetTableSchemaRequest) GetTableSheet() (v *TableSheet) {
-	if !p.IsSetTableSheet() {
-		return GetTableSchemaRequest_TableSheet_DEFAULT
-	}
-	return p.TableSheet
-}
-
-var GetTableSchemaRequest_TableDataType_DEFAULT TableDataType
-
-func (p *GetTableSchemaRequest) GetTableDataType() (v TableDataType) {
-	if !p.IsSetTableDataType() {
-		return GetTableSchemaRequest_TableDataType_DEFAULT
-	}
-	return *p.TableDataType
-}
-
-var GetTableSchemaRequest_DocumentID_DEFAULT int64
-
-func (p *GetTableSchemaRequest) GetDocumentID() (v int64) {
-	if !p.IsSetDocumentID() {
-		return GetTableSchemaRequest_DocumentID_DEFAULT
-	}
-	return *p.DocumentID
-}
-
-var GetTableSchemaRequest_SourceFile_DEFAULT *SourceInfo
-
-func (p *GetTableSchemaRequest) GetSourceFile() (v *SourceInfo) {
-	if !p.IsSetSourceFile() {
-		return GetTableSchemaRequest_SourceFile_DEFAULT
-	}
-	return p.SourceFile
-}
-
-var GetTableSchemaRequest_OriginTableMeta_DEFAULT []*TableColumn
-
-func (p *GetTableSchemaRequest) GetOriginTableMeta() (v []*TableColumn) {
-	if !p.IsSetOriginTableMeta() {
-		return GetTableSchemaRequest_OriginTableMeta_DEFAULT
-	}
-	return p.OriginTableMeta
-}
-
-var GetTableSchemaRequest_PreviewTableMeta_DEFAULT []*TableColumn
-
-func (p *GetTableSchemaRequest) GetPreviewTableMeta() (v []*TableColumn) {
-	if !p.IsSetPreviewTableMeta() {
-		return GetTableSchemaRequest_PreviewTableMeta_DEFAULT
-	}
-	return p.PreviewTableMeta
-}
-
-var GetTableSchemaRequest_Base_DEFAULT *base.Base
-
-func (p *GetTableSchemaRequest) GetBase() (v *base.Base) {
-	if !p.IsSetBase() {
-		return GetTableSchemaRequest_Base_DEFAULT
-	}
-	return p.Base
-}
-
-var fieldIDToName_GetTableSchemaRequest = map[int16]string{
-	1:   "table_sheet",
-	2:   "table_data_type",
-	3:   "document_id",
-	4:   "source_file",
-	5:   "origin_table_meta",
-	6:   "preview_table_meta",
-	255: "Base",
-}
-
-func (p *GetTableSchemaRequest) IsSetTableSheet() bool {
-	return p.TableSheet != nil
-}
-
-func (p *GetTableSchemaRequest) IsSetTableDataType() bool {
-	return p.TableDataType != nil
-}
-
-func (p *GetTableSchemaRequest) IsSetDocumentID() bool {
-	return p.DocumentID != nil
-}
-
-func (p *GetTableSchemaRequest) IsSetSourceFile() bool {
-	return p.SourceFile != nil
-}
-
-func (p *GetTableSchemaRequest) IsSetOriginTableMeta() bool {
-	return p.OriginTableMeta != nil
-}
-
-func (p *GetTableSchemaRequest) IsSetPreviewTableMeta() bool {
-	return p.PreviewTableMeta != nil
-}
-
-func (p *GetTableSchemaRequest) IsSetBase() bool {
-	return p.Base != nil
-}
-
-func (p *GetTableSchemaRequest) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 2:
-			if fieldTypeId == thrift.I32 {
-				if err = p.ReadField2(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 3:
-			if fieldTypeId == thrift.I64 {
-				if err = p.ReadField3(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 4:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField4(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 5:
-			if fieldTypeId == thrift.LIST {
-				if err = p.ReadField5(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 6:
-			if fieldTypeId == thrift.LIST {
-				if err = p.ReadField6(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 255:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField255(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_GetTableSchemaRequest[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *GetTableSchemaRequest) ReadField1(iprot thrift.TProtocol) error {
-	_field := NewTableSheet()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.TableSheet = _field
-	return nil
-}
-func (p *GetTableSchemaRequest) ReadField2(iprot thrift.TProtocol) error {
-
-	var _field *TableDataType
-	if v, err := iprot.ReadI32(); err != nil {
-		return err
-	} else {
-		tmp := TableDataType(v)
-		_field = &tmp
-	}
-	p.TableDataType = _field
-	return nil
-}
-func (p *GetTableSchemaRequest) ReadField3(iprot thrift.TProtocol) error {
-
-	var _field *int64
-	if v, err := iprot.ReadI64(); err != nil {
-		return err
-	} else {
-		_field = &v
-	}
-	p.DocumentID = _field
-	return nil
-}
-func (p *GetTableSchemaRequest) ReadField4(iprot thrift.TProtocol) error {
-	_field := NewSourceInfo()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.SourceFile = _field
-	return nil
-}
-func (p *GetTableSchemaRequest) ReadField5(iprot thrift.TProtocol) error {
-	_, size, err := iprot.ReadListBegin()
-	if err != nil {
-		return err
-	}
-	_field := make([]*TableColumn, 0, size)
-	values := make([]TableColumn, size)
-	for i := 0; i < size; i++ {
-		_elem := &values[i]
-		_elem.InitDefault()
-
-		if err := _elem.Read(iprot); err != nil {
-			return err
-		}
-
-		_field = append(_field, _elem)
-	}
-	if err := iprot.ReadListEnd(); err != nil {
-		return err
-	}
-	p.OriginTableMeta = _field
-	return nil
-}
-func (p *GetTableSchemaRequest) ReadField6(iprot thrift.TProtocol) error {
-	_, size, err := iprot.ReadListBegin()
-	if err != nil {
-		return err
-	}
-	_field := make([]*TableColumn, 0, size)
-	values := make([]TableColumn, size)
-	for i := 0; i < size; i++ {
-		_elem := &values[i]
-		_elem.InitDefault()
-
-		if err := _elem.Read(iprot); err != nil {
-			return err
-		}
-
-		_field = append(_field, _elem)
-	}
-	if err := iprot.ReadListEnd(); err != nil {
-		return err
-	}
-	p.PreviewTableMeta = _field
-	return nil
-}
-func (p *GetTableSchemaRequest) ReadField255(iprot thrift.TProtocol) error {
-	_field := base.NewBase()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Base = _field
-	return nil
-}
-
-func (p *GetTableSchemaRequest) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("GetTableSchemaRequest"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-		if err = p.writeField2(oprot); err != nil {
-			fieldId = 2
-			goto WriteFieldError
-		}
-		if err = p.writeField3(oprot); err != nil {
-			fieldId = 3
-			goto WriteFieldError
-		}
-		if err = p.writeField4(oprot); err != nil {
-			fieldId = 4
-			goto WriteFieldError
-		}
-		if err = p.writeField5(oprot); err != nil {
-			fieldId = 5
-			goto WriteFieldError
-		}
-		if err = p.writeField6(oprot); err != nil {
-			fieldId = 6
-			goto WriteFieldError
-		}
-		if err = p.writeField255(oprot); err != nil {
-			fieldId = 255
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *GetTableSchemaRequest) writeField1(oprot thrift.TProtocol) (err error) {
-	if p.IsSetTableSheet() {
-		if err = oprot.WriteFieldBegin("table_sheet", thrift.STRUCT, 1); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.TableSheet.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-func (p *GetTableSchemaRequest) writeField2(oprot thrift.TProtocol) (err error) {
-	if p.IsSetTableDataType() {
-		if err = oprot.WriteFieldBegin("table_data_type", thrift.I32, 2); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := oprot.WriteI32(int32(*p.TableDataType)); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 end error: ", p), err)
-}
-func (p *GetTableSchemaRequest) writeField3(oprot thrift.TProtocol) (err error) {
-	if p.IsSetDocumentID() {
-		if err = oprot.WriteFieldBegin("document_id", thrift.I64, 3); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := oprot.WriteI64(*p.DocumentID); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 3 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 3 end error: ", p), err)
-}
-func (p *GetTableSchemaRequest) writeField4(oprot thrift.TProtocol) (err error) {
-	if p.IsSetSourceFile() {
-		if err = oprot.WriteFieldBegin("source_file", thrift.STRUCT, 4); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.SourceFile.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 4 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 4 end error: ", p), err)
-}
-func (p *GetTableSchemaRequest) writeField5(oprot thrift.TProtocol) (err error) {
-	if p.IsSetOriginTableMeta() {
-		if err = oprot.WriteFieldBegin("origin_table_meta", thrift.LIST, 5); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := oprot.WriteListBegin(thrift.STRUCT, len(p.OriginTableMeta)); err != nil {
-			return err
-		}
-		for _, v := range p.OriginTableMeta {
-			if err := v.Write(oprot); err != nil {
-				return err
-			}
-		}
-		if err := oprot.WriteListEnd(); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 5 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 5 end error: ", p), err)
-}
-func (p *GetTableSchemaRequest) writeField6(oprot thrift.TProtocol) (err error) {
-	if p.IsSetPreviewTableMeta() {
-		if err = oprot.WriteFieldBegin("preview_table_meta", thrift.LIST, 6); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := oprot.WriteListBegin(thrift.STRUCT, len(p.PreviewTableMeta)); err != nil {
-			return err
-		}
-		for _, v := range p.PreviewTableMeta {
-			if err := v.Write(oprot); err != nil {
-				return err
-			}
-		}
-		if err := oprot.WriteListEnd(); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 6 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 6 end error: ", p), err)
-}
-func (p *GetTableSchemaRequest) writeField255(oprot thrift.TProtocol) (err error) {
-	if p.IsSetBase() {
-		if err = oprot.WriteFieldBegin("Base", thrift.STRUCT, 255); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.Base.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 end error: ", p), err)
-}
-
-func (p *GetTableSchemaRequest) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("GetTableSchemaRequest(%+v)", *p)
-
-}
-
-type DocTableSheet struct {
-	// Number of sheet
-	ID int64 `thrift:"id,1" form:"id" json:"id" query:"id"`
-	// Sheet name
-	SheetName string `thrift:"sheet_name,2" form:"sheet_name" json:"sheet_name" query:"sheet_name"`
-	// total number of rows
-	TotalRow int64 `thrift:"total_row,3" form:"total_row" json:"total_row" query:"total_row"`
-}
-
-func NewDocTableSheet() *DocTableSheet {
-	return &DocTableSheet{}
-}
-
-func (p *DocTableSheet) InitDefault() {
-}
-
-func (p *DocTableSheet) GetID() (v int64) {
-	return p.ID
-}
-
-func (p *DocTableSheet) GetSheetName() (v string) {
-	return p.SheetName
-}
-
-func (p *DocTableSheet) GetTotalRow() (v int64) {
-	return p.TotalRow
-}
-
-var fieldIDToName_DocTableSheet = map[int16]string{
-	1: "id",
-	2: "sheet_name",
-	3: "total_row",
-}
-
-func (p *DocTableSheet) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.I64 {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 2:
-			if fieldTypeId == thrift.STRING {
-				if err = p.ReadField2(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 3:
-			if fieldTypeId == thrift.I64 {
-				if err = p.ReadField3(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DocTableSheet[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *DocTableSheet) ReadField1(iprot thrift.TProtocol) error {
-
-	var _field int64
-	if v, err := iprot.ReadI64(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.ID = _field
-	return nil
-}
-func (p *DocTableSheet) ReadField2(iprot thrift.TProtocol) error {
-
-	var _field string
-	if v, err := iprot.ReadString(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.SheetName = _field
-	return nil
-}
-func (p *DocTableSheet) ReadField3(iprot thrift.TProtocol) error {
-
-	var _field int64
-	if v, err := iprot.ReadI64(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.TotalRow = _field
-	return nil
-}
-
-func (p *DocTableSheet) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("DocTableSheet"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-		if err = p.writeField2(oprot); err != nil {
-			fieldId = 2
-			goto WriteFieldError
-		}
-		if err = p.writeField3(oprot); err != nil {
-			fieldId = 3
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *DocTableSheet) writeField1(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("id", thrift.I64, 1); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteI64(p.ID); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-func (p *DocTableSheet) writeField2(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("sheet_name", thrift.STRING, 2); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteString(p.SheetName); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 end error: ", p), err)
-}
-func (p *DocTableSheet) writeField3(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("total_row", thrift.I64, 3); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteI64(p.TotalRow); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 3 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 3 end error: ", p), err)
-}
-
-func (p *DocTableSheet) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("DocTableSheet(%+v)", *p)
-
-}
-
-type GetTableSchemaResponse struct {
-	Code      int32            `thrift:"code,1,required" form:"code,required" json:"code,required" query:"code,required"`
-	Msg       string           `thrift:"msg,2,required" form:"msg,required" json:"msg,required" query:"msg,required"`
-	SheetList []*DocTableSheet `thrift:"sheet_list,3" form:"sheet_list" json:"sheet_list" query:"sheet_list"`
-	// The schema of the selected sheet, not selected to return the first sheet by default
-	TableMeta []*TableColumn `thrift:"table_meta,4" form:"table_meta" json:"table_meta" query:"table_meta"`
-	// The knowledge table will return
-	PreviewData []map[string]string `thrift:"preview_data,5" form:"preview_data" json:"preview_data"`
-	BaseResp    *base.BaseResp      `thrift:"BaseResp,255,optional" form:"-" json:"-" query:"-"`
-}
-
-func NewGetTableSchemaResponse() *GetTableSchemaResponse {
-	return &GetTableSchemaResponse{}
-}
-
-func (p *GetTableSchemaResponse) InitDefault() {
-}
-
-func (p *GetTableSchemaResponse) GetCode() (v int32) {
-	return p.Code
-}
-
-func (p *GetTableSchemaResponse) GetMsg() (v string) {
-	return p.Msg
-}
-
-func (p *GetTableSchemaResponse) GetSheetList() (v []*DocTableSheet) {
-	return p.SheetList
-}
-
-func (p *GetTableSchemaResponse) GetTableMeta() (v []*TableColumn) {
-	return p.TableMeta
-}
-
-func (p *GetTableSchemaResponse) GetPreviewData() (v []map[string]string) {
-	return p.PreviewData
-}
-
-var GetTableSchemaResponse_BaseResp_DEFAULT *base.BaseResp
-
-func (p *GetTableSchemaResponse) GetBaseResp() (v *base.BaseResp) {
-	if !p.IsSetBaseResp() {
-		return GetTableSchemaResponse_BaseResp_DEFAULT
-	}
-	return p.BaseResp
-}
-
-var fieldIDToName_GetTableSchemaResponse = map[int16]string{
-	1:   "code",
-	2:   "msg",
-	3:   "sheet_list",
-	4:   "table_meta",
-	5:   "preview_data",
-	255: "BaseResp",
-}
-
-func (p *GetTableSchemaResponse) IsSetBaseResp() bool {
-	return p.BaseResp != nil
-}
-
-func (p *GetTableSchemaResponse) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-	var issetCode bool = false
-	var issetMsg bool = false
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.I32 {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-				issetCode = true
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 2:
-			if fieldTypeId == thrift.STRING {
-				if err = p.ReadField2(iprot); err != nil {
-					goto ReadFieldError
-				}
-				issetMsg = true
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 3:
-			if fieldTypeId == thrift.LIST {
-				if err = p.ReadField3(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 4:
-			if fieldTypeId == thrift.LIST {
-				if err = p.ReadField4(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 5:
-			if fieldTypeId == thrift.LIST {
-				if err = p.ReadField5(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 255:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField255(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	if !issetCode {
-		fieldId = 1
-		goto RequiredFieldNotSetError
-	}
-
-	if !issetMsg {
-		fieldId = 2
-		goto RequiredFieldNotSetError
-	}
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_GetTableSchemaResponse[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-RequiredFieldNotSetError:
-	return thrift.NewTProtocolExceptionWithType(thrift.INVALID_DATA, fmt.Errorf("required field %s is not set", fieldIDToName_GetTableSchemaResponse[fieldId]))
-}
-
-func (p *GetTableSchemaResponse) ReadField1(iprot thrift.TProtocol) error {
-
-	var _field int32
-	if v, err := iprot.ReadI32(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.Code = _field
-	return nil
-}
-func (p *GetTableSchemaResponse) ReadField2(iprot thrift.TProtocol) error {
-
-	var _field string
-	if v, err := iprot.ReadString(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.Msg = _field
-	return nil
-}
-func (p *GetTableSchemaResponse) ReadField3(iprot thrift.TProtocol) error {
-	_, size, err := iprot.ReadListBegin()
-	if err != nil {
-		return err
-	}
-	_field := make([]*DocTableSheet, 0, size)
-	values := make([]DocTableSheet, size)
-	for i := 0; i < size; i++ {
-		_elem := &values[i]
-		_elem.InitDefault()
-
-		if err := _elem.Read(iprot); err != nil {
-			return err
-		}
-
-		_field = append(_field, _elem)
-	}
-	if err := iprot.ReadListEnd(); err != nil {
-		return err
-	}
-	p.SheetList = _field
-	return nil
-}
-func (p *GetTableSchemaResponse) ReadField4(iprot thrift.TProtocol) error {
-	_, size, err := iprot.ReadListBegin()
-	if err != nil {
-		return err
-	}
-	_field := make([]*TableColumn, 0, size)
-	values := make([]TableColumn, size)
-	for i := 0; i < size; i++ {
-		_elem := &values[i]
-		_elem.InitDefault()
-
-		if err := _elem.Read(iprot); err != nil {
-			return err
-		}
-
-		_field = append(_field, _elem)
-	}
-	if err := iprot.ReadListEnd(); err != nil {
-		return err
-	}
-	p.TableMeta = _field
-	return nil
-}
-func (p *GetTableSchemaResponse) ReadField5(iprot thrift.TProtocol) error {
-	_, size, err := iprot.ReadListBegin()
-	if err != nil {
-		return err
-	}
-	_field := make([]map[string]string, 0, size)
-	for i := 0; i < size; i++ {
-		_, _, size, err := iprot.ReadMapBegin()
-		if err != nil {
-			return err
-		}
-		_elem := make(map[string]string, size)
-		for i := 0; i < size; i++ {
-			var _key string
-			if v, err := iprot.ReadString(); err != nil {
-				return err
-			} else {
-				_key = v
-			}
-
-			var _val string
-			if v, err := iprot.ReadString(); err != nil {
-				return err
-			} else {
-				_val = v
-			}
-
-			_elem[_key] = _val
-		}
-		if err := iprot.ReadMapEnd(); err != nil {
-			return err
-		}
-
-		_field = append(_field, _elem)
-	}
-	if err := iprot.ReadListEnd(); err != nil {
-		return err
-	}
-	p.PreviewData = _field
-	return nil
-}
-func (p *GetTableSchemaResponse) ReadField255(iprot thrift.TProtocol) error {
-	_field := base.NewBaseResp()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.BaseResp = _field
-	return nil
-}
-
-func (p *GetTableSchemaResponse) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("GetTableSchemaResponse"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-		if err = p.writeField2(oprot); err != nil {
-			fieldId = 2
-			goto WriteFieldError
-		}
-		if err = p.writeField3(oprot); err != nil {
-			fieldId = 3
-			goto WriteFieldError
-		}
-		if err = p.writeField4(oprot); err != nil {
-			fieldId = 4
-			goto WriteFieldError
-		}
-		if err = p.writeField5(oprot); err != nil {
-			fieldId = 5
-			goto WriteFieldError
-		}
-		if err = p.writeField255(oprot); err != nil {
-			fieldId = 255
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *GetTableSchemaResponse) writeField1(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("code", thrift.I32, 1); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteI32(p.Code); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-func (p *GetTableSchemaResponse) writeField2(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("msg", thrift.STRING, 2); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteString(p.Msg); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 end error: ", p), err)
-}
-func (p *GetTableSchemaResponse) writeField3(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("sheet_list", thrift.LIST, 3); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteListBegin(thrift.STRUCT, len(p.SheetList)); err != nil {
-		return err
-	}
-	for _, v := range p.SheetList {
-		if err := v.Write(oprot); err != nil {
-			return err
-		}
-	}
-	if err := oprot.WriteListEnd(); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 3 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 3 end error: ", p), err)
-}
-func (p *GetTableSchemaResponse) writeField4(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("table_meta", thrift.LIST, 4); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteListBegin(thrift.STRUCT, len(p.TableMeta)); err != nil {
-		return err
-	}
-	for _, v := range p.TableMeta {
-		if err := v.Write(oprot); err != nil {
-			return err
-		}
-	}
-	if err := oprot.WriteListEnd(); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 4 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 4 end error: ", p), err)
-}
-func (p *GetTableSchemaResponse) writeField5(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("preview_data", thrift.LIST, 5); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteListBegin(thrift.MAP, len(p.PreviewData)); err != nil {
-		return err
-	}
-	for _, v := range p.PreviewData {
-		if err := oprot.WriteMapBegin(thrift.STRING, thrift.STRING, len(v)); err != nil {
-			return err
-		}
-		for k, v := range v {
-			if err := oprot.WriteString(k); err != nil {
-				return err
-			}
-			if err := oprot.WriteString(v); err != nil {
-				return err
-			}
-		}
-		if err := oprot.WriteMapEnd(); err != nil {
-			return err
-		}
-	}
-	if err := oprot.WriteListEnd(); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 5 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 5 end error: ", p), err)
-}
-func (p *GetTableSchemaResponse) writeField255(oprot thrift.TProtocol) (err error) {
-	if p.IsSetBaseResp() {
-		if err = oprot.WriteFieldBegin("BaseResp", thrift.STRUCT, 255); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.BaseResp.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 end error: ", p), err)
-}
-
-func (p *GetTableSchemaResponse) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("GetTableSchemaResponse(%+v)", *p)
-
-}
-
-// Determine whether the schema configured by the user is consistent with the corresponding document id
-type ValidateTableSchemaRequest struct {
-	// Space ID
-	SpaceID int64 `thrift:"space_id,1" form:"space_id" json:"space_id,string"`
-	// Document ID to verify
-	DocumentID int64 `thrift:"document_id,2" form:"document_id" json:"document_id,string"`
-	// Information from the source file
-	SourceInfo *SourceInfo `thrift:"source_info,3" form:"source_file" json:"source_file"`
-	// Table parsing information, the default initial value is 0, 0, 1, which represents the first table, the first row of the table header, and the data row starts from the second row
-	TableSheet *TableSheet `thrift:"table_sheet,4" form:"table_sheet" json:"table_sheet"`
-	Base       *base.Base  `thrift:"Base,255,optional" form:"Base" json:"Base,omitempty" query:"Base"`
-}
-
-func NewValidateTableSchemaRequest() *ValidateTableSchemaRequest {
-	return &ValidateTableSchemaRequest{}
-}
-
-func (p *ValidateTableSchemaRequest) InitDefault() {
-}
-
-func (p *ValidateTableSchemaRequest) GetSpaceID() (v int64) {
-	return p.SpaceID
-}
-
-func (p *ValidateTableSchemaRequest) GetDocumentID() (v int64) {
-	return p.DocumentID
-}
-
-var ValidateTableSchemaRequest_SourceInfo_DEFAULT *SourceInfo
-
-func (p *ValidateTableSchemaRequest) GetSourceInfo() (v *SourceInfo) {
-	if !p.IsSetSourceInfo() {
-		return ValidateTableSchemaRequest_SourceInfo_DEFAULT
-	}
-	return p.SourceInfo
-}
-
-var ValidateTableSchemaRequest_TableSheet_DEFAULT *TableSheet
-
-func (p *ValidateTableSchemaRequest) GetTableSheet() (v *TableSheet) {
-	if !p.IsSetTableSheet() {
-		return ValidateTableSchemaRequest_TableSheet_DEFAULT
-	}
-	return p.TableSheet
-}
-
-var ValidateTableSchemaRequest_Base_DEFAULT *base.Base
-
-func (p *ValidateTableSchemaRequest) GetBase() (v *base.Base) {
-	if !p.IsSetBase() {
-		return ValidateTableSchemaRequest_Base_DEFAULT
-	}
-	return p.Base
-}
-
-var fieldIDToName_ValidateTableSchemaRequest = map[int16]string{
-	1:   "space_id",
-	2:   "document_id",
-	3:   "source_info",
-	4:   "table_sheet",
-	255: "Base",
-}
-
-func (p *ValidateTableSchemaRequest) IsSetSourceInfo() bool {
-	return p.SourceInfo != nil
-}
-
-func (p *ValidateTableSchemaRequest) IsSetTableSheet() bool {
-	return p.TableSheet != nil
-}
-
-func (p *ValidateTableSchemaRequest) IsSetBase() bool {
-	return p.Base != nil
-}
-
-func (p *ValidateTableSchemaRequest) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.I64 {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 2:
-			if fieldTypeId == thrift.I64 {
-				if err = p.ReadField2(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 3:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField3(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 4:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField4(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 255:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField255(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_ValidateTableSchemaRequest[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *ValidateTableSchemaRequest) ReadField1(iprot thrift.TProtocol) error {
-
-	var _field int64
-	if v, err := iprot.ReadI64(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.SpaceID = _field
-	return nil
-}
-func (p *ValidateTableSchemaRequest) ReadField2(iprot thrift.TProtocol) error {
-
-	var _field int64
-	if v, err := iprot.ReadI64(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.DocumentID = _field
-	return nil
-}
-func (p *ValidateTableSchemaRequest) ReadField3(iprot thrift.TProtocol) error {
-	_field := NewSourceInfo()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.SourceInfo = _field
-	return nil
-}
-func (p *ValidateTableSchemaRequest) ReadField4(iprot thrift.TProtocol) error {
-	_field := NewTableSheet()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.TableSheet = _field
-	return nil
-}
-func (p *ValidateTableSchemaRequest) ReadField255(iprot thrift.TProtocol) error {
-	_field := base.NewBase()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Base = _field
-	return nil
-}
-
-func (p *ValidateTableSchemaRequest) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("ValidateTableSchemaRequest"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-		if err = p.writeField2(oprot); err != nil {
-			fieldId = 2
-			goto WriteFieldError
-		}
-		if err = p.writeField3(oprot); err != nil {
-			fieldId = 3
-			goto WriteFieldError
-		}
-		if err = p.writeField4(oprot); err != nil {
-			fieldId = 4
-			goto WriteFieldError
-		}
-		if err = p.writeField255(oprot); err != nil {
-			fieldId = 255
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *ValidateTableSchemaRequest) writeField1(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("space_id", thrift.I64, 1); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteI64(p.SpaceID); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-func (p *ValidateTableSchemaRequest) writeField2(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("document_id", thrift.I64, 2); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteI64(p.DocumentID); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 end error: ", p), err)
-}
-func (p *ValidateTableSchemaRequest) writeField3(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("source_info", thrift.STRUCT, 3); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := p.SourceInfo.Write(oprot); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 3 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 3 end error: ", p), err)
-}
-func (p *ValidateTableSchemaRequest) writeField4(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("table_sheet", thrift.STRUCT, 4); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := p.TableSheet.Write(oprot); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 4 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 4 end error: ", p), err)
-}
-func (p *ValidateTableSchemaRequest) writeField255(oprot thrift.TProtocol) (err error) {
-	if p.IsSetBase() {
-		if err = oprot.WriteFieldBegin("Base", thrift.STRUCT, 255); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.Base.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 end error: ", p), err)
-}
-
-func (p *ValidateTableSchemaRequest) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("ValidateTableSchemaRequest(%+v)", *p)
-
-}
-
-type ValidateTableSchemaResponse struct {
-	ColumnValidResult map[string]string `thrift:"ColumnValidResult,1,optional" form:"column_valid_result" json:"column_valid_result,omitempty"`
-	// If it fails, an error code will be returned.
-	Code     int64          `thrift:"code,253,required" form:"code,required" json:"code,required" query:"code,required"`
-	Msg      string         `thrift:"msg,254,required" form:"msg,required" json:"msg,required" query:"msg,required"`
-	BaseResp *base.BaseResp `thrift:"BaseResp,255,optional" form:"-" json:"-" query:"-"`
-}
-
-func NewValidateTableSchemaResponse() *ValidateTableSchemaResponse {
-	return &ValidateTableSchemaResponse{}
-}
-
-func (p *ValidateTableSchemaResponse) InitDefault() {
-}
-
-var ValidateTableSchemaResponse_ColumnValidResult_DEFAULT map[string]string
-
-func (p *ValidateTableSchemaResponse) GetColumnValidResult() (v map[string]string) {
-	if !p.IsSetColumnValidResult() {
-		return ValidateTableSchemaResponse_ColumnValidResult_DEFAULT
-	}
-	return p.ColumnValidResult
-}
-
-func (p *ValidateTableSchemaResponse) GetCode() (v int64) {
-	return p.Code
-}
-
-func (p *ValidateTableSchemaResponse) GetMsg() (v string) {
-	return p.Msg
-}
-
-var ValidateTableSchemaResponse_BaseResp_DEFAULT *base.BaseResp
-
-func (p *ValidateTableSchemaResponse) GetBaseResp() (v *base.BaseResp) {
-	if !p.IsSetBaseResp() {
-		return ValidateTableSchemaResponse_BaseResp_DEFAULT
-	}
-	return p.BaseResp
-}
-
-var fieldIDToName_ValidateTableSchemaResponse = map[int16]string{
-	1:   "ColumnValidResult",
-	253: "code",
-	254: "msg",
-	255: "BaseResp",
-}
-
-func (p *ValidateTableSchemaResponse) IsSetColumnValidResult() bool {
-	return p.ColumnValidResult != nil
-}
-
-func (p *ValidateTableSchemaResponse) IsSetBaseResp() bool {
-	return p.BaseResp != nil
-}
-
-func (p *ValidateTableSchemaResponse) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-	var issetCode bool = false
-	var issetMsg bool = false
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.MAP {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 253:
-			if fieldTypeId == thrift.I64 {
-				if err = p.ReadField253(iprot); err != nil {
-					goto ReadFieldError
-				}
-				issetCode = true
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 254:
-			if fieldTypeId == thrift.STRING {
-				if err = p.ReadField254(iprot); err != nil {
-					goto ReadFieldError
-				}
-				issetMsg = true
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 255:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField255(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	if !issetCode {
-		fieldId = 253
-		goto RequiredFieldNotSetError
-	}
-
-	if !issetMsg {
-		fieldId = 254
-		goto RequiredFieldNotSetError
-	}
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_ValidateTableSchemaResponse[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-RequiredFieldNotSetError:
-	return thrift.NewTProtocolExceptionWithType(thrift.INVALID_DATA, fmt.Errorf("required field %s is not set", fieldIDToName_ValidateTableSchemaResponse[fieldId]))
-}
-
-func (p *ValidateTableSchemaResponse) ReadField1(iprot thrift.TProtocol) error {
-	_, _, size, err := iprot.ReadMapBegin()
-	if err != nil {
-		return err
-	}
-	_field := make(map[string]string, size)
-	for i := 0; i < size; i++ {
-		var _key string
-		if v, err := iprot.ReadString(); err != nil {
-			return err
-		} else {
-			_key = v
-		}
-
-		var _val string
-		if v, err := iprot.ReadString(); err != nil {
-			return err
-		} else {
-			_val = v
-		}
-
-		_field[_key] = _val
-	}
-	if err := iprot.ReadMapEnd(); err != nil {
-		return err
-	}
-	p.ColumnValidResult = _field
-	return nil
-}
-func (p *ValidateTableSchemaResponse) ReadField253(iprot thrift.TProtocol) error {
-
-	var _field int64
-	if v, err := iprot.ReadI64(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.Code = _field
-	return nil
-}
-func (p *ValidateTableSchemaResponse) ReadField254(iprot thrift.TProtocol) error {
-
-	var _field string
-	if v, err := iprot.ReadString(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.Msg = _field
-	return nil
-}
-func (p *ValidateTableSchemaResponse) ReadField255(iprot thrift.TProtocol) error {
-	_field := base.NewBaseResp()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.BaseResp = _field
-	return nil
-}
-
-func (p *ValidateTableSchemaResponse) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("ValidateTableSchemaResponse"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-		if err = p.writeField253(oprot); err != nil {
-			fieldId = 253
-			goto WriteFieldError
-		}
-		if err = p.writeField254(oprot); err != nil {
-			fieldId = 254
-			goto WriteFieldError
-		}
-		if err = p.writeField255(oprot); err != nil {
-			fieldId = 255
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *ValidateTableSchemaResponse) writeField1(oprot thrift.TProtocol) (err error) {
-	if p.IsSetColumnValidResult() {
-		if err = oprot.WriteFieldBegin("ColumnValidResult", thrift.MAP, 1); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := oprot.WriteMapBegin(thrift.STRING, thrift.STRING, len(p.ColumnValidResult)); err != nil {
-			return err
-		}
-		for k, v := range p.ColumnValidResult {
-			if err := oprot.WriteString(k); err != nil {
-				return err
-			}
-			if err := oprot.WriteString(v); err != nil {
-				return err
-			}
-		}
-		if err := oprot.WriteMapEnd(); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-func (p *ValidateTableSchemaResponse) writeField253(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("code", thrift.I64, 253); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteI64(p.Code); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 253 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 253 end error: ", p), err)
-}
-func (p *ValidateTableSchemaResponse) writeField254(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("msg", thrift.STRING, 254); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteString(p.Msg); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 254 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 254 end error: ", p), err)
-}
-func (p *ValidateTableSchemaResponse) writeField255(oprot thrift.TProtocol) (err error) {
-	if p.IsSetBaseResp() {
-		if err = oprot.WriteFieldBegin("BaseResp", thrift.STRUCT, 255); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.BaseResp.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 end error: ", p), err)
-}
-
-func (p *ValidateTableSchemaResponse) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("ValidateTableSchemaResponse(%+v)", *p)
-
-}
-
-type ExtractPhotoCaptionRequest struct {
-	DocumentID int64      `thrift:"document_id,1,required" form:"document_id,required" json:"document_id,string,required"`
-	Base       *base.Base `thrift:"Base,255,optional" form:"Base" json:"Base,omitempty" query:"Base"`
-}
-
-func NewExtractPhotoCaptionRequest() *ExtractPhotoCaptionRequest {
-	return &ExtractPhotoCaptionRequest{}
-}
-
-func (p *ExtractPhotoCaptionRequest) InitDefault() {
-}
-
-func (p *ExtractPhotoCaptionRequest) GetDocumentID() (v int64) {
-	return p.DocumentID
-}
-
-var ExtractPhotoCaptionRequest_Base_DEFAULT *base.Base
-
-func (p *ExtractPhotoCaptionRequest) GetBase() (v *base.Base) {
-	if !p.IsSetBase() {
-		return ExtractPhotoCaptionRequest_Base_DEFAULT
-	}
-	return p.Base
-}
-
-var fieldIDToName_ExtractPhotoCaptionRequest = map[int16]string{
-	1:   "document_id",
-	255: "Base",
-}
-
-func (p *ExtractPhotoCaptionRequest) IsSetBase() bool {
-	return p.Base != nil
-}
-
-func (p *ExtractPhotoCaptionRequest) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-	var issetDocumentID bool = false
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.I64 {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-				issetDocumentID = true
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 255:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField255(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	if !issetDocumentID {
-		fieldId = 1
-		goto RequiredFieldNotSetError
-	}
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_ExtractPhotoCaptionRequest[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-RequiredFieldNotSetError:
-	return thrift.NewTProtocolExceptionWithType(thrift.INVALID_DATA, fmt.Errorf("required field %s is not set", fieldIDToName_ExtractPhotoCaptionRequest[fieldId]))
-}
-
-func (p *ExtractPhotoCaptionRequest) ReadField1(iprot thrift.TProtocol) error {
-
-	var _field int64
-	if v, err := iprot.ReadI64(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.DocumentID = _field
-	return nil
-}
-func (p *ExtractPhotoCaptionRequest) ReadField255(iprot thrift.TProtocol) error {
-	_field := base.NewBase()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Base = _field
-	return nil
-}
-
-func (p *ExtractPhotoCaptionRequest) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("ExtractPhotoCaptionRequest"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-		if err = p.writeField255(oprot); err != nil {
-			fieldId = 255
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *ExtractPhotoCaptionRequest) writeField1(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("document_id", thrift.I64, 1); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteI64(p.DocumentID); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-func (p *ExtractPhotoCaptionRequest) writeField255(oprot thrift.TProtocol) (err error) {
-	if p.IsSetBase() {
-		if err = oprot.WriteFieldBegin("Base", thrift.STRUCT, 255); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.Base.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 end error: ", p), err)
-}
-
-func (p *ExtractPhotoCaptionRequest) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("ExtractPhotoCaptionRequest(%+v)", *p)
-
-}
-
-type ExtractPhotoCaptionResponse struct {
-	// picture description
-	Caption  string         `thrift:"caption,1" form:"caption" json:"caption" query:"caption"`
-	Code     int64          `thrift:"code,253,required" form:"code,required" json:"code,required" query:"code,required"`
-	Msg      string         `thrift:"msg,254,required" form:"msg,required" json:"msg,required" query:"msg,required"`
-	BaseResp *base.BaseResp `thrift:"BaseResp,255,required" form:"-" json:"-" query:"-"`
-}
-
-func NewExtractPhotoCaptionResponse() *ExtractPhotoCaptionResponse {
-	return &ExtractPhotoCaptionResponse{}
-}
-
-func (p *ExtractPhotoCaptionResponse) InitDefault() {
-}
-
-func (p *ExtractPhotoCaptionResponse) GetCaption() (v string) {
-	return p.Caption
-}
-
-func (p *ExtractPhotoCaptionResponse) GetCode() (v int64) {
-	return p.Code
-}
-
-func (p *ExtractPhotoCaptionResponse) GetMsg() (v string) {
-	return p.Msg
-}
-
-var ExtractPhotoCaptionResponse_BaseResp_DEFAULT *base.BaseResp
-
-func (p *ExtractPhotoCaptionResponse) GetBaseResp() (v *base.BaseResp) {
-	if !p.IsSetBaseResp() {
-		return ExtractPhotoCaptionResponse_BaseResp_DEFAULT
-	}
-	return p.BaseResp
-}
-
-var fieldIDToName_ExtractPhotoCaptionResponse = map[int16]string{
-	1:   "caption",
-	253: "code",
-	254: "msg",
-	255: "BaseResp",
-}
-
-func (p *ExtractPhotoCaptionResponse) IsSetBaseResp() bool {
-	return p.BaseResp != nil
-}
-
-func (p *ExtractPhotoCaptionResponse) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-	var issetCode bool = false
-	var issetMsg bool = false
-	var issetBaseResp bool = false
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.STRING {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 253:
-			if fieldTypeId == thrift.I64 {
-				if err = p.ReadField253(iprot); err != nil {
-					goto ReadFieldError
-				}
-				issetCode = true
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 254:
-			if fieldTypeId == thrift.STRING {
-				if err = p.ReadField254(iprot); err != nil {
-					goto ReadFieldError
-				}
-				issetMsg = true
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 255:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField255(iprot); err != nil {
-					goto ReadFieldError
-				}
-				issetBaseResp = true
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	if !issetCode {
-		fieldId = 253
-		goto RequiredFieldNotSetError
-	}
-
-	if !issetMsg {
-		fieldId = 254
-		goto RequiredFieldNotSetError
-	}
-
-	if !issetBaseResp {
-		fieldId = 255
-		goto RequiredFieldNotSetError
-	}
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_ExtractPhotoCaptionResponse[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-RequiredFieldNotSetError:
-	return thrift.NewTProtocolExceptionWithType(thrift.INVALID_DATA, fmt.Errorf("required field %s is not set", fieldIDToName_ExtractPhotoCaptionResponse[fieldId]))
-}
-
-func (p *ExtractPhotoCaptionResponse) ReadField1(iprot thrift.TProtocol) error {
-
-	var _field string
-	if v, err := iprot.ReadString(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.Caption = _field
-	return nil
-}
-func (p *ExtractPhotoCaptionResponse) ReadField253(iprot thrift.TProtocol) error {
-
-	var _field int64
-	if v, err := iprot.ReadI64(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.Code = _field
-	return nil
-}
-func (p *ExtractPhotoCaptionResponse) ReadField254(iprot thrift.TProtocol) error {
-
-	var _field string
-	if v, err := iprot.ReadString(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.Msg = _field
-	return nil
-}
-func (p *ExtractPhotoCaptionResponse) ReadField255(iprot thrift.TProtocol) error {
-	_field := base.NewBaseResp()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.BaseResp = _field
-	return nil
-}
-
-func (p *ExtractPhotoCaptionResponse) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("ExtractPhotoCaptionResponse"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-		if err = p.writeField253(oprot); err != nil {
-			fieldId = 253
-			goto WriteFieldError
-		}
-		if err = p.writeField254(oprot); err != nil {
-			fieldId = 254
-			goto WriteFieldError
-		}
-		if err = p.writeField255(oprot); err != nil {
-			fieldId = 255
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *ExtractPhotoCaptionResponse) writeField1(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("caption", thrift.STRING, 1); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteString(p.Caption); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-func (p *ExtractPhotoCaptionResponse) writeField253(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("code", thrift.I64, 253); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteI64(p.Code); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 253 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 253 end error: ", p), err)
-}
-func (p *ExtractPhotoCaptionResponse) writeField254(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("msg", thrift.STRING, 254); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteString(p.Msg); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 254 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 254 end error: ", p), err)
-}
-func (p *ExtractPhotoCaptionResponse) writeField255(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("BaseResp", thrift.STRUCT, 255); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := p.BaseResp.Write(oprot); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 end error: ", p), err)
-}
-
-func (p *ExtractPhotoCaptionResponse) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("ExtractPhotoCaptionResponse(%+v)", *p)
-
-}
-
-type GetDocumentTableInfoRequest struct {
-	// If the table is uploaded for the first local file, pass the value
-	TosURI *string `thrift:"tos_uri,2,optional" form:"tos_uri" json:"tos_uri,omitempty" query:"tos_uri"`
-	// If it is a document with an existing table, pass the value
-	DocumentID *int64 `thrift:"document_id,3,optional" form:"document_id" json:"document_id,string,omitempty"`
-	// Creator [http interface does not need to be passed]
-	CreatorID int64      `thrift:"creator_id,4" form:"creator_id" json:"creator_id" query:"creator_id"`
-	Base      *base.Base `thrift:"Base,255,optional" form:"Base" json:"Base,omitempty" query:"Base"`
-}
-
-func NewGetDocumentTableInfoRequest() *GetDocumentTableInfoRequest {
-	return &GetDocumentTableInfoRequest{}
-}
-
-func (p *GetDocumentTableInfoRequest) InitDefault() {
-}
-
-var GetDocumentTableInfoRequest_TosURI_DEFAULT string
-
-func (p *GetDocumentTableInfoRequest) GetTosURI() (v string) {
-	if !p.IsSetTosURI() {
-		return GetDocumentTableInfoRequest_TosURI_DEFAULT
-	}
-	return *p.TosURI
-}
-
-var GetDocumentTableInfoRequest_DocumentID_DEFAULT int64
-
-func (p *GetDocumentTableInfoRequest) GetDocumentID() (v int64) {
-	if !p.IsSetDocumentID() {
-		return GetDocumentTableInfoRequest_DocumentID_DEFAULT
-	}
-	return *p.DocumentID
-}
-
-func (p *GetDocumentTableInfoRequest) GetCreatorID() (v int64) {
-	return p.CreatorID
-}
-
-var GetDocumentTableInfoRequest_Base_DEFAULT *base.Base
-
-func (p *GetDocumentTableInfoRequest) GetBase() (v *base.Base) {
-	if !p.IsSetBase() {
-		return GetDocumentTableInfoRequest_Base_DEFAULT
-	}
-	return p.Base
-}
-
-var fieldIDToName_GetDocumentTableInfoRequest = map[int16]string{
-	2:   "tos_uri",
-	3:   "document_id",
-	4:   "creator_id",
-	255: "Base",
-}
-
-func (p *GetDocumentTableInfoRequest) IsSetTosURI() bool {
-	return p.TosURI != nil
-}
-
-func (p *GetDocumentTableInfoRequest) IsSetDocumentID() bool {
-	return p.DocumentID != nil
-}
-
-func (p *GetDocumentTableInfoRequest) IsSetBase() bool {
-	return p.Base != nil
-}
-
-func (p *GetDocumentTableInfoRequest) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 2:
-			if fieldTypeId == thrift.STRING {
-				if err = p.ReadField2(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 3:
-			if fieldTypeId == thrift.I64 {
-				if err = p.ReadField3(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 4:
-			if fieldTypeId == thrift.I64 {
-				if err = p.ReadField4(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 255:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField255(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_GetDocumentTableInfoRequest[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *GetDocumentTableInfoRequest) ReadField2(iprot thrift.TProtocol) error {
-
-	var _field *string
-	if v, err := iprot.ReadString(); err != nil {
-		return err
-	} else {
-		_field = &v
-	}
-	p.TosURI = _field
-	return nil
-}
-func (p *GetDocumentTableInfoRequest) ReadField3(iprot thrift.TProtocol) error {
-
-	var _field *int64
-	if v, err := iprot.ReadI64(); err != nil {
-		return err
-	} else {
-		_field = &v
-	}
-	p.DocumentID = _field
-	return nil
-}
-func (p *GetDocumentTableInfoRequest) ReadField4(iprot thrift.TProtocol) error {
-
-	var _field int64
-	if v, err := iprot.ReadI64(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.CreatorID = _field
-	return nil
-}
-func (p *GetDocumentTableInfoRequest) ReadField255(iprot thrift.TProtocol) error {
-	_field := base.NewBase()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.Base = _field
-	return nil
-}
-
-func (p *GetDocumentTableInfoRequest) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("GetDocumentTableInfoRequest"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField2(oprot); err != nil {
-			fieldId = 2
-			goto WriteFieldError
-		}
-		if err = p.writeField3(oprot); err != nil {
-			fieldId = 3
-			goto WriteFieldError
-		}
-		if err = p.writeField4(oprot); err != nil {
-			fieldId = 4
-			goto WriteFieldError
-		}
-		if err = p.writeField255(oprot); err != nil {
-			fieldId = 255
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *GetDocumentTableInfoRequest) writeField2(oprot thrift.TProtocol) (err error) {
-	if p.IsSetTosURI() {
-		if err = oprot.WriteFieldBegin("tos_uri", thrift.STRING, 2); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := oprot.WriteString(*p.TosURI); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 end error: ", p), err)
-}
-func (p *GetDocumentTableInfoRequest) writeField3(oprot thrift.TProtocol) (err error) {
-	if p.IsSetDocumentID() {
-		if err = oprot.WriteFieldBegin("document_id", thrift.I64, 3); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := oprot.WriteI64(*p.DocumentID); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 3 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 3 end error: ", p), err)
-}
-func (p *GetDocumentTableInfoRequest) writeField4(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("creator_id", thrift.I64, 4); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteI64(p.CreatorID); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 4 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 4 end error: ", p), err)
-}
-func (p *GetDocumentTableInfoRequest) writeField255(oprot thrift.TProtocol) (err error) {
-	if p.IsSetBase() {
-		if err = oprot.WriteFieldBegin("Base", thrift.STRUCT, 255); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.Base.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 end error: ", p), err)
-}
-
-func (p *GetDocumentTableInfoRequest) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("GetDocumentTableInfoRequest(%+v)", *p)
-
-}
-
-type GetDocumentTableInfoResponse struct {
-	Code      int32            `thrift:"code,1" form:"code" json:"code" query:"code"`
-	Msg       string           `thrift:"msg,2" form:"msg" json:"msg" query:"msg"`
-	SheetList []*DocTableSheet `thrift:"sheet_list,3" form:"sheet_list" json:"sheet_list" query:"sheet_list"`
-	// key: sheet_id -> list<common.DocTableColumn>
-	TableMeta map[string][]*DocTableColumn `thrift:"table_meta,4" form:"table_meta" json:"table_meta"`
-	// key: sheet_id -> list_preview_data
-	PreviewData map[string][]map[string]string `thrift:"preview_data,5" form:"preview_data" json:"preview_data"`
-	BaseResp    *base.BaseResp                 `thrift:"BaseResp,255,required" form:"-" json:"-" query:"-"`
-}
-
-func NewGetDocumentTableInfoResponse() *GetDocumentTableInfoResponse {
-	return &GetDocumentTableInfoResponse{}
-}
-
-func (p *GetDocumentTableInfoResponse) InitDefault() {
-}
-
-func (p *GetDocumentTableInfoResponse) GetCode() (v int32) {
-	return p.Code
-}
-
-func (p *GetDocumentTableInfoResponse) GetMsg() (v string) {
-	return p.Msg
-}
-
-func (p *GetDocumentTableInfoResponse) GetSheetList() (v []*DocTableSheet) {
-	return p.SheetList
-}
-
-func (p *GetDocumentTableInfoResponse) GetTableMeta() (v map[string][]*DocTableColumn) {
-	return p.TableMeta
-}
-
-func (p *GetDocumentTableInfoResponse) GetPreviewData() (v map[string][]map[string]string) {
-	return p.PreviewData
-}
-
-var GetDocumentTableInfoResponse_BaseResp_DEFAULT *base.BaseResp
-
-func (p *GetDocumentTableInfoResponse) GetBaseResp() (v *base.BaseResp) {
-	if !p.IsSetBaseResp() {
-		return GetDocumentTableInfoResponse_BaseResp_DEFAULT
-	}
-	return p.BaseResp
-}
-
-var fieldIDToName_GetDocumentTableInfoResponse = map[int16]string{
-	1:   "code",
-	2:   "msg",
-	3:   "sheet_list",
-	4:   "table_meta",
-	5:   "preview_data",
-	255: "BaseResp",
-}
-
-func (p *GetDocumentTableInfoResponse) IsSetBaseResp() bool {
-	return p.BaseResp != nil
-}
-
-func (p *GetDocumentTableInfoResponse) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-	var issetBaseResp bool = false
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.I32 {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 2:
-			if fieldTypeId == thrift.STRING {
-				if err = p.ReadField2(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 3:
-			if fieldTypeId == thrift.LIST {
-				if err = p.ReadField3(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 4:
-			if fieldTypeId == thrift.MAP {
-				if err = p.ReadField4(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 5:
-			if fieldTypeId == thrift.MAP {
-				if err = p.ReadField5(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 255:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField255(iprot); err != nil {
-					goto ReadFieldError
-				}
-				issetBaseResp = true
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	if !issetBaseResp {
-		fieldId = 255
-		goto RequiredFieldNotSetError
-	}
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_GetDocumentTableInfoResponse[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-RequiredFieldNotSetError:
-	return thrift.NewTProtocolExceptionWithType(thrift.INVALID_DATA, fmt.Errorf("required field %s is not set", fieldIDToName_GetDocumentTableInfoResponse[fieldId]))
-}
-
-func (p *GetDocumentTableInfoResponse) ReadField1(iprot thrift.TProtocol) error {
-
-	var _field int32
-	if v, err := iprot.ReadI32(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.Code = _field
-	return nil
-}
-func (p *GetDocumentTableInfoResponse) ReadField2(iprot thrift.TProtocol) error {
-
-	var _field string
-	if v, err := iprot.ReadString(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.Msg = _field
-	return nil
-}
-func (p *GetDocumentTableInfoResponse) ReadField3(iprot thrift.TProtocol) error {
-	_, size, err := iprot.ReadListBegin()
-	if err != nil {
-		return err
-	}
-	_field := make([]*DocTableSheet, 0, size)
-	values := make([]DocTableSheet, size)
-	for i := 0; i < size; i++ {
-		_elem := &values[i]
-		_elem.InitDefault()
-
-		if err := _elem.Read(iprot); err != nil {
-			return err
-		}
-
-		_field = append(_field, _elem)
-	}
-	if err := iprot.ReadListEnd(); err != nil {
-		return err
-	}
-	p.SheetList = _field
-	return nil
-}
-func (p *GetDocumentTableInfoResponse) ReadField4(iprot thrift.TProtocol) error {
-	_, _, size, err := iprot.ReadMapBegin()
-	if err != nil {
-		return err
-	}
-	_field := make(map[string][]*DocTableColumn, size)
-	for i := 0; i < size; i++ {
-		var _key string
-		if v, err := iprot.ReadString(); err != nil {
-			return err
-		} else {
-			_key = v
-		}
-		_, size, err := iprot.ReadListBegin()
-		if err != nil {
-			return err
-		}
-		_val := make([]*DocTableColumn, 0, size)
-		values := make([]DocTableColumn, size)
-		for i := 0; i < size; i++ {
-			_elem := &values[i]
-			_elem.InitDefault()
-
-			if err := _elem.Read(iprot); err != nil {
-				return err
-			}
-
-			_val = append(_val, _elem)
-		}
-		if err := iprot.ReadListEnd(); err != nil {
-			return err
-		}
-
-		_field[_key] = _val
-	}
-	if err := iprot.ReadMapEnd(); err != nil {
-		return err
-	}
-	p.TableMeta = _field
-	return nil
-}
-func (p *GetDocumentTableInfoResponse) ReadField5(iprot thrift.TProtocol) error {
-	_, _, size, err := iprot.ReadMapBegin()
-	if err != nil {
-		return err
-	}
-	_field := make(map[string][]map[string]string, size)
-	for i := 0; i < size; i++ {
-		var _key string
-		if v, err := iprot.ReadString(); err != nil {
-			return err
-		} else {
-			_key = v
-		}
-		_, size, err := iprot.ReadListBegin()
-		if err != nil {
-			return err
-		}
-		_val := make([]map[string]string, 0, size)
-		for i := 0; i < size; i++ {
-			_, _, size, err := iprot.ReadMapBegin()
-			if err != nil {
-				return err
-			}
-			_elem := make(map[string]string, size)
-			for i := 0; i < size; i++ {
-				var _key1 string
-				if v, err := iprot.ReadString(); err != nil {
-					return err
-				} else {
-					_key1 = v
-				}
-
-				var _val1 string
-				if v, err := iprot.ReadString(); err != nil {
-					return err
-				} else {
-					_val1 = v
-				}
-
-				_elem[_key1] = _val1
-			}
-			if err := iprot.ReadMapEnd(); err != nil {
-				return err
-			}
-
-			_val = append(_val, _elem)
-		}
-		if err := iprot.ReadListEnd(); err != nil {
-			return err
-		}
-
-		_field[_key] = _val
-	}
-	if err := iprot.ReadMapEnd(); err != nil {
-		return err
-	}
-	p.PreviewData = _field
-	return nil
-}
-func (p *GetDocumentTableInfoResponse) ReadField255(iprot thrift.TProtocol) error {
-	_field := base.NewBaseResp()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.BaseResp = _field
-	return nil
-}
-
-func (p *GetDocumentTableInfoResponse) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("GetDocumentTableInfoResponse"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-		if err = p.writeField2(oprot); err != nil {
-			fieldId = 2
-			goto WriteFieldError
-		}
-		if err = p.writeField3(oprot); err != nil {
-			fieldId = 3
-			goto WriteFieldError
-		}
-		if err = p.writeField4(oprot); err != nil {
-			fieldId = 4
-			goto WriteFieldError
-		}
-		if err = p.writeField5(oprot); err != nil {
-			fieldId = 5
-			goto WriteFieldError
-		}
-		if err = p.writeField255(oprot); err != nil {
-			fieldId = 255
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *GetDocumentTableInfoResponse) writeField1(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("code", thrift.I32, 1); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteI32(p.Code); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-func (p *GetDocumentTableInfoResponse) writeField2(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("msg", thrift.STRING, 2); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteString(p.Msg); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 end error: ", p), err)
-}
-func (p *GetDocumentTableInfoResponse) writeField3(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("sheet_list", thrift.LIST, 3); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteListBegin(thrift.STRUCT, len(p.SheetList)); err != nil {
-		return err
-	}
-	for _, v := range p.SheetList {
-		if err := v.Write(oprot); err != nil {
-			return err
-		}
-	}
-	if err := oprot.WriteListEnd(); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 3 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 3 end error: ", p), err)
-}
-func (p *GetDocumentTableInfoResponse) writeField4(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("table_meta", thrift.MAP, 4); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteMapBegin(thrift.STRING, thrift.LIST, len(p.TableMeta)); err != nil {
-		return err
-	}
-	for k, v := range p.TableMeta {
-		if err := oprot.WriteString(k); err != nil {
-			return err
-		}
-		if err := oprot.WriteListBegin(thrift.STRUCT, len(v)); err != nil {
-			return err
-		}
-		for _, v := range v {
-			if err := v.Write(oprot); err != nil {
-				return err
-			}
-		}
-		if err := oprot.WriteListEnd(); err != nil {
-			return err
-		}
-	}
-	if err := oprot.WriteMapEnd(); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 4 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 4 end error: ", p), err)
-}
-func (p *GetDocumentTableInfoResponse) writeField5(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("preview_data", thrift.MAP, 5); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteMapBegin(thrift.STRING, thrift.LIST, len(p.PreviewData)); err != nil {
-		return err
-	}
-	for k, v := range p.PreviewData {
-		if err := oprot.WriteString(k); err != nil {
-			return err
-		}
-		if err := oprot.WriteListBegin(thrift.MAP, len(v)); err != nil {
-			return err
-		}
-		for _, v := range v {
-			if err := oprot.WriteMapBegin(thrift.STRING, thrift.STRING, len(v)); err != nil {
-				return err
-			}
-			for k, v := range v {
-				if err := oprot.WriteString(k); err != nil {
-					return err
-				}
-				if err := oprot.WriteString(v); err != nil {
-					return err
-				}
-			}
-			if err := oprot.WriteMapEnd(); err != nil {
-				return err
-			}
-		}
-		if err := oprot.WriteListEnd(); err != nil {
-			return err
-		}
-	}
-	if err := oprot.WriteMapEnd(); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 5 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 5 end error: ", p), err)
-}
-func (p *GetDocumentTableInfoResponse) writeField255(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("BaseResp", thrift.STRUCT, 255); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := p.BaseResp.Write(oprot); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 end error: ", p), err)
-}
-
-func (p *GetDocumentTableInfoResponse) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("GetDocumentTableInfoResponse(%+v)", *p)
-
-}
-
-type GetTableSchemaInfoResponse struct {
-	Code      int32            `thrift:"code,1" form:"code" json:"code" query:"code"`
-	Msg       string           `thrift:"msg,2" form:"msg" json:"msg" query:"msg"`
-	SheetList []*DocTableSheet `thrift:"sheet_list,3" form:"sheet_list" json:"sheet_list" query:"sheet_list"`
-	// The schema of the selected sheet, not selected to return the first sheet by default
-	TableMeta []*DocTableColumn `thrift:"table_meta,4" form:"table_meta" json:"table_meta" query:"table_meta"`
-	// The knowledge table will return
-	PreviewData []map[int64]string `thrift:"preview_data,5" form:"preview_data" json:"preview_data" query:"preview_data"`
-	BaseResp    *base.BaseResp     `thrift:"BaseResp,255,optional" form:"-" json:"-" query:"-"`
-}
-
-func NewGetTableSchemaInfoResponse() *GetTableSchemaInfoResponse {
-	return &GetTableSchemaInfoResponse{}
-}
-
-func (p *GetTableSchemaInfoResponse) InitDefault() {
-}
-
-func (p *GetTableSchemaInfoResponse) GetCode() (v int32) {
-	return p.Code
-}
-
-func (p *GetTableSchemaInfoResponse) GetMsg() (v string) {
-	return p.Msg
-}
-
-func (p *GetTableSchemaInfoResponse) GetSheetList() (v []*DocTableSheet) {
-	return p.SheetList
-}
-
-func (p *GetTableSchemaInfoResponse) GetTableMeta() (v []*DocTableColumn) {
-	return p.TableMeta
-}
-
-func (p *GetTableSchemaInfoResponse) GetPreviewData() (v []map[int64]string) {
-	return p.PreviewData
-}
-
-var GetTableSchemaInfoResponse_BaseResp_DEFAULT *base.BaseResp
-
-func (p *GetTableSchemaInfoResponse) GetBaseResp() (v *base.BaseResp) {
-	if !p.IsSetBaseResp() {
-		return GetTableSchemaInfoResponse_BaseResp_DEFAULT
-	}
-	return p.BaseResp
-}
-
-var fieldIDToName_GetTableSchemaInfoResponse = map[int16]string{
-	1:   "code",
-	2:   "msg",
-	3:   "sheet_list",
-	4:   "table_meta",
-	5:   "preview_data",
-	255: "BaseResp",
-}
-
-func (p *GetTableSchemaInfoResponse) IsSetBaseResp() bool {
-	return p.BaseResp != nil
-}
-
-func (p *GetTableSchemaInfoResponse) Read(iprot thrift.TProtocol) (err error) {
-	var fieldTypeId thrift.TType
-	var fieldId int16
-
-	if _, err = iprot.ReadStructBegin(); err != nil {
-		goto ReadStructBeginError
-	}
-
-	for {
-		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.I32 {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 2:
-			if fieldTypeId == thrift.STRING {
-				if err = p.ReadField2(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 3:
-			if fieldTypeId == thrift.LIST {
-				if err = p.ReadField3(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 4:
-			if fieldTypeId == thrift.LIST {
-				if err = p.ReadField4(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 5:
-			if fieldTypeId == thrift.LIST {
-				if err = p.ReadField5(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		case 255:
-			if fieldTypeId == thrift.STRUCT {
-				if err = p.ReadField255(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		default:
-			if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
-		}
-		if err = iprot.ReadFieldEnd(); err != nil {
-			goto ReadFieldEndError
-		}
-	}
-	if err = iprot.ReadStructEnd(); err != nil {
-		goto ReadStructEndError
-	}
-
-	return nil
-ReadStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
-ReadFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_GetTableSchemaInfoResponse[fieldId]), err)
-SkipFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-
-ReadFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
-ReadStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
-}
-
-func (p *GetTableSchemaInfoResponse) ReadField1(iprot thrift.TProtocol) error {
-
-	var _field int32
-	if v, err := iprot.ReadI32(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.Code = _field
-	return nil
-}
-func (p *GetTableSchemaInfoResponse) ReadField2(iprot thrift.TProtocol) error {
-
-	var _field string
-	if v, err := iprot.ReadString(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.Msg = _field
-	return nil
-}
-func (p *GetTableSchemaInfoResponse) ReadField3(iprot thrift.TProtocol) error {
-	_, size, err := iprot.ReadListBegin()
-	if err != nil {
-		return err
-	}
-	_field := make([]*DocTableSheet, 0, size)
-	values := make([]DocTableSheet, size)
-	for i := 0; i < size; i++ {
-		_elem := &values[i]
-		_elem.InitDefault()
-
-		if err := _elem.Read(iprot); err != nil {
-			return err
-		}
-
-		_field = append(_field, _elem)
-	}
-	if err := iprot.ReadListEnd(); err != nil {
-		return err
-	}
-	p.SheetList = _field
-	return nil
-}
-func (p *GetTableSchemaInfoResponse) ReadField4(iprot thrift.TProtocol) error {
-	_, size, err := iprot.ReadListBegin()
-	if err != nil {
-		return err
-	}
-	_field := make([]*DocTableColumn, 0, size)
-	values := make([]DocTableColumn, size)
-	for i := 0; i < size; i++ {
-		_elem := &values[i]
-		_elem.InitDefault()
-
-		if err := _elem.Read(iprot); err != nil {
-			return err
-		}
-
-		_field = append(_field, _elem)
-	}
-	if err := iprot.ReadListEnd(); err != nil {
-		return err
-	}
-	p.TableMeta = _field
-	return nil
-}
-func (p *GetTableSchemaInfoResponse) ReadField5(iprot thrift.TProtocol) error {
-	_, size, err := iprot.ReadListBegin()
-	if err != nil {
-		return err
-	}
-	_field := make([]map[int64]string, 0, size)
-	for i := 0; i < size; i++ {
-		_, _, size, err := iprot.ReadMapBegin()
-		if err != nil {
-			return err
-		}
-		_elem := make(map[int64]string, size)
-		for i := 0; i < size; i++ {
-			var _key int64
-			if v, err := iprot.ReadI64(); err != nil {
-				return err
-			} else {
-				_key = v
-			}
-
-			var _val string
-			if v, err := iprot.ReadString(); err != nil {
-				return err
-			} else {
-				_val = v
-			}
-
-			_elem[_key] = _val
-		}
-		if err := iprot.ReadMapEnd(); err != nil {
-			return err
-		}
-
-		_field = append(_field, _elem)
-	}
-	if err := iprot.ReadListEnd(); err != nil {
-		return err
-	}
-	p.PreviewData = _field
-	return nil
-}
-func (p *GetTableSchemaInfoResponse) ReadField255(iprot thrift.TProtocol) error {
-	_field := base.NewBaseResp()
-	if err := _field.Read(iprot); err != nil {
-		return err
-	}
-	p.BaseResp = _field
-	return nil
-}
-
-func (p *GetTableSchemaInfoResponse) Write(oprot thrift.TProtocol) (err error) {
-	var fieldId int16
-	if err = oprot.WriteStructBegin("GetTableSchemaInfoResponse"); err != nil {
-		goto WriteStructBeginError
-	}
-	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
-		if err = p.writeField2(oprot); err != nil {
-			fieldId = 2
-			goto WriteFieldError
-		}
-		if err = p.writeField3(oprot); err != nil {
-			fieldId = 3
-			goto WriteFieldError
-		}
-		if err = p.writeField4(oprot); err != nil {
-			fieldId = 4
-			goto WriteFieldError
-		}
-		if err = p.writeField5(oprot); err != nil {
-			fieldId = 5
-			goto WriteFieldError
-		}
-		if err = p.writeField255(oprot); err != nil {
-			fieldId = 255
-			goto WriteFieldError
-		}
-	}
-	if err = oprot.WriteFieldStop(); err != nil {
-		goto WriteFieldStopError
-	}
-	if err = oprot.WriteStructEnd(); err != nil {
-		goto WriteStructEndError
-	}
-	return nil
-WriteStructBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
-WriteFieldError:
-	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
-WriteFieldStopError:
-	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
-WriteStructEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *GetTableSchemaInfoResponse) writeField1(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("code", thrift.I32, 1); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteI32(p.Code); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
-}
-func (p *GetTableSchemaInfoResponse) writeField2(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("msg", thrift.STRING, 2); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteString(p.Msg); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 2 end error: ", p), err)
-}
-func (p *GetTableSchemaInfoResponse) writeField3(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("sheet_list", thrift.LIST, 3); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteListBegin(thrift.STRUCT, len(p.SheetList)); err != nil {
-		return err
-	}
-	for _, v := range p.SheetList {
-		if err := v.Write(oprot); err != nil {
-			return err
-		}
-	}
-	if err := oprot.WriteListEnd(); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 3 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 3 end error: ", p), err)
-}
-func (p *GetTableSchemaInfoResponse) writeField4(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("table_meta", thrift.LIST, 4); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteListBegin(thrift.STRUCT, len(p.TableMeta)); err != nil {
-		return err
-	}
-	for _, v := range p.TableMeta {
-		if err := v.Write(oprot); err != nil {
-			return err
-		}
-	}
-	if err := oprot.WriteListEnd(); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 4 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 4 end error: ", p), err)
-}
-func (p *GetTableSchemaInfoResponse) writeField5(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("preview_data", thrift.LIST, 5); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteListBegin(thrift.MAP, len(p.PreviewData)); err != nil {
-		return err
-	}
-	for _, v := range p.PreviewData {
-		if err := oprot.WriteMapBegin(thrift.I64, thrift.STRING, len(v)); err != nil {
-			return err
-		}
-		for k, v := range v {
-			if err := oprot.WriteI64(k); err != nil {
-				return err
-			}
-			if err := oprot.WriteString(v); err != nil {
-				return err
-			}
-		}
-		if err := oprot.WriteMapEnd(); err != nil {
-			return err
-		}
-	}
-	if err := oprot.WriteListEnd(); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 5 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 5 end error: ", p), err)
-}
-func (p *GetTableSchemaInfoResponse) writeField255(oprot thrift.TProtocol) (err error) {
-	if p.IsSetBaseResp() {
-		if err = oprot.WriteFieldBegin("BaseResp", thrift.STRUCT, 255); err != nil {
-			goto WriteFieldBeginError
-		}
-		if err := p.BaseResp.Write(oprot); err != nil {
-			return err
-		}
-		if err = oprot.WriteFieldEnd(); err != nil {
-			goto WriteFieldEndError
-		}
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 255 end error: ", p), err)
-}
-
-func (p *GetTableSchemaInfoResponse) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("GetTableSchemaInfoResponse(%+v)", *p)
 
 }

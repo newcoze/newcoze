@@ -660,9 +660,6 @@ func RegisterAllNodeAdaptors() {
 	nodes.RegisterNodeAdaptor(entity.NodeTypeKnowledgeRetriever, func() nodes.NodeAdaptor {
 		return &knowledge.RetrieveConfig{}
 	})
-	nodes.RegisterNodeAdaptor(entity.NodeTypeKnowledgeDeleter, func() nodes.NodeAdaptor {
-		return &knowledge.DeleterConfig{}
-	})
 	nodes.RegisterNodeAdaptor(entity.NodeTypeDatabaseInsert, func() nodes.NodeAdaptor {
 		return &database.InsertConfig{}
 	})

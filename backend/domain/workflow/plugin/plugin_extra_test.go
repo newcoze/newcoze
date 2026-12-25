@@ -38,8 +38,8 @@ import (
 	pluginEntity "github.com/newcoze/newcoze/backend/domain/plugin/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
-	mockStorage "github.com/newcoze/newcoze/backend/internal/mock/infra/storage"
 	mockWorkflow "github.com/newcoze/newcoze/backend/internal/mock/domain/workflow"
+	mockStorage "github.com/newcoze/newcoze/backend/internal/mock/infra/storage"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 )
 
@@ -214,8 +214,8 @@ func TestGetPluginToolsInfo_AndInvokable(t *testing.T) {
 
 		// OAuth interrupt converted to ErrAuthorizationRequired
 		mockPlugin.EXPECT().ExecuteTool(ctx, gomock.Any(), gomock.Any()).Return(nil, compose.NewInterruptAndRerunErr(&model.ToolInterruptEvent{
-			Event:                  consts.InterruptEventTypeOfToolNeedOAuth,
-			ToolNeedOAuth:          &model.ToolNeedOAuthInterruptEvent{Message: "https://oauth"},
+			Event:         consts.InterruptEventTypeOfToolNeedOAuth,
+			ToolNeedOAuth: &model.ToolNeedOAuthInterruptEvent{Message: "https://oauth"},
 		}))
 		mockRepo.EXPECT().GenID(ctx).Return(int64(500), nil)
 		_, err = tools[20].PluginInvoke(ctx, `{"q":"hi"}`, workflowModel.ExecuteConfig{Operator: 7})

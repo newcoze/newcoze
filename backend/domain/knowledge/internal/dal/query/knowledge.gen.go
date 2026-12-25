@@ -53,7 +53,6 @@ func newKnowledge(db *gorm.DB, opts ...gen.DOOption) knowledge {
 	_knowledge.Status = field.NewInt32(tableName, "status")
 	_knowledge.Description = field.NewString(tableName, "description")
 	_knowledge.IconURI = field.NewString(tableName, "icon_uri")
-	_knowledge.FormatType = field.NewInt32(tableName, "format_type")
 
 	_knowledge.fillFieldMap()
 
@@ -75,7 +74,6 @@ type knowledge struct {
 	Status      field.Int32  // 0 initialization, 1 effective, 2 invalid
 	Description field.String // description
 	IconURI     field.String // icon uri
-	FormatType  field.Int32  // 0: Text 1: Table 2: Images
 
 	fieldMap map[string]field.Expr
 }
@@ -102,7 +100,6 @@ func (k *knowledge) updateTableName(table string) *knowledge {
 	k.Status = field.NewInt32(table, "status")
 	k.Description = field.NewString(table, "description")
 	k.IconURI = field.NewString(table, "icon_uri")
-	k.FormatType = field.NewInt32(table, "format_type")
 
 	k.fillFieldMap()
 
@@ -130,7 +127,6 @@ func (k *knowledge) fillFieldMap() {
 	k.fieldMap["status"] = k.Status
 	k.fieldMap["description"] = k.Description
 	k.fieldMap["icon_uri"] = k.IconURI
-	k.fieldMap["format_type"] = k.FormatType
 }
 
 func (k knowledge) clone(db *gorm.DB) knowledge {

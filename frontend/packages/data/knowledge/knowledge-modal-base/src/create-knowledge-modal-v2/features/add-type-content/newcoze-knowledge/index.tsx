@@ -22,13 +22,11 @@ import { UnitType } from '@newcoze-data/knowledge-resource-processor-core';
 import { KnowledgeE2e } from '@newcoze-data/e2e';
 import { PictureUpload } from '@newcoze-common/biz-components/picture-upload';
 import { I18n } from '@newcoze-arch/i18n';
-import { FormatType } from '@newcoze-arch/bot-api/memory';
 import { type Icon } from '@newcoze-arch/bot-api/knowledge';
 import { FileBizType, IconType } from '@newcoze-arch/bot-api/developer_api';
 import { KnowledgeApi } from '@newcoze-arch/bot-api';
 import { useFormApi } from '@coze-arch/coze-design';
 
-import { SelectFormatType } from '../../select-format-type/base';
 import { ImportKnowledgeSourceSelect } from '../../import-knowledge-source-select/base';
 
 import styles from './index.module.less';
@@ -41,20 +39,16 @@ export interface NewcozeKnowledgeAddTypeContentFormData {
     uid: string;
     isDefault?: boolean;
   }>;
-  format_type: FormatType;
-  description: string;
+    description: string;
 }
 
 export interface AddTypeContentProps {
   onImportKnowledgeTypeChange?: (type: UnitType) => void;
-  onSelectFormatTypeChange?: (type: FormatType) => void;
 }
 
 export const NewcozeKnowledgeAddTypeContent = (params: AddTypeContentProps) => {
-  const { onImportKnowledgeTypeChange, onSelectFormatTypeChange } = params;
+  const { onImportKnowledgeTypeChange } = params;
   const formApi = useFormApi<NewcozeKnowledgeAddTypeContentFormData>();
-  // Use useState to ensure re-rendering
-  const [currentFormatType, setCurrentFormatType] = useState(FormatType.Text);
   const [iconInfoGenerate, setIconInfoGenerate] = useState<{
     name: string;
     desc: string;
@@ -67,10 +61,8 @@ export const NewcozeKnowledgeAddTypeContent = (params: AddTypeContentProps) => {
     url: '',
   });
 
-  const fetchIcon = async (formatType: FormatType) => {
-    const { icon } = await KnowledgeApi.GetIcon({
-      format_type: formatType,
-    });
+  const fetchIcon = async () => {
+    const { icon } = await KnowledgeApi.GetIconForDataset({});
     setCoverIcon(icon);
     const currentCover = formApi.getValue('icon_uri');
     if (!currentCover || currentCover[0]?.isDefault) {
@@ -88,15 +80,9 @@ export const NewcozeKnowledgeAddTypeContent = (params: AddTypeContentProps) => {
   const [unitType, setUnitType] = useState<UnitType>(UnitType.TEXT_DOC);
 
   useEffect(() => {
-    fetchIcon(currentFormatType);
-    if (currentFormatType === FormatType.Text) {
-      setUnitType(UnitType.TEXT_DOC);
-    } else if (currentFormatType === FormatType.Table) {
-      setUnitType(UnitType.TABLE_DOC);
-    } else if (currentFormatType === FormatType.Image) {
-      setUnitType(UnitType.IMAGE_FILE);
-    }
-  }, [currentFormatType]);
+    fetchIcon();
+    setUnitType(UnitType.TEXT_DOC);
+  }, []);
 
   useEffect(() => {
     if (!unitType) {
@@ -107,15 +93,7 @@ export const NewcozeKnowledgeAddTypeContent = (params: AddTypeContentProps) => {
 
   return (
     <div data-testid={KnowledgeE2e.CreateKnowledgeModal}>
-      <SelectFormatType
-        field="format_type"
-        noLabel
-        onChange={(type: FormatType) => {
-          setCurrentFormatType(type);
-          formApi.setValue('format_type', type);
-          onSelectFormatTypeChange?.(type);
-        }}
-      />
+
       <NewcozeInputWithCountField
         data-testid={KnowledgeE2e.CreateKnowledgeModalNameInput}
         field="name"
@@ -170,7 +148,6 @@ export const NewcozeKnowledgeAddTypeContent = (params: AddTypeContentProps) => {
         </label>
 
         <ImportKnowledgeSourceSelect
-          formatType={currentFormatType}
           initValue={unitType}
           onChange={setUnitType}
         />

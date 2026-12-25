@@ -1767,7 +1767,6 @@ func generateComplexCond(ctx context.Context, req *ExecuteSQLRequest, _ table.Bo
 
 var allowedTableNamePattern = regexp.MustCompile(`^table_\d+$`)
 
-
 func validateCustomSQL(sql string) error {
 	return sqlparserimpl.ValidatePGCustomSQL(sql, "")
 }

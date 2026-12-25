@@ -49,7 +49,6 @@ func newKnowledgeDocumentReview(db *gorm.DB, opts ...gen.DOOption) knowledgeDocu
 	_knowledgeDocumentReview.Name = field.NewString(tableName, "name")
 	_knowledgeDocumentReview.Type = field.NewString(tableName, "type")
 	_knowledgeDocumentReview.URI = field.NewString(tableName, "uri")
-	_knowledgeDocumentReview.FormatType = field.NewInt32(tableName, "format_type")
 	_knowledgeDocumentReview.Status = field.NewInt32(tableName, "status")
 	_knowledgeDocumentReview.ChunkRespURI = field.NewString(tableName, "chunk_resp_uri")
 	_knowledgeDocumentReview.DeletedAt = field.NewField(tableName, "deleted_at")
@@ -73,7 +72,6 @@ type knowledgeDocumentReview struct {
 	Name         field.String // name
 	Type         field.String // document type
 	URI          field.String // uri
-	FormatType   field.Int32  // 0 text, 1 table, 2 images
 	Status       field.Int32  // 0 Processing 1 Completed 2 Failed 3 Expired
 	ChunkRespURI field.String // pre-sliced uri
 	DeletedAt    field.Field  // Delete Time
@@ -102,7 +100,6 @@ func (k *knowledgeDocumentReview) updateTableName(table string) *knowledgeDocume
 	k.Name = field.NewString(table, "name")
 	k.Type = field.NewString(table, "type")
 	k.URI = field.NewString(table, "uri")
-	k.FormatType = field.NewInt32(table, "format_type")
 	k.Status = field.NewInt32(table, "status")
 	k.ChunkRespURI = field.NewString(table, "chunk_resp_uri")
 	k.DeletedAt = field.NewField(table, "deleted_at")
@@ -132,7 +129,6 @@ func (k *knowledgeDocumentReview) fillFieldMap() {
 	k.fieldMap["name"] = k.Name
 	k.fieldMap["type"] = k.Type
 	k.fieldMap["uri"] = k.URI
-	k.fieldMap["format_type"] = k.FormatType
 	k.fieldMap["status"] = k.Status
 	k.fieldMap["chunk_resp_uri"] = k.ChunkRespURI
 	k.fieldMap["deleted_at"] = k.DeletedAt

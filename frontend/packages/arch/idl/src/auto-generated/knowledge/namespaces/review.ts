@@ -18,9 +18,8 @@
 /* eslint-disable */
 /* tslint:disable */
 // @ts-nocheck
-
-import * as common from './common';
 import * as base from './base';
+import * as common from './common';
 
 export type Int64 = string | number;
 
@@ -35,7 +34,7 @@ export interface CreateDocumentReviewRequest {
 export interface CreateDocumentReviewResponse {
   dataset_id?: string;
   reviews?: Array<Review>;
-  code: Int64;
+  code: number;
   msg: string;
   BaseResp: base.BaseResp;
 }
@@ -49,7 +48,7 @@ export interface MGetDocumentReviewRequest {
 export interface MGetDocumentReviewResponse {
   dataset_id?: string;
   reviews?: Array<Review>;
-  code: Int64;
+  code: number;
   msg: string;
   BaseResp: base.BaseResp;
 }
@@ -59,7 +58,6 @@ export interface Review {
   document_name?: string;
   document_type?: string;
   tos_url?: string;
-  /** 状态 */
   status?: common.ReviewStatus;
   doc_tree_tos_url?: string;
   preview_tos_url?: string;
@@ -80,8 +78,7 @@ export interface SaveDocumentReviewRequest {
 }
 
 export interface SaveDocumentReviewResponse {
-  code: Int64;
+  code: number;
   msg: string;
   BaseResp: base.BaseResp;
 }
-/* eslint-enable */
