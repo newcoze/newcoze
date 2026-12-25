@@ -182,6 +182,14 @@ func Init(ctx context.Context) (*AppDependencies, error) {
 			AllowCIDRs:          st.SSRFAllowCIDRs,
 		}
 	})
+	ssrf.SetExtDBPolicyProvider(func() ssrf.SSRFPolicy {
+		st := config.System().GetCachedSettings()
+		return ssrf.SSRFPolicy{
+			AllowPrivateNetwork: st.ExtDBAllowPrivateNetwork,
+			AllowHosts:          st.ExtDBAllowHosts,
+			AllowCIDRs:          st.ExtDBAllowCIDRs,
+		}
+	})
 
 	if ver, err := config.System().GetVersion(ctx); err == nil {
 		loadedConfigVer.Store(ver)

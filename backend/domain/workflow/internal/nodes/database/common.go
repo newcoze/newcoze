@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,125 +25,106 @@ import (
 
 	"github.com/cloudwego/eino/compose"
 
-	database "github.com/newcoze/newcoze/backend/crossdomain/database/model"
-	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/execute"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/nodes"
+	"github.com/newcoze/newcoze/backend/infra/extdb"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
 	"github.com/newcoze/newcoze/backend/pkg/sonic"
 )
 
-const rowNum = "rowNum"
-const outputList = "outputList"
-const TimeFormat = "2006-01-02 15:04:05 -0700 MST"
+const (
+	rowNumKey     = "rowNum"
+	outputListKey = "outputList"
+	truncatedKey  = "truncated"
+	TimeFormat    = time.RFC3339
+)
 
 func toString(in any) (any, error) {
-	switch in := in.(type) {
+	switch v := in.(type) {
 	case []byte:
-		return string(in), nil
+		return string(v), nil
 	case string:
-		return in, nil
+		return v, nil
+	case int:
+		return strconv.Itoa(v), nil
 	case int64:
-		return strconv.FormatInt(in, 10), nil
+		return strconv.FormatInt(v, 10), nil
 	case float64:
-		return strconv.FormatFloat(in, 'f', -1, 64), nil
+		return strconv.FormatFloat(v, 'f', -1, 64), nil
 	case time.Time:
-		return in.Format(TimeFormat), nil
+		return v.Format(TimeFormat), nil
 	case bool:
-		return strconv.FormatBool(in), nil
+		return strconv.FormatBool(v), nil
 	case map[string]any, []any:
-		return sonic.MarshalString(in)
+		return sonic.MarshalString(v)
 	default:
-		return "", fmt.Errorf("unknown type: %T", in)
+		return fmt.Sprintf("%v", v), nil
 	}
 }
 
 func toInteger(in any) (any, error) {
-	switch in := in.(type) {
+	switch v := in.(type) {
 	case []byte:
-		return strconv.ParseInt(string(in), 10, 64)
+		return strconv.ParseInt(string(v), 10, 64)
 	case string:
-		return strconv.ParseInt(in, 10, 64)
+		return strconv.ParseInt(strings.TrimSpace(v), 10, 64)
+	case int:
+		return int64(v), nil
 	case int64:
-		return in, nil
+		return v, nil
 	case float64:
-		return int64(in), nil
-	case time.Time, bool:
-		return nil, fmt.Errorf(`type '%T' can't convert to int64'`, in)
+		return int64(v), nil
 	default:
-		return nil, fmt.Errorf("unknown type: %T", in)
+		return nil, fmt.Errorf("type %T can't convert to int64", in)
 	}
-
 }
 
 func toNumber(in any) (any, error) {
-	switch in := in.(type) {
+	switch v := in.(type) {
 	case []byte:
-		i, err := strconv.ParseFloat(string(in), 64)
-		return i, err
+		return strconv.ParseFloat(string(v), 64)
 	case string:
-		return strconv.ParseFloat(in, 64)
+		return strconv.ParseFloat(strings.TrimSpace(v), 64)
+	case int:
+		return float64(v), nil
 	case int64:
-		return float64(in), nil
+		return float64(v), nil
 	case float64:
-		return in, nil
-	case time.Time, bool:
-		return nil, fmt.Errorf(`type '%T' can't convert to float64'`, in)
+		return v, nil
 	default:
-		return nil, fmt.Errorf("unknown type: %T", in)
-	}
-}
-
-func toTime(in any) (any, error) {
-	switch in := in.(type) {
-	case []byte:
-		return string(in), nil
-	case string:
-		return in, nil
-	case int64:
-		return strconv.FormatInt(in, 10), nil
-	case float64:
-		return strconv.FormatFloat(in, 'f', -1, 64), nil
-	case time.Time:
-		return in.Format(TimeFormat), nil
-	case bool:
-		if in {
-			return "1", nil
-		}
-		return "0", nil
-	default:
-		return nil, fmt.Errorf("unknown type: %T", in)
+		return nil, fmt.Errorf("type %T can't convert to float64", in)
 	}
 }
 
 func toBool(in any) (any, error) {
-	switch in := in.(type) {
-	case []byte:
-		return strconv.ParseBool(string(in))
-	case string:
-		return strconv.ParseBool(in)
-	case int64:
-		return strconv.ParseBool(strconv.FormatInt(in, 10))
-	case float64:
-		return strconv.ParseBool(strconv.FormatFloat(in, 'f', -1, 64))
-	case time.Time:
-		return strconv.ParseBool(in.Format(TimeFormat))
+	switch v := in.(type) {
 	case bool:
-		return in, nil
+		return v, nil
+	case []byte:
+		return strconv.ParseBool(string(v))
+	case string:
+		return strconv.ParseBool(strings.TrimSpace(v))
+	case int:
+		return v != 0, nil
+	case int64:
+		return v != 0, nil
+	case float64:
+		return v != 0, nil
 	default:
-		return nil, fmt.Errorf("unknown type: %T", in)
+		return nil, fmt.Errorf("type %T can't convert to bool", in)
 	}
 }
 
-// formatted convert the interface type according to the datatype type.
-// notice: object is currently not supported by database, and ignore it.
 func formatted(in any, ty *vo.TypeInfo) any {
+	if in == nil || ty == nil {
+		return nil
+	}
 	switch ty.Type {
-	case vo.DataTypeString:
+	case vo.DataTypeString, vo.DataTypeTime:
 		r, err := toString(in)
 		if err != nil {
-			logs.Warnf("formatted string error: %v", err)
+			logs.Warnf("formatted string/time error: %v", err)
 			return nil
 		}
 		return r
@@ -165,276 +146,132 @@ func formatted(in any, ty *vo.TypeInfo) any {
 		r, err := toBool(in)
 		if err != nil {
 			logs.Warnf("formatted boolean error: %v", err)
-		}
-		return r
-	case vo.DataTypeTime:
-		r, err := toTime(in)
-		if err != nil {
-			logs.Warnf("formatted time error: %v", err)
 			return nil
 		}
 		return r
+	case vo.DataTypeObject:
+		if m, ok := in.(map[string]any); ok {
+			return objectFormatted(ty.Properties, m)
+		}
+		return in
 	case vo.DataTypeArray:
-		arrayIn := make([]any, 0)
+		if arr, ok := in.([]any); ok {
+			return arr
+		}
 		inStr, err := toString(in)
 		if err != nil {
-			logs.Warnf("formatted array error: %v", err)
 			return []any{}
 		}
-
-		err = sonic.UnmarshalString(inStr.(string), &arrayIn)
-		if err != nil {
-			logs.Warnf("formatted array unmarshal error: %v", err)
+		var arr []any
+		if err := sonic.UnmarshalString(inStr.(string), &arr); err != nil {
 			return []any{}
 		}
-		result := make([]any, 0)
-		switch ty.ElemTypeInfo.Type {
-		case vo.DataTypeTime:
-			for _, in := range arrayIn {
-				r, err := toTime(in)
-				if err != nil {
-					logs.Warnf("formatted time: %v", err)
-					continue
-				}
-				result = append(result, r)
-			}
-			return result
-		case vo.DataTypeString:
-			for _, in := range arrayIn {
-				r, err := toString(in)
-				if err != nil {
-					logs.Warnf("formatted string failed: %v", err)
-					continue
-				}
-				result = append(result, r)
-			}
-			return result
-		case vo.DataTypeInteger:
-			for _, in := range arrayIn {
-				r, err := toInteger(in)
-				if err != nil {
-					logs.Warnf("formatted interger failed: %v", err)
-					continue
-				}
-				result = append(result, r)
-			}
-			return result
-		case vo.DataTypeBoolean:
-			for _, in := range arrayIn {
-				r, err := toBool(in)
-				if err != nil {
-					logs.Warnf("formatted bool failed: %v", err)
-					continue
-				}
-				result = append(result, r)
-			}
-			return result
-		case vo.DataTypeNumber:
-			for _, in := range arrayIn {
-				r, err := toNumber(in)
-				if err != nil {
-					logs.Warnf("formatted number failed: %v", err)
-					continue
-				}
-				result = append(result, r)
-			}
-			return result
-		case vo.DataTypeObject:
-			properties := ty.ElemTypeInfo.Properties
-			if len(properties) == 0 {
-				for idx := range arrayIn {
-					in := arrayIn[idx]
-					if _, ok := in.(database.Object); ok {
-						result = append(result, in)
-					}
-				}
-				return result
-			}
-
-			for idx := range arrayIn {
-				in := arrayIn[idx]
-				object, ok := in.(database.Object)
-				if !ok {
-					object = make(database.Object)
-					for key := range properties {
-						object[key] = nil
-					}
-					result = append(result, object)
-				} else {
-					result = append(result, objectFormatted(ty.ElemTypeInfo.Properties, object))
-
-				}
-			}
-			return result
-
-		default:
-			return nil
-		}
-
+		return arr
 	default:
-		return nil
+		return in
 	}
-
 }
 
-func objectFormatted(props map[string]*vo.TypeInfo, object database.Object) map[string]any {
+func objectFormatted(props map[string]*vo.TypeInfo, obj map[string]any) map[string]any {
 	ret := make(map[string]any)
-
-	// if config is nil, it agrees to convert to string type as the default value
 	if len(props) == 0 {
-		for k, v := range object {
-			val, err := toString(v)
-			if err != nil {
-				logs.Warnf("formatted string error: %v", err)
-				continue
-			}
-			ret[k] = val
-
+		for k, v := range obj {
+			ret[k] = v
 		}
 		return ret
 	}
-
 	for k, v := range props {
-		if r, ok := object[k]; ok && r != nil {
-			formattedValue := formatted(r, v)
-			ret[k] = formattedValue
+		if r, ok := obj[k]; ok && r != nil {
+			ret[k] = formatted(r, v)
 		} else {
-			// if key not existed, assign nil
 			ret[k] = nil
 		}
 	}
-
 	return ret
 }
 
-// responseFormatted convert the object list returned by "response" into the field mapping of the "config output" configuration,
-// If the conversion fail, set the output list to null. If there are missing fields, set the missing fields to null.
-func responseFormatted(configOutput map[string]*vo.TypeInfo, response *database.Response) (map[string]any, error) {
+func responseFormatted(configOutput map[string]*vo.TypeInfo, result *extdb.QueryResult) (map[string]any, error) {
 	ret := make(map[string]any)
-	list := make([]any, 0, len(configOutput))
-
-	outputListTypeInfo, ok := configOutput["outputList"]
+	outputListTypeInfo, ok := configOutput[outputListKey]
 	if !ok {
 		return ret, fmt.Errorf("outputList key is required")
 	}
-	if outputListTypeInfo.Type != vo.DataTypeArray {
-		return nil, fmt.Errorf("output list type info must array,but got %v", outputListTypeInfo.Type)
+	if outputListTypeInfo.Type != vo.DataTypeArray || outputListTypeInfo.ElemTypeInfo == nil || outputListTypeInfo.ElemTypeInfo.Type != vo.DataTypeObject {
+		return nil, fmt.Errorf("outputList must be an array of objects")
 	}
-	if outputListTypeInfo.ElemTypeInfo == nil {
-		return nil, fmt.Errorf("output list must be an array and the array must contain element type info")
-	}
-	if outputListTypeInfo.ElemTypeInfo.Type != vo.DataTypeObject {
-		return nil, fmt.Errorf("output list must be an array and element must object, but got %v", outputListTypeInfo.ElemTypeInfo.Type)
-	}
-
 	props := outputListTypeInfo.ElemTypeInfo.Properties
-
-	for _, object := range response.Objects {
-		list = append(list, objectFormatted(props, object))
+	list := make([]any, 0, len(result.Rows))
+	for _, row := range result.Rows {
+		list = append(list, objectFormatted(props, row))
 	}
-
-	ret[outputList] = list
-	if response.RowNumber != nil {
-		ret[rowNum] = *response.RowNumber
-	} else {
-		ret[rowNum] = nil
+	ret[outputListKey] = list
+	ret[rowNumKey] = result.RowNum
+	if _, hasTruncated := configOutput[truncatedKey]; hasTruncated {
+		ret[truncatedKey] = result.Truncated
 	}
-
 	return ret, nil
 }
 
-func convertClauseGroupToConditionGroup(_ context.Context, clauseGroup *database.ClauseGroup, input map[string]any) (*database.ConditionGroup, error) {
-	var (
-		rightValue any
-		ok         bool
-	)
+func notNeedTakeMapValue(op extdb.Operator) bool {
+	return op == extdb.OpIsNull || op == extdb.OpIsNotNull
+}
 
-	conditionGroup := &database.ConditionGroup{
-		Conditions: make([]*database.ConditionStr, 0),
-		Relation:   database.ClauseRelationAND,
+func convertClauseGroupToConditionGroup(clauseGroup *ClauseGroup, input map[string]any) (*extdb.ConditionGroup, error) {
+	cg := &extdb.ConditionGroup{
+		Relation:   extdb.RelationAND,
+		Conditions: make([]extdb.Condition, 0),
 	}
-
-	if clauseGroup.Single != nil {
-		clause := clauseGroup.Single
-		if !notNeedTakeMapValue(clause.Operator) {
-			rightValue, ok = nodes.TakeMapValue(input, compose.FieldPath{"__condition_right_0"})
+	if clauseGroup == nil || len(clauseGroup.Clauses) == 0 {
+		return cg, nil
+	}
+	cg.Relation = clauseGroup.Relation
+	for idx, c := range clauseGroup.Clauses {
+		var rightVal any
+		if !notNeedTakeMapValue(c.Operator) {
+			var ok bool
+			rightVal, ok = nodes.TakeMapValue(input, compose.FieldPath{fmt.Sprintf("__condition_right_%d", idx)})
 			if !ok {
-				return nil, fmt.Errorf("cannot take single clause from input")
+				return nil, fmt.Errorf("cannot take condition value for index %d", idx)
 			}
 		}
-
-		conditionGroup.Conditions = append(conditionGroup.Conditions, &database.ConditionStr{
-			Left:     clause.Left,
-			Operator: clause.Operator,
-			Right:    rightValue,
+		cg.Conditions = append(cg.Conditions, extdb.Condition{
+			Field:    c.Field,
+			Operator: c.Operator,
+			Value:    rightVal,
 		})
-
 	}
-
-	if clauseGroup.Multi != nil {
-		conditionGroup.Relation = clauseGroup.Multi.Relation
-
-		conditionGroup.Conditions = make([]*database.ConditionStr, len(clauseGroup.Multi.Clauses))
-		multiSelect := clauseGroup.Multi
-		for idx, clause := range multiSelect.Clauses {
-			if !notNeedTakeMapValue(clause.Operator) {
-				rightValue, ok = nodes.TakeMapValue(input, compose.FieldPath{fmt.Sprintf("__condition_right_%d", idx)})
-				if !ok {
-					return nil, fmt.Errorf("cannot take multi clause from input")
-				}
-			}
-			conditionGroup.Conditions[idx] = &database.ConditionStr{
-				Left:     clause.Left,
-				Operator: clause.Operator,
-				Right:    rightValue,
-			}
-
-		}
-	}
-
-	return conditionGroup, nil
-}
-
-func convertClauseGroupToUpdateInventory(ctx context.Context, clauseGroup *database.ClauseGroup, input map[string]any) (*updateInventory, error) {
-	conditionGroup, err := convertClauseGroupToConditionGroup(ctx, clauseGroup, input)
-	if err != nil {
-		return nil, err
-	}
-	fields := parseToInput(input)
-	inventory := &updateInventory{
-		ConditionGroup: conditionGroup,
-		Fields:         fields,
-	}
-	return inventory, nil
-}
-
-func isDebugExecute(ctx context.Context) bool {
-	execCtx := execute.GetExeCtx(ctx)
-	if execCtx == nil {
-		panic(fmt.Errorf("unable to get exe context"))
-	}
-	return execCtx.RootCtx.ExeCfg.Mode == workflowModel.ExecuteModeDebug || execCtx.RootCtx.ExeCfg.Mode == workflowModel.ExecuteModeNodeDebug
-}
-
-func getExecUserID(ctx context.Context) string {
-	return ""
-}
-
-func getConnectorID(ctx context.Context) int64 {
-	execCtx := execute.GetExeCtx(ctx)
-	if execCtx == nil {
-		panic(fmt.Errorf("unable to get exe context"))
-	}
-	return execCtx.RootCtx.ExeCfg.ConnectorID
+	return cg, nil
 }
 
 func parseToInput(input map[string]any) map[string]any {
-	result := make(map[string]any, len(input))
+	result := make(map[string]any)
 	for key, value := range input {
 		if strings.HasPrefix(key, "__setting_field_") {
-			key = strings.TrimPrefix(key, "__setting_field_")
-			result[key] = value
+			result[strings.TrimPrefix(key, "__setting_field_")] = value
 		}
 	}
 	return result
+}
+
+func getExecSpaceID(ctx context.Context) int64 {
+	execCtx := execute.GetExeCtx(ctx)
+	if execCtx == nil {
+		return 0
+	}
+	return execCtx.RootCtx.ExeCfg.SpaceID
+}
+
+func toCallbackCondition(cg *extdb.ConditionGroup) map[string]any {
+	items := make([]map[string]any, 0, len(cg.Conditions))
+	for _, c := range cg.Conditions {
+		items = append(items, map[string]any{
+			"left":      c.Field,
+			"operation": string(c.Operator),
+			"right":     c.Value,
+		})
+	}
+	return map[string]any{
+		"conditionList": items,
+		"logic":         string(cg.Relation),
+	}
 }

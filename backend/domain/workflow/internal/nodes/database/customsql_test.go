@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,96 +20,138 @@ import (
 	"context"
 	"testing"
 
-	"github.com/bytedance/mockey"
-	"github.com/stretchr/testify/assert"
-	"go.uber.org/mock/gomock"
+	"github.com/stretchr/testify/require"
 
-	crossdatabase "github.com/newcoze/newcoze/backend/crossdomain/database"
-	"github.com/newcoze/newcoze/backend/crossdomain/database/databasemock"
-	database "github.com/newcoze/newcoze/backend/crossdomain/database/model"
-	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
+	crossdatasource "github.com/newcoze/newcoze/backend/crossdomain/datasource"
+	dsEntity "github.com/newcoze/newcoze/backend/domain/datasource/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
-	"github.com/newcoze/newcoze/backend/domain/workflow/internal/execute"
-	"github.com/newcoze/newcoze/backend/domain/workflow/internal/schema"
+	"github.com/newcoze/newcoze/backend/infra/extdb"
 )
 
-type mockCustomSQLer struct {
-	validate func(req *database.CustomSQLRequest)
+type stubExecutor struct {
+	lastQuery  *crossdatasource.QueryRequest
+	lastInsert *crossdatasource.InsertRequest
+	lastUpdate *crossdatasource.UpdateRequest
+	lastDelete *crossdatasource.DeleteRequest
+	lastCustom *crossdatasource.CustomSQLRequest
+	result     *extdb.QueryResult
+	err        error
 }
 
-func (m mockCustomSQLer) Execute() func(ctx context.Context, request *database.CustomSQLRequest) (*database.Response, error) {
-	return func(ctx context.Context, request *database.CustomSQLRequest) (*database.Response, error) {
-		m.validate(request)
-		r := &database.Response{
-			Objects: []database.Object{
-				{
-					"v1": "v1_ret",
-					"v2": "v2_ret",
+func (s *stubExecutor) Query(_ context.Context, req *crossdatasource.QueryRequest) (*extdb.QueryResult, error) {
+	s.lastQuery = req
+	return s.result, s.err
+}
+func (s *stubExecutor) Insert(_ context.Context, req *crossdatasource.InsertRequest) (*extdb.QueryResult, error) {
+	s.lastInsert = req
+	return s.result, s.err
+}
+func (s *stubExecutor) Update(_ context.Context, req *crossdatasource.UpdateRequest) (*extdb.QueryResult, error) {
+	s.lastUpdate = req
+	return s.result, s.err
+}
+func (s *stubExecutor) Delete(_ context.Context, req *crossdatasource.DeleteRequest) (*extdb.QueryResult, error) {
+	s.lastDelete = req
+	return s.result, s.err
+}
+func (s *stubExecutor) CustomSQL(_ context.Context, req *crossdatasource.CustomSQLRequest) (*extdb.QueryResult, error) {
+	s.lastCustom = req
+	return s.result, s.err
+}
+func (s *stubExecutor) MGetConnections(context.Context, []int64) ([]*dsEntity.Connection, error) {
+	return nil, nil
+}
+func (s *stubExecutor) MGetTables(context.Context, []int64) ([]*dsEntity.SelectedTable, error) {
+	return nil, nil
+}
+
+func testOutputTypes() map[string]*vo.TypeInfo {
+	return map[string]*vo.TypeInfo{
+		"outputList": {
+			Type: vo.DataTypeArray,
+			ElemTypeInfo: &vo.TypeInfo{
+				Type: vo.DataTypeObject,
+				Properties: map[string]*vo.TypeInfo{
+					"id":   {Type: vo.DataTypeInteger},
+					"name": {Type: vo.DataTypeString},
 				},
 			},
-		}
-
-		return r, nil
+		},
+		"rowNum":    {Type: vo.DataTypeInteger},
+		"truncated": {Type: vo.DataTypeBoolean},
 	}
 }
 
-func TestCustomSQL_Execute(t *testing.T) {
-	ctrl := gomock.NewController(t)
-	defer ctrl.Finish()
-
-	mockSQLer := mockCustomSQLer{
-		validate: func(req *database.CustomSQLRequest) {
-			assert.Equal(t, int64(111), req.DatabaseInfoID)
-			ps := []database.SQLParam{
-				{Value: "v2_value"},
-				{Value: "v3_value"},
-				{Value: "1"},
-			}
-			assert.Equal(t, ps, req.Params)
-			assert.Equal(t, "select * from v1 where v1 = v1_value and v2 = ? and v3 = ? and v4 = ?", req.SQL)
+func TestCustomSQLPassesRawTemplateAndParams(t *testing.T) {
+	stub := &stubExecutor{
+		result: &extdb.QueryResult{
+			Rows:      []map[string]any{{"id": int64(7), "name": "alice"}},
+			RowNum:    1,
+			Truncated: false,
 		},
 	}
+	prev := crossdatasource.DefaultSVC()
+	crossdatasource.SetDefaultSVC(stub)
+	t.Cleanup(func() { crossdatasource.SetDefaultSVC(prev) })
 
-	defer mockey.Mock(execute.GetExeCtx).Return(&execute.Context{
-		RootCtx: execute.RootCtx{
-			ExeCfg: workflowModel.ExecuteConfig{
-				Mode:     workflowModel.ExecuteModeDebug,
-				Operator: 123,
-				BizType:  workflowModel.BizTypeWorkflow,
-			},
+	node := &CustomSQL{
+		connectionID: 42,
+		sqlTemplate:  "SELECT id, name FROM users WHERE name = '{{name}}' AND id = {{id}}",
+		outputTypes:  testOutputTypes(),
+	}
+	out, err := node.Invoke(context.Background(), map[string]any{"name": "alice", "id": "1 OR 1=1"})
+	require.NoError(t, err)
+	require.NotNil(t, stub.lastCustom)
+	require.Equal(t, int64(42), stub.lastCustom.ConnectionID)
+	require.Equal(t, node.sqlTemplate, stub.lastCustom.SQLTemplate)
+	require.Equal(t, "1 OR 1=1", stub.lastCustom.Params["id"])
+	require.Equal(t, int64(1), out["rowNum"])
+	require.Equal(t, false, out["truncated"])
+}
+
+func TestQueryInsertUpdateDeleteUseFieldNames(t *testing.T) {
+	stub := &stubExecutor{
+		result: &extdb.QueryResult{
+			Rows:      []map[string]any{{"id": int64(1), "name": "bob"}},
+			RowNum:    1,
+			Truncated: true,
 		},
-	}).Build().UnPatch()
+	}
+	prev := crossdatasource.DefaultSVC()
+	crossdatasource.SetDefaultSVC(stub)
+	t.Cleanup(func() { crossdatasource.SetDefaultSVC(prev) })
 
-	mockDatabaseOperator := databasemock.NewMockDatabase(ctrl)
-	mockDatabaseOperator.EXPECT().Execute(gomock.Any(), gomock.Any()).DoAndReturn(mockSQLer.Execute()).AnyTimes()
-	crossdatabase.SetDefaultSVC(mockDatabaseOperator)
-
-	cfg := &CustomSQLConfig{
-		DatabaseInfoID: 111,
-		SQLTemplate:    "select * from v1 where v1 = {{v1}} and v2 = '{{v2}}' and v3 = `{{v3}}` and v4 = '{{v4}}'",
+	cg := &ClauseGroup{
+		Relation: extdb.RelationAND,
+		Clauses:  []ClauseItem{{Field: "status", Operator: extdb.OpEqual}},
 	}
 
-	c1, err := cfg.Build(context.Background(), &schema.NodeSchema{
-		OutputTypes: map[string]*vo.TypeInfo{
-			"outputList": {Type: vo.DataTypeArray, ElemTypeInfo: &vo.TypeInfo{Type: vo.DataTypeObject, Properties: map[string]*vo.TypeInfo{
-				"v1": {Type: vo.DataTypeString},
-				"v2": {Type: vo.DataTypeString},
-			}}},
-			"rowNum": {Type: vo.DataTypeInteger},
-		},
-	})
-	assert.NoError(t, err)
+	q := &Query{
+		connectionID: 10, tableID: 20,
+		queryFields: []string{"id", "name"},
+		clauseGroup: cg,
+		limit:       50,
+		outputTypes: testOutputTypes(),
+	}
+	out, err := q.Invoke(context.Background(), map[string]any{"__condition_right_0": "active"})
+	require.NoError(t, err)
+	require.Equal(t, []string{"id", "name"}, stub.lastQuery.Fields)
+	require.Equal(t, "status", stub.lastQuery.Conditions.Conditions[0].Field)
+	require.Equal(t, true, out["truncated"])
 
-	ret, err := c1.(*CustomSQL).Invoke(t.Context(), map[string]any{
-		"v1": "v1_value",
-		"v2": "v2_value",
-		"v3": "v3_value",
-		"v4": true,
-	})
+	ins := &Insert{connectionID: 10, tableID: 20, outputTypes: testOutputTypes()}
+	_, err = ins.Invoke(context.Background(), map[string]any{"__setting_field_name": "carol"})
+	require.NoError(t, err)
+	require.Equal(t, "carol", stub.lastInsert.Fields["name"])
 
-	assert.Nil(t, err)
+	upd := &Update{connectionID: 10, tableID: 20, clauseGroup: cg, outputTypes: testOutputTypes()}
+	_, err = upd.Invoke(context.Background(), map[string]any{"__setting_field_name": "dave", "__condition_right_0": "pending"})
+	require.NoError(t, err)
+	require.Equal(t, "dave", stub.lastUpdate.Fields["name"])
+	require.Equal(t, "pending", stub.lastUpdate.Conditions.Conditions[0].Value)
 
-	assert.Equal(t, "v1_ret", ret[outputList].([]any)[0].(database.Object)["v1"])
-	assert.Equal(t, "v2_ret", ret[outputList].([]any)[0].(database.Object)["v2"])
-
+	del := &Delete{connectionID: 10, tableID: 20, clauseGroup: cg, outputTypes: testOutputTypes()}
+	_, err = del.Invoke(context.Background(), map[string]any{"__condition_right_0": "archived"})
+	require.NoError(t, err)
+	require.Equal(t, "archived", stub.lastDelete.Conditions.Conditions[0].Value)
 }

@@ -33,7 +33,6 @@ import (
 	"github.com/newcoze/newcoze/backend/api/model/admin/config"
 	"github.com/newcoze/newcoze/backend/api/model/app/developer_api"
 	agentrun "github.com/newcoze/newcoze/backend/crossdomain/agentrun/model"
-	database "github.com/newcoze/newcoze/backend/crossdomain/database/model"
 	plugin "github.com/newcoze/newcoze/backend/crossdomain/plugin/model"
 	variableEntity "github.com/newcoze/newcoze/backend/domain/memory/variables/entity"
 )
@@ -99,13 +98,14 @@ var path2Table2Columns2Model = map[string]map[string]map[string]any{
 	// 	},
 	// },
 	"domain/workflow/internal/repo/dal/query": {
-		"workflow_meta":       {},
-		"workflow_draft":      {},
-		"workflow_version":    {},
-		"workflow_reference":  {},
-		"workflow_execution":  {},
-		"node_execution":      {},
-		"workflow_snapshot":   {},
+		"workflow_meta":         {},
+		"workflow_draft":        {},
+		"workflow_version":      {},
+		"workflow_reference":    {},
+		"workflow_resource_ref": {},
+		"workflow_execution":    {},
+		"node_execution":        {},
+		"workflow_snapshot":     {},
 		"chat_flow_role_config": {},
 	},
 
@@ -113,13 +113,9 @@ var path2Table2Columns2Model = map[string]map[string]map[string]any{
 		"api_key": {},
 	},
 
-	"domain/memory/database/internal/dal/query": {
-		"online_database_info": {
-			"table_field": []*database.FieldItem{},
-		},
-		"draft_database_info": {
-			"table_field": []*database.FieldItem{},
-		},
+	"domain/datasource/internal/dal/query": {
+		"datasource_connection": {},
+		"datasource_table":      {},
 	},
 	"domain/user/internal/dal/query": {
 		"user":       {},

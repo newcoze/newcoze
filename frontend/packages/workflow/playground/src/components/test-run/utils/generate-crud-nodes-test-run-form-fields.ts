@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,125 +15,63 @@
  */
 
 import { type DatabaseCondition } from '@newcoze-workflow/base';
-import { MemoryApi } from '@newcoze-arch/bot-api';
 
 import { generateArrayInputParameters } from './generate-test-form-fields';
 
-/**
- * Generate database new data node practice run table entry
- */
 export async function generateDatabaseCreateTestRunFormFields(
   formData,
   context,
 ) {
-  const databaseID = getDatabaseID(formData);
-
-  if (!databaseID) {
-    return [];
-  }
-
-  const database = await queryDatabase(databaseID);
-
-  const fieldInfoParams = convertFieldInfoToParams(
-    formData.inputs.insertParam.fieldInfo,
-    database,
-  );
-
-  const formFields = generateArrayInputParameters(fieldInfoParams, context);
-
-  return formFields;
+  const fieldInfo = formData?.inputs?.insertParam?.fieldInfo ?? [];
+  const fieldInfoParams = convertFieldInfoToParams(fieldInfo);
+  return generateArrayInputParameters(fieldInfoParams, context);
 }
 
-/**
- * Generate database update data node practice run table entry
- */
 export async function generateDatabaseUpdateTestRunFormFields(
   formData,
   context,
 ) {
-  const databaseID = getDatabaseID(formData);
-
-  if (!databaseID) {
-    return [];
-  }
-
-  const database = await queryDatabase(databaseID);
-
   const fieldInfo = formData?.inputs?.updateParam?.fieldInfo ?? [];
-  const fieldInfoParams = convertFieldInfoToParams(fieldInfo, database);
-
+  const fieldInfoParams = convertFieldInfoToParams(fieldInfo);
   const conditionList =
     formData?.inputs?.updateParam?.condition?.conditionList ?? [];
   const conditionListParams = convertConditionListToParams(conditionList);
-
-  const params = [...fieldInfoParams, ...conditionListParams];
-
-  const formFields = generateArrayInputParameters(params, context);
-
-  return formFields;
+  return generateArrayInputParameters(
+    [...fieldInfoParams, ...conditionListParams],
+    context,
+  );
 }
 
-/**
- * Generate database Delete data node practice run table entry
- */
 export function generateDatabaseDeleteTestRunFormFields(formData, context) {
   const conditionList =
     formData?.inputs?.deleteParam?.condition?.conditionList ?? [];
-  const conditionListParams = convertConditionListToParams(conditionList);
-
-  const formFields = generateArrayInputParameters(conditionListParams, context);
-
-  return formFields;
+  return generateArrayInputParameters(
+    convertConditionListToParams(conditionList),
+    context,
+  );
 }
 
-/**
- * Generate database query data node practice run table entry
- */
 export function generateDatabaseQueryTestRunFormFields(formData, context) {
   const conditionList =
     formData?.inputs?.selectParam?.condition?.conditionList ?? [];
-  const conditionListParams = convertConditionListToParams(conditionList);
-
-  const formFields = generateArrayInputParameters(conditionListParams, context);
-
-  return formFields;
+  return generateArrayInputParameters(
+    convertConditionListToParams(conditionList),
+    context,
+  );
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function getDatabaseID(formData: any) {
-  return formData?.inputs?.databaseInfoList[0]?.databaseInfoID;
-}
-
-function queryDatabase(databaseID: string) {
-  return MemoryApi.GetDatabaseByID({
-    id: databaseID,
-    need_sys_fields: true,
-  });
-}
-
-function convertFieldInfoToParams(fieldInfo, database) {
-  return fieldInfo.map(item => {
-    const databaseField = database?.database_info?.field_list?.find(
-      field => field.alterId === item.fieldID,
-    );
-    return {
-      name: `__setting_field_${item?.fieldID}`,
-      label: databaseField?.name,
-      input: item?.fieldValue,
-    };
-  });
+function convertFieldInfoToParams(fieldInfo) {
+  return fieldInfo.map(item => ({
+    name: `__setting_field_${item?.fieldName}`,
+    label: item?.fieldName,
+    input: item?.fieldValue,
+  }));
 }
 
 function convertConditionListToParams(conditionList: DatabaseCondition[]) {
-  return conditionList.map((item, index) => {
-    const { left, right } = item;
-    const name = left;
-    const rightValue = right;
-
-    return {
-      name: `__condition_right_${index}`,
-      label: `${name}`,
-      input: rightValue,
-    };
-  });
+  return conditionList.map((item, index) => ({
+    name: `__condition_right_${index}`,
+    label: `${item.left}`,
+    input: item.right,
+  }));
 }

@@ -9,7 +9,9 @@
   "maintainers": [],
   "sideEffects": false,
   "scripts": {
-    "build": "IS_OPEN_SOURCE=true rsbuild build",
+    "build": "IS_OPEN_SOURCE=true NODE_NO_WARNINGS=1 rsbuild build",
+    "build:lowmem": "IS_OPEN_SOURCE=true NODE_NO_WARNINGS=1 RAYON_NUM_THREADS=1 NODE_OPTIONS='--max-old-space-size=1024' rsbuild build",
+    "check:imports": "node ../../../scripts/check-fe-imports.mjs",
     "dev": "IS_OPEN_SOURCE=true CUSTOM_VERSION=release rsbuild dev",
     "lint": "eslint ./ --cache --quiet",
     "preview": "rsbuild preview",
@@ -51,7 +53,6 @@
     "@newcoze-arch/bot-env": "workspace:*",
     "@newcoze-arch/bot-typings": "workspace:*",
     "@newcoze-arch/eslint-config": "workspace:*",
-    "@newcoze-arch/import-watch-loader": "workspace:*",
     "@newcoze-arch/pkg-root-webpack-plugin": "workspace:*",
     "@newcoze-arch/postcss-config": "workspace:*",
     "@newcoze-arch/responsive-kit": "workspace:*",
@@ -63,20 +64,15 @@
     "@newcoze/bot-plugin-store": "workspace:*",
     "@newcoze/open-auth": "workspace:*",
     "@rsbuild/core": "~1.7.6",
-    "@rsdoctor/rspack-plugin": "1.0.0-rc.0",
-    "@rspack/core": "0.6.5",
     "@types/node": "^18.19.130",
     "@types/react": "18.3.33",
     "@types/react-dom": "18.3.7",
     "@vitest/coverage-v8": "~3.2.7",
-    "sucrase": "^3.35.1",
-    "@csstools/postcss-is-pseudo-class": "^4.0.8",
-    "autoprefixer": "^10.7.1",
     "postcss-import": "^16.2.0",
+    "sucrase": "^3.35.1",
     "tailwindcss": "~3.4.19",
     "typescript": "~5.9.3",
-    "vitest": "~3.2.7",
-    "webpack": "~5.113.0"
+    "vitest": "~3.2.7"
   }
 }
 

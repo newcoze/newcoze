@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,26 +19,18 @@ package database
 import (
 	"context"
 	"errors"
-	"fmt"
-	"reflect"
-	"regexp"
-	"strconv"
 
-	crossdatabase "github.com/newcoze/newcoze/backend/crossdomain/database"
-	database "github.com/newcoze/newcoze/backend/crossdomain/database/model"
+	crossdatasource "github.com/newcoze/newcoze/backend/crossdomain/datasource"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/convert"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/nodes"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/schema"
-	"github.com/newcoze/newcoze/backend/pkg/sonic"
 )
 
-var singleQuotesStringRegexp = regexp.MustCompile("[`']\\{\\{([a-zA-Z_][a-zA-Z0-9_]*(?:\\.\\w+|\\[\\d+\\])*)+\\}\\}[`']")
-
 type CustomSQLConfig struct {
-	DatabaseInfoID int64
-	SQLTemplate    string
+	ConnectionID int64
+	SQLTemplate  string
 }
 
 func (c *CustomSQLConfig) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptOption) (*schema.NodeSchema, error) {
@@ -49,135 +41,55 @@ func (c *CustomSQLConfig) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptO
 		Configs: c,
 	}
 
-	dsList := n.Data.Inputs.DatabaseInfoList
-	if len(dsList) == 0 {
-		return nil, fmt.Errorf("database info is requird")
-	}
-	databaseInfo := dsList[0]
-
-	dsID, err := strconv.ParseInt(databaseInfo.DatabaseInfoID, 10, 64)
+	connID, _, err := parseDatasourceRef(n, false)
 	if err != nil {
 		return nil, err
 	}
-	c.DatabaseInfoID = dsID
+	c.ConnectionID = connID
 
-	sql := n.Data.Inputs.SQL
-	if len(sql) == 0 {
-		return nil, fmt.Errorf("sql is requird")
+	if n.Data.Inputs.SQL == "" {
+		return nil, errors.New("sql is required")
 	}
-
-	c.SQLTemplate = sql
+	c.SQLTemplate = n.Data.Inputs.SQL
 
 	if err = convert.SetInputsForNodeSchema(n, ns); err != nil {
 		return nil, err
 	}
-
 	if err = convert.SetOutputTypesForNodeSchema(n, ns); err != nil {
 		return nil, err
 	}
-
 	return ns, nil
 }
 
 func (c *CustomSQLConfig) Build(_ context.Context, ns *schema.NodeSchema, _ ...schema.BuildOption) (any, error) {
-	if c.DatabaseInfoID == 0 {
-		return nil, errors.New("database info id is required and greater than 0")
+	if c.ConnectionID <= 0 {
+		return nil, errors.New("datasource connectionID is required")
 	}
 	if c.SQLTemplate == "" {
 		return nil, errors.New("sql template is required")
 	}
-
 	return &CustomSQL{
-		databaseInfoID: c.DatabaseInfoID,
-		sqlTemplate:    c.SQLTemplate,
-		outputTypes:    ns.OutputTypes,
+		connectionID: c.ConnectionID,
+		sqlTemplate:  c.SQLTemplate,
+		outputTypes:  ns.OutputTypes,
 	}, nil
 }
 
 type CustomSQL struct {
-	databaseInfoID int64
-	sqlTemplate    string
-	outputTypes    map[string]*vo.TypeInfo
+	connectionID int64
+	sqlTemplate  string
+	outputTypes  map[string]*vo.TypeInfo
 }
 
 func (c *CustomSQL) Invoke(ctx context.Context, input map[string]any) (map[string]any, error) {
-	req := &database.CustomSQLRequest{
-		DatabaseInfoID: c.databaseInfoID,
-		IsDebugRun:     isDebugExecute(ctx),
-		UserID:         getExecUserID(ctx),
-		ConnectorID:    getConnectorID(ctx),
-	}
-
-	inputBytes, err := sonic.Marshal(input)
+	res, err := crossdatasource.DefaultSVC().CustomSQL(ctx, &crossdatasource.CustomSQLRequest{
+		SpaceID:      getExecSpaceID(ctx),
+		ConnectionID: c.connectionID,
+		SQLTemplate:  c.sqlTemplate,
+		Params:       input,
+	})
 	if err != nil {
 		return nil, err
 	}
-
-	templateParts := nodes.ParseTemplate(singleQuotesStringRegexp.ReplaceAllString(c.sqlTemplate, "?"))
-	templateSQL := ""
-	if len(templateParts) > 0 {
-		if len(templateParts) == 0 {
-			templateSQL = templateParts[0].Value
-		} else {
-			for _, templatePart := range templateParts {
-				if !templatePart.IsVariable {
-					templateSQL += templatePart.Value
-					continue
-				}
-
-				val, err := templatePart.Render(inputBytes, nodes.WithCustomRender(reflect.TypeOf(false), func(val any) (string, error) {
-					b := val.(bool)
-					if b {
-						return "1", nil
-					}
-					return "0", nil
-				}))
-				if err != nil {
-					return nil, err
-				}
-				templateSQL += val
-
-			}
-		}
-
-	} else {
-		return nil, fmt.Errorf("parse template invalid")
-	}
-
-	sqlParamStrings := singleQuotesStringRegexp.FindAllString(c.sqlTemplate, -1)
-	sqlParams := make([]database.SQLParam, 0, len(sqlParamStrings))
-	for _, s := range sqlParamStrings {
-		parts := nodes.ParseTemplate(s)
-		for _, part := range parts {
-			if part.IsVariable {
-				val, err := part.Render(inputBytes, nodes.WithCustomRender(reflect.TypeOf(false), func(val any) (string, error) {
-					b := val.(bool)
-					if b {
-						return "1", nil
-					}
-					return "0", nil
-				}))
-				if err != nil {
-					return nil, err
-				}
-				sqlParams = append(sqlParams, database.SQLParam{
-					Value: val,
-				})
-			}
-		}
-	}
-
-	req.SQL = templateSQL
-	req.Params = sqlParams
-	response, err := crossdatabase.DefaultSVC().Execute(ctx, req)
-	if err != nil {
-		return nil, err
-	}
-
-	ret, err := responseFormatted(c.outputTypes, response)
-	if err != nil {
-		return nil, err
-	}
-
-	return ret, nil
+	return responseFormatted(c.outputTypes, res)
 }

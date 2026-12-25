@@ -45,6 +45,8 @@ type Service interface {
 	ValidateTree(ctx context.Context, id int64, validateConfig vo.ValidateTreeConfig) ([]*workflow.ValidateTreeInfo, error)
 
 	GetWorkflowReference(ctx context.Context, id int64) (map[int64]*vo.Meta, error)
+	ListReferencingWorkflows(ctx context.Context, resType int16, resourceID int64) ([]*vo.ReferencingWorkflow, error)
+	ListReferencingWorkflowsByParent(ctx context.Context, resType int16, parentID int64) ([]*vo.ReferencingWorkflow, error)
 
 	Executable
 	AsTool
@@ -83,6 +85,8 @@ type Repository interface {
 
 	MGetReferences(ctx context.Context, policy *vo.MGetReferencePolicy) (
 		[]*entity.WorkflowReference, error)
+	ListReferencingWorkflows(ctx context.Context, resType int16, resourceID int64) ([]*vo.ReferencingWorkflow, error)
+	ListReferencingWorkflowsByParent(ctx context.Context, resType int16, parentID int64) ([]*vo.ReferencingWorkflow, error)
 	MGetMetas(ctx context.Context, query *vo.MetaQuery) (map[int64]*vo.Meta, int64, error)
 	MGetDrafts(ctx context.Context, policy *vo.MGetPolicy) ([]*entity.Workflow, int64, error)
 	MGetLatestVersion(ctx context.Context, policy *vo.MGetPolicy) ([]*entity.Workflow, int64, error)

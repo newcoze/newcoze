@@ -20,15 +20,13 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/newcoze/newcoze/backend/api/model/data/database/table"
-	"github.com/newcoze/newcoze/backend/crossdomain/database"
+	"github.com/newcoze/newcoze/backend/crossdomain/datasource"
 	"github.com/newcoze/newcoze/backend/crossdomain/knowledge"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin"
 	crossuser "github.com/newcoze/newcoze/backend/crossdomain/user"
 	crossworkflow "github.com/newcoze/newcoze/backend/crossdomain/workflow"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 
-	databaseModel "github.com/newcoze/newcoze/backend/crossdomain/database/model"
 	knowledgeModel "github.com/newcoze/newcoze/backend/crossdomain/knowledge/model"
 )
 
@@ -141,42 +139,28 @@ func (q *KnowledgeResourceQueryer) GetResourceType() ResourceType {
 }
 
 type DatabaseResourceQueryer struct {
-	databaseService database.Database
+	datasourceService datasource.Executor
 }
 
 func NewDatabaseResourceQueryer() *DatabaseResourceQueryer {
 	return &DatabaseResourceQueryer{
-		databaseService: database.DefaultSVC(),
+		datasourceService: datasource.DefaultSVC(),
 	}
 }
 
-func (q *DatabaseResourceQueryer) QueryResourceInfo(ctx context.Context, resourceIDs []int64, isDraft *bool) ([]*ResourceInfo, error) {
-	var basics []*databaseModel.DatabaseBasic
-	for _, id := range resourceIDs {
-		basic := &databaseModel.DatabaseBasic{
-			ID:        id,
-			TableType: table.TableType_DraftTable,
-		}
-		if isDraft != nil && !*isDraft {
-			basic.TableType = table.TableType_OnlineTable
-		}
-		basics = append(basics, basic)
-	}
-
-	resp, err := q.databaseService.MGetDatabase(ctx, &databaseModel.MGetDatabaseRequest{
-		Basics: basics,
-	})
+func (q *DatabaseResourceQueryer) QueryResourceInfo(ctx context.Context, resourceIDs []int64, _ *bool) ([]*ResourceInfo, error) {
+	conns, err := q.datasourceService.MGetConnections(ctx, resourceIDs)
 	if err != nil {
-		return nil, fmt.Errorf("failed to query database: %w", err)
+		return nil, fmt.Errorf("failed to query datasource connection: %w", err)
 	}
 
 	var result []*ResourceInfo
-	for _, dbInfo := range resp.Databases {
-		if dbInfo != nil {
+	for _, conn := range conns {
+		if conn != nil {
 			result = append(result, &ResourceInfo{
-				ID:        dbInfo.ID,
-				CreatorID: dbInfo.CreatorID,
-				SpaceID:   &dbInfo.SpaceID,
+				ID:        conn.ID,
+				CreatorID: conn.CreatorID,
+				SpaceID:   &conn.SpaceID,
 			})
 		}
 	}

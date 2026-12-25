@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,44 +14,130 @@
  * limitations under the License.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
+import {
+  type ColumnInfo,
+  datasourceApi,
+  type DatasourceTable,
+} from '@newcoze-data/database-v2';
 import { I18n } from '@newcoze-arch/i18n';
+import { Banner, Button, Select, Tag } from '@coze-arch/coze-design';
 
 import { ExpressionEditor } from '@/nodes-v2/components/expression-editor';
-import { AutoGenerate } from '@/form-extensions/setters/sql/sql/auto-generate';
+import { useCurrentDatasourceRef } from '@/hooks';
 import { useField, withField } from '@/form';
 
 import styles from './index.module.less';
 
 const Sql = () => {
   const { value, onChange, readonly, errors } = useField<string>();
+  const ref = useCurrentDatasourceRef();
+  const [helperOpen, setHelperOpen] = useState(false);
+  const [tables, setTables] = useState<DatasourceTable[]>([]);
+  const [selectedTableId, setSelectedTableId] = useState<string>('');
+  const [columns, setColumns] = useState<ColumnInfo[]>([]);
+  const [loadingCols, setLoadingCols] = useState(false);
+  const [colError, setColError] = useState('');
 
-  const [key, setKey] = useState<number>(0);
+  useEffect(() => {
+    if (!helperOpen || !ref?.connectionID) {
+      return;
+    }
+    datasourceApi
+      .listTables({ connection_id: ref.connectionID })
+      .then(resp => setTables(resp.tables || []))
+      .catch(() => setTables([]));
+  }, [helperOpen, ref?.connectionID]);
 
-  function handleSubmit(newValue) {
-    onChange(newValue);
-    setKey(key + 1);
-  }
+  useEffect(() => {
+    if (!helperOpen || !selectedTableId) {
+      setColumns([]);
+      return;
+    }
+    setLoadingCols(true);
+    setColError('');
+    datasourceApi
+      .describeTable({ table_id: selectedTableId })
+      .then(resp => setColumns(resp.columns || []))
+      .catch(e => {
+        setColumns([]);
+        setColError((e as Error).message);
+      })
+      .finally(() => setLoadingCols(false));
+  }, [helperOpen, selectedTableId]);
+
+  const insertToken = (token: string) => {
+    if (readonly) {
+      return;
+    }
+    onChange(`${value || ''}${token}`);
+  };
 
   return (
     <div className={styles.container}>
-      {/* will support soon */}
-      {!readonly && !IS_OPEN_SOURCE ? (
-        <AutoGenerate
-          className={styles['auto-generate']}
-          onSubmit={handleSubmit}
-        />
+      {ref?.connectionID ? (
+        <div className="mb-[8px] flex flex-col gap-[6px]">
+          <div className="flex items-center justify-between">
+            <Button
+              size="small"
+              theme="borderless"
+              onClick={() => setHelperOpen(v => !v)}
+            >
+              {helperOpen ? '收起参考表结构' : '参考表结构（实时只读，不限制 SQL 访问表）'}
+            </Button>
+          </div>
+          {helperOpen ? (
+            <div className="border border-solid coz-stroke-primary rounded-[6px] p-[8px] flex flex-col gap-[6px]">
+              <Select
+                size="small"
+                placeholder="选择已勾选的表查看列名..."
+                value={selectedTableId || undefined}
+                onChange={v => setSelectedTableId(String(v || ''))}
+                optionList={tables.map(t => ({
+                  label: `${t.schema_name ? `${t.schema_name}.` : ''}${t.table_name}`,
+                  value: t.id,
+                }))}
+                className="w-full"
+              />
+              {colError ? (
+                <div className="text-[12px] text-red-500">{colError}</div>
+              ) : null}
+              {loadingCols ? (
+                <div className="text-[12px] coz-fg-secondary">加载列结构中...</div>
+              ) : columns.length > 0 ? (
+                <div className="flex flex-wrap gap-[4px]">
+                  {columns.map(c => (
+                    <Tag
+                      key={c.name}
+                      size="small"
+                      className="cursor-pointer font-mono"
+                      onClick={() => insertToken(c.name)}
+                    >
+                      {c.name} ({c.raw_type})
+                    </Tag>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
       ) : null}
 
       <ExpressionEditor
-        key={key.toString()}
         value={value}
         onChange={e => onChange(e)}
         readonly={readonly}
         isError={Boolean(errors?.length)}
         placeholder={I18n.t('workflow_240218_12')}
         name={'/sql'}
+      />
+
+      <Banner
+        className="mt-[8px]"
+        type="info"
+        closeIcon={null}
+        description="提示：SQL 中的所有 {{变量名}} 均会自动参数化绑定（防注入）。自定义 SQL 不限制可访问的表，实际权限由所选连接的外部数据库账号控制。"
       />
     </div>
   );

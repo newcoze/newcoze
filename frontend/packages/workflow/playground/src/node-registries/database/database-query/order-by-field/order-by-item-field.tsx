@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,22 +16,28 @@
 
 import { useCurrentDatabaseField } from '@/node-registries/database/common/hooks';
 import { DataTypeTag } from '@/node-registries/common/components';
-import { Label, withField, useField } from '@/form';
+import { Label, useField, withField } from '@/form';
 
 import { type OrderByFieldSchema } from './types';
 import { AceOrDescField } from './ace-or-desc-field';
 
 export const OrderByItemField = withField(() => {
   const { name, value } = useField<OrderByFieldSchema>();
-  const databaseField = useCurrentDatabaseField(value?.fieldID);
+  const databaseField = useCurrentDatabaseField(value?.fieldName);
 
   return (
     <>
       <Label
         className="w-[138px]"
-        extra={<DataTypeTag type={databaseField?.type}></DataTypeTag>}
+        extra={
+          databaseField?.type ? (
+            <DataTypeTag type={databaseField.type}></DataTypeTag>
+          ) : undefined
+        }
       >
-        <span className="w-[90px] truncate">{databaseField?.name}</span>
+        <span className="w-[90px] truncate font-mono">
+          {databaseField?.name || value?.fieldName}
+        </span>
       </Label>
       <AceOrDescField name={`${name}.isAsc`} type={databaseField?.type} />
     </>

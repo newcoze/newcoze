@@ -125,6 +125,9 @@ export interface SystemSettings {
   ssrf_allow_private_network: boolean;
   ssrf_allow_hosts: string;
   ssrf_allow_cidrs: string;
+  ext_db_allow_private_network: boolean;
+  ext_db_allow_hosts: string;
+  ext_db_allow_cidrs: string;
 }
 
 export const formatTimestamp = (ts?: number, isMs = true) => {

@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,14 +14,6 @@
  * limitations under the License.
  */
 
-export interface Database {
-  databaseInfoID: string;
-}
+import { type DatasourceRef } from '@newcoze-workflow/base';
 
-export type DatabaseSelectValue = Database[];
-
-export interface DatabaseSelectContextProps {
-  changeDatabase: (id: string) => void;
-  clearDatabase: () => void;
-  readonly?: boolean;
-}
+export type DatabaseSelectValue = DatasourceRef | undefined;

@@ -22,6 +22,7 @@ type ValidateTreeConfig struct {
 	CanvasSchema string
 	AppID        *int64
 	AgentID      *int64
+	SpaceID      int64
 	WorkflowMode workflow.WorkflowMode
 }
 

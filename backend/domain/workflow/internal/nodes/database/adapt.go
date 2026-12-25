@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,72 +18,76 @@ package database
 
 import (
 	"fmt"
+	"strconv"
+	"strings"
 
 	einoCompose "github.com/cloudwego/eino/compose"
 
-	database "github.com/newcoze/newcoze/backend/crossdomain/database/model"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/convert"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/schema"
+	"github.com/newcoze/newcoze/backend/infra/extdb"
 )
 
+func parseDatasourceRef(n *vo.Node, requireTable bool) (connID, tableID int64, err error) {
+	if n == nil || n.Data == nil || n.Data.Inputs == nil || n.Data.Inputs.DatasourceRef == nil {
+		return 0, 0, fmt.Errorf("datasourceRef is required")
+	}
+	ref := n.Data.Inputs.DatasourceRef
+	connID, err = strconv.ParseInt(strings.TrimSpace(ref.ConnectionID), 10, 64)
+	if err != nil || connID <= 0 {
+		return 0, 0, fmt.Errorf("valid datasourceRef.connectionID is required")
+	}
+	if requireTable {
+		tableID, err = strconv.ParseInt(strings.TrimSpace(ref.TableID), 10, 64)
+		if err != nil || tableID <= 0 {
+			return 0, 0, fmt.Errorf("valid datasourceRef.tableID is required")
+		}
+	} else if strings.TrimSpace(ref.TableID) != "" {
+		tableID, _ = strconv.ParseInt(strings.TrimSpace(ref.TableID), 10, 64)
+	}
+	return connID, tableID, nil
+}
+
 func setDatabaseInputsForNodeSchema(n *vo.Node, ns *schema.NodeSchema) (err error) {
-	selectParam := n.Data.Inputs.SelectParam
-	if selectParam != nil {
-		err = applyDBConditionToSchema(ns, selectParam.Condition, n.Parent())
-		if err != nil {
+	if selectParam := n.Data.Inputs.SelectParam; selectParam != nil {
+		if err = applyDBConditionToSchema(ns, selectParam.Condition, n.Parent()); err != nil {
 			return err
 		}
 	}
-
-	insertParam := n.Data.Inputs.InsertParam
-	if insertParam != nil {
-		err = applyInsetFieldInfoToSchema(ns, insertParam.FieldInfo, n.Parent())
-		if err != nil {
+	if insertParam := n.Data.Inputs.InsertParam; insertParam != nil {
+		if err = applySetFieldInfoToSchema(ns, insertParam.FieldInfo, n.Parent()); err != nil {
 			return err
 		}
 	}
-
-	deleteParam := n.Data.Inputs.DeleteParam
-	if deleteParam != nil {
-		err = applyDBConditionToSchema(ns, &deleteParam.Condition, n.Parent())
-		if err != nil {
+	if deleteParam := n.Data.Inputs.DeleteParam; deleteParam != nil {
+		if err = applyDBConditionToSchema(ns, &deleteParam.Condition, n.Parent()); err != nil {
 			return err
 		}
 	}
-
-	updateParam := n.Data.Inputs.UpdateParam
-	if updateParam != nil {
-		err = applyDBConditionToSchema(ns, &updateParam.Condition, n.Parent())
-		if err != nil {
+	if updateParam := n.Data.Inputs.UpdateParam; updateParam != nil {
+		if err = applyDBConditionToSchema(ns, &updateParam.Condition, n.Parent()); err != nil {
 			return err
 		}
-		err = applyInsetFieldInfoToSchema(ns, updateParam.FieldInfo, n.Parent())
-		if err != nil {
+		if err = applySetFieldInfoToSchema(ns, updateParam.FieldInfo, n.Parent()); err != nil {
 			return err
 		}
 	}
-
 	return nil
 }
 
 func applyDBConditionToSchema(ns *schema.NodeSchema, condition *vo.DBCondition, parentNode *vo.Node) error {
-	if condition.ConditionList == nil {
+	if condition == nil || condition.ConditionList == nil {
 		return nil
 	}
-
 	for idx, params := range condition.ConditionList {
 		var right *vo.Param
 		for _, param := range params {
-			if param == nil {
-				continue
-			}
-			if param.Name == "right" {
+			if param != nil && param.Name == "right" {
 				right = param
 				break
 			}
 		}
-
 		if right == nil {
 			continue
 		}
@@ -99,69 +103,71 @@ func applyDBConditionToSchema(ns *schema.NodeSchema, condition *vo.DBCondition, 
 		}
 		ns.AddInputSource(sources...)
 	}
-
 	return nil
 }
 
-func applyInsetFieldInfoToSchema(ns *schema.NodeSchema, fieldInfo [][]*vo.Param, parentNode *vo.Node) error {
-	if len(fieldInfo) == 0 {
-		return nil
-	}
-
+func applySetFieldInfoToSchema(ns *schema.NodeSchema, fieldInfo [][]*vo.Param, parentNode *vo.Node) error {
 	for _, params := range fieldInfo {
-		// Each FieldInfo is list params, containing two elements.
-		// The first is to set the name of the field and the second is the corresponding value.
-		p0 := params[0]
-		p1 := params[1]
-		name := p0.Input.Value.Content.(string) // must string type
-		tInfo, err := convert.CanvasBlockInputToTypeInfo(p1.Input)
+		if len(params) < 2 || params[0] == nil || params[1] == nil {
+			continue
+		}
+		fieldName, ok := params[0].Input.Value.Content.(string)
+		if !ok || strings.TrimSpace(fieldName) == "" {
+			return fmt.Errorf("fieldName must be a non-empty string")
+		}
+		tInfo, err := convert.CanvasBlockInputToTypeInfo(params[1].Input)
 		if err != nil {
 			return err
 		}
-		name = "__setting_field_" + name
-		ns.SetInputType(name, tInfo)
-		sources, err := convert.CanvasBlockInputToFieldInfo(p1.Input, einoCompose.FieldPath{name}, parentNode)
+		key := "__setting_field_" + fieldName
+		ns.SetInputType(key, tInfo)
+		sources, err := convert.CanvasBlockInputToFieldInfo(params[1].Input, einoCompose.FieldPath{key}, parentNode)
 		if err != nil {
 			return err
 		}
 		ns.AddInputSource(sources...)
 	}
-
 	return nil
 }
 
-func buildClauseGroupFromCondition(condition *vo.DBCondition) (*database.ClauseGroup, error) {
-	clauseGroup := &database.ClauseGroup{}
-	if len(condition.ConditionList) == 1 {
-		params := condition.ConditionList[0]
+// ClauseItem stores the static left column name and operator parsed from canvas.
+type ClauseItem struct {
+	Field    string
+	Operator extdb.Operator
+}
+
+// ClauseGroup stores structured conditions parsed from canvas before runtime binding.
+type ClauseGroup struct {
+	Relation extdb.ClauseRelation
+	Clauses  []ClauseItem
+}
+
+func buildClauseGroupFromCondition(condition *vo.DBCondition) (*ClauseGroup, error) {
+	cg := &ClauseGroup{
+		Relation: extdb.RelationAND,
+		Clauses:  make([]ClauseItem, 0),
+	}
+	if condition == nil || len(condition.ConditionList) == 0 {
+		return cg, nil
+	}
+	if len(condition.ConditionList) > 1 {
+		rel, err := convertLogicTypeToRelation(condition.Logic)
+		if err != nil {
+			return nil, err
+		}
+		cg.Relation = rel
+	}
+	for _, params := range condition.ConditionList {
 		clause, err := buildClauseFromParams(params)
 		if err != nil {
 			return nil, err
 		}
-		clauseGroup.Single = clause
-	} else {
-		relation, err := convertLogicTypeToRelation(condition.Logic)
-		if err != nil {
-			return nil, err
-		}
-		clauseGroup.Multi = &database.MultiClause{
-			Clauses:  make([]*database.Clause, 0, len(condition.ConditionList)),
-			Relation: relation,
-		}
-		for i := range condition.ConditionList {
-			params := condition.ConditionList[i]
-			clause, err := buildClauseFromParams(params)
-			if err != nil {
-				return nil, err
-			}
-			clauseGroup.Multi.Clauses = append(clauseGroup.Multi.Clauses, clause)
-		}
+		cg.Clauses = append(cg.Clauses, clause)
 	}
-
-	return clauseGroup, nil
+	return cg, nil
 }
 
-func buildClauseFromParams(params []*vo.Param) (*database.Clause, error) {
+func buildClauseFromParams(params []*vo.Param) (ClauseItem, error) {
 	var left, operation *vo.Param
 	for _, p := range params {
 		if p == nil {
@@ -169,68 +175,69 @@ func buildClauseFromParams(params []*vo.Param) (*database.Clause, error) {
 		}
 		if p.Name == "left" {
 			left = p
-			continue
-		}
-		if p.Name == "operation" {
+		} else if p.Name == "operation" {
 			operation = p
-			continue
 		}
 	}
-	if left == nil {
-		return nil, fmt.Errorf("left clause is required")
+	if left == nil || left.Input == nil || left.Input.Value == nil {
+		return ClauseItem{}, fmt.Errorf("left clause is required")
 	}
-	if operation == nil {
-		return nil, fmt.Errorf("operation clause is required")
+	if operation == nil || operation.Input == nil || operation.Input.Value == nil {
+		return ClauseItem{}, fmt.Errorf("operation clause is required")
 	}
-	operator, err := operationToOperator(operation.Input.Value.Content.(string))
+	leftStr, ok := left.Input.Value.Content.(string)
+	if !ok || strings.TrimSpace(leftStr) == "" {
+		return ClauseItem{}, fmt.Errorf("left column name must be a non-empty string")
+	}
+	opStr, ok := operation.Input.Value.Content.(string)
+	if !ok {
+		return ClauseItem{}, fmt.Errorf("operation must be a string")
+	}
+	operator, err := operationToOperator(opStr)
 	if err != nil {
-		return nil, err
+		return ClauseItem{}, err
 	}
-	clause := &database.Clause{
-		Left:     left.Input.Value.Content.(string),
-		Operator: operator,
-	}
-
-	return clause, nil
+	return ClauseItem{Field: leftStr, Operator: operator}, nil
 }
 
-func convertLogicTypeToRelation(logicType vo.DatabaseLogicType) (database.ClauseRelation, error) {
+func convertLogicTypeToRelation(logicType vo.DatabaseLogicType) (extdb.ClauseRelation, error) {
 	switch logicType {
-	case vo.DatabaseLogicAnd:
-		return database.ClauseRelationAND, nil
+	case vo.DatabaseLogicAnd, "":
+		return extdb.RelationAND, nil
 	case vo.DatabaseLogicOr:
-		return database.ClauseRelationOR, nil
+		return extdb.RelationOR, nil
 	default:
 		return "", fmt.Errorf("logic type %v is invalid", logicType)
 	}
 }
 
-func operationToOperator(s string) (database.Operator, error) {
+func operationToOperator(s string) (extdb.Operator, error) {
 	switch s {
 	case "EQUAL":
-		return database.OperatorEqual, nil
+		return extdb.OpEqual, nil
 	case "NOT_EQUAL":
-		return database.OperatorNotEqual, nil
+		return extdb.OpNotEqual, nil
 	case "GREATER_THAN":
-		return database.OperatorGreater, nil
+		return extdb.OpGreater, nil
 	case "LESS_THAN":
-		return database.OperatorLesser, nil
+		return extdb.OpLess, nil
 	case "GREATER_EQUAL":
-		return database.OperatorGreaterOrEqual, nil
+		return extdb.OpGreaterOrEqual, nil
 	case "LESS_EQUAL":
-		return database.OperatorLesserOrEqual, nil
+		return extdb.OpLessOrEqual, nil
 	case "IN":
-		return database.OperatorIn, nil
+		return extdb.OpIn, nil
 	case "NOT_IN":
-		return database.OperatorNotIn, nil
+		return extdb.OpNotIn, nil
 	case "IS_NULL":
-		return database.OperatorIsNull, nil
+		return extdb.OpIsNull, nil
 	case "IS_NOT_NULL":
-		return database.OperatorIsNotNull, nil
+		return extdb.OpIsNotNull, nil
 	case "LIKE":
-		return database.OperatorLike, nil
+		return extdb.OpLike, nil
 	case "NOT_LIKE":
-		return database.OperatorNotLike, nil
+		return extdb.OpNotLike, nil
+	default:
+		return "", fmt.Errorf("not a valid Operation string: %q", s)
 	}
-	return "", fmt.Errorf("not a valid Operation string")
 }

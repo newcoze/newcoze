@@ -225,7 +225,7 @@ export const router: ReturnType<typeof createBrowserRouter> =
                   path: 'database',
                   children: [
                     {
-                      path: ':table_id',
+                      path: ':connection_id',
                       element: <DatabaseDetail />,
                       // The detail page takes over the whole window.
                       loader: () => ({

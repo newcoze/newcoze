@@ -37,7 +37,7 @@ export default {
   // Safelist content can allow dynamic tailwind className
   safelist: [
     {
-      pattern: /(gap-|grid-).+/,
+      pattern: /^(grid-cols-([1-9]|1[0-2])|gap(-[xy])?-([0-9]|1[0-6]))$/,
       variants: ['sm', 'md', 'lg', 'xl', '2xl'],
     },
   ],

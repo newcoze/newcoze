@@ -110,9 +110,8 @@ type ExecutableMeta struct {
 	// soon as the end stream itself is created.
 	BlockEndStream bool `json:"block_end_stream,omitempty"`
 
-	// UseDatabase indicates the node REQUIRES a DataBase to work,
-	// and MUST have the non-empty config value of vo.Node.Data.Inputs.DatabaseInfoList in Canvas.
-	// Newcoze will copy/move the specified Database when copying/moving workflows.
+	// UseDatabase indicates the node REQUIRES an external datasource connection to work,
+	// and MUST have a non-empty vo.Node.Data.Inputs.DatasourceRef in Canvas.
 	UseDatabase bool `json:"use_database,omitempty"`
 
 	// UseKnowledge indicates the node REQUIRES a Knowledge dataset to work,
@@ -405,9 +404,10 @@ var NodeTypeMetas = map[NodeType]*NodeTypeMeta{
 		IconURI:      "default_icon/workflow_icon/icon-database.jpg",
 		SupportBatch: false,
 		ExecutableMeta: ExecutableMeta{
-			PreFillZero: true,
-			PostFillNil: true,
-			UseDatabase: true,
+			PreFillZero:      true,
+			PostFillNil:      true,
+			UseDatabase:      true,
+			DefaultTimeoutMS: 30000,
 		},
 		EnUSName:        "SQL Customization",
 		EnUSDescription: "Complete the operations of adding, deleting, modifying and querying the database based on user-defined SQL",
@@ -683,8 +683,9 @@ var NodeTypeMetas = map[NodeType]*NodeTypeMeta{
 		IconURI:      "default_icon/workflow_icon/icon-database-update.jpg",
 		SupportBatch: false,
 		ExecutableMeta: ExecutableMeta{
-			PreFillZero: true,
-			UseDatabase: true,
+			PreFillZero:      true,
+			UseDatabase:      true,
+			DefaultTimeoutMS: 30000,
 		},
 		EnUSName:        "Update Data",
 		EnUSDescription: "Modify the existing data records in the table, and the user specifies the update conditions and contents to update the data",
@@ -700,8 +701,9 @@ var NodeTypeMetas = map[NodeType]*NodeTypeMeta{
 		IconURI:      "default_icon/workflow_icon/icon-database-query.jpg",
 		SupportBatch: false,
 		ExecutableMeta: ExecutableMeta{
-			PreFillZero: true,
-			UseDatabase: true,
+			PreFillZero:      true,
+			UseDatabase:      true,
+			DefaultTimeoutMS: 30000,
 		},
 		EnUSName:        "Query Data",
 		EnUSDescription: "Query data from the table, and the user can define query conditions, select columns, etc., and output the data that meets the conditions",
@@ -717,8 +719,9 @@ var NodeTypeMetas = map[NodeType]*NodeTypeMeta{
 		IconURI:      "default_icon/workflow_icon/icon-database-delete.jpg",
 		SupportBatch: false,
 		ExecutableMeta: ExecutableMeta{
-			PreFillZero: true,
-			UseDatabase: true,
+			PreFillZero:      true,
+			UseDatabase:      true,
+			DefaultTimeoutMS: 30000,
 		},
 		EnUSName:        "Delete Data",
 		EnUSDescription: "Delete data records from the table, and the user specifies the deletion conditions to delete the records that meet the conditions",
@@ -751,8 +754,9 @@ var NodeTypeMetas = map[NodeType]*NodeTypeMeta{
 		IconURI:      "default_icon/workflow_icon/icon-database-create.jpg",
 		SupportBatch: false,
 		ExecutableMeta: ExecutableMeta{
-			PreFillZero: true,
-			UseDatabase: true,
+			PreFillZero:      true,
+			UseDatabase:      true,
+			DefaultTimeoutMS: 30000,
 		},
 		EnUSName:        "Add Data",
 		EnUSDescription: "Add new data records to the table, and insert them into the database after the user enters the data content",

@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,11 +16,12 @@
 
 import { get } from 'lodash-es';
 import { type WorkflowNodeRegistry } from '@newcoze-workflow/nodes';
-import { StandardNodeType } from '@newcoze-workflow/base';
+import { type DatasourceRef, StandardNodeType } from '@newcoze-workflow/base';
 
 import { type WorkflowPlaygroundContext } from '@/workflow-playground-context';
 import { type NodeTestMeta } from '@/test-run-kit';
 import { DatabaseNodeService } from '@/services';
+import { datasourceCacheKey } from '@/services/database-node-service-impl';
 
 import { test } from './node-test';
 import { DatabaseCreateFormMeta } from './database-create-form-meta';
@@ -42,12 +43,13 @@ export const DATABASE_CREATE_NODE_REGISTRY: WorkflowNodeRegistry<NodeTestMeta> =
         context.entityManager.getService<DatabaseNodeService>(
           DatabaseNodeService,
         );
-      const databaseId =
-        nodeJson?.data.inputs.databaseInfoList?.[0]?.databaseInfoID ?? '';
-      if (!databaseId) {
+      const ref: DatasourceRef | undefined =
+        get(nodeJson, 'data.inputs.datasourceRef') ||
+        get(nodeJson, 'inputs.datasourceRef');
+      if (!ref?.connectionID) {
         return;
       }
-      await databaseNodeService.load(databaseId);
+      await databaseNodeService.load(ref);
     },
     onDispose: (nodeJson, context: WorkflowPlaygroundContext) => {
       if (!nodeJson) {
@@ -57,12 +59,13 @@ export const DATABASE_CREATE_NODE_REGISTRY: WorkflowNodeRegistry<NodeTestMeta> =
         context.entityManager.getService<DatabaseNodeService>(
           DatabaseNodeService,
         );
-
-      const databaseId =
-        get(nodeJson, 'inputs.databaseInfoList[0].databaseInfoID') ?? '';
-      if (!databaseId) {
+      const ref: DatasourceRef | undefined =
+        get(nodeJson, 'data.inputs.datasourceRef') ||
+        get(nodeJson, 'inputs.datasourceRef');
+      const key = datasourceCacheKey(ref);
+      if (!key) {
         return;
       }
-      databaseNodeService.clearDatabaseError(databaseId);
+      databaseNodeService.clearDatabaseError(key);
     },
   };

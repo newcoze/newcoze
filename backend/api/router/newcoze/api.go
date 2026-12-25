@@ -171,27 +171,26 @@ func Register(r *server.Hertz) {
 			}
 		}
 
-		// Memory / Database / Variables (Workflow-scoped, no bot bindings)
+		// Memory / Datasource / Variables (Workflow-scoped)
 		memory := authAPI.Group("/memory")
 		{
 			memory.GET("/sys_variable_conf", newcoze.GetSysVariableConf)
-			db := memory.Group("/database")
+			ds := memory.Group("/datasource")
 			{
-				db.POST("/add", newcoze.AddDatabase)
-				db.POST("/delete", newcoze.DeleteDatabase)
-				db.POST("/get_by_id", newcoze.GetDatabaseByID)
-				db.POST("/get_connector_name", newcoze.GetConnectorName)
-				db.POST("/get_online_database_id", newcoze.GetOnlineDatabaseId)
-				db.POST("/get_template", newcoze.GetDatabaseTemplate)
-				db.POST("/list", newcoze.ListDatabase)
-				db.POST("/list_records", newcoze.ListDatabaseRecords)
-				db.POST("/update", newcoze.UpdateDatabase)
-				db.POST("/update_records", newcoze.UpdateDatabaseRecords)
+				ds.POST("/connection/create", newcoze.DatasourceCreateConnection)
+				ds.POST("/connection/update", newcoze.DatasourceUpdateConnection)
+				ds.POST("/connection/delete", newcoze.DatasourceDeleteConnection)
+				ds.POST("/connection/get", newcoze.DatasourceGetConnection)
+				ds.POST("/connection/list", newcoze.DatasourceListConnections)
+				ds.POST("/connection/test", newcoze.DatasourceTestConnection)
+				ds.POST("/connection/references", newcoze.DatasourceConnectionReferences)
+				ds.POST("/table/browse", newcoze.DatasourceBrowseTables)
+				ds.POST("/table/select", newcoze.DatasourceSelectTables)
+				ds.POST("/table/unselect", newcoze.DatasourceUnselectTable)
+				ds.POST("/table/list", newcoze.DatasourceListTables)
+				ds.POST("/table/describe", newcoze.DatasourceDescribeTable)
+				ds.POST("/table/mget", newcoze.DatasourceMGetTables)
 			}
-			memory.POST("/table_file/get_progress", newcoze.DatabaseFileProgressData)
-			memory.POST("/table_file/submit", newcoze.SubmitDatabaseInsertTask)
-			memory.POST("/table_schema/get", newcoze.GetDatabaseTableSchema)
-			memory.POST("/table_schema/validate", newcoze.ValidateDatabaseTableSchema)
 		}
 
 		// Playground API (Spaces, User basic info, File URLs)

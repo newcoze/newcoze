@@ -25,7 +25,10 @@ import {
   createDatabaseValidator,
   createSelectAndSetFieldsValidator,
 } from '@/node-registries/database/common/validators';
-import { getOutputsDefaultValue } from '@/node-registries/database/common/utils';
+import {
+  getDatabaseDefaultSettingOnError,
+  getOutputsDefaultValue,
+} from '@/node-registries/database/common/utils';
 import {
   updateSelectAndSetFieldsFieldName,
   updateConditionListFieldName,
@@ -45,7 +48,8 @@ export const DatabaseUpdateFormMeta: WorkflowNodeRegistry['formMeta'] = {
   },
   defaultValues: {
     inputs: {
-      databaseInfoList: [],
+      datasourceRef: undefined,
+      settingOnError: getDatabaseDefaultSettingOnError(),
     },
     outputs: getOutputsDefaultValue(),
   },

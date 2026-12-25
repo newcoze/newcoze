@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,23 +19,24 @@ package database
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strconv"
 
-	crossdatabase "github.com/newcoze/newcoze/backend/crossdomain/database"
-	database "github.com/newcoze/newcoze/backend/crossdomain/database/model"
+	crossdatasource "github.com/newcoze/newcoze/backend/crossdomain/datasource"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/convert"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/nodes"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/schema"
+	"github.com/newcoze/newcoze/backend/infra/extdb"
 )
 
 type QueryConfig struct {
-	DatabaseInfoID int64
+	ConnectionID   int64
+	TableID        int64
 	QueryFields    []string
-	OrderClauses   []*database.OrderClause
-	ClauseGroup    *database.ClauseGroup
+	DistinctFields []string
+	OrderClauses   []extdb.OrderBy
+	ClauseGroup    *ClauseGroup
 	Limit          int64
 }
 
@@ -47,245 +48,126 @@ func (q *QueryConfig) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptOptio
 		Configs: q,
 	}
 
-	dsList := n.Data.Inputs.DatabaseInfoList
-	if len(dsList) == 0 {
-		return nil, fmt.Errorf("database info is requird")
-	}
-	databaseInfo := dsList[0]
-
-	dsID, err := strconv.ParseInt(databaseInfo.DatabaseInfoID, 10, 64)
+	connID, tableID, err := parseDatasourceRef(n, true)
 	if err != nil {
 		return nil, err
 	}
-	q.DatabaseInfoID = dsID
+	q.ConnectionID = connID
+	q.TableID = tableID
 
 	selectParam := n.Data.Inputs.SelectParam
+	if selectParam == nil {
+		return nil, errors.New("selectParam is required")
+	}
 	q.Limit = selectParam.Limit
 
-	queryFields := make([]string, 0)
+	q.QueryFields = make([]string, 0, len(selectParam.FieldList))
+	q.DistinctFields = make([]string, 0)
 	for _, v := range selectParam.FieldList {
-		queryFields = append(queryFields, strconv.FormatInt(v.FieldID, 10))
-	}
-	q.QueryFields = queryFields
-
-	orderClauses := make([]*database.OrderClause, 0, len(selectParam.OrderByList))
-	for _, o := range selectParam.OrderByList {
-		orderClauses = append(orderClauses, &database.OrderClause{
-			FieldID: strconv.FormatInt(o.FieldID, 10),
-			IsAsc:   o.IsAsc,
-		})
-	}
-	q.OrderClauses = orderClauses
-
-	clauseGroup := &database.ClauseGroup{}
-
-	if selectParam.Condition != nil {
-		clauseGroup, err = buildClauseGroupFromCondition(selectParam.Condition)
-		if err != nil {
-			return nil, err
+		q.QueryFields = append(q.QueryFields, v.FieldName)
+		if v.IsDistinct {
+			q.DistinctFields = append(q.DistinctFields, v.FieldName)
 		}
 	}
 
-	q.ClauseGroup = clauseGroup
+	q.OrderClauses = make([]extdb.OrderBy, 0, len(selectParam.OrderByList))
+	for _, o := range selectParam.OrderByList {
+		q.OrderClauses = append(q.OrderClauses, extdb.OrderBy{
+			Field: o.FieldName,
+			IsAsc: o.IsAsc,
+		})
+	}
+
+	q.ClauseGroup, err = buildClauseGroupFromCondition(selectParam.Condition)
+	if err != nil {
+		return nil, err
+	}
 
 	if err = setDatabaseInputsForNodeSchema(n, ns); err != nil {
 		return nil, err
 	}
-
 	if err = convert.SetOutputTypesForNodeSchema(n, ns); err != nil {
 		return nil, err
 	}
-
 	return ns, nil
 }
 
 func (q *QueryConfig) Build(_ context.Context, ns *schema.NodeSchema, _ ...schema.BuildOption) (any, error) {
-	if q.DatabaseInfoID == 0 {
-		return nil, errors.New("database info id is required and greater than 0")
+	if q.ConnectionID <= 0 || q.TableID <= 0 {
+		return nil, errors.New("datasource connectionID and tableID are required")
 	}
-
-	if q.Limit == 0 {
-		return nil, errors.New("limit is required and greater than 0")
+	if q.Limit <= 0 {
+		return nil, errors.New("limit must be greater than 0")
 	}
-
 	return &Query{
-		databaseInfoID: q.DatabaseInfoID,
+		connectionID:   q.ConnectionID,
+		tableID:        q.TableID,
 		queryFields:    q.QueryFields,
+		distinctFields: q.DistinctFields,
 		orderClauses:   q.OrderClauses,
-		outputTypes:    ns.OutputTypes,
 		clauseGroup:    q.ClauseGroup,
-		limit:          q.Limit,
+		limit:          int(q.Limit),
+		outputTypes:    ns.OutputTypes,
 	}, nil
 }
 
 type Query struct {
-	databaseInfoID int64
+	connectionID   int64
+	tableID        int64
 	queryFields    []string
-	orderClauses   []*database.OrderClause
+	distinctFields []string
+	orderClauses   []extdb.OrderBy
+	clauseGroup    *ClauseGroup
+	limit          int
 	outputTypes    map[string]*vo.TypeInfo
-	clauseGroup    *database.ClauseGroup
-	limit          int64
 }
 
-func (ds *Query) Invoke(ctx context.Context, in map[string]any) (map[string]any, error) {
-	conditionGroup, err := convertClauseGroupToConditionGroup(ctx, ds.clauseGroup, in)
+func (q *Query) Invoke(ctx context.Context, in map[string]any) (map[string]any, error) {
+	cg, err := convertClauseGroupToConditionGroup(q.clauseGroup, in)
 	if err != nil {
 		return nil, err
 	}
-
-	req := &database.QueryRequest{
-		DatabaseInfoID: ds.databaseInfoID,
-		OrderClauses:   ds.orderClauses,
-		SelectFields:   ds.queryFields,
-		Limit:          ds.limit,
-		IsDebugRun:     isDebugExecute(ctx),
-		UserID:         getExecUserID(ctx),
-		ConnectorID:    getConnectorID(ctx),
-	}
-
-	req.ConditionGroup = conditionGroup
-
-	response, err := crossdatabase.DefaultSVC().Query(ctx, req)
+	res, err := crossdatasource.DefaultSVC().Query(ctx, &crossdatasource.QueryRequest{
+		SpaceID:      getExecSpaceID(ctx),
+		ConnectionID: q.connectionID,
+		TableID:      q.tableID,
+		Fields:       q.queryFields,
+		Distinct:     q.distinctFields,
+		Conditions:   cg,
+		OrderBy:      q.orderClauses,
+		Limit:        q.limit,
+	})
 	if err != nil {
 		return nil, err
 	}
-
-	ret, err := responseFormatted(ds.outputTypes, response)
-	if err != nil {
-		return nil, err
-	}
-	return ret, nil
+	return responseFormatted(q.outputTypes, res)
 }
 
-func notNeedTakeMapValue(op database.Operator) bool {
-	return op == database.OperatorIsNull || op == database.OperatorIsNotNull
-}
-
-func (ds *Query) ToCallbackInput(ctx context.Context, in map[string]any) (*nodes.StructuredCallbackInput, error) {
-	conditionGroup, err := convertClauseGroupToConditionGroup(ctx, ds.clauseGroup, in)
+func (q *Query) ToCallbackInput(_ context.Context, in map[string]any) (*nodes.StructuredCallbackInput, error) {
+	cg, err := convertClauseGroupToConditionGroup(q.clauseGroup, in)
 	if err != nil {
 		return nil, err
 	}
-
-	return ds.toDatabaseQueryCallbackInput(conditionGroup)
-}
-
-func (ds *Query) toDatabaseQueryCallbackInput(conditionGroup *database.ConditionGroup) (
-	*nodes.StructuredCallbackInput, error) {
-	result := make(map[string]any)
-
-	databaseID := ds.databaseInfoID
-	result["databaseInfoList"] = []string{fmt.Sprintf("%d", databaseID)}
-	result["selectParam"] = map[string]any{}
-
-	condition, err := convertToCondition(conditionGroup)
-	if err != nil {
-		return nil, err
+	fields := make([]map[string]any, 0, len(q.queryFields))
+	for _, f := range q.queryFields {
+		fields = append(fields, map[string]any{"fieldName": f})
 	}
-	type Field struct {
-		FieldID    string `json:"fieldId"`
-		IsDistinct bool   `json:"isDistinct"`
+	orders := make([]map[string]any, 0, len(q.orderClauses))
+	for _, o := range q.orderClauses {
+		orders = append(orders, map[string]any{"fieldName": o.Field, "isAsc": o.IsAsc})
 	}
-	fieldList := make([]Field, 0, len(ds.queryFields))
-	for _, f := range ds.queryFields {
-		fieldList = append(fieldList, Field{FieldID: f})
-	}
-	type Order struct {
-		FieldID string `json:"fieldId"`
-		IsAsc   bool   `json:"isAsc"`
-	}
-
-	OrderList := make([]Order, 0)
-	for _, c := range ds.orderClauses {
-		OrderList = append(OrderList, Order{
-			FieldID: c.FieldID,
-			IsAsc:   c.IsAsc,
-		})
-	}
-	result["selectParam"] = map[string]any{
-		"condition":   condition,
-		"fieldList":   fieldList,
-		"limit":       ds.limit,
-		"orderByList": OrderList,
-	}
-
 	return &nodes.StructuredCallbackInput{
-		Input: result,
+		Input: map[string]any{
+			"datasourceRef": map[string]any{
+				"connectionID": strconv.FormatInt(q.connectionID, 10),
+				"tableID":      strconv.FormatInt(q.tableID, 10),
+			},
+			"selectParam": map[string]any{
+				"condition":   toCallbackCondition(cg),
+				"fieldList":   fields,
+				"limit":       q.limit,
+				"orderByList": orders,
+			},
+		},
 	}, nil
-}
-
-type ConditionItem struct {
-	Left      string `json:"left"`
-	Operation string `json:"operation"`
-	Right     any    `json:"right"`
-}
-type Condition struct {
-	ConditionList []ConditionItem `json:"conditionList"`
-	Logic         string          `json:"logic"`
-}
-
-func convertToCondition(conditionGroup *database.ConditionGroup) (*Condition, error) {
-	logic, err := convertToLogic(conditionGroup.Relation)
-	if err != nil {
-		return nil, err
-	}
-	condition := &Condition{
-		ConditionList: make([]ConditionItem, 0),
-		Logic:         logic,
-	}
-	for _, c := range conditionGroup.Conditions {
-		op, err := convertToOperation(c.Operator)
-		if err != nil {
-			return nil, fmt.Errorf("invalid operator: %s", c.Operator)
-		}
-		condition.ConditionList = append(condition.ConditionList, ConditionItem{
-			Left:      c.Left,
-			Operation: op,
-			Right:     c.Right,
-		})
-
-	}
-	return condition, nil
-}
-
-func convertToOperation(Op database.Operator) (string, error) {
-	switch Op {
-	case database.OperatorEqual:
-		return "EQUAL", nil
-	case database.OperatorNotEqual:
-		return "NOT_EQUAL", nil
-	case database.OperatorGreater:
-		return "GREATER_THAN", nil
-	case database.OperatorLesser:
-		return "LESS_THAN", nil
-	case database.OperatorGreaterOrEqual:
-		return "GREATER_EQUAL", nil
-	case database.OperatorLesserOrEqual:
-		return "LESS_EQUAL", nil
-	case database.OperatorIn:
-		return "IN", nil
-	case database.OperatorNotIn:
-		return "NOT_IN", nil
-	case database.OperatorIsNull:
-		return "IS_NULL", nil
-	case database.OperatorIsNotNull:
-		return "IS_NOT_NULL", nil
-	case database.OperatorLike:
-		return "LIKE", nil
-	case database.OperatorNotLike:
-		return "NOT LIKE", nil
-	}
-	return "", fmt.Errorf("not a valid database Operator")
-
-}
-
-func convertToLogic(rel database.ClauseRelation) (string, error) {
-	switch rel {
-	case database.ClauseRelationOR:
-		return "OR", nil
-	case database.ClauseRelationAND:
-		return "AND", nil
-	default:
-		return "", fmt.Errorf("unknown clause relation %v", rel)
-	}
 }

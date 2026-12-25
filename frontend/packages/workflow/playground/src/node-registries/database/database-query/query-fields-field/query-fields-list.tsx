@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,7 +25,7 @@ export function QueryFieldsList() {
   return (
     <FieldArrayList>
       {value?.map((item, index) => (
-        <QueryFieldsItem index={index} />
+        <QueryFieldsItem key={item?.fieldName || index} index={index} />
       ))}
     </FieldArrayList>
   );

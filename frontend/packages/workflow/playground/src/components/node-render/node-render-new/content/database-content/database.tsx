@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,39 +16,55 @@
 
 import { I18n } from '@newcoze-arch/i18n';
 
-import { useCurrentDatabaseID, useCurrentDatabaseQuery } from '@/hooks';
+import { useCurrentDatabaseQuery, useCurrentDatasourceRef } from '@/hooks';
 import { useOpenDatabaseDetail } from '@/components/database-detail-modal';
 
 import { Field, OverflowTagList } from '../../fields';
 
 export function Database() {
-  const databaseID = useCurrentDatabaseID();
+  const ref = useCurrentDatasourceRef();
   const { data: database } = useCurrentDatabaseQuery();
   const { openDatabaseDetail } = useOpenDatabaseDetail();
 
-  const list = database
+  const label = database
+    ? database.tableName
+      ? `${database.connectionName} · ${database.schemaName ? `${database.schemaName}.` : ''}${database.tableName}`
+      : database.connectionName
+    : ref?.connectionID
+      ? ref.tableID
+        ? `#${ref.connectionID} · 表 #${ref.tableID}`
+        : `连接 #${ref.connectionID}`
+      : '';
+
+  const list = label
     ? [
         {
-          icon: (
+          icon: database?.iconUrl ? (
             <img
               src={database.iconUrl}
               className="w-[16px] h-[16px] rounded-mini"
             />
-          ),
-          // The operation and maintenance platform can directly display the ID, because the operation and maintenance platform cannot pull the actual database information.
-          label: IS_BOT_OP ? databaseID : database.tableName,
+          ) : undefined,
+          label,
         },
       ]
     : [];
 
   return (
     <Field
-      label={I18n.t('workflow_database_node_database_table_title')}
-      isEmpty={!database}
+      label={I18n.t('workflow_database_node_database_table_title', {}, '数据库')}
+      isEmpty={list.length === 0}
     >
       <div
         className="inline-flex cursor-pointer"
-        onClick={() => openDatabaseDetail()}
+        onClick={() =>
+          ref?.tableID
+            ? openDatabaseDetail({
+                databaseID: ref.connectionID,
+                tableID: ref.tableID,
+              })
+            : undefined
+        }
       >
         <OverflowTagList value={list} />
       </div>

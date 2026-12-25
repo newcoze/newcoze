@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,60 +14,46 @@
  * limitations under the License.
  */
 
-import { set, get } from 'lodash-es';
-import { useWorkflowNode, StandardNodeType } from '@newcoze-workflow/base';
+import { useCallback } from 'react';
 
-import { useWorkflowDetailModalStore } from './use-workflow-detail-modal-store';
-import { type DatabaseDetailTab } from './types';
+import { get } from 'lodash-es';
+import { type DatasourceRef } from '@newcoze-workflow/base';
+import {
+  useCurrentEntity,
+  useService,
+} from '@flowgram-adapter/free-layout-editor';
+import { FlowNodeFormData } from '@flowgram-adapter/free-layout-editor';
 
-interface OpenDatabaseDetailProps {
+import { FloatLayoutService } from '@/services';
+
+export interface OpenDatabaseDetailParams {
   databaseID?: string;
+  tableID?: string;
 }
 
 export function useOpenDatabaseDetail() {
-  const { open } = useWorkflowDetailModalStore();
-  const { setData, data, type } = useWorkflowNode();
+  const node = useCurrentEntity();
+  const floatLayoutService = useService(FloatLayoutService);
 
-  const tab: DatabaseDetailTab = 'draft';
-
-  function onChangeDatabaseToWorkflow(databaseID?: string) {
-    const databaseInfoList = databaseID
-      ? [
-          {
-            databaseInfoID: databaseID,
-          },
-        ]
-      : [];
-
-    const dataCopy = { ...data };
-
-    if (type === StandardNodeType.Database) {
-      set(dataCopy, 'databaseInfoList', databaseInfoList);
-    } else {
-      set(dataCopy, 'inputs.databaseInfoList', databaseInfoList);
-    }
-
-    setData(dataCopy);
-  }
-
-  return {
-    openDatabaseDetail: ({ databaseID }: OpenDatabaseDetailProps = {}) => {
-      const databaseInfoList =
-        get(data, 'databaseInfoList') || get(data, 'inputs.databaseInfoList');
-
-      const currentNodeDatabaseID = databaseInfoList?.[0]
-        ?.databaseInfoID as string;
-
-      if (databaseID === undefined) {
-        databaseID = currentNodeDatabaseID;
+  const openDatabaseDetail = useCallback(
+    (params?: OpenDatabaseDetailParams) => {
+      const formData = node
+        ?.getData(FlowNodeFormData)
+        ?.formModel?.getFormItemValueByPath('/');
+      const ref: DatasourceRef | undefined =
+        get(formData, 'datasourceRef') || get(formData, 'inputs.datasourceRef');
+      const tableID = params?.tableID || ref?.tableID;
+      const databaseID = params?.databaseID || ref?.connectionID;
+      if (!tableID && !databaseID) {
+        return;
       }
-
-      open({
+      floatLayoutService.open('database-detail', {
         databaseID,
-        isAddedInWorkflow: databaseID === currentNodeDatabaseID,
-        onChangeDatabaseToWorkflow,
-        tab,
+        tableID,
       });
     },
-  };
+    [node, floatLayoutService],
+  );
+
+  return { openDatabaseDetail };
 }

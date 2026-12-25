@@ -14,4 +14,10 @@
  * limitations under the License.
  */
 
-export { getOutputsDefaultValue } from './get-outputs-default-value';
+export {
+  getOutputsDefaultValue,
+  getDatabaseDefaultSettingOnError,
+  getDatabaseDefaultSettingOnErrorVO,
+  DATABASE_DEFAULT_TIMEOUT_MS,
+  DATABASE_DEFAULT_DATA_ON_ERR,
+} from './get-outputs-default-value';

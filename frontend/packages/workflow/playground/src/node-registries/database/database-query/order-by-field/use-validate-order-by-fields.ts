@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,14 +21,18 @@ import { useFieldArray } from '@/form';
 import { useQueryFieldIDs } from './use-query-field-ids';
 import { type OrderByFieldSchema } from './types';
 
-// Listen to the query field. When the query field changes, check whether the sorting field exists in the query field. If it does not exist, remove it.
 export const useValidateOrderFields = () => {
   const { value, onChange } = useFieldArray<OrderByFieldSchema>();
-  const queryFieldIDs = useQueryFieldIDs();
+  const queryFieldNames = useQueryFieldIDs();
   useEffect(() => {
-    const fieldSchemaFiltered = value?.filter(({ fieldID }) =>
-      queryFieldIDs.includes(fieldID),
+    if (!queryFieldNames) {
+      return;
+    }
+    const filtered = value?.filter(({ fieldName }) =>
+      queryFieldNames.includes(fieldName),
     );
-    onChange(fieldSchemaFiltered || []);
-  }, [queryFieldIDs?.join(',')]);
+    if (filtered?.length !== value?.length) {
+      onChange(filtered || []);
+    }
+  }, [queryFieldNames?.join(',')]);
 };

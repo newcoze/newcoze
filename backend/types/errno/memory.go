@@ -36,17 +36,15 @@ const (
 	ErrMemorySetKvMemoryItemInstanceCode = 106000013
 	ErrMemoryUpdateVariableInstanceCode  = 106000014
 	ErrMemoryInsertVariableInstanceCode  = 106000015
-	ErrMemoryDatabaseFieldNotFoundCode   = 106000016
-	ErrMemoryDatabaseNotFoundCode        = 106000017
-	ErrMemoryDatabaseCannotAddData       = 106000018
-	ErrMemoryDatabaseColumnNotMatch      = 106000019
-	ErrMemoryDatabaseXlsSheetEmpty       = 106000020
-	ErrMemoryDatabaseSheetSizeExceed     = 106000021
-	ErrMemoryDatabaseUnsupportedFileType = 106000022
-	ErrMemoryDatabaseSheetRowCountExceed = 106000023
-	ErrMemoryDatabaseSheetIndexExceed    = 106000024
-	ErrMemoryDatabaseNoSheetFound        = 106000025
-	ErrMemoryDatabaseNameInvalid         = 106000026
+	ErrDatasourceInvalidParamCode   = 106000016
+	ErrDatasourceNotFoundCode       = 106000017
+	ErrDatasourceTableNotFoundCode  = 106000018
+	ErrDatasourceConnTestFailedCode = 106000019
+	ErrDatasourceInUseCode          = 106000020
+	ErrDatasourceUnavailableCode    = 106000021
+	ErrDatasourceTimeoutCode        = 106000022
+	ErrDatasourceObjectNotFoundCode = 106000023
+	ErrDatasourceExecFailedCode     = 106000024
 )
 
 func init() {
@@ -146,68 +144,56 @@ func init() {
 	)
 
 	code.Register(
-		ErrMemoryDatabaseFieldNotFoundCode,
-		"database field not found",
+		ErrDatasourceInvalidParamCode,
+		"invalid datasource parameter : {msg}",
 		code.WithAffectStability(false),
 	)
 
 	code.Register(
-		ErrMemoryDatabaseNotFoundCode,
-		"database not found",
+		ErrDatasourceNotFoundCode,
+		"datasource connection not found",
 		code.WithAffectStability(false),
 	)
 
 	code.Register(
-		ErrMemoryDatabaseCannotAddData,
-		"database cannot add data",
+		ErrDatasourceTableNotFoundCode,
+		"datasource table not found",
 		code.WithAffectStability(false),
 	)
 
 	code.Register(
-		ErrMemoryDatabaseColumnNotMatch,
-		"database column not match : {msg}",
+		ErrDatasourceConnTestFailedCode,
+		"datasource connection test failed : {msg}",
 		code.WithAffectStability(false),
 	)
 
 	code.Register(
-		ErrMemoryDatabaseXlsSheetEmpty,
-		"database xls sheet empty",
+		ErrDatasourceInUseCode,
+		"datasource resource is still referenced by workflows : {msg}",
 		code.WithAffectStability(false),
 	)
 
 	code.Register(
-		ErrMemoryDatabaseSheetSizeExceed,
-		"database sheet size exceed",
+		ErrDatasourceUnavailableCode,
+		"datasource unavailable : {msg}",
 		code.WithAffectStability(false),
 	)
 
 	code.Register(
-		ErrMemoryDatabaseUnsupportedFileType,
-		"database unsupported file type",
+		ErrDatasourceTimeoutCode,
+		"datasource execution timed out : {msg}",
 		code.WithAffectStability(false),
 	)
 
 	code.Register(
-		ErrMemoryDatabaseSheetRowCountExceed,
-		"database sheet row count exceed : {msg}",
+		ErrDatasourceObjectNotFoundCode,
+		"datasource table or column not found : {msg}",
 		code.WithAffectStability(false),
 	)
 
 	code.Register(
-		ErrMemoryDatabaseSheetIndexExceed,
-		"database sheet index exceed",
-		code.WithAffectStability(false),
-	)
-
-	code.Register(
-		ErrMemoryDatabaseNoSheetFound,
-		"database no sheet found",
-		code.WithAffectStability(false),
-	)
-
-	code.Register(
-		ErrMemoryDatabaseNameInvalid,
-		"database name invalid",
+		ErrDatasourceExecFailedCode,
+		"datasource execution failed : {msg}",
 		code.WithAffectStability(false),
 	)
 }

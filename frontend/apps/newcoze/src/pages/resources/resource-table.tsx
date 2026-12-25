@@ -35,6 +35,11 @@ export interface ResourceListItem {
   starred_by: string;
   group_id: string;
   group_name: string;
+  db_type?: string;
+  host?: string;
+  port?: number;
+  database_name?: string;
+  table_count?: number;
   created_at: number;
   updated_at: number;
 }
@@ -90,10 +95,12 @@ export interface ResourceTableProps {
   /** Whether the resource type has a publish state. */
   hasPublishFilter: boolean;
   canEdit: boolean;
+  kind?: string;
   onPageChange: (page: number) => void;
   onOpenItem: (item: ResourceListItem) => void;
   onToggleStar: (item: ResourceListItem) => void;
   onOpenGroupPicker: (item: ResourceListItem) => void;
+  onEdit?: (item: ResourceListItem) => void;
   onDelete: (item: ResourceListItem) => void;
 }
 
@@ -110,12 +117,30 @@ export const ResourceTable = ({
   total,
   hasPublishFilter,
   canEdit,
+  kind,
   onPageChange,
   onOpenItem,
   onToggleStar,
   onOpenGroupPicker,
+  onEdit,
   onDelete,
-}: ResourceTableProps) => (
+}: ResourceTableProps) => {
+  const isDatabase = kind === 'databases';
+  const dbLabel = (t?: string) => {
+    switch (t) {
+      case 'postgres':
+        return 'PostgreSQL';
+      case 'mysql':
+        return 'MySQL';
+      case 'sqlserver':
+        return 'SQL Server';
+      case 'oracle':
+        return 'Oracle';
+      default:
+        return t || '-';
+    }
+  };
+  return (
   <div className="coz-bg-max rounded-[12px] border border-solid coz-stroke-primary p-[12px]">
     <Table
       tableProps={{
@@ -149,9 +174,16 @@ export const ResourceTable = ({
                     className="font-medium block"
                   >
                     {r.name}
+                    {isDatabase && r.db_type ? (
+                      <Tag size="small" color="blue" className="ml-[6px]">
+                        {dbLabel(r.db_type)}
+                      </Tag>
+                    ) : null}
                   </Typography.Text>
                   <div className="text-[12px] coz-fg-dim truncate">
-                    {r.description || '暂无描述'}
+                    {isDatabase && r.host
+                      ? `${r.host}:${r.port}/${r.database_name}`
+                      : r.description || '暂无描述'}
                   </div>
                 </div>
               </div>
@@ -184,10 +216,14 @@ export const ResourceTable = ({
             ),
           },
           {
-            title: '状态',
+            title: isDatabase ? '已选表' : '状态',
             width: 90,
             render: (_: unknown, r: ResourceListItem) =>
-              hasPublishFilter ? (
+              isDatabase ? (
+                <span className="text-[13px] coz-fg-secondary">
+                  {r.table_count ?? r.biz_status ?? 0} 张
+                </span>
+              ) : hasPublishFilter ? (
                 <Tag
                   color={r.publish_status === 2 ? 'green' : 'grey'}
                   size="small"
@@ -218,7 +254,7 @@ export const ResourceTable = ({
           },
           {
             title: '操作',
-            width: 120,
+            width: isDatabase ? 160 : 120,
             render: (_: unknown, r: ResourceListItem) => (
               <div
                 className="flex items-center gap-[4px]"
@@ -229,6 +265,15 @@ export const ResourceTable = ({
                   disabled={!canEdit}
                   onToggle={() => onToggleStar(r)}
                 />
+                {isDatabase && canEdit && onEdit ? (
+                  <Button
+                    size="small"
+                    theme="borderless"
+                    onClick={() => onEdit(r)}
+                  >
+                    编辑
+                  </Button>
+                ) : null}
                 {canEdit ? (
                   <Button
                     size="small"
@@ -246,4 +291,5 @@ export const ResourceTable = ({
       }}
     />
   </div>
-);
+  );
+};

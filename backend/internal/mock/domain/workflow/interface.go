@@ -624,6 +624,36 @@ func (mr *MockRepositoryMockRecorder) MGetReferences(ctx, policy any) *gomock.Ca
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MGetReferences", reflect.TypeOf((*MockRepository)(nil).MGetReferences), ctx, policy)
 }
 
+// ListReferencingWorkflows mocks base method.
+func (m *MockRepository) ListReferencingWorkflows(ctx context.Context, resType int16, resourceID int64) ([]*vo.ReferencingWorkflow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListReferencingWorkflows", ctx, resType, resourceID)
+	ret0, _ := ret[0].([]*vo.ReferencingWorkflow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListReferencingWorkflows indicates an expected call of ListReferencingWorkflows.
+func (mr *MockRepositoryMockRecorder) ListReferencingWorkflows(ctx, resType, resourceID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListReferencingWorkflows", reflect.TypeOf((*MockRepository)(nil).ListReferencingWorkflows), ctx, resType, resourceID)
+}
+
+// ListReferencingWorkflowsByParent mocks base method.
+func (m *MockRepository) ListReferencingWorkflowsByParent(ctx context.Context, resType int16, parentID int64) ([]*vo.ReferencingWorkflow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListReferencingWorkflowsByParent", ctx, resType, parentID)
+	ret0, _ := ret[0].([]*vo.ReferencingWorkflow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListReferencingWorkflowsByParent indicates an expected call of ListReferencingWorkflowsByParent.
+func (mr *MockRepositoryMockRecorder) ListReferencingWorkflowsByParent(ctx, resType, parentID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListReferencingWorkflowsByParent", reflect.TypeOf((*MockRepository)(nil).ListReferencingWorkflowsByParent), ctx, resType, parentID)
+}
+
 // PopFirstInterruptEvent mocks base method.
 func (m *MockRepository) PopFirstInterruptEvent(ctx context.Context, wfExeID int64) (*entity.InterruptEvent, bool, error) {
 	m.ctrl.T.Helper()
@@ -1180,6 +1210,36 @@ func (m *MockService) GetWorkflowReference(ctx context.Context, id int64) (map[i
 func (mr *MockServiceMockRecorder) GetWorkflowReference(ctx, id any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetWorkflowReference", reflect.TypeOf((*MockService)(nil).GetWorkflowReference), ctx, id)
+}
+
+// ListReferencingWorkflows mocks base method.
+func (m *MockService) ListReferencingWorkflows(ctx context.Context, resType int16, resourceID int64) ([]*vo.ReferencingWorkflow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListReferencingWorkflows", ctx, resType, resourceID)
+	ret0, _ := ret[0].([]*vo.ReferencingWorkflow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListReferencingWorkflows indicates an expected call of ListReferencingWorkflows.
+func (mr *MockServiceMockRecorder) ListReferencingWorkflows(ctx, resType, resourceID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListReferencingWorkflows", reflect.TypeOf((*MockService)(nil).ListReferencingWorkflows), ctx, resType, resourceID)
+}
+
+// ListReferencingWorkflowsByParent mocks base method.
+func (m *MockService) ListReferencingWorkflowsByParent(ctx context.Context, resType int16, parentID int64) ([]*vo.ReferencingWorkflow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListReferencingWorkflowsByParent", ctx, resType, parentID)
+	ret0, _ := ret[0].([]*vo.ReferencingWorkflow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListReferencingWorkflowsByParent indicates an expected call of ListReferencingWorkflowsByParent.
+func (mr *MockServiceMockRecorder) ListReferencingWorkflowsByParent(ctx, resType, parentID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListReferencingWorkflowsByParent", reflect.TypeOf((*MockService)(nil).ListReferencingWorkflowsByParent), ctx, resType, parentID)
 }
 
 // ListNodeMeta mocks base method.

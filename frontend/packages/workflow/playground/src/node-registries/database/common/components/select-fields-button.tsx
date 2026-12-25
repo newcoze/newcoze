@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,7 +16,7 @@
 
 import { useEffect } from 'react';
 
-import { useNodeTestId, type DatabaseField } from '@newcoze-workflow/base';
+import { type DatabaseField, useNodeTestId } from '@newcoze-workflow/base';
 import { I18n } from '@newcoze-arch/i18n';
 import { useToggle } from '@newcoze-arch/hooks';
 import { Dropdown, Tooltip } from '@coze-arch/coze-design';
@@ -25,10 +25,9 @@ import { DataTypeTag } from '@/node-registries/common/components';
 import { AddButton } from '@/form';
 
 interface SelectFieldsButtonProps {
-  onSelect?: (id: number) => void;
-  selectedFieldIDs?: number[];
+  onSelect?: (fieldName: string) => void;
+  selectedFieldNames?: string[];
   fields?: DatabaseField[];
-  filterSystemFields?: boolean;
   readonly?: boolean;
   testName?: string;
 }
@@ -38,9 +37,9 @@ const MenuItem = ({
   onSelect,
 }: {
   field: DatabaseField;
-  onSelect?: (id: number) => void;
+  onSelect?: (fieldName: string) => void;
 }) => (
-  <Dropdown.Item className="!p-0 m-0">
+  <Dropdown.Item key={field.name} className="!p-0 m-0">
     <Tooltip
       className="!translate-x-[-6px]"
       content={field.name}
@@ -50,12 +49,13 @@ const MenuItem = ({
         className="w-[196px] h-[32px] p-[8px] flex items-center justify-between"
         onClick={e => {
           e.stopPropagation();
-          onSelect?.(field.id as number);
+          onSelect?.(field.name);
         }}
       >
-        <span className="text-[14px] truncate w-[100px]">{field.name}</span>
-
-        <DataTypeTag type={field.type} />
+        <span className="text-[13px] truncate w-[110px] font-mono">
+          {field.name}
+        </span>
+        {field.type ? <DataTypeTag type={field.type} /> : null}
       </div>
     </Tooltip>
   </Dropdown.Item>
@@ -63,9 +63,8 @@ const MenuItem = ({
 
 export function SelectFieldsButton({
   onSelect,
-  selectedFieldIDs = [],
+  selectedFieldNames = [],
   fields = [],
-  filterSystemFields = true,
   readonly = false,
   testName,
 }: SelectFieldsButtonProps) {
@@ -75,13 +74,10 @@ export function SelectFieldsButton({
     testName || 'select-fileds-add-button',
   );
 
-  fields = fields?.filter(
-    ({ isSystemField, id }) =>
-      (!isSystemField || !filterSystemFields) &&
-      !selectedFieldIDs?.includes(id),
+  const available = fields.filter(
+    ({ name }) => !selectedFieldNames.includes(name),
   );
-
-  const disabled = readonly || !fields || fields.length === 0;
+  const disabled = readonly || available.length === 0;
 
   useEffect(() => {
     if (disabled && visible) {
@@ -106,8 +102,8 @@ export function SelectFieldsButton({
       trigger="custom"
       render={
         <Dropdown.Menu>
-          {fields.map(field => (
-            <MenuItem field={field} onSelect={onSelect} />
+          {available.map(field => (
+            <MenuItem key={field.name} field={field} onSelect={onSelect} />
           ))}
         </Dropdown.Menu>
       }

@@ -194,11 +194,6 @@
           "title": "SQL自定义"
         },
         "inputs": {
-          "databaseInfoList": [
-            {
-              "databaseInfoID": "7478954112676282405"
-            }
-          ],
           "inputParameters": [
             {
               "name": "input",
@@ -218,7 +213,10 @@
               }
             }
           ],
-          "sql": "select v2 from v1"
+          "sql": "select v2 from v1",
+          "datasourceRef": {
+            "connectionID": "7478954112676282405"
+          }
         },
         "outputs": [
           {

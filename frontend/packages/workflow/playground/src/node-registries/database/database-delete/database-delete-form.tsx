@@ -30,7 +30,8 @@ import {
 } from '@/constants/database-field-names';
 
 export const DatabaseDeleteForm: React.FC = withNodeConfigForm(() => {
-  const { data: currentDatabase } = useCurrentDatabaseQuery();
+  const { datasourceRef } = useCurrentDatabaseQuery();
+  const hasTable = Boolean(datasourceRef?.tableID);
   const resetCondition = useResetCondition(deleteConditionFieldName);
 
   return (
@@ -41,7 +42,7 @@ export const DatabaseDeleteForm: React.FC = withNodeConfigForm(() => {
           resetCondition();
         }}
       />
-      {currentDatabase ? (
+      {hasTable ? (
         <ConditionField
           label={I18n.t('workflow_delete_conditon_title')}
           name={deleteConditionFieldName}

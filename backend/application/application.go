@@ -24,6 +24,7 @@ import (
 	"github.com/newcoze/newcoze/backend/application/base/appinfra"
 	"github.com/newcoze/newcoze/backend/application/connector"
 	"github.com/newcoze/newcoze/backend/application/conversation"
+	"github.com/newcoze/newcoze/backend/application/datasource"
 	"github.com/newcoze/newcoze/backend/application/knowledge"
 	"github.com/newcoze/newcoze/backend/application/memory"
 	"github.com/newcoze/newcoze/backend/application/modelmgr"
@@ -40,8 +41,8 @@ import (
 	connectorImpl "github.com/newcoze/newcoze/backend/crossdomain/connector/impl"
 	crossconversation "github.com/newcoze/newcoze/backend/crossdomain/conversation"
 	conversationImpl "github.com/newcoze/newcoze/backend/crossdomain/conversation/impl"
-	crossdatabase "github.com/newcoze/newcoze/backend/crossdomain/database"
-	databaseImpl "github.com/newcoze/newcoze/backend/crossdomain/database/impl"
+	crossdatasource "github.com/newcoze/newcoze/backend/crossdomain/datasource"
+	datasourceImpl "github.com/newcoze/newcoze/backend/crossdomain/datasource/impl"
 	crossknowledge "github.com/newcoze/newcoze/backend/crossdomain/knowledge"
 	knowledgeImpl "github.com/newcoze/newcoze/backend/crossdomain/knowledge/impl"
 	crossmessage "github.com/newcoze/newcoze/backend/crossdomain/message"
@@ -65,9 +66,8 @@ import (
 	progressBarImpl "github.com/newcoze/newcoze/backend/infra/document/progressbar/impl/progressbar"
 	"github.com/newcoze/newcoze/backend/infra/eventbus"
 	implEventbus "github.com/newcoze/newcoze/backend/infra/eventbus/impl"
+	"github.com/newcoze/newcoze/backend/infra/extdb"
 	"github.com/newcoze/newcoze/backend/infra/orm/impl/postgres"
-	"github.com/newcoze/newcoze/backend/infra/sqlparser"
-	sqlparserImpl "github.com/newcoze/newcoze/backend/infra/sqlparser/impl/sqlparser"
 	"github.com/newcoze/newcoze/backend/pkg/ctxcache"
 )
 
@@ -79,7 +79,6 @@ func Init(ctx context.Context) error {
 	}
 
 	progressbar.New = progressBarImpl.NewProgressBar
-	sqlparser.New = sqlparserImpl.NewPostgresSQLParser
 	eventbus.SetDefaultSVC(implEventbus.NewConsumerService())
 	star.SetDefault(star.NewRepo(infra.DB))
 	resourcegroup.SetDefault(resourcegroup.NewRepo(infra.DB))
@@ -127,16 +126,20 @@ func Init(ctx context.Context) error {
 	}
 
 	memorySVC := memory.InitService(&memory.ServiceComponents{
-		IDGen:     infra.IDGenSVC,
-		DB:        infra.DB,
-		TosClient: infra.OSS,
-		CacheCli:  infra.CacheCli,
+		IDGen: infra.IDGenSVC,
+		DB:    infra.DB,
+	})
+
+	extDBManager := extdb.NewManager()
+	datasourceSVC := datasource.InitService(&datasource.ServiceComponents{
+		DB:      infra.DB,
+		IDGen:   infra.IDGenSVC,
+		Manager: extDBManager,
 	})
 
 	knowledgeSVC, err := knowledge.InitService(ctx, &knowledge.ServiceComponents{
 		DB:                  infra.DB,
 		IDGen:               infra.IDGenSVC,
-		RDB:                 memorySVC.RDBDomainSVC,
 		Producer:            infra.KnowledgeEventProducer,
 		SearchStoreManagers: infra.SearchStoreManagers,
 		ParseManager:        infra.ParserManager,
@@ -155,7 +158,6 @@ func Init(ctx context.Context) error {
 		Cache:                    infra.CacheCli,
 		Tos:                      infra.OSS,
 		ImageX:                   infra.ImageXClient,
-		DatabaseDomainSVC:        memorySVC.DatabaseDomainSVC,
 		VariablesDomainSVC:       memorySVC.VariablesDomainSVC,
 		PluginDomainSVC:          pluginSVC.DomainSVC,
 		KnowledgeDomainSVC:       knowledgeSVC.DomainSVC,
@@ -177,7 +179,7 @@ func Init(ctx context.Context) error {
 
 	crosspermission.SetDefaultSVC(permissionImpl.InitDomainService(permissionSVC.DomainSVC))
 	crossconnector.SetDefaultSVC(connectorImpl.InitDomainService(connectorSVC.DomainSVC))
-	crossdatabase.SetDefaultSVC(databaseImpl.InitDomainService(memorySVC.DatabaseDomainSVC))
+	crossdatasource.SetDefaultSVC(datasourceImpl.InitDomainService(datasourceSVC.DomainSVC))
 	crossknowledge.SetDefaultSVC(knowledgeImpl.InitDomainService(knowledgeSVC.DomainSVC))
 	crossplugin.SetDefaultSVC(pluginImpl.InitDomainService(pluginSVC.DomainSVC, infra.OSS))
 	crossvariables.SetDefaultSVC(variablesImpl.InitDomainService(memorySVC.VariablesDomainSVC))

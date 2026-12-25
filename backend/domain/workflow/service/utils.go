@@ -108,6 +108,14 @@ func validateWorkflowTree(ctx context.Context, config vo.ValidateTreeConfig) ([]
 		return issues, nil
 	}
 
+	issues, err = validator.CheckDatasourceRefs(ctx, config.SpaceID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to check datasource refs: %w", err)
+	}
+	if len(issues) > 0 {
+		return issues, nil
+	}
+
 	return issues, nil
 }
 

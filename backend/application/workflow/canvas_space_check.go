@@ -49,7 +49,7 @@ func validateCanvasSpaceReferences(ctx context.Context, spaceID int64, canvasJSO
 		return nil // structural validation is handled separately by ValidateTree
 	}
 
-	wfIDs, dsIDs, pluginIDs, dbIDs := collectCanvasSpaceRefIDs(parsed.Nodes)
+	wfIDs, dsIDs, pluginIDs, connIDs, tableIDs := collectCanvasSpaceRefIDs(parsed.Nodes)
 
 	checkTable := func(table, label string, idSet map[int64]struct{}) error {
 		if len(idSet) == 0 {
@@ -89,7 +89,10 @@ func validateCanvasSpaceReferences(ctx context.Context, spaceID int64, canvasJSO
 	if err := checkTable("plugin_draft", "plugin", pluginIDs); err != nil {
 		return err
 	}
-	if err := checkTable("draft_database_info", "database", dbIDs); err != nil {
+	if err := checkTable("datasource_connection", "datasource_connection", connIDs); err != nil {
+		return err
+	}
+	if err := checkTable("datasource_table", "datasource_table", tableIDs); err != nil {
 		return err
 	}
 	return nil
@@ -121,11 +124,12 @@ func requireWorkflowAccess(ctx context.Context, userID, spaceID, workflowID int6
 	return permission.AssertResourceInSpace(wfSpaceID, spaceID)
 }
 
-func collectCanvasSpaceRefIDs(nodes []map[string]any) (wfIDs, dsIDs, pluginIDs, dbIDs map[int64]struct{}) {
+func collectCanvasSpaceRefIDs(nodes []map[string]any) (wfIDs, dsIDs, pluginIDs, connIDs, tableIDs map[int64]struct{}) {
 	wfIDs = map[int64]struct{}{}
 	dsIDs = map[int64]struct{}{}
 	pluginIDs = map[int64]struct{}{}
-	dbIDs = map[int64]struct{}{}
+	connIDs = map[int64]struct{}{}
+	tableIDs = map[int64]struct{}{}
 	var walk func(v any, keyHint string, kbCtx bool)
 	walk = func(v any, keyHint string, kbCtx bool) {
 		addInt := func(id int64) {
@@ -143,8 +147,10 @@ func collectCanvasSpaceRefIDs(nodes []map[string]any) (wfIDs, dsIDs, pluginIDs, 
 				}
 			case "pluginid", "plugin_id":
 				pluginIDs[id] = struct{}{}
-			case "databaseinfolist", "database_id", "databaseid":
-				dbIDs[id] = struct{}{}
+			case "connectionid", "connection_id":
+				connIDs[id] = struct{}{}
+			case "tableid", "table_id":
+				tableIDs[id] = struct{}{}
 			}
 		}
 		switch x := v.(type) {
@@ -185,5 +191,5 @@ func collectCanvasSpaceRefIDs(nodes []map[string]any) (wfIDs, dsIDs, pluginIDs, 
 	for _, n := range nodes {
 		walk(n, "", false)
 	}
-	return wfIDs, dsIDs, pluginIDs, dbIDs
+	return wfIDs, dsIDs, pluginIDs, connIDs, tableIDs
 }

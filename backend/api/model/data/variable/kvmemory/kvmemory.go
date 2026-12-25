@@ -22,7 +22,6 @@ import (
 	"fmt"
 	"github.com/apache/thrift/lib/go/thrift"
 	"github.com/newcoze/newcoze/backend/api/model/base"
-	"github.com/newcoze/newcoze/backend/api/model/data/database/table"
 	"github.com/newcoze/newcoze/backend/api/model/data/variable/project_memory"
 )
 
@@ -1465,7 +1464,7 @@ type SetKvMemoryReq struct {
 	Data        []*KVItem `thrift:"data,3,required" form:"data,required" json:"data,required" query:"data,required"`
 	ConnectorID *int64    `thrift:"connector_id,4,optional" form:"connector_id" json:"connector_id,omitempty" query:"connector_id"`
 	// citation information
-	RefInfo        *table.RefInfo `thrift:"ref_info,5,optional" form:"ref_info" json:"ref_info,omitempty" query:"ref_info"`
+	RefInfo        *RefInfo `thrift:"ref_info,5,optional" form:"ref_info" json:"ref_info,omitempty" query:"ref_info"`
 	ProjectID      *string        `thrift:"project_id,6,optional" form:"project_id" json:"project_id,omitempty" query:"project_id"`
 	ProjectVersion *int64         `thrift:"ProjectVersion,7,optional" form:"ProjectVersion" json:"ProjectVersion,omitempty" query:"ProjectVersion"`
 	Base           *base.Base     `thrift:"Base,255,optional" form:"Base" json:"Base,omitempty" query:"Base"`
@@ -1504,9 +1503,9 @@ func (p *SetKvMemoryReq) GetConnectorID() (v int64) {
 	return *p.ConnectorID
 }
 
-var SetKvMemoryReq_RefInfo_DEFAULT *table.RefInfo
+var SetKvMemoryReq_RefInfo_DEFAULT *RefInfo
 
-func (p *SetKvMemoryReq) GetRefInfo() (v *table.RefInfo) {
+func (p *SetKvMemoryReq) GetRefInfo() (v *RefInfo) {
 	if !p.IsSetRefInfo() {
 		return SetKvMemoryReq_RefInfo_DEFAULT
 	}
@@ -1758,7 +1757,7 @@ func (p *SetKvMemoryReq) ReadField4(iprot thrift.TProtocol) error {
 	return nil
 }
 func (p *SetKvMemoryReq) ReadField5(iprot thrift.TProtocol) error {
-	_field := table.NewRefInfo()
+	_field := NewRefInfo()
 	if err := _field.Read(iprot); err != nil {
 		return err
 	}
@@ -3058,7 +3057,7 @@ type DelProfileMemoryRequest struct {
 	Keywords    []string `thrift:"keywords,3" form:"keywords" json:"keywords" query:"keywords"`
 	ConnectorID *int64   `thrift:"connector_id,4,optional" form:"connector_id" json:"connector_id,omitempty" query:"connector_id"`
 	// citation information
-	RefInfo   *table.RefInfo `thrift:"ref_info,5,optional" form:"ref_info" json:"ref_info,omitempty" query:"ref_info"`
+	RefInfo   *RefInfo `thrift:"ref_info,5,optional" form:"ref_info" json:"ref_info,omitempty" query:"ref_info"`
 	ProjectID string         `thrift:"project_id,6" form:"project_id" json:"project_id" query:"project_id"`
 	Base      *base.Base     `thrift:"Base,255,optional" form:"Base" json:"Base,omitempty" query:"Base"`
 }
@@ -3091,9 +3090,9 @@ func (p *DelProfileMemoryRequest) GetConnectorID() (v int64) {
 	return *p.ConnectorID
 }
 
-var DelProfileMemoryRequest_RefInfo_DEFAULT *table.RefInfo
+var DelProfileMemoryRequest_RefInfo_DEFAULT *RefInfo
 
-func (p *DelProfileMemoryRequest) GetRefInfo() (v *table.RefInfo) {
+func (p *DelProfileMemoryRequest) GetRefInfo() (v *RefInfo) {
 	if !p.IsSetRefInfo() {
 		return DelProfileMemoryRequest_RefInfo_DEFAULT
 	}
@@ -3295,7 +3294,7 @@ func (p *DelProfileMemoryRequest) ReadField4(iprot thrift.TProtocol) error {
 	return nil
 }
 func (p *DelProfileMemoryRequest) ReadField5(iprot thrift.TProtocol) error {
-	_field := table.NewRefInfo()
+	_field := NewRefInfo()
 	if err := _field.Read(iprot); err != nil {
 		return err
 	}
@@ -3516,7 +3515,7 @@ type GetProfileMemoryRequest struct {
 	ConnectorID *int64   `thrift:"connector_id,4,optional" form:"connector_id" json:"connector_id,omitempty" query:"connector_id"`
 	Version     *string  `thrift:"version,5,optional" form:"version" json:"version,omitempty" query:"version"`
 	// citation information
-	RefInfo         *table.RefInfo                  `thrift:"ref_info,6,optional" form:"ref_info" json:"ref_info,omitempty" query:"ref_info"`
+	RefInfo         *RefInfo                  `thrift:"ref_info,6,optional" form:"ref_info" json:"ref_info,omitempty" query:"ref_info"`
 	Ext             *string                         `thrift:"ext,7,optional" form:"ext" json:"ext,omitempty" query:"ext"`
 	ProjectID       *string                         `thrift:"project_id,8,optional" form:"project_id" json:"project_id,omitempty" query:"project_id"`
 	ProjectVersion  *int64                          `thrift:"ProjectVersion,9,optional" form:"ProjectVersion" json:"ProjectVersion,omitempty" query:"ProjectVersion"`
@@ -3561,9 +3560,9 @@ func (p *GetProfileMemoryRequest) GetVersion() (v string) {
 	return *p.Version
 }
 
-var GetProfileMemoryRequest_RefInfo_DEFAULT *table.RefInfo
+var GetProfileMemoryRequest_RefInfo_DEFAULT *RefInfo
 
-func (p *GetProfileMemoryRequest) GetRefInfo() (v *table.RefInfo) {
+func (p *GetProfileMemoryRequest) GetRefInfo() (v *RefInfo) {
 	if !p.IsSetRefInfo() {
 		return GetProfileMemoryRequest_RefInfo_DEFAULT
 	}
@@ -3864,7 +3863,7 @@ func (p *GetProfileMemoryRequest) ReadField5(iprot thrift.TProtocol) error {
 	return nil
 }
 func (p *GetProfileMemoryRequest) ReadField6(iprot thrift.TProtocol) error {
-	_field := table.NewRefInfo()
+	_field := NewRefInfo()
 	if err := _field.Read(iprot); err != nil {
 		return err
 	}

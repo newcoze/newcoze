@@ -25,6 +25,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -83,44 +84,94 @@ func normalizeIP(ip net.IP) net.IP {
 	return ip
 }
 
-// DynamicSSRFPolicy overrides env-based SSRF settings when configured in Admin UI.
+// SSRFPolicy overrides env-based SSRF settings when configured in Admin UI.
 type SSRFPolicy struct {
 	AllowPrivateNetwork bool
 	AllowHosts          string
 	AllowCIDRs          string
 }
 
-var dynamicPolicyProvider func() SSRFPolicy
+var (
+	dynamicPolicyProvider      atomic.Pointer[func() SSRFPolicy]
+	dynamicExtDBPolicyProvider atomic.Pointer[func() SSRFPolicy]
+)
 
-// SetPolicyProvider registers a lock-free dynamic SSRF policy provider.
+// SetPolicyProvider registers a lock-free dynamic SSRF policy provider for HTTP/plugin outbound calls.
 func SetPolicyProvider(fn func() SSRFPolicy) {
-	dynamicPolicyProvider = fn
+	if fn == nil {
+		dynamicPolicyProvider.Store(nil)
+		return
+	}
+	dynamicPolicyProvider.Store(&fn)
 }
 
-func allowPrivateNetwork() bool {
-	if dynamicPolicyProvider != nil {
-		if dynamicPolicyProvider().AllowPrivateNetwork {
-			return true
-		}
-		return false
+// SetExtDBPolicyProvider registers a lock-free dynamic SSRF policy provider strictly
+// for external relational database connections (isolated from HTTP/plugin SSRF settings).
+func SetExtDBPolicyProvider(fn func() SSRFPolicy) {
+	if fn == nil {
+		dynamicExtDBPolicyProvider.Store(nil)
+		return
+	}
+	dynamicExtDBPolicyProvider.Store(&fn)
+}
+
+func currentHTTPPolicy() SSRFPolicy {
+	if p := dynamicPolicyProvider.Load(); p != nil && *p != nil {
+		return (*p)()
 	}
 	v := strings.ToLower(strings.TrimSpace(os.Getenv(envAllowPrivateNetwork)))
-	return v == "true" || v == "1" || v == "yes"
+	return SSRFPolicy{
+		AllowPrivateNetwork: v == "true" || v == "1" || v == "yes",
+		AllowHosts:          os.Getenv(envAllowHosts),
+		AllowCIDRs:          os.Getenv(envAllowCIDRs),
+	}
 }
 
-func isHostAllowed(host string) bool {
-	var raw string
-	if dynamicPolicyProvider != nil {
-		raw = strings.TrimSpace(dynamicPolicyProvider().AllowHosts)
-	} else {
-		raw = strings.TrimSpace(os.Getenv(envAllowHosts))
+func currentExtDBPolicy() SSRFPolicy {
+	if p := dynamicExtDBPolicyProvider.Load(); p != nil && *p != nil {
+		return (*p)()
 	}
-	if raw == "" {
+	return SSRFPolicy{}
+}
+
+func splitAllowlistEntries(raw string) []string {
+	raw = strings.ReplaceAll(raw, "\r\n", ",")
+	raw = strings.ReplaceAll(raw, "\n", ",")
+	raw = strings.ReplaceAll(raw, ";", ",")
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if t := strings.TrimSpace(p); t != "" {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// ValidateCIDRs checks that every comma/newline-separated entry is a valid IP or CIDR block.
+func ValidateCIDRs(raw string) error {
+	for _, entry := range splitAllowlistEntries(raw) {
+		if !strings.Contains(entry, "/") {
+			if net.ParseIP(entry) == nil {
+				return fmt.Errorf("invalid ip or cidr entry: %q", entry)
+			}
+			continue
+		}
+		if _, _, err := net.ParseCIDR(entry); err != nil {
+			return fmt.Errorf("invalid cidr entry %q: %w", entry, err)
+		}
+	}
+	return nil
+}
+
+func isHostAllowedWithPolicy(host string, policy SSRFPolicy) bool {
+	entries := splitAllowlistEntries(policy.AllowHosts)
+	if len(entries) == 0 {
 		return false
 	}
 	h := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(host), "."))
-	for _, entry := range strings.Split(raw, ",") {
-		pattern := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(entry), "."))
+	for _, entry := range entries {
+		pattern := strings.ToLower(strings.TrimSuffix(entry, "."))
 		if pattern == "" {
 			continue
 		}
@@ -138,22 +189,13 @@ func isHostAllowed(host string) bool {
 	return false
 }
 
-func isIPInAllowedCIDRs(ip net.IP) bool {
-	var raw string
-	if dynamicPolicyProvider != nil {
-		raw = strings.TrimSpace(dynamicPolicyProvider().AllowCIDRs)
-	} else {
-		raw = strings.TrimSpace(os.Getenv(envAllowCIDRs))
-	}
-	if raw == "" {
+func isIPInAllowedCIDRsWithPolicy(ip net.IP, policy SSRFPolicy) bool {
+	entries := splitAllowlistEntries(policy.AllowCIDRs)
+	if len(entries) == 0 {
 		return false
 	}
 	nip := normalizeIP(ip)
-	for _, entry := range strings.Split(raw, ",") {
-		entry = strings.TrimSpace(entry)
-		if entry == "" {
-			continue
-		}
+	for _, entry := range entries {
 		if !strings.Contains(entry, "/") {
 			if allowed := net.ParseIP(entry); allowed != nil && normalizeIP(allowed).Equal(nip) {
 				return true
@@ -167,6 +209,14 @@ func isIPInAllowedCIDRs(ip net.IP) bool {
 	return false
 }
 
+func isHostAllowed(host string) bool {
+	return isHostAllowedWithPolicy(host, currentHTTPPolicy())
+}
+
+func isIPInAllowedCIDRs(ip net.IP) bool {
+	return isIPInAllowedCIDRsWithPolicy(ip, currentHTTPPolicy())
+}
+
 func isMetadataIP(ip net.IP) bool {
 	nip := normalizeIP(ip)
 	for _, m := range metadataIPs {
@@ -177,24 +227,25 @@ func isMetadataIP(ip net.IP) bool {
 	return false
 }
 
-// IsBlockedIP reports whether ip must be blocked for outbound requests under
-// the current SSRF policy environment configuration.
-func IsBlockedIP(ip net.IP) bool {
+func isBlockedIPWithPolicy(ip net.IP, policy SSRFPolicy, strictMetadata bool) bool {
 	if ip == nil {
 		return true
 	}
 	nip := normalizeIP(ip)
-	if isIPInAllowedCIDRs(nip) {
+	if strictMetadata && isMetadataIP(nip) {
+		return true
+	}
+	if isIPInAllowedCIDRsWithPolicy(nip, policy) {
 		return false
 	}
-	// Cloud instance metadata endpoints are always blocked unless explicitly allowlisted via CIDR or host.
+	// Cloud instance metadata endpoints are always blocked unless explicitly allowlisted via CIDR or host (HTTP policy only).
 	if isMetadataIP(nip) {
 		return true
 	}
 	if nip.IsUnspecified() || nip.IsMulticast() {
 		return true
 	}
-	if allowPrivateNetwork() {
+	if policy.AllowPrivateNetwork {
 		return false
 	}
 	if nip.IsLoopback() || nip.IsLinkLocalUnicast() || nip.IsLinkLocalMulticast() || nip.IsPrivate() {
@@ -206,6 +257,80 @@ func IsBlockedIP(ip net.IP) bool {
 		}
 	}
 	return false
+}
+
+// IsBlockedIP reports whether ip must be blocked for outbound HTTP requests under
+// the current SSRF policy configuration.
+func IsBlockedIP(ip net.IP) bool {
+	return isBlockedIPWithPolicy(ip, currentHTTPPolicy(), false)
+}
+
+// SafeDialExtDBContext dials an external relational database TCP endpoint using the
+// isolated ExtDB SSRF policy. Cloud metadata IPs are unconditionally blocked even if
+// AllowPrivateNetwork, AllowHosts, or AllowCIDRs is configured.
+func SafeDialExtDBContext(ctx context.Context, network, addr string) (net.Conn, error) {
+	dialer := &net.Dialer{
+		Timeout:   5 * time.Second,
+		KeepAlive: 30 * time.Second,
+	}
+	policy := currentExtDBPolicy()
+	return safeDialWithPolicy(ctx, dialer, network, addr, policy, true, "external database")
+}
+
+func safeDialWithPolicy(
+	ctx context.Context,
+	dialer *net.Dialer,
+	network, addr string,
+	policy SSRFPolicy,
+	strictMetadata bool,
+	label string,
+) (net.Conn, error) {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return nil, err
+	}
+	hostAllowed := isHostAllowedWithPolicy(host, policy)
+
+	if ip := net.ParseIP(host); ip != nil {
+		if strictMetadata && isMetadataIP(ip) {
+			return nil, fmt.Errorf("%s ssrf protection blocked metadata ip %s", label, ip.String())
+		}
+		if !hostAllowed && isBlockedIPWithPolicy(ip, policy, strictMetadata) {
+			return nil, fmt.Errorf("%s ssrf protection blocked connection to %s", label, ip.String())
+		}
+		return dialer.DialContext(ctx, network, net.JoinHostPort(normalizeIP(ip).String(), port))
+	}
+
+	if hostAllowed && !strictMetadata {
+		return dialer.DialContext(ctx, network, addr)
+	}
+
+	ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	if err != nil {
+		return nil, err
+	}
+	if len(ips) == 0 {
+		return nil, fmt.Errorf("no ip addresses resolved for host %s", host)
+	}
+
+	for _, ipAddr := range ips {
+		if strictMetadata && isMetadataIP(ipAddr.IP) {
+			return nil, fmt.Errorf("%s ssrf protection blocked metadata ip %s (%s)", label, host, ipAddr.IP.String())
+		}
+		if !hostAllowed && isBlockedIPWithPolicy(ipAddr.IP, policy, strictMetadata) {
+			return nil, fmt.Errorf("%s ssrf protection blocked connection to %s (%s)", label, host, ipAddr.IP.String())
+		}
+	}
+
+	var lastErr error
+	for _, ipAddr := range ips {
+		conn, dialErr := dialer.DialContext(ctx, network, net.JoinHostPort(normalizeIP(ipAddr.IP).String(), port))
+		if dialErr == nil {
+			return conn, nil
+		}
+		lastErr = dialErr
+	}
+	return nil, lastErr
 }
 
 // ValidateURL verifies that rawURL uses http or https and targets a valid host.

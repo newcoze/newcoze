@@ -18,6 +18,14 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
+  ConnectionFormModal,
+  datasourceApi,
+  DatasourceInUseError,
+  ResourceInUseModal,
+  type DatasourceConnection,
+  type ReferencingWorkflow,
+} from '@newcoze/workspace-base';
+import {
   assignGroup,
   GroupNameModal,
   GroupPickerModal,
@@ -119,9 +127,9 @@ const KIND_META: Record<
   },
   databases: {
     title: '数据库',
-    subtitle: '管理工作空间内的结构化数据表，支持工作流读写。',
-    createLabel: '新建数据库',
-    hasPublishFilter: true,
+    subtitle: '管理外部关系型数据库连接（PostgreSQL / MySQL / SQL Server / Oracle）与工作流可用表。',
+    createLabel: '新建连接',
+    hasPublishFilter: false,
     detailPath: (sid, it) => `/space/${sid}/database/${it.res_id}`,
   },
 };
@@ -190,6 +198,12 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
   const [createName, setCreateName] = useState('');
   const [createDesc, setCreateDesc] = useState('');
   const [creating, setCreating] = useState(false);
+  const [dbConnModalOpen, setDbConnModalOpen] = useState(false);
+  const [editingConn, setEditingConn] = useState<DatasourceConnection | null>(
+    null,
+  );
+  const [blockedRefs, setBlockedRefs] = useState<ReferencingWorkflow[]>([]);
+  const [blockedModalOpen, setBlockedModalOpen] = useState(false);
 
   // Filters live in the URL query params (driven by the secondary
   // navigation), so switching space / resource type only resets the keyword
@@ -318,14 +332,33 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
     }
   };
 
+  const handleEditDatabase = async (item: ResourceListItem) => {
+    try {
+      const resp = await datasourceApi.getConnection(item.res_id);
+      setEditingConn(resp.connection);
+      setDbConnModalOpen(true);
+    } catch (e) {
+      Toast.error((e as Error).message);
+    }
+  };
+
   const handleDelete = (item: ResourceListItem) => {
     Modal.confirm({
       title: `确认删除「${item.name}」？`,
-      content: '删除后不可恢复，请确认无其他工作流依赖此资源。',
+      content:
+        kind === 'databases'
+          ? '删除连接将同时移除已勾选表配置（不影响外部数据库），若仍被工作流引用将被拦截。'
+          : '删除后不可恢复，请确认无其他工作流依赖此资源。',
       okText: '删除',
       okButtonProps: { type: 'danger' },
       onOk: async () => {
         try {
+          if (kind === 'databases') {
+            await datasourceApi.deleteConnection(item.res_id);
+            Toast.success('已删除');
+            loadList();
+            return;
+          }
           let url = '';
           let body: Record<string, unknown> = {};
           if (kind === 'workflows' || kind === 'chatflows') {
@@ -337,9 +370,6 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           } else if (kind === 'plugins') {
             url = '/api/plugin_api/del_plugin';
             body = { plugin_id: item.res_id };
-          } else if (kind === 'databases') {
-            url = '/api/memory/database/delete';
-            body = { id: item.res_id };
           }
           const res = await fetch(url, {
             method: 'POST',
@@ -354,6 +384,11 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           Toast.success('已删除');
           loadList();
         } catch (e) {
+          if (e instanceof DatasourceInUseError) {
+            setBlockedRefs(e.referencingWorkflows);
+            setBlockedModalOpen(true);
+            return;
+          }
           Toast.error((e as Error).message);
         }
       },
@@ -397,16 +432,6 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           auth_type: 0,
           plugin_type: 1,
         };
-      } else if (kind === 'databases') {
-        url = '/api/memory/database/add';
-        body = {
-          space_id,
-          table_name: name,
-          table_desc: createDesc.trim(),
-          icon_uri: 'default_icon/default_database_icon.png',
-          field_list: [],
-          rw_mode: 1,
-        };
       }
       const res = await fetch(url, {
         method: 'POST',
@@ -437,12 +462,6 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
         createdId = payload.dataset_id ?? '';
       } else if (kind === 'plugins') {
         createdId = payload.plugin_id ?? '';
-      } else if (kind === 'databases') {
-        createdId =
-          payload.database_info?.draft_id ??
-          payload.database_info?.id ??
-          payload.id ??
-          '';
       }
       if (createdId) {
         const target = meta.detailPath(space_id, {
@@ -479,6 +498,11 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           icon={<IconCozPlus />}
           disabled={!canEdit}
           onClick={() => {
+            if (kind === 'databases') {
+              setEditingConn(null);
+              setDbConnModalOpen(true);
+              return;
+            }
             setCreateName('');
             setCreateDesc('');
             setCreateOpen(true);
@@ -534,10 +558,12 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           total={total}
           hasPublishFilter={meta.hasPublishFilter}
           canEdit={canEdit}
+          kind={kind}
           onPageChange={setPage}
           onOpenItem={handleOpenItem}
           onToggleStar={toggleStar}
           onOpenGroupPicker={setGroupPickerTarget}
+          onEdit={kind === 'databases' ? handleEditDatabase : undefined}
           onDelete={handleDelete}
         />
       )}
@@ -610,6 +636,36 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           return ok;
         }}
       />
+
+      {kind === 'databases' ? (
+        <>
+          <ConnectionFormModal
+            visible={dbConnModalOpen}
+            spaceId={space_id}
+            initial={editingConn}
+            onCancel={() => {
+              setDbConnModalOpen(false);
+              setEditingConn(null);
+            }}
+            onSaved={conn => {
+              const wasCreate = !editingConn;
+              setDbConnModalOpen(false);
+              setEditingConn(null);
+              if (wasCreate && conn?.id) {
+                navigate(`/space/${space_id}/database/${conn.id}`);
+                return;
+              }
+              loadList();
+            }}
+          />
+          <ResourceInUseModal
+            visible={blockedModalOpen}
+            title="无法删除：连接仍被工作流引用"
+            workflows={blockedRefs}
+            onClose={() => setBlockedModalOpen(false)}
+          />
+        </>
+      ) : null}
     </div>
   );
 };

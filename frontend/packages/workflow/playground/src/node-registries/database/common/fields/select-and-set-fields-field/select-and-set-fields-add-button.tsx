@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,19 +28,17 @@ export function SelectAndSetFieldsAddButton({
 }) {
   const { value, append, readonly } = useFieldArray<DatabaseSettingField>();
   const { data: currentDatabase } = useCurrentDatabaseQuery();
-  const selectedFieldIDs = value?.map(({ fieldID }) => fieldID);
+  const selectedFieldNames = value?.map(({ fieldName }) => fieldName);
 
   return (
     <SelectFieldsButton
       readonly={readonly}
-      selectedFieldIDs={selectedFieldIDs}
-      onSelect={id => {
-        append({ fieldID: id });
+      selectedFieldNames={selectedFieldNames}
+      onSelect={fieldName => {
+        append({ fieldName });
         afterAppend?.();
       }}
-      fields={currentDatabase?.fields?.filter(
-        ({ isSystemField }) => !isSystemField,
-      )}
+      fields={currentDatabase?.fields}
     />
   );
 }

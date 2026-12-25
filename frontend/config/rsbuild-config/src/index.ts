@@ -39,11 +39,11 @@ const getDefine = () => {
 };
 
 export const overrideBrowserslist = [
-  'chrome >= 51',
-  'edge >= 15',
-  'firefox >= 54',
-  'safari >= 10',
-  'ios_saf >= 10',
+  'chrome >= 90',
+  'edge >= 90',
+  'firefox >= 90',
+  'safari >= 14',
+  'ios_saf >= 14',
 ];
 
 const generateCdnPrefix = () => {
@@ -100,34 +100,36 @@ export const defineConfig = (options: Partial<RsbuildConfig>) => {
     output: {
       filenameHash: true,
       assetPrefix: cdnPrefix,
-      injectStyles: true,
+      injectStyles: false,
       cssModules: {
         auto: true,
       },
       sourceMap: {
-        js: 'source-map',
+        js:
+          process.env.NODE_ENV === 'production' ||
+          process.argv.includes('build')
+            ? process.env.ENABLE_SOURCE_MAP === 'true'
+              ? 'source-map'
+              : false
+            : 'cheap-module-source-map',
       },
       overrideBrowserslist,
     },
-    source: {
-      define: getDefine(),
+    resolve: {
       alias: {
         '@coze-arch/semi-theme-hand01': path.dirname(
           require.resolve('@coze-arch/semi-theme-hand01/package.json'),
         ),
       },
+    },
+    source: {
+      define: getDefine(),
       include: [
         // The following packages contain undegraded ES 2022 syntax (private methods) that need to be packaged
         /\/node_modules\/(marked|@dagrejs|@tanstack)\//,
       ],
     },
     tools: {
-      postcss: (opts, { addPlugins }) => {
-        addPlugins([
-          // eslint-disable-next-line @typescript-eslint/no-require-imports
-          require('tailwindcss/nesting')(require('postcss-nesting')),
-        ]);
-      },
       rspack: (_, { appendPlugins }) => {
         appendPlugins([
           new PkgRootWebpackPlugin(),

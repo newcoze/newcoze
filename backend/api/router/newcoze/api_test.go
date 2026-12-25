@@ -94,4 +94,37 @@ func TestOpenAPIv1RoutesContract(t *testing.T) {
 	// Renamed Studio routes MUST exist.
 	assert.True(t, registered["POST /api/model/get_type_list"])
 	assert.True(t, registered["POST /api/common/upload_file"])
+
+	// Legacy internal-table database routes MUST NOT exist.
+	for _, r := range []string{
+		"POST /api/memory/database/add",
+		"POST /api/memory/database/delete",
+		"POST /api/memory/database/get_by_id",
+		"POST /api/memory/database/list",
+		"POST /api/memory/table_file/submit",
+		"POST /api/memory/table_file/get_progress",
+		"POST /api/memory/table_schema/get",
+		"POST /api/memory/table_schema/validate",
+	} {
+		assert.False(t, registered[r], "legacy database route %s must not be registered", r)
+	}
+
+	// External datasource routes MUST exist.
+	for _, r := range []string{
+		"POST /api/memory/datasource/connection/create",
+		"POST /api/memory/datasource/connection/update",
+		"POST /api/memory/datasource/connection/delete",
+		"POST /api/memory/datasource/connection/get",
+		"POST /api/memory/datasource/connection/list",
+		"POST /api/memory/datasource/connection/test",
+		"POST /api/memory/datasource/connection/references",
+		"POST /api/memory/datasource/table/browse",
+		"POST /api/memory/datasource/table/select",
+		"POST /api/memory/datasource/table/unselect",
+		"POST /api/memory/datasource/table/list",
+		"POST /api/memory/datasource/table/describe",
+		"POST /api/memory/datasource/table/mget",
+	} {
+		assert.True(t, registered[r], "expected datasource route %s to be registered", r)
+	}
 }

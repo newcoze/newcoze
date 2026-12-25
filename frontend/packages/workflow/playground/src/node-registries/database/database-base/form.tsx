@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -39,16 +39,16 @@ const Render = () => {
         tooltip={I18n.t(
           'workflow_240218_07',
           {},
-          '需要添加的输入变量，SQL中可直接引用此处添加的变量',
+          '需要添加的输入变量，SQL 中可直接通过 {{变量名}} 参数化引用',
         )}
       />
-      <DatabaseSelectField name="databaseInfoList" />
+      <DatabaseSelectField name="datasourceRef" mode="connection" />
       <Section
         title={I18n.t('workflow_240218_09', {}, 'SQL')}
         tooltip={I18n.t(
           'workflow_240218_10',
           {},
-          '要执行的SQL语句,可以直接使用输入参数中的变量,注意rowNum输出返回的行数或者受影响的行数,outputList中的变量名需与SQL中定义的字段名一致。',
+          '要执行的 SQL 语句，所有 {{var}} 均会自动转换为参数化占位符防止 SQL 注入。访问范围由外部数据库账号权限控制。',
         )}
       >
         <SqlField name="sql" />

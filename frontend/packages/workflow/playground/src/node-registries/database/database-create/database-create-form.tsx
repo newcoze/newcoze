@@ -28,7 +28,8 @@ import {
 } from '@/constants/database-field-names';
 
 export const DatabaseCreateForm: React.FC = withNodeConfigForm(() => {
-  const { data: currentDatabase } = useCurrentDatabaseQuery();
+  const { datasourceRef } = useCurrentDatabaseQuery();
+  const hasTable = Boolean(datasourceRef?.tableID);
   const resetSelectAndSetFields = useResetSelectAndSetFields(
     createSelectAndSetFieldsFieldName,
   );
@@ -41,7 +42,7 @@ export const DatabaseCreateForm: React.FC = withNodeConfigForm(() => {
           resetSelectAndSetFields();
         }}
       />
-      {currentDatabase ? (
+      {hasTable ? (
         <SelectAndSetFieldsField
           name={createSelectAndSetFieldsFieldName}
           shouldDisableRemove={field => field?.required ?? false}

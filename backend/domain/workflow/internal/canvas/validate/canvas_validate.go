@@ -24,6 +24,7 @@ import (
 	"strconv"
 
 	cloudworkflow "github.com/newcoze/newcoze/backend/api/model/workflow"
+	crossdatasource "github.com/newcoze/newcoze/backend/crossdomain/datasource"
 	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
 	"github.com/newcoze/newcoze/backend/domain/workflow"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
@@ -912,6 +913,123 @@ func CheckCanvasNoChatFlow(ctx context.Context, repo workflow.Repository, canvas
 				},
 				Message: msg,
 			})
+		}
+	}
+	return issues, nil
+}
+
+// CheckDatasourceRefs verifies that every database node's datasourceRef.connectionID
+// and datasourceRef.tableID exist in platform metadata and belong to spaceID.
+// It intentionally does NOT dial external databases so temporary outages never block saving.
+func (cv *CanvasValidator) CheckDatasourceRefs(ctx context.Context, spaceID int64) ([]*Issue, error) {
+	issues := make([]*Issue, 0)
+	svc := crossdatasource.DefaultSVC()
+	if svc == nil || spaceID <= 0 {
+		return issues, nil
+	}
+	type dsRef struct {
+		nodeID       string
+		nodeName     string
+		connID       int64
+		tableID      int64
+		requireTable bool
+	}
+	var refs []dsRef
+	var walk func(list []*vo.Node)
+	walk = func(list []*vo.Node) {
+		for _, n := range list {
+			if n == nil || n.Data == nil {
+				continue
+			}
+			nt := entity.IDStrToNodeType(n.Type)
+			meta := entity.NodeMetaByNodeType(nt)
+			if meta != nil && meta.UseDatabase && n.Data.Inputs != nil {
+				nodeName := ""
+				if n.Data.Meta != nil {
+					nodeName = n.Data.Meta.Title
+				}
+				r := dsRef{
+					nodeID:       n.ID,
+					nodeName:     nodeName,
+					requireTable: nt != entity.NodeTypeDatabaseCustomSQL,
+				}
+				if n.Data.Inputs.DatasourceRef != nil {
+					r.connID, _ = strconv.ParseInt(n.Data.Inputs.DatasourceRef.ConnectionID, 10, 64)
+					r.tableID, _ = strconv.ParseInt(n.Data.Inputs.DatasourceRef.TableID, 10, 64)
+				}
+				refs = append(refs, r)
+			}
+			if len(n.Blocks) > 0 {
+				walk(n.Blocks)
+			}
+		}
+	}
+	walk(cv.cfg.Canvas.Nodes)
+	if len(refs) == 0 {
+		return issues, nil
+	}
+
+	connIDs := make([]int64, 0, len(refs))
+	tableIDs := make([]int64, 0, len(refs))
+	for _, r := range refs {
+		if r.connID > 0 {
+			connIDs = append(connIDs, r.connID)
+		}
+		if r.tableID > 0 {
+			tableIDs = append(tableIDs, r.tableID)
+		}
+	}
+	conns, err := svc.MGetConnections(ctx, connIDs)
+	if err != nil {
+		return nil, err
+	}
+	connSpace := make(map[int64]int64, len(conns))
+	for _, c := range conns {
+		if c != nil {
+			connSpace[c.ID] = c.SpaceID
+		}
+	}
+	tables, err := svc.MGetTables(ctx, tableIDs)
+	if err != nil {
+		return nil, err
+	}
+	tableMeta := make(map[int64]struct{ spaceID, connID int64 }, len(tables))
+	for _, t := range tables {
+		if t != nil {
+			tableMeta[t.ID] = struct{ spaceID, connID int64 }{spaceID: t.SpaceID, connID: t.ConnectionID}
+		}
+	}
+	for _, r := range refs {
+		if r.connID <= 0 {
+			issues = append(issues, &Issue{
+				NodeErr: &NodeErr{NodeID: r.nodeID, NodeName: r.nodeName},
+				Message: "database connection is required",
+			})
+			continue
+		}
+		cSpace, ok := connSpace[r.connID]
+		if !ok || cSpace != spaceID {
+			issues = append(issues, &Issue{
+				NodeErr: &NodeErr{NodeID: r.nodeID, NodeName: r.nodeName},
+				Message: "selected database connection does not exist in this space",
+			})
+			continue
+		}
+		if r.requireTable {
+			if r.tableID <= 0 {
+				issues = append(issues, &Issue{
+					NodeErr: &NodeErr{NodeID: r.nodeID, NodeName: r.nodeName},
+					Message: "selected table is required",
+				})
+				continue
+			}
+			tm, ok := tableMeta[r.tableID]
+			if !ok || tm.spaceID != spaceID || tm.connID != r.connID {
+				issues = append(issues, &Issue{
+					NodeErr: &NodeErr{NodeID: r.nodeID, NodeName: r.nodeName},
+					Message: "selected table does not belong to the chosen database connection or space",
+				})
+			}
 		}
 	}
 	return issues, nil

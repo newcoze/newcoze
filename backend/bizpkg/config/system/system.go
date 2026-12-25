@@ -52,6 +52,9 @@ type Settings struct {
 	SSRFAllowPrivateNetwork  bool   `json:"ssrf_allow_private_network"`
 	SSRFAllowHosts           string `json:"ssrf_allow_hosts"`
 	SSRFAllowCIDRs           string `json:"ssrf_allow_cidrs"`
+	ExtDBAllowPrivateNetwork bool   `json:"ext_db_allow_private_network"`
+	ExtDBAllowHosts          string `json:"ext_db_allow_hosts"`
+	ExtDBAllowCIDRs          string `json:"ext_db_allow_cidrs"`
 }
 
 type VersionPayload struct {

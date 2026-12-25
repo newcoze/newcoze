@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-import { useWorkflowNode } from '@newcoze-workflow/base';
+import { type DatasourceRef, useWorkflowNode } from '@newcoze-workflow/base';
 
-/**
- * Get the database ID selected by the database node
- * Returns the current database ID
- */
-export function useCurrentDatabaseID() {
+export function useCurrentDatasourceRef(): DatasourceRef | undefined {
   const { data } = useWorkflowNode();
-  const databaseList = data?.databaseInfoList ?? data?.inputs?.databaseInfoList;
-  return databaseList?.[0]?.databaseInfoID;
+  return data?.datasourceRef ?? data?.inputs?.datasourceRef;
+}
+
+export function useCurrentDatabaseID(): string | undefined {
+  const ref = useCurrentDatasourceRef();
+  return ref?.tableID || ref?.connectionID;
 }

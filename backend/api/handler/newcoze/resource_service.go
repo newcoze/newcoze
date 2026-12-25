@@ -50,6 +50,11 @@ type ResourceListItemDTO struct {
 	StarredBy     string `json:"starred_by"`
 	GroupID       string `json:"group_id"`
 	GroupName     string `json:"group_name"`
+	DBType        string `json:"db_type,omitempty"`
+	Host          string `json:"host,omitempty"`
+	Port          int    `json:"port,omitempty"`
+	DatabaseName  string `json:"database_name,omitempty"`
+	TableCount    int64  `json:"table_count,omitempty"`
 	CreatedAt     int64  `json:"created_at"`
 	UpdatedAt     int64  `json:"updated_at"`
 }
@@ -223,6 +228,10 @@ func ListSpaceResources(ctx context.Context, c *app.RequestContext) {
 		StarredBy     int64  `gorm:"column:starred_by"`
 		GroupID       int64  `gorm:"column:group_id"`
 		GroupName     string `gorm:"column:group_name"`
+		DBType        string `gorm:"column:db_type"`
+		Host          string `gorm:"column:host"`
+		Port          int    `gorm:"column:port"`
+		DatabaseName  string `gorm:"column:database_name"`
 	}
 
 	var (
@@ -303,18 +312,13 @@ func ListSpaceResources(ctx context.Context, c *app.RequestContext) {
 	case "databases":
 		resType = star.ResTypeDatabase
 		updatedCol = "t.updated_at"
-		fromClause = fmt.Sprintf(`draft_database_info t LEFT JOIN space_resource_star s ON s.space_id = t.space_id AND s.res_type = %d AND s.res_id = t.id`, resType)
-		selCols = `t.id, t.table_name AS name, COALESCE(t.table_desc, '') AS description, t.icon_uri, 0 AS sub_type, CASE WHEN t.related_online_id > 0 THEN 2 ELSE 1 END AS publish_status, t.is_visible AS biz_status, t.creator_id, t.created_at, t.updated_at, (s.res_id IS NOT NULL) AS is_starred, COALESCE(s.starred_at_ms, 0) AS starred_at_ms, COALESCE(s.starred_by, 0) AS starred_by`
+		fromClause = fmt.Sprintf(`datasource_connection t LEFT JOIN space_resource_star s ON s.space_id = t.space_id AND s.res_type = %d AND s.res_id = t.id`, resType)
+		selCols = `t.id, t.name, COALESCE(t.description, '') AS description, t.icon_uri, CASE t.db_type WHEN 'postgres' THEN 1 WHEN 'mysql' THEN 2 WHEN 'sqlserver' THEN 3 WHEN 'oracle' THEN 4 ELSE 0 END AS sub_type, 2 AS publish_status, (SELECT COUNT(*)::int FROM datasource_table dt WHERE dt.connection_id = t.id AND dt.deleted_at IS NULL) AS biz_status, t.creator_id, t.created_at, t.updated_at, (s.res_id IS NOT NULL) AS is_starred, COALESCE(s.starred_at_ms, 0) AS starred_at_ms, COALESCE(s.starred_by, 0) AS starred_by, t.db_type, t.host, t.port, t.database_name`
 		where = append(where, "t.space_id = ?", "t.deleted_at IS NULL")
 		args = append(args, spaceID)
 		if kw != "" {
-			where = append(where, "t.table_name ILIKE ?")
+			where = append(where, "t.name ILIKE ?")
 			args = append(args, "%"+kw+"%")
-		}
-		if req.PublishStatus == 2 {
-			where = append(where, "t.related_online_id > 0")
-		} else if req.PublishStatus == 1 {
-			where = append(where, "t.related_online_id = 0")
 		}
 		if creatorFilter > 0 {
 			where = append(where, "t.creator_id = ?")
@@ -396,6 +400,11 @@ func ListSpaceResources(ctx context.Context, c *app.RequestContext) {
 			StarredBy:     strconv.FormatInt(r.StarredBy, 10),
 			GroupID:       strconv.FormatInt(r.GroupID, 10),
 			GroupName:     r.GroupName,
+			DBType:        r.DBType,
+			Host:          r.Host,
+			Port:          r.Port,
+			DatabaseName:  r.DatabaseName,
+			TableCount:    int64(r.BizStatus),
 			CreatedAt:     r.CreatedAt,
 			UpdatedAt:     r.UpdatedAt,
 		})

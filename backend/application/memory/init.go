@@ -19,41 +19,27 @@ package memory
 import (
 	"gorm.io/gorm"
 
-	database "github.com/newcoze/newcoze/backend/domain/memory/database/service"
 	"github.com/newcoze/newcoze/backend/domain/memory/variables/repository"
 	variables "github.com/newcoze/newcoze/backend/domain/memory/variables/service"
-	"github.com/newcoze/newcoze/backend/infra/cache"
 	"github.com/newcoze/newcoze/backend/infra/idgen"
-	"github.com/newcoze/newcoze/backend/infra/rdb"
-	rdbService "github.com/newcoze/newcoze/backend/infra/rdb/impl/rdb"
-	"github.com/newcoze/newcoze/backend/infra/storage"
 )
 
 type MemoryApplicationServices struct {
 	VariablesDomainSVC variables.Variables
-	DatabaseDomainSVC  database.Database
-	RDBDomainSVC       rdb.RDB
 }
 
 type ServiceComponents struct {
-	IDGen     idgen.IDGenerator
-	DB        *gorm.DB
-	TosClient storage.Storage
-	CacheCli  cache.Cmdable
+	IDGen idgen.IDGenerator
+	DB    *gorm.DB
 }
 
 func InitService(c *ServiceComponents) *MemoryApplicationServices {
 	repo := repository.NewVariableRepo(c.DB, c.IDGen)
 	variablesDomainSVC := variables.NewService(repo)
-	rdbSVC := rdbService.NewPostgresService(c.DB, c.IDGen)
-	databaseDomainSVC := database.NewService(rdbSVC, c.DB, c.IDGen, c.TosClient, c.CacheCli)
 
 	VariableApplicationSVC.DomainSVC = variablesDomainSVC
-	DatabaseApplicationSVC.DomainSVC = databaseDomainSVC
 
 	return &MemoryApplicationServices{
 		VariablesDomainSVC: variablesDomainSVC,
-		DatabaseDomainSVC:  databaseDomainSVC,
-		RDBDomainSVC:       rdbSVC,
 	}
 }

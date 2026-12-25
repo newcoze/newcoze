@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,10 +19,9 @@ import { useCurrentDatabaseQuery } from '@/hooks';
 import { useQueryFieldIDs } from './use-query-field-ids';
 
 export function useQueryFields() {
-  const queryFieldIDs = useQueryFieldIDs();
+  const queryFieldNames = useQueryFieldIDs();
   const { data: currentDatabase } = useCurrentDatabaseQuery();
-  const queryFields = currentDatabase?.fields?.filter(item =>
-    queryFieldIDs?.includes(item.id),
+  return currentDatabase?.fields?.filter(item =>
+    queryFieldNames?.includes(item.name),
   );
-  return queryFields;
 }

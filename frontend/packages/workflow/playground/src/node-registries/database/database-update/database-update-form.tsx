@@ -34,7 +34,8 @@ import {
 import { useResetSelectAndSetFields } from './use-reset-select-and-set-fields';
 
 export const DatabaseUpdateForm: React.FC = withNodeConfigForm(() => {
-  const { data: currentDatabase } = useCurrentDatabaseQuery();
+  const { datasourceRef } = useCurrentDatabaseQuery();
+  const hasTable = Boolean(datasourceRef?.tableID);
   const resetCondition = useResetCondition(updateConditionFieldName);
   const resetSelectAndSetFields = useResetSelectAndSetFields();
 
@@ -47,14 +48,14 @@ export const DatabaseUpdateForm: React.FC = withNodeConfigForm(() => {
           resetSelectAndSetFields();
         }}
       />
-      {currentDatabase ? (
+      {hasTable ? (
         <ConditionField
           label={I18n.t('workflow_update_condition_title')}
           name={updateConditionFieldName}
           min={1}
         />
       ) : null}
-      {currentDatabase ? (
+      {hasTable ? (
         <SelectAndSetFieldsField name={updateSelectAndSetFieldsFieldName} />
       ) : null}
       <OutputsField name="outputs" />

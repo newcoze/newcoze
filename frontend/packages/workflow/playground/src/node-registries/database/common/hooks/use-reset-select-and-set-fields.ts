@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,21 +14,11 @@
  * limitations under the License.
  */
 
-import { useCurrentDatabaseQuery } from '@/hooks';
 import { useForm } from '@/form';
 
 export function useResetSelectAndSetFields(name: string) {
-  const { data: currentDatabase } = useCurrentDatabaseQuery();
   const form = useForm();
-
   return () => {
-    const newSelectFieldSchemas =
-      currentDatabase?.fields
-        ?.filter(({ required }) => required)
-        ?.map(({ id }) => ({
-          fieldID: id,
-        })) || [];
-
-    form.setFieldValue(name, newSelectFieldSchemas);
+    form.setFieldValue(name, []);
   };
 }

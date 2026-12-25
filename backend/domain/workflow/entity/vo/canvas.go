@@ -383,9 +383,9 @@ type HttpRequestSetting struct {
 }
 
 type DatabaseNode struct {
-	DatabaseInfoList []*DatabaseInfo `json:"databaseInfoList,omitempty"`
-	SQL              string          `json:"sql,omitempty"`
-	SelectParam      *SelectParam    `json:"selectParam,omitempty"`
+	DatasourceRef *DatasourceRef `json:"datasourceRef,omitempty"`
+	SQL           string         `json:"sql,omitempty"`
+	SelectParam   *SelectParam   `json:"selectParam,omitempty"`
 
 	InsertParam *InsertParam `json:"insertParam,omitempty"`
 
@@ -422,18 +422,20 @@ type InsertParam struct {
 type SelectParam struct {
 	Condition   *DBCondition `json:"condition,omitempty"` // may be nil
 	OrderByList []struct {
-		FieldID int64 `json:"fieldID"`
-		IsAsc   bool  `json:"isAsc"`
+		FieldName string `json:"fieldName"`
+		IsAsc     bool   `json:"isAsc"`
 	} `json:"orderByList,omitempty"`
 	Limit     int64 `json:"limit"`
 	FieldList []struct {
-		FieldID    int64 `json:"fieldID"`
-		IsDistinct bool  `json:"isDistinct"`
+		FieldName  string `json:"fieldName"`
+		IsDistinct bool   `json:"isDistinct"`
 	} `json:"fieldList,omitempty"`
 }
 
-type DatabaseInfo struct {
-	DatabaseInfoID string `json:"databaseInfoID"`
+// DatasourceRef references an external database connection and (for structured CRUD nodes) a selected table.
+type DatasourceRef struct {
+	ConnectionID string `json:"connectionID"`
+	TableID      string `json:"tableID,omitempty"`
 }
 
 type IntentDetector struct {

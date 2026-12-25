@@ -24,7 +24,10 @@ import {
   createConditionValidator,
   createDatabaseValidator,
 } from '@/node-registries/database/common/validators';
-import { getOutputsDefaultValue } from '@/node-registries/database/common/utils';
+import {
+  getDatabaseDefaultSettingOnError,
+  getOutputsDefaultValue,
+} from '@/node-registries/database/common/utils';
 import {
   deleteConditionListFieldName,
   deleteConditionLogicFieldName,
@@ -42,7 +45,8 @@ export const DatabaseDeleteFormMeta: WorkflowNodeRegistry['formMeta'] = {
   },
   defaultValues: {
     inputs: {
-      databaseInfoList: [],
+      datasourceRef: undefined,
+      settingOnError: getDatabaseDefaultSettingOnError(),
     },
     outputs: getOutputsDefaultValue(),
   },

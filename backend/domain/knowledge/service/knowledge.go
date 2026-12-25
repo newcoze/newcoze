@@ -44,7 +44,6 @@ import (
 	"github.com/newcoze/newcoze/backend/infra/document/searchstore"
 	"github.com/newcoze/newcoze/backend/infra/eventbus"
 	"github.com/newcoze/newcoze/backend/infra/idgen"
-	"github.com/newcoze/newcoze/backend/infra/rdb"
 	"github.com/newcoze/newcoze/backend/infra/storage"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
@@ -79,7 +78,6 @@ type knowledgeSVC struct {
 	reviewRepo    repository.KnowledgeDocumentReviewRepo
 
 	idgen                 idgen.IDGenerator
-	rdb                   rdb.RDB
 	producer              eventbus.Producer
 	searchStoreManagersMu sync.RWMutex
 	searchStoreManagers   []searchstore.Manager
@@ -99,7 +97,6 @@ type knowledgeSVC struct {
 type KnowledgeSVCConfig struct {
 	DB                  *gorm.DB
 	IDGen               idgen.IDGenerator
-	RDB                 rdb.RDB
 	Producer            eventbus.Producer
 	SearchStoreManagers []searchstore.Manager
 	ParseManager        parser.Manager
@@ -117,7 +114,6 @@ func NewKnowledgeSVC(config *KnowledgeSVCConfig) (Knowledge, eventbus.ConsumerHa
 		documentRepo:        repository.NewKnowledgeDocumentDAO(config.DB),
 		reviewRepo:          repository.NewKnowledgeDocumentReviewDAO(config.DB),
 		idgen:               config.IDGen,
-		rdb:                 config.RDB,
 		producer:            config.Producer,
 		searchStoreManagers: config.SearchStoreManagers,
 		parseManager:        config.ParseManager,

@@ -40,7 +40,8 @@ type CopyWorkflowPolicy struct {
 }
 
 type DependenceResource struct {
-	PluginIDs    []int64
-	KnowledgeIDs []int64
-	DatabaseIDs  []int64
+	PluginIDs               []int64
+	KnowledgeIDs            []int64
+	DatasourceConnectionIDs []int64
+	DatasourceTableIDs      []int64
 }

@@ -93,11 +93,6 @@
       },
       "data": {
         "inputs": {
-          "databaseInfoList": [
-            {
-              "databaseInfoID": "7478954112676282405"
-            }
-          ],
           "updateParam": {
             "condition": {
               "conditionList": [
@@ -177,12 +172,12 @@
             "fieldInfo": [
               [
                 {
-                  "name": "fieldID",
+                  "name": "fieldName",
                   "input": {
                     "type": "string",
                     "value": {
                       "type": "literal",
-                      "content": "1783392627713"
+                      "content": "v3"
                     }
                   }
                 },
@@ -205,6 +200,10 @@
                 }
               ]
             ]
+          },
+          "datasourceRef": {
+            "connectionID": "7478954112676282405",
+            "tableID": "7478954112676282406"
           }
         },
         "nodeMeta": {
@@ -241,21 +240,16 @@
       },
       "data": {
         "inputs": {
-          "databaseInfoList": [
-            {
-              "databaseInfoID": "7478954112676282405"
-            }
-          ],
           "insertParam": {
             "fieldInfo": [
               [
                 {
-                  "name": "fieldID",
+                  "name": "fieldName",
                   "input": {
                     "type": "string",
                     "value": {
                       "type": "literal",
-                      "content": "1785960530945"
+                      "content": "v2"
                     }
                   }
                 },
@@ -275,12 +269,12 @@
               ],
               [
                 {
-                  "name": "fieldID",
+                  "name": "fieldName",
                   "input": {
                     "type": "string",
                     "value": {
                       "type": "literal",
-                      "content": "1783122026497"
+                      "content": "v1"
                     }
                   }
                 },
@@ -303,6 +297,10 @@
                 }
               ]
             ]
+          },
+          "datasourceRef": {
+            "connectionID": "7478954112676282405",
+            "tableID": "7478954112676282406"
           }
         },
         "outputs": [
@@ -339,31 +337,26 @@
       },
       "data": {
         "inputs": {
-          "databaseInfoList": [
-            {
-              "databaseInfoID": "7478954112676282405"
-            }
-          ],
           "selectParam": {
             "orderByList": [
               {
-                "fieldID": 1783122026497,
-                "isAsc": false
+                "isAsc": false,
+                "fieldName": "v1"
               }
             ],
             "limit": 10,
             "fieldList": [
               {
-                "fieldID": 1783122026497,
-                "isDistinct": false
+                "isDistinct": false,
+                "fieldName": "v1"
               },
               {
-                "fieldID": 1784288924673,
-                "isDistinct": false
+                "isDistinct": false,
+                "fieldName": "v2"
               },
               {
-                "fieldID": 1783392627713,
-                "isDistinct": false
+                "isDistinct": false,
+                "fieldName": "v3"
               }
             ],
             "condition": {
@@ -406,6 +399,10 @@
               ],
               "logic": "OR"
             }
+          },
+          "datasourceRef": {
+            "connectionID": "7478954112676282405",
+            "tableID": "7478954112676282406"
           }
         },
         "outputs": [
@@ -456,11 +453,6 @@
       },
       "data": {
         "inputs": {
-          "databaseInfoList": [
-            {
-              "databaseInfoID": "7478954112676282405"
-            }
-          ],
           "deleteParam": {
             "condition": {
               "conditionList": [
@@ -506,6 +498,10 @@
               ],
               "logic": "AND"
             }
+          },
+          "datasourceRef": {
+            "connectionID": "7478954112676282405",
+            "tableID": "7478954112676282406"
           }
         },
         "outputs": [

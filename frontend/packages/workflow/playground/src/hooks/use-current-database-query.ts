@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,46 +14,27 @@
  * limitations under the License.
  */
 
-import { useEffect, useRef } from 'react';
-
-import { MessageBizType } from '@newcoze-arch/idl/workflow_api';
-import type { Disposable } from '@flowgram-adapter/common';
+import { useCallback, useEffect } from 'react';
 
 import { useNewDatabaseQuery } from './use-new-database-query';
-import { useDependencyService } from './use-dependency-service';
 import { useDatabaseNodeService } from './use-database-node-service';
-import { useCurrentDatabaseID } from './use-current-database-id';
+import { useCurrentDatasourceRef } from './use-current-database-id';
 
-/**
- * Get the query for the current database
- * @Returns database query results
- *  - data: returns the database object when the query is successful, returns undefined when there is no data
- *  - isLoading: Loading status
- *  - error: the error object when the query fails
- */
 export function useCurrentDatabaseQuery() {
-  const currentDatabaseID = useCurrentDatabaseID();
-  const { data, isLoading, error } = useNewDatabaseQuery(currentDatabaseID);
-  const disposeRef: React.MutableRefObject<Disposable | null> =
-    useRef<Disposable>(null);
+  const ref = useCurrentDatasourceRef();
+  const { data, isLoading, error } = useNewDatabaseQuery(ref);
   const databaseNodeService = useDatabaseNodeService();
-  const dependencyService = useDependencyService();
 
   useEffect(() => {
-    databaseNodeService.load(currentDatabaseID);
-    if (!disposeRef.current) {
-      disposeRef.current = dependencyService.onDependencyChange(source => {
-        if (source?.bizType === MessageBizType.Database) {
-          // When a database resource is updated, rerequest the interface
-          databaseNodeService.load(currentDatabaseID);
-        }
-      });
+    if (ref?.connectionID) {
+      databaseNodeService.load(ref, false);
     }
-    return () => {
-      disposeRef?.current?.dispose?.();
-      disposeRef.current = null;
-    };
-  }, [currentDatabaseID]);
+  }, [ref?.connectionID, ref?.tableID]);
 
-  return { data, isLoading, error };
+  const refresh = useCallback(
+    (forceRefresh = true) => databaseNodeService.load(ref, forceRefresh),
+    [databaseNodeService, ref?.connectionID, ref?.tableID],
+  );
+
+  return { data, isLoading, error, refresh, datasourceRef: ref };
 }

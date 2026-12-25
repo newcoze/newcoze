@@ -36,6 +36,7 @@ import (
 	userentity "github.com/newcoze/newcoze/backend/domain/user/entity"
 	usersvc "github.com/newcoze/newcoze/backend/domain/user/service"
 	storageimpl "github.com/newcoze/newcoze/backend/infra/storage/impl"
+	"github.com/newcoze/newcoze/backend/pkg/ssrf"
 )
 
 func okJSON(c *app.RequestContext, data any) {
@@ -614,38 +615,55 @@ func AdminGetSystemSettings(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 	okJSON(c, map[string]any{
-		"server_host":              st.ServerHost,
-		"docs_url":                 st.DocsURL,
-		"default_locale":           st.DefaultLocale,
-		"session_ttl_days":         st.SessionTTLDays,
-		"ssrf_allow_private_network": st.SSRFAllowPrivateNetwork,
-		"ssrf_allow_hosts":         st.SSRFAllowHosts,
-		"ssrf_allow_cidrs":         st.SSRFAllowCIDRs,
+		"server_host":                  st.ServerHost,
+		"docs_url":                     st.DocsURL,
+		"default_locale":               st.DefaultLocale,
+		"session_ttl_days":             st.SessionTTLDays,
+		"ssrf_allow_private_network":   st.SSRFAllowPrivateNetwork,
+		"ssrf_allow_hosts":             st.SSRFAllowHosts,
+		"ssrf_allow_cidrs":             st.SSRFAllowCIDRs,
+		"ext_db_allow_private_network": st.ExtDBAllowPrivateNetwork,
+		"ext_db_allow_hosts":           st.ExtDBAllowHosts,
+		"ext_db_allow_cidrs":           st.ExtDBAllowCIDRs,
 	})
 }
 
 func AdminSaveSystemSettings(ctx context.Context, c *app.RequestContext) {
 	var req struct {
-		ServerHost              string `json:"server_host"`
-		DocsURL                 string `json:"docs_url"`
-		DefaultLocale           string `json:"default_locale"`
-		SessionTTLDays          int    `json:"session_ttl_days"`
-		SSRFAllowPrivateNetwork bool   `json:"ssrf_allow_private_network"`
-		SSRFAllowHosts          string `json:"ssrf_allow_hosts"`
-		SSRFAllowCIDRs          string `json:"ssrf_allow_cidrs"`
+		ServerHost               string `json:"server_host"`
+		DocsURL                  string `json:"docs_url"`
+		DefaultLocale            string `json:"default_locale"`
+		SessionTTLDays           int    `json:"session_ttl_days"`
+		SSRFAllowPrivateNetwork  bool   `json:"ssrf_allow_private_network"`
+		SSRFAllowHosts           string `json:"ssrf_allow_hosts"`
+		SSRFAllowCIDRs           string `json:"ssrf_allow_cidrs"`
+		ExtDBAllowPrivateNetwork bool   `json:"ext_db_allow_private_network"`
+		ExtDBAllowHosts          string `json:"ext_db_allow_hosts"`
+		ExtDBAllowCIDRs          string `json:"ext_db_allow_cidrs"`
 	}
 	if err := c.BindJSON(&req); err != nil {
 		errJSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
+	if err := ssrf.ValidateCIDRs(req.SSRFAllowCIDRs); err != nil {
+		errJSON(c, http.StatusBadRequest, "ssrf_allow_cidrs: "+err.Error())
+		return
+	}
+	if err := ssrf.ValidateCIDRs(req.ExtDBAllowCIDRs); err != nil {
+		errJSON(c, http.StatusBadRequest, "ext_db_allow_cidrs: "+err.Error())
+		return
+	}
 	in := &system.Settings{
-		ServerHost:              strings.TrimSpace(req.ServerHost),
-		DocsURL:                 strings.TrimSpace(req.DocsURL),
-		DefaultLocale:           system.NormalizeLocale(req.DefaultLocale),
-		SessionTTLDays:          req.SessionTTLDays,
-		SSRFAllowPrivateNetwork: req.SSRFAllowPrivateNetwork,
-		SSRFAllowHosts:          strings.TrimSpace(req.SSRFAllowHosts),
-		SSRFAllowCIDRs:          strings.TrimSpace(req.SSRFAllowCIDRs),
+		ServerHost:               strings.TrimSpace(req.ServerHost),
+		DocsURL:                  strings.TrimSpace(req.DocsURL),
+		DefaultLocale:            system.NormalizeLocale(req.DefaultLocale),
+		SessionTTLDays:           req.SessionTTLDays,
+		SSRFAllowPrivateNetwork:  req.SSRFAllowPrivateNetwork,
+		SSRFAllowHosts:           strings.TrimSpace(req.SSRFAllowHosts),
+		SSRFAllowCIDRs:           strings.TrimSpace(req.SSRFAllowCIDRs),
+		ExtDBAllowPrivateNetwork: req.ExtDBAllowPrivateNetwork,
+		ExtDBAllowHosts:          strings.TrimSpace(req.ExtDBAllowHosts),
+		ExtDBAllowCIDRs:          strings.TrimSpace(req.ExtDBAllowCIDRs),
 	}
 	// The external plugin market configuration surface has been removed;
 	// settings are persisted without any market related fields.

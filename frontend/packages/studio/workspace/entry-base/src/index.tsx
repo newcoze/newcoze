@@ -23,6 +23,16 @@ export { default as MocksetList } from './pages/mockset-list';
 // export { default as KnowledgePreviewPage } from './pages/knowledge-preview';
 // export { default as KnowledgeUploadPage } from './pages/knowledge-upload';
 export { default as DatabaseDetailPage } from './pages/database';
+export {
+  ConnectionFormModal,
+  ResourceInUseModal,
+  datasourceApi,
+  DatasourceInUseError,
+  DB_TYPE_META,
+  type DatasourceConnection,
+  type DBType,
+  type ReferencingWorkflow,
+} from '@newcoze-data/database-v2';
 
 export {
   resourceNavigate as pluginResourceNavigate,

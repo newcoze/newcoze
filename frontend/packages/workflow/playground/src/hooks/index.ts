@@ -57,7 +57,10 @@ export {
 
 export { useNewDatabaseQuery } from './use-new-database-query';
 export { useCurrentDatabaseQuery } from './use-current-database-query';
-export { useCurrentDatabaseID } from './use-current-database-id';
+export {
+  useCurrentDatabaseID,
+  useCurrentDatasourceRef,
+} from './use-current-database-id';
 
 export { useRelatedBotService } from './use-related-bot-service';
 

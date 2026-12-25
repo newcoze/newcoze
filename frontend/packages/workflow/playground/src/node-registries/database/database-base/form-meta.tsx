@@ -25,7 +25,10 @@ import { provideNodeOutputVariablesEffect } from '@/nodes-v2/materials/provide-n
 import { nodeMetaValidate } from '@/nodes-v2/materials/node-meta-validate';
 import { createValueExpressionInputValidate } from '@/nodes-v2/materials/create-value-expression-input-validate';
 import { createNodeInputNameValidate } from '@/nodes-v2/components/node-input-name/validate';
-import { getOutputsDefaultValue } from '@/node-registries/database/common/utils';
+import {
+  getDatabaseDefaultSettingOnErrorVO,
+  getOutputsDefaultValue,
+} from '@/node-registries/database/common/utils';
 
 import FormRender from './form';
 import { transformOnInit, transformOnSubmit } from './data-transformer';
@@ -49,8 +52,8 @@ export const DATABASE_NODE_FORM_META: WorkflowNodeRegistry['formMeta'] = {
     }),
     sql: ({ value }) =>
       !value ? I18n.t('workflow_detail_node_error_empty') : undefined,
-    databaseInfoList: ({ value }) => {
-      if (!value || value.length === 0) {
+    datasourceRef: ({ value }) => {
+      if (!value?.connectionID) {
         return I18n.t('workflow_detail_node_error_empty');
       }
     },
@@ -59,8 +62,9 @@ export const DATABASE_NODE_FORM_META: WorkflowNodeRegistry['formMeta'] = {
   // default value
   defaultValues: {
     inputParameters: [{ name: 'input' }],
-    databaseInfoList: [],
+    datasourceRef: undefined,
     outputs: getOutputsDefaultValue(),
+    settingOnError: getDatabaseDefaultSettingOnErrorVO(),
   },
 
   // side effect

@@ -3,7 +3,7 @@
   "operationSettings": [
     {
       "operationName": "build",
-      "outputFolderNames": ["output"]
+      "outputFolderNames": ["dist"]
     },
     {
       "operationName": "test:cov",

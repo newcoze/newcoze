@@ -755,49 +755,75 @@ CREATE UNIQUE INDEX IF NOT EXISTS "uniq_idx_tool_version" ON "tool_version" ("to
 
 -- ---------------- Databases, Variables, Files & Templates ----------------
 
-CREATE TABLE IF NOT EXISTS "draft_database_info" (
-    "id" BIGINT NOT NULL,
-    "space_id" BIGINT NOT NULL,
-    "related_online_id" BIGINT NOT NULL,
-    "is_visible" SMALLINT DEFAULT 1 NOT NULL,
-    "prompt_disabled" SMALLINT DEFAULT 0 NOT NULL,
-    "table_name" VARCHAR(255) NOT NULL,
-    "table_desc" VARCHAR(256),
-    "table_field" TEXT,
-    "creator_id" BIGINT DEFAULT 0 NOT NULL,
-    "icon_uri" VARCHAR(255) NOT NULL,
-    "physical_table_name" VARCHAR(255),
-    "rw_mode" BIGINT DEFAULT 1 NOT NULL,
-    "created_at" BIGINT DEFAULT 0 NOT NULL,
-    "updated_at" BIGINT DEFAULT 0 NOT NULL,
-    "deleted_at" TIMESTAMPTZ,
+CREATE TABLE IF NOT EXISTS "datasource_connection" (
+    "id"              BIGINT       NOT NULL,
+    "space_id"        BIGINT       NOT NULL,
+    "name"            VARCHAR(255) NOT NULL,
+    "description"     VARCHAR(512) DEFAULT '' NOT NULL,
+    "icon_uri"        VARCHAR(255) DEFAULT '' NOT NULL,
+    "db_type"         VARCHAR(32)  NOT NULL, -- postgres | mysql | sqlserver | oracle
+    "host"            VARCHAR(255) NOT NULL,
+    "port"            INT          NOT NULL,
+    "database_name"   VARCHAR(255) NOT NULL, -- Oracle Service Name
+    "username"        VARCHAR(255) NOT NULL,
+    "password_cipher" TEXT         NOT NULL, -- pkg/secretbox AES-256-GCM encrypted
+    "options"         JSONB        DEFAULT '{}' NOT NULL, -- ssl_mode, default_schema, max_open_conns, max_rows, max_bytes
+    "creator_id"      BIGINT       DEFAULT 0 NOT NULL,
+    "created_at"      BIGINT       DEFAULT 0 NOT NULL,
+    "updated_at"      BIGINT       DEFAULT 0 NOT NULL,
+    "deleted_at"      TIMESTAMPTZ,
     PRIMARY KEY ("id")
 );
-CREATE INDEX IF NOT EXISTS "idx_draft_db_space_updated"
-    ON "draft_database_info" ("space_id", "updated_at" DESC) WHERE "deleted_at" IS NULL;
-CREATE INDEX IF NOT EXISTS "idx_draft_db_name_trgm"
-    ON "draft_database_info" USING GIN ("table_name" gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS "idx_ds_conn_space_updated"
+    ON "datasource_connection" ("space_id", "updated_at" DESC) WHERE "deleted_at" IS NULL;
+CREATE INDEX IF NOT EXISTS "idx_ds_conn_name_trgm"
+    ON "datasource_connection" USING GIN ("name" gin_trgm_ops);
 
-CREATE TABLE IF NOT EXISTS "online_database_info" (
-    "id" BIGINT NOT NULL,
-    "space_id" BIGINT NOT NULL,
-    "related_draft_id" BIGINT NOT NULL,
-    "is_visible" SMALLINT DEFAULT 1 NOT NULL,
-    "prompt_disabled" SMALLINT DEFAULT 0 NOT NULL,
-    "table_name" VARCHAR(255) NOT NULL,
-    "table_desc" VARCHAR(256),
-    "table_field" TEXT,
-    "creator_id" BIGINT DEFAULT 0 NOT NULL,
-    "icon_uri" VARCHAR(255) NOT NULL,
-    "physical_table_name" VARCHAR(255),
-    "rw_mode" BIGINT DEFAULT 1 NOT NULL,
-    "created_at" BIGINT DEFAULT 0 NOT NULL,
-    "updated_at" BIGINT DEFAULT 0 NOT NULL,
-    "deleted_at" TIMESTAMPTZ,
+-- Layer 2: tables explicitly selected for use in workflows (no column schema snapshot)
+CREATE TABLE IF NOT EXISTS "datasource_table" (
+    "id"              BIGINT       NOT NULL,
+    "connection_id"   BIGINT       NOT NULL,
+    "space_id"        BIGINT       NOT NULL,
+    "schema_name"     VARCHAR(255) DEFAULT '' NOT NULL,
+    "table_name"      VARCHAR(255) NOT NULL,
+    "description"     VARCHAR(512) DEFAULT '' NOT NULL,
+    "created_at"      BIGINT       DEFAULT 0 NOT NULL,
+    "updated_at"      BIGINT       DEFAULT 0 NOT NULL,
+    "deleted_at"      TIMESTAMPTZ,
     PRIMARY KEY ("id")
 );
-CREATE INDEX IF NOT EXISTS "idx_online_db_space_updated"
-    ON "online_database_info" ("space_id", "updated_at" DESC) WHERE "deleted_at" IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS "uniq_ds_table_conn_schema_name"
+    ON "datasource_table" ("connection_id", "schema_name", "table_name") WHERE "deleted_at" IS NULL;
+CREATE INDEX IF NOT EXISTS "idx_ds_table_space"
+    ON "datasource_table" ("space_id", "connection_id") WHERE "deleted_at" IS NULL;
+
+-- Generic reverse reference index from workflows to external resources
+-- resource_type enum:
+--   1 = datasource_conn
+--   2 = datasource_table (parent_id = connection_id)
+--   3 = knowledge
+--   4 = plugin
+--   5 = plugin_tool (parent_id = plugin_id)
+--   6 = model
+--   7 = sub_workflow
+CREATE TABLE IF NOT EXISTS "workflow_resource_ref" (
+    "id"            BIGINT      NOT NULL,
+    "workflow_id"   BIGINT      NOT NULL,
+    "ref_stage"     SMALLINT    NOT NULL,           -- 1=draft, 2=published
+    "resource_type" SMALLINT    NOT NULL,
+    "resource_id"   BIGINT      NOT NULL,
+    "parent_id"     BIGINT      DEFAULT 0 NOT NULL,
+    "created_at"    BIGINT      DEFAULT 0 NOT NULL,
+    PRIMARY KEY ("id")
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "uniq_wf_res_ref"
+    ON "workflow_resource_ref" ("workflow_id", "ref_stage", "resource_type", "resource_id");
+CREATE INDEX IF NOT EXISTS "idx_wf_res_ref_target"
+    ON "workflow_resource_ref" ("resource_type", "resource_id");
+CREATE INDEX IF NOT EXISTS "idx_wf_res_ref_parent"
+    ON "workflow_resource_ref" ("resource_type", "parent_id") WHERE "parent_id" > 0;
+CREATE INDEX IF NOT EXISTS "idx_wf_res_ref_wf"
+    ON "workflow_resource_ref" ("workflow_id", "ref_stage");
 
 CREATE TABLE IF NOT EXISTS "variables_meta" (
     "id" BIGINT DEFAULT 0 NOT NULL,

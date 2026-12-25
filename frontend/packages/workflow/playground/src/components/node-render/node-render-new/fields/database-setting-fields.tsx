@@ -66,7 +66,7 @@ function getVariableTagList(
   fields: DatabaseField[] = [],
 ): VariableTagProps[] {
   return value?.map(settingField => {
-    const field = fields.find(item => item.id === settingField.fieldID);
+    const field = fields.find(item => item.name === settingField.fieldName);
     const variableTag: VariableTagProps = getVariableTagProps(
       settingField,
       field,
@@ -81,8 +81,8 @@ function getVariableTagProps(
 ): VariableTagProps {
   const content = settingField.fieldValue?.content;
   return {
-    key: settingField.fieldID.toString(),
-    label: field?.name,
+    key: settingField.fieldName,
+    label: field?.name ?? settingField.fieldName,
     type: field?.type,
     status:
       content || content === false

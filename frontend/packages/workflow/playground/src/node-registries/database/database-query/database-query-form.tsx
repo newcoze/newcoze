@@ -37,7 +37,8 @@ import { QueryFieldsField } from './query-fields-field';
 import { OrderByField } from './order-by-field';
 
 export const DatabaseQueryForm: React.FC = withNodeConfigForm(() => {
-  const { data: currentDatabase } = useCurrentDatabaseQuery();
+  const { datasourceRef } = useCurrentDatabaseQuery();
+  const hasTable = Boolean(datasourceRef?.tableID);
   const resetFields = useResetFields();
 
   return (
@@ -46,17 +47,15 @@ export const DatabaseQueryForm: React.FC = withNodeConfigForm(() => {
         name={databaseSelectFieldName}
         afterChange={resetFields}
       />
-      {currentDatabase ? (
-        <QueryFieldsField name={queryFieldsFieldName} />
-      ) : null}
-      {currentDatabase ? (
+      {hasTable ? <QueryFieldsField name={queryFieldsFieldName} /> : null}
+      {hasTable ? (
         <ConditionField
           label={I18n.t('workflow_query_condition_title')}
           name={queryConditionFieldName}
         />
       ) : null}
-      {currentDatabase ? <OrderByField name={orderByFieldName} /> : null}
-      {currentDatabase ? <QueryLimitField name={queryLimitFieldName} /> : null}
+      {hasTable ? <OrderByField name={orderByFieldName} /> : null}
+      {hasTable ? <QueryLimitField name={queryLimitFieldName} /> : null}
       <OutputsField deps={[queryFieldsFieldName]} name="outputs" />
     </>
   );

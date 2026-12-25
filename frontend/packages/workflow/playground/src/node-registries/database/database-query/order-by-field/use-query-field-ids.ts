@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,6 +22,5 @@ import { type QueryFieldSchema } from '../query-fields-field/types';
 export function useQueryFieldIDs() {
   const queryFieldsFieldValue =
     useWatch<QueryFieldSchema[]>(queryFieldsFieldName);
-  const selectedFieldIDs = queryFieldsFieldValue?.map(({ fieldID }) => fieldID);
-  return selectedFieldIDs;
+  return queryFieldsFieldValue?.map(({ fieldName }) => fieldName);
 }

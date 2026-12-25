@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -35,40 +35,40 @@ export function QueryFieldsAddButton({
   afterAppend,
 }: QueryFieldsAddButtonProps) {
   const { value, append, readonly } = useFieldArray<QueryFieldSchema>();
-  const selectedFieldIDs = value?.map(({ fieldID }) => fieldID);
+  const selectedFieldNames = value?.map(({ fieldName }) => fieldName);
   const form = useForm();
-
   const { data: currentDatabase } = useCurrentDatabaseQuery();
   const outputs = form.getValueIn<ViewVariableMeta[]>('outputs');
 
   return (
     <SelectFieldsButton
-      onSelect={id => {
-        append({ fieldID: id, isDistinct: false });
-        const field = currentDatabase?.fields?.find(item => item.id === id);
+      onSelect={fieldName => {
+        append({ fieldName, isDistinct: false });
+        const field = currentDatabase?.fields?.find(
+          item => item.name === fieldName,
+        );
         const outputListField = cloneDeep(outputs)?.find(
           item => item.name === 'outputList',
         ) as ViewVariableMeta;
         const rowNumField = outputs?.find(item => item.name === 'rowNum');
-        const curIdField = outputListField?.children?.find(
-          item => item.name === field?.name,
+        const curField = outputListField?.children?.find(
+          item => item.name === fieldName,
         );
-        if (!curIdField) {
-          if (!Array.isArray(outputListField?.children)) {
+        if (outputListField && !curField) {
+          if (!Array.isArray(outputListField.children)) {
             set(outputListField, 'children', []);
           }
-          outputListField?.children?.push({
+          outputListField.children?.push({
             key: nanoid(),
-            name: field?.name ?? '',
+            name: fieldName,
             type: field?.type as ViewVariableType,
           });
           form.setValueIn('outputs', [outputListField, rowNumField]);
         }
         afterAppend?.();
       }}
-      selectedFieldIDs={selectedFieldIDs}
+      selectedFieldNames={selectedFieldNames}
       fields={currentDatabase?.fields}
-      filterSystemFields={false}
       readonly={readonly}
     />
   );

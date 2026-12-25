@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,11 +19,9 @@ package database
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strconv"
 
-	crossdatabase "github.com/newcoze/newcoze/backend/crossdomain/database"
-	database "github.com/newcoze/newcoze/backend/crossdomain/database/model"
+	crossdatasource "github.com/newcoze/newcoze/backend/crossdomain/datasource"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/convert"
@@ -32,8 +30,9 @@ import (
 )
 
 type UpdateConfig struct {
-	DatabaseInfoID int64
-	ClauseGroup    *database.ClauseGroup
+	ConnectionID int64
+	TableID      int64
+	ClauseGroup  *ClauseGroup
 }
 
 func (u *UpdateConfig) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptOption) (*schema.NodeSchema, error) {
@@ -44,140 +43,91 @@ func (u *UpdateConfig) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptOpti
 		Configs: u,
 	}
 
-	dsList := n.Data.Inputs.DatabaseInfoList
-	if len(dsList) == 0 {
-		return nil, fmt.Errorf("database info is requird")
-	}
-	databaseInfo := dsList[0]
-
-	dsID, err := strconv.ParseInt(databaseInfo.DatabaseInfoID, 10, 64)
+	connID, tableID, err := parseDatasourceRef(n, true)
 	if err != nil {
 		return nil, err
 	}
-	u.DatabaseInfoID = dsID
+	u.ConnectionID = connID
+	u.TableID = tableID
 
 	updateParam := n.Data.Inputs.UpdateParam
 	if updateParam == nil {
-		return nil, fmt.Errorf("update param is requird")
+		return nil, errors.New("updateParam is required")
 	}
-	clauseGroup, err := buildClauseGroupFromCondition(&updateParam.Condition)
+	u.ClauseGroup, err = buildClauseGroupFromCondition(&updateParam.Condition)
 	if err != nil {
 		return nil, err
 	}
-	u.ClauseGroup = clauseGroup
 
 	if err = setDatabaseInputsForNodeSchema(n, ns); err != nil {
 		return nil, err
 	}
-
 	if err = convert.SetOutputTypesForNodeSchema(n, ns); err != nil {
 		return nil, err
 	}
-
 	return ns, nil
 }
 
 func (u *UpdateConfig) Build(_ context.Context, ns *schema.NodeSchema, _ ...schema.BuildOption) (any, error) {
-	if u.DatabaseInfoID == 0 {
-		return nil, errors.New("database info id is required and greater than 0")
+	if u.ConnectionID <= 0 || u.TableID <= 0 {
+		return nil, errors.New("datasource connectionID and tableID are required")
 	}
-
 	if u.ClauseGroup == nil {
-		return nil, errors.New("clause group is required and greater than 0")
+		return nil, errors.New("clauseGroup is required")
 	}
-
 	return &Update{
-		databaseInfoID: u.DatabaseInfoID,
-		clauseGroup:    u.ClauseGroup,
-		outputTypes:    ns.OutputTypes,
+		connectionID: u.ConnectionID,
+		tableID:      u.TableID,
+		clauseGroup:  u.ClauseGroup,
+		outputTypes:  ns.OutputTypes,
 	}, nil
 }
 
 type Update struct {
-	databaseInfoID int64
-	clauseGroup    *database.ClauseGroup
-	outputTypes    map[string]*vo.TypeInfo
-}
-
-type updateInventory struct {
-	ConditionGroup *database.ConditionGroup
-	Fields         map[string]any
+	connectionID int64
+	tableID      int64
+	clauseGroup  *ClauseGroup
+	outputTypes  map[string]*vo.TypeInfo
 }
 
 func (u *Update) Invoke(ctx context.Context, in map[string]any) (map[string]any, error) {
-	inventory, err := convertClauseGroupToUpdateInventory(ctx, u.clauseGroup, in)
+	cg, err := convertClauseGroupToConditionGroup(u.clauseGroup, in)
 	if err != nil {
 		return nil, err
 	}
-
-	fields := make(map[string]any)
-
-	for key, value := range inventory.Fields {
-		fields[key] = value
-	}
-
-	req := &database.UpdateRequest{
-		DatabaseInfoID: u.databaseInfoID,
-		ConditionGroup: inventory.ConditionGroup,
-		Fields:         fields,
-		IsDebugRun:     isDebugExecute(ctx),
-		UserID:         getExecUserID(ctx),
-		ConnectorID:    getConnectorID(ctx),
-	}
-
-	response, err := crossdatabase.DefaultSVC().Update(ctx, req)
-
+	res, err := crossdatasource.DefaultSVC().Update(ctx, &crossdatasource.UpdateRequest{
+		SpaceID:      getExecSpaceID(ctx),
+		ConnectionID: u.connectionID,
+		TableID:      u.tableID,
+		Fields:       parseToInput(in),
+		Conditions:   cg,
+	})
 	if err != nil {
 		return nil, err
 	}
-
-	ret, err := responseFormatted(u.outputTypes, response)
-	if err != nil {
-		return nil, err
-	}
-
-	return ret, nil
+	return responseFormatted(u.outputTypes, res)
 }
 
-func (u *Update) ToCallbackInput(_ context.Context, in map[string]any) (
-	*nodes.StructuredCallbackInput, error) {
-	inventory, err := convertClauseGroupToUpdateInventory(context.Background(), u.clauseGroup, in)
+func (u *Update) ToCallbackInput(_ context.Context, in map[string]any) (*nodes.StructuredCallbackInput, error) {
+	cg, err := convertClauseGroupToConditionGroup(u.clauseGroup, in)
 	if err != nil {
 		return nil, err
 	}
-	return u.toDatabaseUpdateCallbackInput(inventory)
-}
-
-func (u *Update) toDatabaseUpdateCallbackInput(inventory *updateInventory) (
-	*nodes.StructuredCallbackInput, error) {
-	databaseID := u.databaseInfoID
-	result := make(map[string]any)
-	result["databaseInfoList"] = []string{fmt.Sprintf("%d", databaseID)}
-	result["updateParam"] = map[string]any{}
-
-	condition, err := convertToCondition(inventory.ConditionGroup)
-	if err != nil {
-		return nil, err
+	fs := parseToInput(in)
+	fieldInfo := make([]map[string]any, 0, len(fs))
+	for k, v := range fs {
+		fieldInfo = append(fieldInfo, map[string]any{"fieldName": k, "fieldValue": v})
 	}
-	type FieldInfo struct {
-		fieldID    string
-		fieldValue any
-	}
-
-	fieldInfo := make([]FieldInfo, 0)
-	for k, v := range inventory.Fields {
-		fieldInfo = append(fieldInfo, FieldInfo{
-			fieldID:    k,
-			fieldValue: v,
-		})
-	}
-
-	result["updateParam"] = map[string]any{
-		"condition": condition,
-		"fieldInfo": fieldInfo,
-	}
-
 	return &nodes.StructuredCallbackInput{
-		Input: result,
+		Input: map[string]any{
+			"datasourceRef": map[string]any{
+				"connectionID": strconv.FormatInt(u.connectionID, 10),
+				"tableID":      strconv.FormatInt(u.tableID, 10),
+			},
+			"updateParam": map[string]any{
+				"condition": toCallbackCondition(cg),
+				"fieldInfo": fieldInfo,
+			},
+		},
 	}, nil
 }

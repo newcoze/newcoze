@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,7 +15,7 @@
  */
 
 export const createSelectAndSetFieldsFieldName = 'inputs.insertParam.fieldInfo';
-export const databaseSelectFieldName = 'inputs.databaseInfoList';
+export const databaseSelectFieldName = 'inputs.datasourceRef';
 
 export const orderByFieldName = 'inputs.selectParam.orderByList';
 export const queryFieldsFieldName = 'inputs.selectParam.fieldList';

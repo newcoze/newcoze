@@ -418,11 +418,6 @@
       "tags": ["level-3"]
     },
     {
-      "packageName": "@newcoze-arch/import-watch-loader",
-      "projectFolder": "frontend/infra/plugins/import-watch-loader",
-      "tags": ["team-arch", "level-1"]
-    },
-    {
       "packageName": "@newcoze-common/chat-answer-action",
       "projectFolder": "frontend/packages/common/chat-area/chat-answer-action",
       "tags": ["team-studio", "level-3"]
@@ -847,16 +842,6 @@
     {
       "packageName": "@newcoze-workflow/code-editor-adapter",
       "projectFolder": "frontend/packages/workflow/adapter/code-editor",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze-data/database-v2-adapter",
-      "projectFolder": "frontend/packages/data/memory/database-v2-adapter",
-      "tags": ["level-3"]
-    },
-    {
-      "packageName": "@newcoze-data/database-v2-base",
-      "projectFolder": "frontend/packages/data/memory/database-v2-base",
       "tags": ["level-3"]
     },
     {

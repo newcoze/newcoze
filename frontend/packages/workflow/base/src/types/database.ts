@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,33 +19,45 @@ import { type ViewVariableType } from './view-variable-type';
 import { type ValueExpressionDTO } from './dto';
 import { type ConditionOperator } from './condition';
 
+export interface DatasourceRef {
+  connectionID: string;
+  tableID?: string;
+}
+
 export interface DatabaseField {
-  id: number;
-  name?: string;
+  name: string;
+  rawType?: string;
   type?: ViewVariableType;
   required?: boolean;
+  nullable?: boolean;
+  isPrimaryKey?: boolean;
   description?: string;
-  isSystemField?: boolean;
 }
 
 export interface WorkflowDatabase {
-  id: string;
+  connectionID: string;
+  connectionName?: string;
+  dbType?: string;
+  host?: string;
+  port?: number;
+  databaseName?: string;
+  tableID?: string;
+  schemaName?: string;
+  tableName?: string;
   fields?: DatabaseField[];
   iconUrl?: string;
-  tableName?: string;
-  tableDesc?: string;
 }
 
 /**
- * Database configuration field
+ * Database configuration field (keyed by column name, never numeric fieldID).
  */
 export interface DatabaseSettingField {
-  fieldID: number;
+  fieldName: string;
   fieldValue?: ValueExpression;
 }
 
-export interface DatabaseSettingFieldIDDTO {
-  name: 'fieldID';
+export interface DatabaseSettingFieldNameDTO {
+  name: 'fieldName';
   input: {
     type: 'string';
     value: {
@@ -61,7 +73,7 @@ export interface DatabaseSettingFieldValueDTO {
 }
 
 export type DatabaseSettingFieldDTO = [
-  DatabaseSettingFieldIDDTO,
+  DatabaseSettingFieldNameDTO,
   DatabaseSettingFieldValueDTO | undefined,
 ];
 
@@ -89,7 +101,6 @@ export interface DatabaseConditionLeftDTO {
 }
 
 export interface DatabaseConditionOperatorDTO {
-  // Translation of operators is not uniform between front and back ends
   name: 'operation';
   input: {
     type: 'string';

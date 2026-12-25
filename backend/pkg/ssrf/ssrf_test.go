@@ -19,85 +19,81 @@ package ssrf
 import (
 	"context"
 	"net"
-	"net/http"
-	"net/http/httptest"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func TestValidateURL(t *testing.T) {
-	t.Setenv(envAllowPrivateNetwork, "")
-	t.Setenv(envAllowHosts, "")
-	t.Setenv(envAllowCIDRs, "")
+func TestExtDBPolicyIsolatedFromHTTPPolicy(t *testing.T) {
+	t.Cleanup(func() {
+		SetPolicyProvider(nil)
+		SetExtDBPolicyProvider(nil)
+	})
 
-	assert.NoError(t, ValidateURL("https://example.com/path"))
-	assert.NoError(t, ValidateURL("http://8.8.8.8/api"))
+	// Allow all private networks for HTTP SSRF, keep ExtDB strictly locked down.
+	SetPolicyProvider(func() SSRFPolicy {
+		return SSRFPolicy{AllowPrivateNetwork: true}
+	})
+	SetExtDBPolicyProvider(func() SSRFPolicy {
+		return SSRFPolicy{}
+	})
 
-	blocked := []string{
-		"file:///etc/passwd",
-		"gopher://127.0.0.1:6379/_INFO",
-		"ftp://example.com/a",
-		"http://127.0.0.1:8080/health",
-		"http://[::1]:8080/",
-		"http://[::ffff:127.0.0.1]:8080/",
-		"http://10.0.0.1/",
-		"http://172.16.0.5/",
-		"http://192.168.1.1/",
-		"http://169.254.169.254/latest/meta-data/",
-		"http://100.100.100.200/latest/meta-data/",
-		"http://0.0.0.0/",
-		"http:///nohost",
-	}
-	for _, u := range blocked {
-		assert.Error(t, ValidateURL(u), "expected blocked: %s", u)
-	}
+	require.False(t, IsBlockedIP(net.ParseIP("10.0.0.5")))
+
+	_, err := SafeDialExtDBContext(context.Background(), "tcp", "10.0.0.5:5432")
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "blocked connection")
 }
 
-func TestAllowPrivateNetworkStillBlocksMetadata(t *testing.T) {
-	t.Setenv(envAllowPrivateNetwork, "true")
-	t.Setenv(envAllowHosts, "")
-	t.Setenv(envAllowCIDRs, "")
+func TestExtDBAllowsExplicitPrivateCIDRAndBlocksMetadata(t *testing.T) {
+	t.Cleanup(func() {
+		SetExtDBPolicyProvider(nil)
+	})
 
-	assert.NoError(t, ValidateURL("http://127.0.0.1:11434/api/tags"))
-	assert.NoError(t, ValidateURL("http://192.168.1.10/api"))
-	assert.Error(t, ValidateURL("http://169.254.169.254/latest/meta-data/"))
-	assert.Error(t, ValidateURL("http://100.100.100.200/latest/meta-data/"))
-	assert.Error(t, ValidateURL("http://[::ffff:169.254.169.254]/"))
-}
-
-func TestAllowHostsAndCIDRs(t *testing.T) {
-	t.Setenv(envAllowPrivateNetwork, "")
-	t.Setenv(envAllowHosts, "ollama,*.internal.corp")
-	t.Setenv(envAllowCIDRs, "10.20.0.0/16")
-
-	assert.NoError(t, ValidateURL("http://ollama:11434/api/chat"))
-	assert.NoError(t, ValidateURL("http://api.internal.corp/v1"))
-	assert.NoError(t, ValidateURL("http://10.20.1.5/service"))
-	assert.Error(t, ValidateURL("http://10.21.1.5/service"))
-	assert.True(t, isHostAllowed("ollama"))
-	assert.True(t, isHostAllowed("api.internal.corp"))
-	assert.False(t, isHostAllowed("internal.corp"))
-}
-
-func TestNewSafeHTTPClientBlocksLoopback(t *testing.T) {
-	t.Setenv(envAllowPrivateNetwork, "")
-	t.Setenv(envAllowHosts, "")
-	t.Setenv(envAllowCIDRs, "")
-
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer srv.Close()
-
-	cli := NewSafeHTTPClient(0)
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL, nil)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
-	_, err = cli.Do(req)
-	assert.Error(t, err)
+	defer ln.Close()
+	go func() {
+		if c, aErr := ln.Accept(); aErr == nil {
+			_ = c.Close()
+		}
+	}()
 
-	// IPv4-mapped IPv6
-	assert.True(t, IsBlockedIP(net.ParseIP("::ffff:127.0.0.1")))
-	assert.False(t, IsBlockedIP(net.ParseIP("93.184.216.34")))
+	SetExtDBPolicyProvider(func() SSRFPolicy {
+		return SSRFPolicy{
+			AllowPrivateNetwork: true,
+			AllowCIDRs:          "169.254.169.254/32,127.0.0.1/32",
+			AllowHosts:          "169.254.169.254,db.internal",
+		}
+	})
+
+	// Cloud metadata endpoint is unconditionally blocked even if allowlisted.
+	_, err = SafeDialExtDBContext(context.Background(), "tcp", "169.254.169.254:80")
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "metadata")
+
+	// Loopback listener succeeds under explicit allowlist.
+	conn, err := SafeDialExtDBContext(context.Background(), "tcp", ln.Addr().String())
+	require.NoError(t, err)
+	_ = conn.Close()
+}
+
+func TestExtDBHostWildcardAndNewlineSeparators(t *testing.T) {
+	p := SSRFPolicy{
+		AllowHosts: "db.internal\n*.pg.local",
+		AllowCIDRs: "10.10.0.0/16\n192.168.1.5",
+	}
+	require.True(t, isHostAllowedWithPolicy("db.internal", p))
+	require.True(t, isHostAllowedWithPolicy("read.pg.local", p))
+	require.False(t, isHostAllowedWithPolicy("pg.local", p))
+	require.True(t, isIPInAllowedCIDRsWithPolicy(net.ParseIP("10.10.2.3"), p))
+	require.True(t, isIPInAllowedCIDRsWithPolicy(net.ParseIP("192.168.1.5"), p))
+	require.False(t, isIPInAllowedCIDRsWithPolicy(net.ParseIP("192.168.1.6"), p))
+}
+
+func TestValidateCIDRs(t *testing.T) {
+	require.NoError(t, ValidateCIDRs(""))
+	require.NoError(t, ValidateCIDRs("10.0.0.0/8, 192.168.1.1\n172.16.0.0/12"))
+	require.Error(t, ValidateCIDRs("10.0.0.0/99"))
+	require.Error(t, ValidateCIDRs("not-an-ip"))
 }

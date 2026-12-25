@@ -35,18 +35,18 @@ import (
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/mock/gomock"
 
-	crossdatabase "github.com/newcoze/newcoze/backend/crossdomain/database"
-	"github.com/newcoze/newcoze/backend/crossdomain/database/databasemock"
-	crossmodel "github.com/newcoze/newcoze/backend/crossdomain/database/model"
+	crossdatasource "github.com/newcoze/newcoze/backend/crossdomain/datasource"
 	crossplugin "github.com/newcoze/newcoze/backend/crossdomain/plugin"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/pluginmock"
 	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
+	dsEntity "github.com/newcoze/newcoze/backend/domain/datasource/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/compose"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/execute"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/nodes/plugin"
 	"github.com/newcoze/newcoze/backend/infra/coderunner"
+	"github.com/newcoze/newcoze/backend/infra/extdb"
 	mockWorkflow "github.com/newcoze/newcoze/backend/internal/mock/domain/workflow"
 	mockcode "github.com/newcoze/newcoze/backend/internal/mock/domain/workflow/crossdomain/code"
 	"github.com/newcoze/newcoze/backend/internal/testutil"
@@ -57,6 +57,36 @@ import (
 func TestMain(m *testing.M) {
 	RegisterAllNodeAdaptors()
 	m.Run()
+}
+
+type fakeDSExecutor struct {
+	queryFn     func(context.Context, *crossdatasource.QueryRequest) (*extdb.QueryResult, error)
+	insertFn    func(context.Context, *crossdatasource.InsertRequest) (*extdb.QueryResult, error)
+	updateFn    func(context.Context, *crossdatasource.UpdateRequest) (*extdb.QueryResult, error)
+	deleteFn    func(context.Context, *crossdatasource.DeleteRequest) (*extdb.QueryResult, error)
+	customSQLFn func(context.Context, *crossdatasource.CustomSQLRequest) (*extdb.QueryResult, error)
+}
+
+func (f *fakeDSExecutor) Query(ctx context.Context, r *crossdatasource.QueryRequest) (*extdb.QueryResult, error) {
+	return f.queryFn(ctx, r)
+}
+func (f *fakeDSExecutor) Insert(ctx context.Context, r *crossdatasource.InsertRequest) (*extdb.QueryResult, error) {
+	return f.insertFn(ctx, r)
+}
+func (f *fakeDSExecutor) Update(ctx context.Context, r *crossdatasource.UpdateRequest) (*extdb.QueryResult, error) {
+	return f.updateFn(ctx, r)
+}
+func (f *fakeDSExecutor) Delete(ctx context.Context, r *crossdatasource.DeleteRequest) (*extdb.QueryResult, error) {
+	return f.deleteFn(ctx, r)
+}
+func (f *fakeDSExecutor) CustomSQL(ctx context.Context, r *crossdatasource.CustomSQLRequest) (*extdb.QueryResult, error) {
+	return f.customSQLFn(ctx, r)
+}
+func (f *fakeDSExecutor) MGetConnections(context.Context, []int64) ([]*dsEntity.Connection, error) {
+	return nil, nil
+}
+func (f *fakeDSExecutor) MGetTables(context.Context, []int64) ([]*dsEntity.SelectedTable, error) {
+	return nil, nil
 }
 
 func TestIntentDetectorAndDatabase(t *testing.T) {
@@ -99,21 +129,18 @@ func TestIntentDetectorAndDatabase(t *testing.T) {
 
 		mockey.Mock(modelbuilder.BuildModelByID).Return(chatModel, nil, nil).Build()
 
-		mockDatabaseOperator := databasemock.NewMockDatabase(ctrl)
-		n := int64(2)
-		resp := &crossmodel.Response{
-			Objects: []crossmodel.Object{
-				{
-					"v2": "123",
-				},
-				{
-					"v2": "345",
-				},
+		mockExec := &fakeDSExecutor{
+			customSQLFn: func(context.Context, *crossdatasource.CustomSQLRequest) (*extdb.QueryResult, error) {
+				return &extdb.QueryResult{
+					Rows: []map[string]any{
+						{"v2": "123"},
+						{"v2": "345"},
+					},
+					RowNum: 2,
+				}, nil
 			},
-			RowNumber: &n,
 		}
-		mockDatabaseOperator.EXPECT().Execute(gomock.Any(), gomock.Any()).Return(resp, nil).AnyTimes()
-		crossdatabase.SetDefaultSVC(mockDatabaseOperator)
+		crossdatasource.SetDefaultSVC(mockExec)
 
 		workflowSC, err := CanvasToWorkflowSchema(ctx, c)
 		assert.NoError(t, err)
@@ -138,96 +165,41 @@ func TestIntentDetectorAndDatabase(t *testing.T) {
 	})
 }
 
-func mockUpdate(t *testing.T) func(context.Context, *crossmodel.UpdateRequest) (*crossmodel.Response, error) {
-	return func(ctx context.Context, req *crossmodel.UpdateRequest) (*crossmodel.Response, error) {
-		assert.Equal(t, req.ConditionGroup.Conditions[0], &crossmodel.ConditionStr{
-			Left:     "v2",
-			Operator: "=",
-			Right:    int64(1),
-		})
-
-		assert.Equal(t, req.ConditionGroup.Conditions[1], &crossmodel.ConditionStr{
-			Left:     "v1",
-			Operator: "=",
-			Right:    "abc",
-		})
-		assert.Equal(t, req.ConditionGroup.Relation, crossmodel.ClauseRelationAND)
-		assert.Equal(t, req.Fields, map[string]interface{}{
-			"1783392627713": int64(123),
-		})
-
-		return &crossmodel.Response{}, nil
-	}
-}
-
-func mockInsert(t *testing.T) func(ctx context.Context, request *crossmodel.InsertRequest) (*crossmodel.Response, error) {
-	return func(ctx context.Context, req *crossmodel.InsertRequest) (*crossmodel.Response, error) {
-		v := req.Fields["1785960530945"]
-		assert.Equal(t, v, int64(123))
-		vs := req.Fields["1783122026497"]
-		assert.Equal(t, vs, "input for database curd")
-		n := int64(10)
-		return &crossmodel.Response{
-			RowNumber: &n,
-		}, nil
-	}
-}
-
-func mockQuery(t *testing.T) func(ctx context.Context, request *crossmodel.QueryRequest) (*crossmodel.Response, error) {
-	return func(ctx context.Context, req *crossmodel.QueryRequest) (*crossmodel.Response, error) {
-		assert.Equal(t, req.ConditionGroup.Conditions[0], &crossmodel.ConditionStr{
-			Left:     "v1",
-			Operator: "=",
-			Right:    "abc",
-		})
-
-		assert.Equal(t, req.SelectFields, []string{
-			"1783122026497", "1784288924673", "1783392627713",
-		})
-		n := int64(10)
-		return &crossmodel.Response{
-			RowNumber: &n,
-			Objects: []crossmodel.Object{
-				{"v1": "vv"},
-			},
-		}, nil
-	}
-}
-
-func mockDelete(t *testing.T) func(context.Context, *crossmodel.DeleteRequest) (*crossmodel.Response, error) {
-	return func(ctx context.Context, req *crossmodel.DeleteRequest) (*crossmodel.Response, error) {
-		nn := int64(10)
-		assert.Equal(t, req.ConditionGroup.Conditions[0], &crossmodel.ConditionStr{
-			Left:     "v2",
-			Operator: "=",
-			Right:    nn,
-		})
-
-		n := int64(1)
-		return &crossmodel.Response{
-			RowNumber: &n,
-		}, nil
-	}
-}
-
 func TestDatabaseCURD(t *testing.T) {
 	mockey.PatchConvey("database curd", t, func() {
 		data, err := os.ReadFile("../examples/database_curd.json")
 		assert.NoError(t, err)
 		c := &vo.Canvas{}
 		err = sonic.Unmarshal(data, c)
-
 		assert.NoError(t, err)
 		ctx := t.Context()
-		_ = ctx
 		ctrl := gomock.NewController(t)
 		defer ctrl.Finish()
-		mockDatabaseOperator := databasemock.NewMockDatabase(ctrl)
-		mockey.Mock(crossdatabase.DefaultSVC).Return(mockDatabaseOperator).Build()
-		mockDatabaseOperator.EXPECT().Query(gomock.Any(), gomock.Any()).DoAndReturn(mockQuery(t))
-		mockDatabaseOperator.EXPECT().Update(gomock.Any(), gomock.Any()).DoAndReturn(mockUpdate(t))
-		mockDatabaseOperator.EXPECT().Insert(gomock.Any(), gomock.Any()).DoAndReturn(mockInsert(t))
-		mockDatabaseOperator.EXPECT().Delete(gomock.Any(), gomock.Any()).DoAndReturn(mockDelete(t))
+
+		mockExec := &fakeDSExecutor{
+			queryFn: func(_ context.Context, req *crossdatasource.QueryRequest) (*extdb.QueryResult, error) {
+				assert.Equal(t, extdb.Condition{Field: "v1", Operator: extdb.OpEqual, Value: "abc"}, req.Conditions.Conditions[0])
+				assert.Equal(t, []string{"v1", "v2", "v3"}, req.Fields)
+				return &extdb.QueryResult{RowNum: 10, Rows: []map[string]any{{"v1": "vv"}}}, nil
+			},
+			updateFn: func(_ context.Context, req *crossdatasource.UpdateRequest) (*extdb.QueryResult, error) {
+				assert.Equal(t, extdb.Condition{Field: "v2", Operator: extdb.OpEqual, Value: int64(1)}, req.Conditions.Conditions[0])
+				assert.Equal(t, extdb.Condition{Field: "v1", Operator: extdb.OpEqual, Value: "abc"}, req.Conditions.Conditions[1])
+				assert.Equal(t, extdb.RelationAND, req.Conditions.Relation)
+				assert.Equal(t, map[string]any{"v3": int64(123)}, req.Fields)
+				return &extdb.QueryResult{}, nil
+			},
+			insertFn: func(_ context.Context, req *crossdatasource.InsertRequest) (*extdb.QueryResult, error) {
+				assert.Equal(t, int64(123), req.Fields["v2"])
+				assert.Equal(t, "input for database curd", req.Fields["v1"])
+				return &extdb.QueryResult{RowNum: 10}, nil
+			},
+			deleteFn: func(_ context.Context, req *crossdatasource.DeleteRequest) (*extdb.QueryResult, error) {
+				assert.Equal(t, extdb.Condition{Field: "v2", Operator: extdb.OpEqual, Value: int64(10)}, req.Conditions.Conditions[0])
+				return &extdb.QueryResult{RowNum: 1}, nil
+			},
+		}
+		mockey.Mock(crossdatasource.DefaultSVC).Return(mockExec).Build()
 
 		mockey.Mock(execute.GetExeCtx).Return(&execute.Context{
 			RootCtx: execute.RootCtx{
@@ -240,6 +212,7 @@ func TestDatabaseCURD(t *testing.T) {
 		}).Build()
 
 		workflowSC, err := CanvasToWorkflowSchema(ctx, c)
+		assert.NoError(t, err)
 
 		wf, err := compose.NewWorkflow(ctx, workflowSC, compose.WithIDAsName(2))
 		assert.NoError(t, err)

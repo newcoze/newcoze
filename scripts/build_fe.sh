@@ -20,15 +20,37 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="${SCRIPT_DIR}/.."
 FRONTEND_DIR="${ROOT_DIR}/frontend"
 
+USE_REBUILD=0
+for arg in "$@"; do
+    if [[ "$arg" == "--rebuild" ]]; then
+        USE_REBUILD=1
+    fi
+done
+
 set -ex
 
 source "${SCRIPT_DIR}/setup_fe.sh"
 
 pushd "${FRONTEND_DIR}"
 
+RUSH_EXTRA_ARGS=()
+if [[ -r /proc/meminfo ]]; then
+    MEM_TOTAL_KB=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)
+    if [[ -n "${MEM_TOTAL_KB}" && "${MEM_TOTAL_KB}" -le 4194304 ]]; then
+        echo "检测到低内存环境 (${MEM_TOTAL_KB} kB)，自动启用低内存构建参数..."
+        export RAYON_NUM_THREADS="${RAYON_NUM_THREADS:-1}"
+        export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=1024}"
+        RUSH_EXTRA_ARGS+=(-p 1)
+    fi
+fi
+
 echo "正在构建前端..."
 
-BUILD_BRANCH=newcoze-local rush rebuild -o @newcoze/app --verbose
+if [[ "${USE_REBUILD}" -eq 1 ]]; then
+    BUILD_BRANCH=newcoze-local rush rebuild -o @newcoze/app --verbose "${RUSH_EXTRA_ARGS[@]}"
+else
+    BUILD_BRANCH=newcoze-local rush build -t @newcoze/app --verbose "${RUSH_EXTRA_ARGS[@]}"
+fi
 
 popd
 

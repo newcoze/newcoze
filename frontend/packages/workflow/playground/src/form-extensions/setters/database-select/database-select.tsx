@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,25 +14,24 @@
  * limitations under the License.
  */
 
-import { I18n } from '@newcoze-arch/i18n';
-import { Modal } from '@coze-arch/coze-design';
-import { JsonViewer } from '@newcoze-common/json-viewer';
-import { SelectDatabaseModal } from '@newcoze-data/database-v2';
+import { useState } from 'react';
 
-import { useGlobalState } from '@/hooks';
-import { LibrarySelect } from '@/form-extensions/components/library-select';
-import { TagList } from '@/components/tag-list';
+import { type DatasourceRef } from '@newcoze-workflow/base';
+import {
+  DatasourcePickerModal,
+  DB_TYPE_META,
+  type DBType,
+} from '@newcoze-data/database-v2';
+import { Banner, Button, Tag } from '@coze-arch/coze-design';
+
+import { useCurrentDatabaseQuery, useGlobalState } from '@/hooks';
 import { useOpenDatabaseDetail } from '@/components/database-detail-modal';
 
-import { useTags } from './use-tags';
-import { useModal } from './use-modal';
-import { useLibraries } from './use-libraries';
-import { type DatabaseSelectValue } from './types';
-
 interface DatabaseSelectProps {
-  value?: DatabaseSelectValue;
-  onChange?: (newValue: DatabaseSelectValue) => void;
+  value?: DatasourceRef;
+  onChange?: (newValue?: DatasourceRef) => void;
   readonly?: boolean;
+  mode?: 'connection' | 'table';
   addButtonTestID?: string;
   libraryCardTestID?: string;
 }
@@ -41,108 +40,140 @@ export const DatabaseSelect = ({
   value,
   onChange,
   readonly = false,
+  mode = 'table',
   addButtonTestID,
   libraryCardTestID,
 }: DatabaseSelectProps) => {
-  const { spaceId, projectId, getProjectApi, playgroundProps } =
-    useGlobalState();
-  const {
-    isVisible: isSelectDatabaseModalVisible,
-    openModal: openSelectDatabaseModal,
-    closeModal: closeSelectDatabaseModal,
-  } = useModal();
+  const { spaceId } = useGlobalState();
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const { data: currentDB, isLoading, error, refresh } =
+    useCurrentDatabaseQuery();
   const { openDatabaseDetail } = useOpenDatabaseDetail();
-  const currentDatabaseID = value?.[0]?.databaseInfoID;
-  const libraries = useLibraries();
-  const tags = useTags(currentDatabaseID);
 
-  function changeDatabase(id: string) {
-    onChange?.([{ databaseInfoID: id }]);
-  }
-
-  function clearDatabase() {
-    onChange?.([]);
-  }
-
-  function handleSelectDatabaseModalAdd(id: string) {
-    changeDatabase(id);
-    closeSelectDatabaseModal();
-  }
-
-  function handleLibrarySelectDelete() {
-    Modal.confirm({
-      title: I18n.t(
-        'workflow_database_delete_confirm_modal_title',
-        {},
-        '确认移除该数据表？',
-      ),
-      content: I18n.t(
-        'workflow_database_delete_confirm_modal_content',
-        {},
-        '移除后，该节点配置的相关内容均会被删除且无法恢复',
-      ),
-      onOk: () => {
-        clearDatabase();
-      },
-      okText: I18n.t('workflow_confirm_modal_ok', {}, '确定'),
-      cancelText: I18n.t('workflow_confirm_modal_cancel', {}, '取消'),
-    });
-  }
-
-  function handleClickLibrarySelectLibrary(id: string) {
-    openDatabaseDetailOfLibrarySelect(id);
-  }
-
-  function handleClickDatabase(id: string) {
-    openDatabaseDetailOfLibrarySelect(id);
-  }
-
-  function openDatabaseDetailOfLibrarySelect(id: string) {
-    openDatabaseDetail({
-      databaseID: id,
-    });
-  }
-
-  // In the operation and maintenance platform, you can directly display the database ID information, because the database information cannot be pulled in the operation and maintenance platform.
-  if (IS_BOT_OP && value) {
-    return <JsonViewer data={value} />;
-  }
+  const dbTypeMeta = currentDB?.dbType
+    ? DB_TYPE_META[currentDB.dbType as DBType]
+    : undefined;
+  const tableLabel = currentDB?.tableName
+    ? `${currentDB.schemaName ? `${currentDB.schemaName}.` : ''}${currentDB.tableName}`
+    : value?.tableID
+      ? `表 #${value.tableID}`
+      : '';
 
   return (
-    <>
-      <LibrarySelect
-        readonly={readonly}
-        libraries={libraries}
-        onAddLibrary={openSelectDatabaseModal}
-        onDeleteLibrary={handleLibrarySelectDelete}
-        onClickLibrary={handleClickLibrarySelectLibrary}
-        emptyText={I18n.t('workflow_database_node_database_empty')}
-        renderLibrary={({ defaultLibraryRender }) => (
-          <div>
-            {defaultLibraryRender()}
-            {tags?.length && tags.length > 0 ? (
-              <TagList className="mt-[6px]" tags={tags} max={3} />
-            ) : null}
+    <div className="flex flex-col gap-[8px]">
+      {!value?.connectionID ? (
+        <Button
+          data-testid={addButtonTestID}
+          disabled={readonly}
+          onClick={() => setPickerOpen(true)}
+          className="w-full"
+        >
+          {mode === 'connection' ? '选择外部数据库连接' : '选择连接与已勾选数据表'}
+        </Button>
+      ) : (
+        <div
+          data-testid={libraryCardTestID}
+          className="border border-solid coz-stroke-primary rounded-[8px] p-[10px] flex flex-col gap-[6px]"
+        >
+          <div className="flex items-center justify-between gap-[8px]">
+            <div className="min-w-0 flex flex-col gap-[2px]">
+              <div className="flex items-center gap-[6px]">
+                <span className="font-medium text-[13px] truncate">
+                  {currentDB?.connectionName || `连接 #${value.connectionID}`}
+                </span>
+                {dbTypeMeta ? (
+                  <Tag size="small" color={dbTypeMeta.color as 'blue'}>
+                    {dbTypeMeta.label}
+                  </Tag>
+                ) : null}
+              </div>
+              {mode === 'table' ? (
+                <span className="font-mono text-[12px] coz-fg-secondary truncate">
+                  {tableLabel}
+                </span>
+              ) : null}
+            </div>
+
+            <div className="flex items-center gap-[4px] shrink-0">
+              {mode === 'table' && value.tableID ? (
+                <Button
+                  size="small"
+                  theme="borderless"
+                  onClick={() =>
+                    openDatabaseDetail({
+                      databaseID: value.connectionID,
+                      tableID: value.tableID,
+                    })
+                  }
+                >
+                  列结构
+                </Button>
+              ) : null}
+              {!readonly ? (
+                <Button
+                  size="small"
+                  theme="borderless"
+                  onClick={() => setPickerOpen(true)}
+                >
+                  更换
+                </Button>
+              ) : null}
+              {!readonly ? (
+                <Button
+                  size="small"
+                  theme="borderless"
+                  type="danger"
+                  onClick={() => onChange?.(undefined)}
+                >
+                  移除
+                </Button>
+              ) : null}
+            </div>
           </div>
-        )}
-        hideAddButton={value && value?.length > 0}
-        addButtonTestID={addButtonTestID}
-        libraryCardTestID={libraryCardTestID}
-      />
-      <SelectDatabaseModal
+
+          {error ? (
+            <Banner
+              type="warning"
+              closeIcon={null}
+              description={
+                <div className="flex items-center justify-between gap-[8px] text-[12px]">
+                  <span>获取表结构失败（已保留现有字段配置）：{error}</span>
+                  <Button
+                    size="small"
+                    loading={isLoading}
+                    onClick={() => refresh(true)}
+                  >
+                    重试
+                  </Button>
+                </div>
+              }
+            />
+          ) : mode === 'table' && value.tableID ? (
+            <div className="flex items-center justify-end">
+              <Button
+                size="small"
+                theme="borderless"
+                loading={isLoading}
+                onClick={() => refresh(true)}
+              >
+                刷新列结构
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      )}
+
+      <DatasourcePickerModal
+        visible={pickerOpen}
         spaceId={spaceId}
-        visible={isSelectDatabaseModalVisible}
-        onClose={closeSelectDatabaseModal}
-        onAddDatabase={handleSelectDatabaseModalAdd}
-        onClickDatabase={handleClickDatabase}
-        onCreateDatabase={id => {
-          closeSelectDatabaseModal();
-          playgroundProps.refetchProjectResourceList?.();
-          getProjectApi()?.navigate(`/database/${id}`);
+        mode={mode}
+        initialRef={value}
+        onClose={() => setPickerOpen(false)}
+        onSelect={nextRef => {
+          onChange?.(nextRef);
+          setPickerOpen(false);
         }}
-        enterFrom="workflow"
-        projectID={projectId}
       />
-    </>
+    </div>
   );
 };

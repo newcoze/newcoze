@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,9 +14,24 @@
  * limitations under the License.
  */
 
-import { useCurrentDatabaseQuery } from '@/hooks';
+import { useShallow } from 'zustand/react/shallow';
+import { type DatabaseField } from '@newcoze-workflow/base';
 
-export function useCurrentDatabaseField(fieldID?: number) {
-  const { data: currentDatabase } = useCurrentDatabaseQuery();
-  return currentDatabase?.fields?.find(item => item.id === fieldID);
+import { datasourceCacheKey } from '@/services/database-node-service-impl';
+import { useCurrentDatasourceRef, useDatabaseServiceStore } from '@/hooks';
+
+export function useCurrentDatabaseField(
+  fieldName?: string,
+): DatabaseField | undefined {
+  const ref = useCurrentDatasourceRef();
+  const key = datasourceCacheKey(ref);
+  const db = useDatabaseServiceStore(
+    useShallow(state => (key ? state.getData(key) : undefined)),
+  );
+  if (!fieldName) {
+    return undefined;
+  }
+  const found = db?.fields?.find(f => f.name === fieldName);
+  // Graceful fallback when external DB is offline: retain saved fieldName text.
+  return found ?? { name: fieldName };
 }

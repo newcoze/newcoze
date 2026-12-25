@@ -95,7 +95,6 @@ const KIND_HAS_PUBLISH_FILTER: GroupableKind[] = [
   'workflows',
   'chatflows',
   'plugins',
-  'databases',
 ];
 
 /** Resource types that expose a sub type filter. */

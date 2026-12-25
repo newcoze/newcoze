@@ -139,7 +139,7 @@ func (r *Repo) assertResourceExistsInSpace(ctx context.Context, spaceID int64, r
 	case ResTypeKnowledge:
 		err = r.db.WithContext(ctx).Raw("SELECT COUNT(*) FROM knowledge WHERE id = ? AND space_id = ? AND deleted_at IS NULL", resID, spaceID).Scan(&count).Error
 	case ResTypeDatabase:
-		err = r.db.WithContext(ctx).Raw("SELECT COUNT(*) FROM draft_database_info WHERE id = ? AND space_id = ? AND deleted_at IS NULL", resID, spaceID).Scan(&count).Error
+		err = r.db.WithContext(ctx).Raw("SELECT COUNT(*) FROM datasource_connection WHERE id = ? AND space_id = ? AND deleted_at IS NULL", resID, spaceID).Scan(&count).Error
 	default:
 		return fmt.Errorf("unsupported res_type: %d", resType)
 	}

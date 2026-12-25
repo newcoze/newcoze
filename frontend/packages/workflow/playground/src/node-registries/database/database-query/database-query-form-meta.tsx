@@ -25,7 +25,10 @@ import {
   createConditionValidator,
   createDatabaseValidator,
 } from '@/node-registries/database/common/validators';
-import { getOutputsDefaultValue } from '@/node-registries/database/common/utils';
+import {
+  getDatabaseDefaultSettingOnError,
+  getOutputsDefaultValue,
+} from '@/node-registries/database/common/utils';
 import {
   queryConditionListFieldName,
   queryLimitFieldName,
@@ -49,7 +52,8 @@ export const DatabaseQueryFormMeta: WorkflowNodeRegistry['formMeta'] = {
   },
   defaultValues: {
     inputs: {
-      databaseInfoList: [],
+      datasourceRef: undefined,
+      settingOnError: getDatabaseDefaultSettingOnError(),
     },
     outputs: getOutputsDefaultValue(),
   },

@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,12 +14,34 @@
  * limitations under the License.
  */
 
-export { useLibraryCreateDatabaseModal } from './hooks/use-library-create-database-modal';
+export * from './types';
 export {
-  SelectDatabaseModal,
-  useSelectDatabaseModal,
-} from './components/select-database-modal';
-export { DatabaseCreateTableModal } from '@newcoze-data/database-v2-base/components/create-table-modal';
-export { DatabaseTabs } from '@newcoze-data/database-v2-base/types';
-export { DatabaseDetail } from './pages/database';
-export { DatabaseDetail as DatabaseDetailComponent } from './components/database-detail';
+  datasourceApi,
+  DatasourceInUseError,
+  ERR_DATASOURCE_IN_USE,
+  type SaveConnectionPayload,
+} from './api/datasource-api';
+export {
+  ConnectionDetailPage,
+  type ConnectionDetailPageProps,
+} from './components/connection-detail-page';
+export {
+  ConnectionFormModal,
+  type ConnectionFormModalProps,
+} from './components/connection-form-modal';
+export {
+  BrowseTablesDrawer,
+  type BrowseTablesDrawerProps,
+} from './components/browse-tables-drawer';
+export {
+  TableSchemaDrawer,
+  type TableSchemaDrawerProps,
+} from './components/table-schema-drawer';
+export {
+  ResourceInUseModal,
+  type ResourceInUseModalProps,
+} from './components/resource-in-use-modal';
+export {
+  DatasourcePickerModal,
+  type DatasourcePickerModalProps,
+} from './components/datasource-picker-modal';

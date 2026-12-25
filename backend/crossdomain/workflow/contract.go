@@ -31,6 +31,22 @@ import (
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 )
 
+// ResourceRefType identifies the kind of external resource referenced by a workflow.
+type ResourceRefType int16
+
+const (
+	ResourceRefDatasourceConn  ResourceRefType = 1
+	ResourceRefDatasourceTable ResourceRefType = 2
+	ResourceRefKnowledge       ResourceRefType = 3
+	ResourceRefPlugin          ResourceRefType = 4
+	ResourceRefPluginTool      ResourceRefType = 5
+	ResourceRefModel           ResourceRefType = 6
+	ResourceRefSubWorkflow     ResourceRefType = 7
+)
+
+// ReferencingWorkflow describes a workflow referencing a given resource across draft/published stages.
+type ReferencingWorkflow = vo.ReferencingWorkflow
+
 // TODO (@fanlv): Parameter references need to be modified.
 type Workflow interface {
 	WorkflowAsModelTool(ctx context.Context, policies []*vo.GetPolicy) ([]workflow.ToolFromWorkflow, error)
@@ -43,6 +59,9 @@ type Workflow interface {
 	WithMessagePipe() (compose.Option, *schema.StreamReader[*entity.Message], func())
 	StreamResume(ctx context.Context, req *entity.ResumeRequest, config workflowModel.ExecuteConfig) (*schema.StreamReader[*entity.Message], error)
 	MGet(ctx context.Context, policy *vo.MGetPolicy) ([]*entity.Workflow, int64, error)
+
+	ListReferencingWorkflows(ctx context.Context, resType ResourceRefType, resourceID int64) ([]*ReferencingWorkflow, error)
+	ListReferencingWorkflowsByParent(ctx context.Context, resType ResourceRefType, parentID int64) ([]*ReferencingWorkflow, error)
 }
 
 type ExecuteConfig = workflowModel.ExecuteConfig

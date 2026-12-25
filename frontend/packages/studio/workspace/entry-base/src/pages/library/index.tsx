@@ -52,7 +52,6 @@ import { LibraryHeader } from './components/library-header';
 
 import s from './index.module.less';
 
-export { useDatabaseConfig } from './hooks/use-entity-configs/use-database-config';
 export { usePluginConfig } from './hooks/use-entity-configs/use-plugin-config';
 export { useWorkflowConfig } from './hooks/use-entity-configs/use-workflow-config';
 export { useKnowledgeConfig } from './hooks/use-entity-configs/use-knowledge-config';

@@ -90,6 +90,36 @@ export const SETTING_ON_ERROR_NODES_CONFIG = {
       max: 3 * 60 * 1000,
     },
   },
+  [StandardNodeType.Database]: {
+    timeout: {
+      default: 30 * 1000,
+      max: 60 * 1000,
+    },
+  },
+  [StandardNodeType.DatabaseQuery]: {
+    timeout: {
+      default: 30 * 1000,
+      max: 60 * 1000,
+    },
+  },
+  [StandardNodeType.DatabaseCreate]: {
+    timeout: {
+      default: 30 * 1000,
+      max: 60 * 1000,
+    },
+  },
+  [StandardNodeType.DatabaseUpdate]: {
+    timeout: {
+      default: 30 * 1000,
+      max: 60 * 1000,
+    },
+  },
+  [StandardNodeType.DatabaseDelete]: {
+    timeout: {
+      default: 30 * 1000,
+      max: 60 * 1000,
+    },
+  },
 };
 
 export const ERROR_BODY_NAME = 'errorBody';

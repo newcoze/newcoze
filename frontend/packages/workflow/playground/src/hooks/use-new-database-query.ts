@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,20 +15,14 @@
  */
 
 import { useShallow } from 'zustand/react/shallow';
-import { type WorkflowDatabase, ViewVariableType } from '@newcoze-workflow/base';
-import { FieldItemType, type DatabaseInfo } from '@newcoze-arch/bot-api/memory';
+import { type DatasourceRef } from '@newcoze-workflow/base';
+
+import { datasourceCacheKey } from '@/services/database-node-service-impl';
 
 import { useDatabaseServiceStore } from './use-database-node-service';
 
-/**
- * Hooks to query database information
- * @param id
- * The returned object contains:
- *  - data: returns database information when the query is successful, returns undefined when there is no data
- *  - isLoading: Loading status
- *  - error: the error object when the query fails
- */
-export function useNewDatabaseQuery(id?: string) {
+export function useNewDatabaseQuery(ref?: DatasourceRef) {
+  const key = datasourceCacheKey(ref);
   const { getDatabaseDetail, isLoading, getError } = useDatabaseServiceStore(
     useShallow(state => ({
       getDatabaseDetail: state.getData,
@@ -36,49 +30,9 @@ export function useNewDatabaseQuery(id?: string) {
       getError: state.getError,
     })),
   );
-  const rawData = getDatabaseDetail(id);
-  const data = transformRawDatabaseToDatabase(rawData?.database_info);
-
-  return { data, isLoading, error: getError(id) };
-}
-
-function transformRawDatabaseToDatabase(
-  rawDatabase?: DatabaseInfo,
-): WorkflowDatabase | undefined {
-  if (!rawDatabase) {
-    return undefined;
-  }
-
   return {
-    id: rawDatabase.id as string,
-    fields: rawDatabase.field_list?.map(field => ({
-      id: field.alterId as number,
-      name: field.name,
-      // @ts-expect-error fix me late
-      type: fieldItemTypeToViewVariableType(field.type),
-      required: field.must_required,
-      description: field.desc,
-      isSystemField: field.name
-        ? ['id', 'uuid', 'bstudio_create_time'].includes(field.name)
-        : false,
-    })),
-    iconUrl: rawDatabase.icon_url,
-    tableName: rawDatabase.table_name,
+    data: key ? getDatabaseDetail(key) : undefined,
+    isLoading,
+    error: key ? getError(key) : undefined,
   };
-}
-
-function fieldItemTypeToViewVariableType(type?: FieldItemType) {
-  const typeMap = {
-    [FieldItemType.Text]: ViewVariableType.String,
-    [FieldItemType.Number]: ViewVariableType.Integer,
-    [FieldItemType.Float]: ViewVariableType.Number,
-    [FieldItemType.Boolean]: ViewVariableType.Boolean,
-    [FieldItemType.Date]: ViewVariableType.Time,
-  };
-
-  if (!type) {
-    return undefined;
-  }
-
-  return typeMap[type] || undefined;
 }

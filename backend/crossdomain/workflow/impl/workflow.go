@@ -74,3 +74,11 @@ func (i *impl) WithMessagePipe() (compose.Option, *schema.StreamReader[*entity.M
 func (i *impl) MGet(ctx context.Context, policy *vo.MGetPolicy) ([]*entity.Workflow, int64, error) {
 	return i.DomainSVC.MGet(ctx, policy)
 }
+
+func (i *impl) ListReferencingWorkflows(ctx context.Context, resType crossworkflow.ResourceRefType, resourceID int64) ([]*crossworkflow.ReferencingWorkflow, error) {
+	return i.DomainSVC.ListReferencingWorkflows(ctx, int16(resType), resourceID)
+}
+
+func (i *impl) ListReferencingWorkflowsByParent(ctx context.Context, resType crossworkflow.ResourceRefType, parentID int64) ([]*crossworkflow.ReferencingWorkflow, error) {
+	return i.DomainSVC.ListReferencingWorkflowsByParent(ctx, int16(resType), parentID)
+}

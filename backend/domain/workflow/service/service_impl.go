@@ -290,6 +290,14 @@ func (i *impl) GetWorkflowReference(ctx context.Context, id int64) (map[int64]*v
 	return ret, nil
 }
 
+func (i *impl) ListReferencingWorkflows(ctx context.Context, resType int16, resourceID int64) ([]*vo.ReferencingWorkflow, error) {
+	return i.repo.ListReferencingWorkflows(ctx, resType, resourceID)
+}
+
+func (i *impl) ListReferencingWorkflowsByParent(ctx context.Context, resType int16, parentID int64) ([]*vo.ReferencingWorkflow, error) {
+	return i.repo.ListReferencingWorkflowsByParent(ctx, resType, parentID)
+}
+
 type workflowIdentity struct {
 	ID      string `json:"id"`
 	Version string `json:"version"`
@@ -321,6 +329,9 @@ func getAllSubWorkflowIdentities(c *vo.Canvas) []*workflowIdentity {
 func (i *impl) ValidateTree(ctx context.Context, id int64, validateConfig vo.ValidateTreeConfig) ([]*cloudworkflow.ValidateTreeInfo, error) {
 	if meta, mErr := i.repo.GetMeta(ctx, id); mErr == nil && meta != nil {
 		validateConfig.WorkflowMode = meta.Mode
+		if validateConfig.SpaceID <= 0 {
+			validateConfig.SpaceID = meta.SpaceID
+		}
 	}
 	wfValidateInfos := make([]*cloudworkflow.ValidateTreeInfo, 0)
 	issues, err := validateWorkflowTree(ctx, validateConfig)
@@ -903,9 +914,10 @@ func (i *impl) GetWorkflowDependenceResource(ctx context.Context, workflowID int
 	}
 
 	ds := &vo.DependenceResource{
-		PluginIDs:    make([]int64, 0),
-		KnowledgeIDs: make([]int64, 0),
-		DatabaseIDs:  make([]int64, 0),
+		PluginIDs:               make([]int64, 0),
+		KnowledgeIDs:            make([]int64, 0),
+		DatasourceConnectionIDs: make([]int64, 0),
+		DatasourceTableIDs:      make([]int64, 0),
 	}
 	var collectDependence func(nodes []*vo.Node) error
 	collectDependence = func(nodes []*vo.Node) error {
@@ -913,16 +925,21 @@ func (i *impl) GetWorkflowDependenceResource(ctx context.Context, workflowID int
 			nType := entity.IDStrToNodeType(node.Type)
 			meta := entity.NodeMetaByNodeType(nType)
 			if meta.UseDatabase {
-				dsList := node.Data.Inputs.DatabaseInfoList
-				if len(dsList) == 0 {
-					return fmt.Errorf("database info is requird")
+				ref := node.Data.Inputs.DatasourceRef
+				if ref == nil || ref.ConnectionID == "" {
+					return fmt.Errorf("datasourceRef.connectionID is required")
 				}
-				for _, d := range dsList {
-					dsID, err := strconv.ParseInt(d.DatabaseInfoID, 10, 64)
+				connID, err := strconv.ParseInt(ref.ConnectionID, 10, 64)
+				if err != nil {
+					return err
+				}
+				ds.DatasourceConnectionIDs = append(ds.DatasourceConnectionIDs, connID)
+				if ref.TableID != "" {
+					tblID, err := strconv.ParseInt(ref.TableID, 10, 64)
 					if err != nil {
 						return err
 					}
-					ds.DatabaseIDs = append(ds.DatabaseIDs, dsID)
+					ds.DatasourceTableIDs = append(ds.DatasourceTableIDs, tblID)
 				}
 				continue
 			}

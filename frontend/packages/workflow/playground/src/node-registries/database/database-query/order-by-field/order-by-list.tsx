@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,10 +15,10 @@
  */
 
 import {
-  SortableList,
-  SortableItem,
-  FieldArrayList,
   FieldArrayItem,
+  FieldArrayList,
+  SortableItem,
+  SortableList,
   useFieldArray,
 } from '@/form';
 
@@ -37,8 +37,8 @@ export function OrderByList() {
       >
         {value?.map((item, index) => (
           <SortableItem
-            key={item?.fieldID}
-            sortableID={item?.fieldID}
+            key={item?.fieldName}
+            sortableID={item?.fieldName}
             index={index}
           >
             <FieldArrayItem

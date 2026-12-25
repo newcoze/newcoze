@@ -17,4 +17,20 @@
  * All newcoze Modifications are Copyright 2026 newcoze Authors.
  */
 
-module.exports = require('@newcoze-arch/postcss-config');
+const path = require('path');
+
+module.exports = {
+  plugins: {
+    'postcss-import': {},
+    'tailwindcss/nesting': require.resolve('postcss-nesting', {
+      paths: [
+        path.dirname(
+          require.resolve('@newcoze-arch/postcss-config/package.json'),
+        ),
+      ],
+    }),
+    tailwindcss: {
+      config: path.resolve(__dirname, 'tailwind.config.ts'),
+    },
+  },
+};

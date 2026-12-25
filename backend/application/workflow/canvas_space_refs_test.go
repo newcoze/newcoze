@@ -50,7 +50,7 @@ func TestCollectCanvasSpaceRefIDsNarrowsDatasetParam(t *testing.T) {
 			},
 		},
 	}
-	_, dsIDs, _, _ := collectCanvasSpaceRefIDs(nodes)
+	_, dsIDs, _, _, _ := collectCanvasSpaceRefIDs(nodes)
 	require.Contains(t, dsIDs, int64(1001))
 	require.Contains(t, dsIDs, int64(1002))
 	// datasetParam 子树中非列表参数的 "id" 不应被误收集为知识库 ID

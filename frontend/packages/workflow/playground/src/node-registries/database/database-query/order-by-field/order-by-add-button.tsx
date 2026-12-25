@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@ import { useFieldArray } from '@/form';
 
 import { useQueryFields } from './use-query-fields';
 import { type OrderByFieldSchema } from './types';
+
 interface OrderByAddButtonProps {
   afterAppend?: () => void;
 }
@@ -26,17 +27,16 @@ interface OrderByAddButtonProps {
 export function OrderByAddButton({ afterAppend }: OrderByAddButtonProps) {
   const queryFields = useQueryFields();
   const { value, append, readonly } = useFieldArray<OrderByFieldSchema>();
-  const selectedFieldIDs = value?.map(({ fieldID }) => fieldID);
+  const selectedFieldNames = value?.map(({ fieldName }) => fieldName);
 
   return (
     <SelectFieldsButton
-      onSelect={id => {
-        append({ fieldID: id, isAsc: true });
+      onSelect={fieldName => {
+        append({ fieldName, isAsc: true });
         afterAppend?.();
       }}
-      selectedFieldIDs={selectedFieldIDs}
+      selectedFieldNames={selectedFieldNames}
       fields={queryFields}
-      filterSystemFields={false}
       readonly={readonly}
       testName="order-fileds-add-button"
     />

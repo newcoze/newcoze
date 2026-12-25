@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,11 +19,9 @@ package database
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strconv"
 
-	crossdatabase "github.com/newcoze/newcoze/backend/crossdomain/database"
-	database "github.com/newcoze/newcoze/backend/crossdomain/database/model"
+	crossdatasource "github.com/newcoze/newcoze/backend/crossdomain/datasource"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/convert"
@@ -32,7 +30,8 @@ import (
 )
 
 type InsertConfig struct {
-	DatabaseInfoID int64
+	ConnectionID int64
+	TableID      int64
 }
 
 func (i *InsertConfig) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptOption) (*schema.NodeSchema, error) {
@@ -43,93 +42,65 @@ func (i *InsertConfig) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptOpti
 		Configs: i,
 	}
 
-	dsList := n.Data.Inputs.DatabaseInfoList
-	if len(dsList) == 0 {
-		return nil, fmt.Errorf("database info is requird")
-	}
-	databaseInfo := dsList[0]
-
-	dsID, err := strconv.ParseInt(databaseInfo.DatabaseInfoID, 10, 64)
+	connID, tableID, err := parseDatasourceRef(n, true)
 	if err != nil {
 		return nil, err
 	}
-	i.DatabaseInfoID = dsID
+	i.ConnectionID = connID
+	i.TableID = tableID
 
 	if err = setDatabaseInputsForNodeSchema(n, ns); err != nil {
 		return nil, err
 	}
-
 	if err = convert.SetOutputTypesForNodeSchema(n, ns); err != nil {
 		return nil, err
 	}
-
 	return ns, nil
 }
 
 func (i *InsertConfig) Build(_ context.Context, ns *schema.NodeSchema, _ ...schema.BuildOption) (any, error) {
-	if i.DatabaseInfoID == 0 {
-		return nil, errors.New("database info id is required and greater than 0")
+	if i.ConnectionID <= 0 || i.TableID <= 0 {
+		return nil, errors.New("datasource connectionID and tableID are required")
 	}
-
 	return &Insert{
-		databaseInfoID: i.DatabaseInfoID,
-		outputTypes:    ns.OutputTypes,
+		connectionID: i.ConnectionID,
+		tableID:      i.TableID,
+		outputTypes:  ns.OutputTypes,
 	}, nil
 }
 
 type Insert struct {
-	databaseInfoID int64
-	outputTypes    map[string]*vo.TypeInfo
+	connectionID int64
+	tableID      int64
+	outputTypes  map[string]*vo.TypeInfo
 }
 
 func (is *Insert) Invoke(ctx context.Context, input map[string]any) (map[string]any, error) {
-	fields := parseToInput(input)
-	req := &database.InsertRequest{
-		DatabaseInfoID: is.databaseInfoID,
-		Fields:         fields,
-		IsDebugRun:     isDebugExecute(ctx),
-		UserID:         getExecUserID(ctx),
-		ConnectorID:    getConnectorID(ctx),
-	}
-
-	response, err := crossdatabase.DefaultSVC().Insert(ctx, req)
+	res, err := crossdatasource.DefaultSVC().Insert(ctx, &crossdatasource.InsertRequest{
+		SpaceID:      getExecSpaceID(ctx),
+		ConnectionID: is.connectionID,
+		TableID:      is.tableID,
+		Fields:       parseToInput(input),
+	})
 	if err != nil {
 		return nil, err
 	}
-
-	ret, err := responseFormatted(is.outputTypes, response)
-	if err != nil {
-		return nil, err
-	}
-
-	return ret, nil
+	return responseFormatted(is.outputTypes, res)
 }
 
-func (is *Insert) ToCallbackInput(_ context.Context, input map[string]any) (
-	*nodes.StructuredCallbackInput, error) {
-	databaseID := is.databaseInfoID
+func (is *Insert) ToCallbackInput(_ context.Context, input map[string]any) (*nodes.StructuredCallbackInput, error) {
 	fs := parseToInput(input)
-	result := make(map[string]any)
-	result["databaseInfoList"] = []string{fmt.Sprintf("%d", databaseID)}
-
-	type FieldInfo struct {
-		FieldID    string `json:"fieldId"`
-		FieldValue any    `json:"fieldValue"`
-	}
-
-	fieldInfo := make([]*FieldInfo, 0)
+	fieldInfo := make([]map[string]any, 0, len(fs))
 	for k, v := range fs {
-		fieldInfo = append(fieldInfo, &FieldInfo{
-			FieldID:    k,
-			FieldValue: v,
-		})
+		fieldInfo = append(fieldInfo, map[string]any{"fieldName": k, "fieldValue": v})
 	}
-	result["insertParam"] = map[string]any{
-		"fieldInfo": fieldInfo,
-	}
-
 	return &nodes.StructuredCallbackInput{
-		Input: result,
+		Input: map[string]any{
+			"datasourceRef": map[string]any{
+				"connectionID": strconv.FormatInt(is.connectionID, 10),
+				"tableID":      strconv.FormatInt(is.tableID, 10),
+			},
+			"insertParam": map[string]any{"fieldInfo": fieldInfo},
+		},
 	}, nil
-
 }

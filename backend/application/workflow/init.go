@@ -29,7 +29,6 @@ import (
 
 	"github.com/newcoze/newcoze/backend/bizpkg/llm/modelbuilder"
 	knowledge "github.com/newcoze/newcoze/backend/domain/knowledge/service"
-	dbservice "github.com/newcoze/newcoze/backend/domain/memory/database/service"
 	variables "github.com/newcoze/newcoze/backend/domain/memory/variables/service"
 	plugin "github.com/newcoze/newcoze/backend/domain/plugin/service"
 	"github.com/newcoze/newcoze/backend/domain/workflow"
@@ -47,7 +46,6 @@ type ServiceComponents struct {
 	IDGen                    idgen.IDGenerator
 	DB                       *gorm.DB
 	Cache                    cache.Cmdable
-	DatabaseDomainSVC        dbservice.Database
 	VariablesDomainSVC       variables.Variables
 	PluginDomainSVC          plugin.PluginService
 	KnowledgeDomainSVC       knowledge.Knowledge

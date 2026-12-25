@@ -414,6 +414,11 @@ func (r *RepositoryImpl) CreateVersion(
 				return vo.WrapError(errno.ErrDatabaseError, fmt.Errorf("create chat flow role: %w", err))
 			}
 		}
+
+		// 8. 同步已发布版本的通用反向引用索引 workflow_resource_ref
+		if err := syncWorkflowResourceRefs(ctx, tx, r.IDGenerator, id, vo.ResourceRefStagePublished, ExtractWorkflowResourceRefs(info.Canvas)); err != nil {
+			return fmt.Errorf("sync published resource refs: %w", err)
+		}
 		return nil
 	})
 }
@@ -432,11 +437,16 @@ func (r *RepositoryImpl) CreateOrUpdateDraft(ctx context.Context, id int64, draf
 		d.TestRunSuccess = draft.DraftMeta.TestRunSuccess
 	}
 
-	if err := r.query.WorkflowDraft.WithContext(ctx).Save(d); err != nil {
-		return vo.WrapError(errno.ErrDatabaseError, fmt.Errorf("save workflow draft: %w", err))
-	}
-
-	return nil
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		txQuery := query.Use(tx)
+		if err := txQuery.WorkflowDraft.WithContext(ctx).Save(d); err != nil {
+			return vo.WrapError(errno.ErrDatabaseError, fmt.Errorf("save workflow draft: %w", err))
+		}
+		if err := syncWorkflowResourceRefs(ctx, tx, r.IDGenerator, id, vo.ResourceRefStageDraft, ExtractWorkflowResourceRefs(draft.Canvas)); err != nil {
+			return vo.WrapError(errno.ErrDatabaseError, fmt.Errorf("sync draft resource refs: %w", err))
+		}
+		return nil
+	})
 }
 
 func (r *RepositoryImpl) UpdateWorkflowDraftTestRunSuccess(ctx context.Context, id int64) error {
@@ -485,6 +495,9 @@ func (r *RepositoryImpl) Delete(ctx context.Context, id int64) (err error) {
 		if err := gtx.Exec("UPDATE workflow_version_dependency SET deleted_at = NOW() WHERE workflow_id = ? AND deleted_at IS NULL", id).Error; err != nil {
 			return err
 		}
+		if err := deleteWorkflowResourceRefs(ctx, gtx, id); err != nil {
+			return err
+		}
 		return nil
 	})
 }
@@ -495,6 +508,9 @@ func (r *RepositoryImpl) MDelete(ctx context.Context, ids []int64) error {
 		Updates(map[string]any{"deleted_at": time.Now()})
 	if depDel.Error != nil {
 		return vo.WrapError(errno.ErrDatabaseError, fmt.Errorf("delete knowledge version dependencies failed err=%w", depDel.Error))
+	}
+	if err := deleteWorkflowResourceRefs(ctx, r.db, ids...); err != nil {
+		return vo.WrapError(errno.ErrDatabaseError, fmt.Errorf("delete workflow resource refs failed err=%w", err))
 	}
 	_, err := r.query.WorkflowMeta.WithContext(ctx).Where(r.query.WorkflowMeta.ID.In(ids...)).Delete()
 	if err != nil {

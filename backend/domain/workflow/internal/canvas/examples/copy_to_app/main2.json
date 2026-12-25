@@ -303,16 +303,15 @@
               }
             }
           ],
-          "databaseInfoList": [
-            {
-              "databaseInfoID": "7516516171512807424"
-            }
-          ],
           "sql": "select * from v1;",
           "settingOnError": {
             "processType": 1,
             "timeoutMs": 60000,
             "retryTimes": 0
+          },
+          "datasourceRef": {
+            "connectionID": "7516516171512807424",
+            "tableID": "1"
           }
         },
         "outputs": [

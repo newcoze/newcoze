@@ -19,6 +19,9 @@
 
 import path from 'path';
 import fs from 'fs';
+import os from 'os';
+
+const isLowMemHost = os.totalmem() <= 4 * 1024 * 1024 * 1024;
 
 import { defineConfig } from '@newcoze-arch/rsbuild-config';
 import { GLOBAL_ENVS } from '@newcoze-arch/bot-env';
@@ -103,23 +106,7 @@ const mergedConfig = defineConfig({
     ],
   },
   tools: {
-    postcss: (opts, { addPlugins }) => {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      addPlugins([require('tailwindcss')('./tailwind.config.ts')]);
-    },
-    rspack(config, { appendPlugins, addRules, mergeConfig }) {
-      addRules([
-        {
-          test: /\.(css|less|jsx|tsx|ts|js)/,
-          exclude: [
-            new RegExp('apps/newcoze/src/index.css'),
-            /node_modules/,
-            new RegExp('packages/arch/i18n'),
-          ],
-          use: '@newcoze-arch/import-watch-loader',
-        },
-      ]);
-
+    rspack(config, { mergeConfig }) {
       return mergeConfig(config, {
         module: {
           parser: {
@@ -141,6 +128,13 @@ const mergedConfig = defineConfig({
           warning => true,
         ],
       });
+    },
+  },
+  resolve: {
+    alias: {
+      '@newcoze-arch/foundation-sdk':
+        require.resolve('@newcoze-foundation/foundation-sdk'),
+      'react-router-dom': require.resolve('react-router-dom'),
     },
   },
   source: {
@@ -165,11 +159,6 @@ const mergedConfig = defineConfig({
       // The following packages contain undegraded ES 2022 syntax (private methods) that need to be packaged
       /\/node_modules\/(marked|@dagrejs|@tanstack)\//,
     ],
-    alias: {
-      '@newcoze-arch/foundation-sdk':
-        require.resolve('@newcoze-foundation/foundation-sdk'),
-      'react-router-dom': require.resolve('react-router-dom'),
-    },
     /**
      * support inversify @injectable() and @inject decorators
      */
@@ -178,10 +167,16 @@ const mergedConfig = defineConfig({
     },
   },
   performance: {
+    buildCache:
+      process.env.ENABLE_RSBUILD_CACHE === 'true' ||
+      (process.env.CI !== 'true' &&
+        process.env.DISABLE_RSBUILD_CACHE !== 'true' &&
+        !isLowMemHost),
     chunkSplit: {
-      strategy: 'split-by-size',
-      minSize: 3_000_000,
-      maxSize: 6_000_000,
+      strategy: 'split-by-experience',
+      override: {
+        maxSize: 1_000_000,
+      },
     },
   },
 });

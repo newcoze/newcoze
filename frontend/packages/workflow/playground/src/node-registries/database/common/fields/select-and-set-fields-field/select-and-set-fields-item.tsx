@@ -30,9 +30,10 @@ export function SelectAndSetFieldsItem({ index }: { index: number }) {
   const { shouldDisableRemove } = useSelectAndSetFieldsContext();
 
   const fieldSchema = value?.[index];
-  const field = currentDatabase?.fields?.find(
-    ({ id }) => id === fieldSchema?.fieldID,
-  );
+  const field =
+    currentDatabase?.fields?.find(
+      ({ name: colName }) => colName === fieldSchema?.fieldName,
+    ) ?? (fieldSchema?.fieldName ? { name: fieldSchema.fieldName } : undefined);
 
   return (
     <FieldArrayItem

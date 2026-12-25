@@ -115,11 +115,6 @@
       },
       "data": {
         "inputs": {
-          "databaseInfoList": [
-            {
-              "databaseInfoID": "7516826768238444544"
-            }
-          ],
           "selectParam": {
             "condition": {
               "conditionList": [
@@ -151,6 +146,10 @@
             },
             "orderByList": [],
             "limit": 100
+          },
+          "datasourceRef": {
+            "connectionID": "7516826768238444544",
+            "tableID": "1"
           }
         },
         "outputs": [
@@ -219,9 +218,7 @@
                 },
                 "value": {
                   "type": "literal",
-                  "content": [
-                    "7516826802006786048"
-                  ]
+                  "content": ["7516826802006786048"]
                 }
               }
             },

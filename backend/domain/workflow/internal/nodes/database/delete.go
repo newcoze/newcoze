@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,11 +19,9 @@ package database
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strconv"
 
-	crossdatabase "github.com/newcoze/newcoze/backend/crossdomain/database"
-	database "github.com/newcoze/newcoze/backend/crossdomain/database/model"
+	crossdatasource "github.com/newcoze/newcoze/backend/crossdomain/datasource"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/convert"
@@ -32,8 +30,9 @@ import (
 )
 
 type DeleteConfig struct {
-	DatabaseInfoID int64
-	ClauseGroup    *database.ClauseGroup
+	ConnectionID int64
+	TableID      int64
+	ClauseGroup  *ClauseGroup
 }
 
 func (d *DeleteConfig) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptOption) (*schema.NodeSchema, error) {
@@ -44,112 +43,84 @@ func (d *DeleteConfig) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptOpti
 		Configs: d,
 	}
 
-	dsList := n.Data.Inputs.DatabaseInfoList
-	if len(dsList) == 0 {
-		return nil, fmt.Errorf("database info is requird")
-	}
-	databaseInfo := dsList[0]
-
-	dsID, err := strconv.ParseInt(databaseInfo.DatabaseInfoID, 10, 64)
+	connID, tableID, err := parseDatasourceRef(n, true)
 	if err != nil {
 		return nil, err
 	}
-	d.DatabaseInfoID = dsID
+	d.ConnectionID = connID
+	d.TableID = tableID
 
 	deleteParam := n.Data.Inputs.DeleteParam
-
-	clauseGroup, err := buildClauseGroupFromCondition(&deleteParam.Condition)
+	if deleteParam == nil {
+		return nil, errors.New("deleteParam is required")
+	}
+	d.ClauseGroup, err = buildClauseGroupFromCondition(&deleteParam.Condition)
 	if err != nil {
 		return nil, err
 	}
-	d.ClauseGroup = clauseGroup
 
 	if err = setDatabaseInputsForNodeSchema(n, ns); err != nil {
 		return nil, err
 	}
-
 	if err = convert.SetOutputTypesForNodeSchema(n, ns); err != nil {
 		return nil, err
 	}
-
 	return ns, nil
 }
 
 func (d *DeleteConfig) Build(_ context.Context, ns *schema.NodeSchema, _ ...schema.BuildOption) (any, error) {
-	if d.DatabaseInfoID == 0 {
-		return nil, errors.New("database info id is required and greater than 0")
+	if d.ConnectionID <= 0 || d.TableID <= 0 {
+		return nil, errors.New("datasource connectionID and tableID are required")
 	}
-
 	if d.ClauseGroup == nil {
 		return nil, errors.New("clauseGroup is required")
 	}
-
 	return &Delete{
-		databaseInfoID: d.DatabaseInfoID,
-		clauseGroup:    d.ClauseGroup,
-		outputTypes:    ns.OutputTypes,
+		connectionID: d.ConnectionID,
+		tableID:      d.TableID,
+		clauseGroup:  d.ClauseGroup,
+		outputTypes:  ns.OutputTypes,
 	}, nil
 }
 
 type Delete struct {
-	databaseInfoID int64
-	clauseGroup    *database.ClauseGroup
-	outputTypes    map[string]*vo.TypeInfo
+	connectionID int64
+	tableID      int64
+	clauseGroup  *ClauseGroup
+	outputTypes  map[string]*vo.TypeInfo
 }
 
 func (d *Delete) Invoke(ctx context.Context, in map[string]any) (map[string]any, error) {
-	conditionGroup, err := convertClauseGroupToConditionGroup(ctx, d.clauseGroup, in)
+	cg, err := convertClauseGroupToConditionGroup(d.clauseGroup, in)
 	if err != nil {
 		return nil, err
 	}
-	request := &database.DeleteRequest{
-		DatabaseInfoID: d.databaseInfoID,
-		ConditionGroup: conditionGroup,
-		IsDebugRun:     isDebugExecute(ctx),
-		UserID:         getExecUserID(ctx),
-		ConnectorID:    getConnectorID(ctx),
-	}
-
-	response, err := crossdatabase.DefaultSVC().Delete(ctx, request)
+	res, err := crossdatasource.DefaultSVC().Delete(ctx, &crossdatasource.DeleteRequest{
+		SpaceID:      getExecSpaceID(ctx),
+		ConnectionID: d.connectionID,
+		TableID:      d.tableID,
+		Conditions:   cg,
+	})
 	if err != nil {
 		return nil, err
 	}
-
-	ret, err := responseFormatted(d.outputTypes, response)
-	if err != nil {
-		return nil, err
-	}
-	return ret, nil
+	return responseFormatted(d.outputTypes, res)
 }
 
 func (d *Delete) ToCallbackInput(_ context.Context, in map[string]any) (*nodes.StructuredCallbackInput, error) {
-	conditionGroup, err := convertClauseGroupToConditionGroup(context.Background(), d.clauseGroup, in)
+	cg, err := convertClauseGroupToConditionGroup(d.clauseGroup, in)
 	if err != nil {
 		return nil, err
 	}
-	return d.toDatabaseDeleteCallbackInput(conditionGroup)
-}
-
-func (d *Delete) toDatabaseDeleteCallbackInput(conditionGroup *database.ConditionGroup) (
-	*nodes.StructuredCallbackInput, error) {
-	databaseID := d.databaseInfoID
-	result := make(map[string]any)
-
-	result["databaseInfoList"] = []string{fmt.Sprintf("%d", databaseID)}
-	result["deleteParam"] = map[string]any{}
-
-	condition, err := convertToCondition(conditionGroup)
-	if err != nil {
-		return nil, err
-	}
-	type Field struct {
-		FieldID    string `json:"fieldId"`
-		IsDistinct bool   `json:"isDistinct"`
-	}
-	result["deleteParam"] = map[string]any{
-		"condition": condition}
-
 	return &nodes.StructuredCallbackInput{
-		Input: result,
+		Input: map[string]any{
+			"datasourceRef": map[string]any{
+				"connectionID": strconv.FormatInt(d.connectionID, 10),
+				"tableID":      strconv.FormatInt(d.tableID, 10),
+			},
+			"deleteParam": map[string]any{
+				"condition": toCallbackCondition(cg),
+			},
+		},
 	}, nil
 }

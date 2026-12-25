@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,49 +14,15 @@
  * limitations under the License.
  */
 
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import React from 'react';
 
-import qs from 'qs';
-import {
-  KnowledgeParamsStoreProvider,
-  type IKnowledgeParams,
-} from '@newcoze-data/knowledge-stores';
-import { DatabaseDetail } from '@newcoze-data/database-v2';
+import { ConnectionDetailPage } from '@newcoze-data/database-v2';
 
 const DatabaseDetailPage = () => {
-  const urlParams = useParams();
-  const queryParams = new URLSearchParams(location.search);
-  const navigate = useNavigate();
-  const params: IKnowledgeParams = {
-    spaceID: urlParams.space_id || '',
-    botID: '',
-    pageMode: (queryParams.get('page_mode') ||
-      'normal') as IKnowledgeParams['pageMode'],
-    biz: (queryParams.get('biz') || 'library') as IKnowledgeParams['biz'],
-    workflowID: queryParams.get('workflow_id') || '',
-    agentID: '',
-    tableID: urlParams.table_id || '',
-    initialTab: (queryParams.get('initial_tab') ||
-      'structure') as IKnowledgeParams['initialTab'],
-  };
-
+  const { space_id = '', connection_id = '' } = useParams();
   return (
-    <KnowledgeParamsStoreProvider
-      params={params}
-      resourceNavigate={{
-        // eslint-disable-next-line max-params
-        toResource: (resource, resourceID, query, opts) =>
-          navigate(
-            `/space/${params.spaceID}/${resource}/${resourceID}?${qs.stringify(
-              query,
-            )}`,
-            opts,
-          ),
-      }}
-    >
-      <DatabaseDetail />
-    </KnowledgeParamsStoreProvider>
+    <ConnectionDetailPage spaceId={space_id} connectionId={connection_id} />
   );
 };
 

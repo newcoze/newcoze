@@ -135,7 +135,6 @@ export const AdminSystemPage = () => {
       <AdminFormSection
         title="出网 SSRF 安全策略"
         description="限制工作流 HTTP 请求、插件等能力访问内网与特殊地址。"
-        divided={false}
       >
         <AdminFieldGrid>
           <AdminField
@@ -169,6 +168,48 @@ export const AdminSystemPage = () => {
                 setSettings(s => (s ? { ...s, ssrf_allow_cidrs: v } : s))
               }
               placeholder="10.0.0.0/8,172.16.0.0/12"
+            />
+          </AdminField>
+        </AdminFieldGrid>
+      </AdminFormSection>
+
+      <AdminFormSection
+        title="外部数据库连接内网白名单"
+        description="独立于 HTTP/插件 SSRF 策略，专门控制外部关系型数据库（PostgreSQL / MySQL / SQL Server / Oracle）连接是否允许访问内网地址。"
+        divided={false}
+      >
+        <AdminFieldGrid>
+          <AdminField
+            label="允许连接内网数据库"
+            hint="云元数据地址（如 169.254.169.254）无条件拦截，不可通过白名单放行"
+          >
+            <Switch
+              checked={settings.ext_db_allow_private_network}
+              onChange={v =>
+                setSettings(s =>
+                  s ? { ...s, ext_db_allow_private_network: v } : s,
+                )
+              }
+            />
+          </AdminField>
+          <AdminField label="允许的数据库主机（逗号或换行分隔）">
+            <Input
+              className="w-full"
+              value={settings.ext_db_allow_hosts}
+              onChange={v =>
+                setSettings(s => (s ? { ...s, ext_db_allow_hosts: v } : s))
+              }
+              placeholder="db.internal,*.pg.local"
+            />
+          </AdminField>
+          <AdminField label="允许的数据库 CIDR（逗号或换行分隔）">
+            <Input
+              className="w-full"
+              value={settings.ext_db_allow_cidrs}
+              onChange={v =>
+                setSettings(s => (s ? { ...s, ext_db_allow_cidrs: v } : s))
+              }
+              placeholder="10.10.0.0/16,192.168.1.10/32"
             />
           </AdminField>
         </AdminFieldGrid>

@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,51 +14,42 @@
  * limitations under the License.
  */
 
-import { useState, useEffect } from 'react';
-
-import { useNodeTestId, type WorkflowDatabase } from '@newcoze-workflow/base';
+import { type DatasourceRef, useNodeTestId } from '@newcoze-workflow/base';
 import { I18n } from '@newcoze-arch/i18n';
 
-import { useCurrentDatabaseQuery } from '@/hooks';
-import {
-  DatabaseSelect,
-  type DatabaseSelectValue,
-} from '@/form-extensions/setters/database-select';
-import { Section, Field, type FieldProps } from '@/form';
+import { DatabaseSelect } from '@/form-extensions/setters/database-select';
+import { Field, type FieldProps, Section } from '@/form';
 
-type DatabaseSelectFieldProps = FieldProps<DatabaseSelectValue> & {
-  afterChange?: (value?: WorkflowDatabase) => void;
+type DatabaseSelectFieldProps = FieldProps<DatasourceRef | undefined> & {
+  mode?: 'connection' | 'table';
+  afterChange?: (value?: DatasourceRef) => void;
 };
 
 export const DatabaseSelectField = ({
   name,
-  label,
-  tooltip,
+  mode = 'table',
   afterChange,
   ...rest
 }: DatabaseSelectFieldProps) => {
-  const [changed, setChanged] = useState(false);
-  const { data: currentDatabase, isLoading } = useCurrentDatabaseQuery();
-
   const { getNodeSetterId } = useNodeTestId();
 
-  useEffect(() => {
-    if (changed && !isLoading) {
-      afterChange?.(currentDatabase);
-      setChanged(false);
-    }
-  }, [currentDatabase?.id]);
-
   return (
-    <Section title={I18n.t('workflow_database_node_database_table_title')}>
-      <Field<DatabaseSelectValue> name={name} {...rest}>
+    <Section
+      title={
+        mode === 'connection'
+          ? '外部数据库连接'
+          : I18n.t('workflow_database_node_database_table_title', {}, '数据库表')
+      }
+    >
+      <Field<DatasourceRef | undefined> name={name} {...rest}>
         {({ value, onChange, readonly }) => (
           <DatabaseSelect
+            mode={mode}
             value={value}
             readonly={readonly}
             onChange={newValue => {
               onChange(newValue);
-              setChanged(true);
+              afterChange?.(newValue);
             }}
             addButtonTestID={getNodeSetterId(`${name}.addButton`)}
             libraryCardTestID={getNodeSetterId(`${name}.libraryCard`)}

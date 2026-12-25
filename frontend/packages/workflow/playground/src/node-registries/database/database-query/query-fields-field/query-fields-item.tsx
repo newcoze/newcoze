@@ -28,7 +28,8 @@ interface QueryFieldsItemProps {
 
 export function QueryFieldsItem({ index }: QueryFieldsItemProps) {
   const { name, value, remove, readonly } = useFieldArray<QueryFieldSchema>();
-  const databaseField = useCurrentDatabaseField(value?.[index].fieldID);
+  const fieldName = value?.[index]?.fieldName;
+  const databaseField = useCurrentDatabaseField(fieldName);
   const { getNodeSetterId } = useNodeTestId();
 
   return (
@@ -39,9 +40,15 @@ export function QueryFieldsItem({ index }: QueryFieldsItemProps) {
     >
       <Label
         className="w-[249px]"
-        extra={<DataTypeTag type={databaseField?.type}></DataTypeTag>}
+        extra={
+          databaseField?.type ? (
+            <DataTypeTag type={databaseField.type}></DataTypeTag>
+          ) : undefined
+        }
       >
-        <span className="max-w-[200px] truncate">{databaseField?.name}</span>
+        <span className="max-w-[200px] truncate font-mono">
+          {databaseField?.name || fieldName}
+        </span>
       </Label>
     </FieldArrayItem>
   );
