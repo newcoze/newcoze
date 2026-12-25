@@ -27,7 +27,7 @@ import { useFlags } from '@newcoze-arch/bot-flags';
 import { type Dataset } from '@newcoze-arch/bot-api/knowledge';
 import { KnowledgeApi } from '@newcoze-arch/bot-api';
 import { IconCozArrowLeft, IconCozEdit } from '@coze-arch/coze-design/icons';
-import { Space, IconButton, Avatar, Typography } from '@coze-arch/coze-design';
+import { Space, IconButton, Avatar, Typography, Tooltip } from '@coze-arch/coze-design';
 
 import { type ProgressMap } from '@/types';
 import { RenderDocumentIcon } from '@/components/render-document-icon';

@@ -72,7 +72,9 @@ export const DiffModal = ({
 
   const query = useCallback(
     async (b: string, t: string) => {
-      if (b === '0' && t === '0') {
+      const base = b || '0';
+      const target = t || '0';
+      if (base === '0' && target === '0') {
         setChanges([]);
         setTotal(0);
         setSummary(null);
@@ -82,8 +84,8 @@ export const DiffModal = ({
       try {
         const res = await KnowledgeApi.DiffRelease({
           dataset_id: datasetId,
-          base_release_id: b,
-          target_release_id: t,
+          base_release_id: base,
+          target_release_id: target,
           page: 1,
           size: 50,
         });
@@ -113,7 +115,7 @@ export const DiffModal = ({
       return;
     }
     const b = initialBaseId || '0';
-    const t = initialTargetId ?? '0';
+    const t = initialTargetId || '0';
     setBaseId(b);
     setTargetId(t);
     setExpanded({});

@@ -591,7 +591,7 @@ export const ReleasePanel = () => {
           <Button onClick={() => setEvalOpen(true)}>评测集</Button>
           <Button onClick={() => setGateCfgOpen(true)}>门禁设置</Button>
           <Button
-            onClick={() => setDiffState({ open: true, baseId: '0', targetId: '' })}
+            onClick={() => setDiffState({ open: true, baseId: '0', targetId: '0' })}
           >
             版本对比
           </Button>

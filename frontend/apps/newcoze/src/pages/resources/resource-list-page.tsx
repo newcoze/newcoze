@@ -481,7 +481,6 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           onClick={() => {
             setCreateName('');
             setCreateDesc('');
-            setCreateSubType(0);
             setCreateOpen(true);
           }}
           data-testid={`create-${kind}-button`}
