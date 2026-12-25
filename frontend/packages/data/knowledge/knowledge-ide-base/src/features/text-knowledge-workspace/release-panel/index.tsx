@@ -857,7 +857,6 @@ const ProfileDrawerInner = ({
   const [configJson, setConfigJson] = useState('{}');
   const [jsonError, setJsonError] = useState('');
   const [apiKey, setApiKey] = useState('');
-  const [isDefault, setIsDefault] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const validateJson = (txt: string): boolean => {
@@ -915,7 +914,6 @@ const ProfileDrawerInner = ({
         dim,
         config_json: configJson.trim() || '{}',
         api_key: apiKey.trim() || undefined,
-        is_default: isDefault,
       });
       if (res?.code === 0) {
         Toast.success('Profile 已保存（同 config_hash 复用）');
@@ -962,7 +960,7 @@ const ProfileDrawerInner = ({
                 ),
             },
             {
-              title: '默认',
+              title: '全局默认',
               dataIndex: 'is_default',
               render: (v: boolean) =>
                 v ? <Tag color="green">默认</Tag> : <span>-</span>,
@@ -1039,10 +1037,6 @@ const ProfileDrawerInner = ({
               onNumberChange={v => setDim(Number(v || 0))}
             />
           </div>
-          <div className="flex items-end gap-[8px] pb-[4px]">
-            <Switch checked={isDefault} onChange={v => setIsDefault(v)} />
-            <span className="text-xs">设为全局默认（is_default）</span>
-          </div>
           <div className="col-span-2">
             <div className="mb-[4px] text-xs">config_json</div>
             <TextArea
@@ -1081,7 +1075,9 @@ const ProfileDrawerInner = ({
           </Button>
         </div>
         <div className="mt-[8px] text-xs leading-5 text-[var(--semi-color-text-2)]">
-          同一 (provider, model, dim, config) 哈希命中已有配置时直接复用该配置：api_key
+          此处仅新增/复用 Profile 并「应用到当前知识库」，不会修改全局默认；全局默认
+          Embedding Profile 由管理员在「管理后台 → 知识库」统一配置。同一 (provider, model,
+          dim, config) 哈希命中已有配置时直接复用该配置：api_key
           留空保留原密钥；显式填写新 api_key 将轮换加密密钥并立即作用于后续向量计算（若与旧明文相同则视为未变更）
         </div>
       </div>

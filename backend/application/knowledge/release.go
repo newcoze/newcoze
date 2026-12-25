@@ -23,6 +23,7 @@ import (
 
 	dataset "github.com/newcoze/newcoze/backend/api/model/data/knowledge"
 	"github.com/newcoze/newcoze/backend/application/base/appinfra"
+	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
 	knowledgeModel "github.com/newcoze/newcoze/backend/crossdomain/knowledge/model"
 	"github.com/newcoze/newcoze/backend/domain/knowledge/service"
 	"github.com/newcoze/newcoze/backend/domain/permission"
@@ -385,6 +386,16 @@ func (k *KnowledgeApplicationService) SaveEmbeddingProfile(ctx context.Context, 
 	uid, err := k.requireWebSpaceRole(ctx, req.GetSpaceID(), permission.ActionWrite)
 	if err != nil {
 		return &dataset.SaveEmbeddingProfileResponse{}, err
+	}
+	// 全局默认嵌入模型属于管理员职责，空间成员不得从知识库侧反向覆盖全局配置。
+	if req.GetIsDefault() {
+		session := ctxutil.GetUserSessionFromCtx(ctx)
+		if session == nil || !session.IsAdmin {
+			return &dataset.SaveEmbeddingProfileResponse{}, errorx.New(
+				errno.ErrKnowledgePermissionCode,
+				errorx.KV("msg", "only administrator can set global default embedding profile"),
+			)
+		}
 	}
 	cfgJSON := "{}"
 	if req.ConfigJSON != nil {
