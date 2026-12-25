@@ -21,9 +21,9 @@ import { pluginSass } from '@rsbuild/plugin-sass';
 import { pluginReact } from '@rsbuild/plugin-react';
 import { pluginLess } from '@rsbuild/plugin-less';
 import { type RsbuildConfig, mergeRsbuildConfig } from '@rsbuild/core';
-import { SemiRspackPlugin } from '@douyinfe/semi-rspack-plugin';
 import { PkgRootWebpackPlugin } from '@newcoze-arch/pkg-root-webpack-plugin';
 import { GLOBAL_ENVS } from '@newcoze-arch/bot-env';
+import { SemiRspackPlugin } from '@douyinfe/semi-rspack-plugin';
 
 const getDefine = () => {
   const define = {};
@@ -39,11 +39,11 @@ const getDefine = () => {
 };
 
 export const overrideBrowserslist = [
-  'chrome >= 90',
-  'edge >= 90',
-  'firefox >= 90',
-  'safari >= 14',
-  'ios_saf >= 14',
+  'chrome >= 51',
+  'edge >= 15',
+  'firefox >= 54',
+  'safari >= 10',
+  'ios_saf >= 10',
 ];
 
 const generateCdnPrefix = () => {

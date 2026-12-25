@@ -17,11 +17,11 @@
 import { useDragLayer } from 'react-dnd';
 import { useMemo, useRef } from 'react';
 
+import { useService } from '@flowgram-adapter/free-layout-editor';
 import {
   IconCozCheckMarkCircleFillPalette,
   IconCozInfoCircleFillPalette,
 } from '@coze-arch/coze-design/icons';
-import { useService } from '@flowgram-adapter/free-layout-editor';
 
 import { WorkflowCustomDragService } from '../../services';
 import { useGlobalState } from '../../hooks';
@@ -34,22 +34,23 @@ export const DragTooltip = () => {
     WorkflowCustomDragService,
   );
   const globalState = useGlobalState();
-  const { item, itemType, currentOffset, allowDrop, message } = useDragLayer(
+  const { itemType, currentOffset, allowDrop, message } = useDragLayer(
     monitor => {
+      const nextItem = monitor.getItem();
+      const nextOffset = monitor.getSourceClientOffset() ?? { x: 0, y: 0 };
       const canDrop = dragService.computeCanDrop({
-        coord: currentOffset ?? { x: 0, y: 0 },
+        coord: nextOffset,
         dragNode: {
-          type: item?.nodeType,
-          json: item?.nodeJson,
+          type: nextItem?.nodeType,
+          json: nextItem?.nodeJson,
         },
       });
 
       return {
         allowDrop: canDrop.allowDrop,
         message: canDrop.message,
-        item: monitor.getItem(),
         itemType: monitor.getItemType() as string,
-        currentOffset: monitor.getSourceClientOffset() ?? { x: 0, y: 0 },
+        currentOffset: nextOffset,
       };
     },
   );

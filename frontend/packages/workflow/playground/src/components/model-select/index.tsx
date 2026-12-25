@@ -17,17 +17,17 @@
 import { type FC, useCallback, useMemo } from 'react';
 
 import classNames from 'classnames';
+import { GenerationDiversity, useNodeTestId } from '@newcoze-workflow/base';
+import { JsonViewer } from '@newcoze-common/json-viewer';
+import { type OptionItem } from '@newcoze-arch/bot-semi/Radio';
+import { Popover } from '@newcoze-arch/bot-semi';
 import {
   useService,
   useEntityFromContext,
 } from '@flowgram-adapter/free-layout-editor';
 import { type WorkflowNodeEntity } from '@flowgram-adapter/free-layout-editor';
-import { GenerationDiversity, useNodeTestId } from '@newcoze-workflow/base';
-import { JsonViewer } from '@newcoze-common/json-viewer';
 import { IconCozSetting } from '@coze-arch/coze-design/icons';
 import { IconButton, type PopoverProps } from '@coze-arch/coze-design';
-import { type OptionItem } from '@newcoze-arch/bot-semi/Radio';
-import { Popover } from '@newcoze-arch/bot-semi';
 
 import type { IModelValue, ComponentProps } from '@/typing';
 import { WorkflowModelsService } from '@/services';
@@ -90,7 +90,9 @@ export const ModelSelect: FC<ModelSelectProps> = ({
   const value = useMemo(
     () => ({
       generationDiversity: GenerationDiversity.Customize,
-      ...defaultValue[value?.generationDiversity || defaultGenerationDiversity],
+      ...defaultValue[
+        _value?.generationDiversity || defaultGenerationDiversity
+      ],
       ..._value,
     }),
     [_value, defaultValue],

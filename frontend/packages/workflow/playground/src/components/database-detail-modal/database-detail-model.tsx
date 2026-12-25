@@ -18,17 +18,11 @@ import React from 'react';
 
 import { TableSchemaDrawer } from '@newcoze-data/database-v2';
 
-export interface DatabaseDetailModalProps {
-  visible: boolean;
-  databaseID?: string;
-  tableID?: string;
-  onClose: () => void;
-}
+import { useWorkflowDetailModalStore } from './use-workflow-detail-modal-store';
 
-export const DatabaseDetailModal: React.FC<DatabaseDetailModalProps> = ({
-  visible,
-  tableID,
-  onClose,
-}) => (
-  <TableSchemaDrawer visible={visible} tableId={tableID} onClose={onClose} />
-);
+export const DatabaseDetailModal: React.FC = () => {
+  const { isVisible, tableID, close } = useWorkflowDetailModalStore();
+  return (
+    <TableSchemaDrawer visible={isVisible} tableId={tableID} onClose={close} />
+  );
+};

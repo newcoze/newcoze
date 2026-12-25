@@ -17,14 +17,9 @@
 import { useCallback } from 'react';
 
 import { get } from 'lodash-es';
-import { type DatasourceRef } from '@newcoze-workflow/base';
-import {
-  useCurrentEntity,
-  useService,
-} from '@flowgram-adapter/free-layout-editor';
-import { FlowNodeFormData } from '@flowgram-adapter/free-layout-editor';
+import { type DatasourceRef, useWorkflowNode } from '@newcoze-workflow/base';
 
-import { FloatLayoutService } from '@/services';
+import { useWorkflowDetailModalStore } from './use-workflow-detail-modal-store';
 
 export interface OpenDatabaseDetailParams {
   databaseID?: string;
@@ -32,27 +27,21 @@ export interface OpenDatabaseDetailParams {
 }
 
 export function useOpenDatabaseDetail() {
-  const node = useCurrentEntity();
-  const floatLayoutService = useService(FloatLayoutService);
+  const { open } = useWorkflowDetailModalStore();
+  const { data } = useWorkflowNode();
 
   const openDatabaseDetail = useCallback(
     (params?: OpenDatabaseDetailParams) => {
-      const formData = node
-        ?.getData(FlowNodeFormData)
-        ?.formModel?.getFormItemValueByPath('/');
       const ref: DatasourceRef | undefined =
-        get(formData, 'datasourceRef') || get(formData, 'inputs.datasourceRef');
+        get(data, 'datasourceRef') || get(data, 'inputs.datasourceRef');
       const tableID = params?.tableID || ref?.tableID;
       const databaseID = params?.databaseID || ref?.connectionID;
       if (!tableID && !databaseID) {
         return;
       }
-      floatLayoutService.open('database-detail', {
-        databaseID,
-        tableID,
-      });
+      open({ databaseID, tableID });
     },
-    [node, floatLayoutService],
+    [data, open],
   );
 
   return { openDatabaseDetail };

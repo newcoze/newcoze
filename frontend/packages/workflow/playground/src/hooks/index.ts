@@ -49,7 +49,10 @@ export { useTestRun } from './use-test-run';
 export { useDataSetInfos } from './use-dataset-info';
 export { useNodeVersionService } from './node-version';
 export { useSaveService } from './use-save-service';
-export { useDatabaseNodeService } from './use-database-node-service';
+export {
+  useDatabaseNodeService,
+  useDatabaseServiceStore,
+} from './use-database-node-service';
 export {
   usePluginNodeStore,
   usePluginNodeService,
