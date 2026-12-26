@@ -62,6 +62,12 @@ export type ResourceKind =
 
 type ResourceView = 'all' | 'starred' | 'published' | 'unpublished';
 
+// Suppress toast noise from in-flight requests that fail after logout clears the session cookie.
+const isSessionExpiredError = (e: unknown): boolean =>
+  /missing session key|invalid or expired session|session not found/i.test(
+    (e as Error)?.message || '',
+  );
+
 const parseResourceView = (value: string | null): ResourceView =>
   value === 'starred' || value === 'published' || value === 'unpublished'
     ? value
@@ -257,7 +263,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
       setItems(json.data?.list || []);
       setTotal(json.data?.total || 0);
     } catch (e) {
-      Toast.error((e as Error).message);
+      if (!isSessionExpiredError(e)) Toast.error((e as Error).message);
     } finally {
       setLoading(false);
     }
@@ -321,7 +327,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
       Toast.success(next ? '已收藏' : '已取消收藏');
       loadList();
     } catch (e) {
-      Toast.error((e as Error).message);
+      if (!isSessionExpiredError(e)) Toast.error((e as Error).message);
     }
   };
 
@@ -337,7 +343,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
       await Promise.all([loadList(), refreshGroups()]);
       return true;
     } catch (e) {
-      Toast.error((e as Error).message);
+      if (!isSessionExpiredError(e)) Toast.error((e as Error).message);
       return false;
     }
   };
@@ -355,7 +361,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
       setEditingConn(resp.connection);
       setDbConnModalOpen(true);
     } catch (e) {
-      Toast.error((e as Error).message);
+      if (!isSessionExpiredError(e)) Toast.error((e as Error).message);
     }
   };
 
@@ -406,7 +412,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
             setBlockedModalOpen(true);
             return;
           }
-          Toast.error((e as Error).message);
+          if (!isSessionExpiredError(e)) Toast.error((e as Error).message);
         }
       },
     });
@@ -491,7 +497,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
       }
       loadList();
     } catch (e) {
-      Toast.error((e as Error).message);
+      if (!isSessionExpiredError(e)) Toast.error((e as Error).message);
     } finally {
       setCreating(false);
     }
