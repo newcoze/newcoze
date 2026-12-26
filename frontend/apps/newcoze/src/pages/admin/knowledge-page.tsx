@@ -100,7 +100,7 @@ const EmbeddingConfigSection = ({
   <>
     <AdminFormSection
       title="向量模型（全局默认 Profile）"
-      description="保存后立即对后续知识库文档向量化与检索生效。"
+      description="保存后作为新建知识库的默认向量模型；已有知识库需在发布面板「应用到当前知识库」切换，已发布版本沿用发布时固化的配置。"
     >
       <AdminFieldGrid>
         <AdminField
@@ -141,7 +141,7 @@ const EmbeddingConfigSection = ({
           hint={
             apiKeyMasked
               ? `调用向量模型接口的鉴权密钥；当前已保存 ${apiKeyMasked}，留空保留原密钥`
-              : '调用向量模型接口的鉴权密钥；留空保留同配置已保存的密钥'
+              : '调用向量模型接口的鉴权密钥；留空时相同配置沿用原密钥，新配置尝试继承全局 Embedding 配置密钥'
           }
         >
           <Input
@@ -153,12 +153,12 @@ const EmbeddingConfigSection = ({
         </AdminField>
         <AdminField
           label="向量维度"
-          hint="知识库向量存储与相似度检索的维度，须与 PGVECTOR_DIM 一致"
+          hint="知识库向量存储与相似度检索的维度，须与所选模型实际输出维度一致（1~4000）"
         >
           <InputNumber
             className="w-full"
             value={dims}
-            onChange={v => setDims(Number(v) || 1024)}
+            onChange={v => setDims(Number(v) > 0 ? Number(v) : dims)}
           />
         </AdminField>
       </AdminFieldGrid>
@@ -300,6 +300,8 @@ export const AdminKnowledgePage = () => {
   const [apiKeyMasked, setApiKeyMasked] = useState('');
   const [dims, setDims] = useState(1024);
   const [configObj, setConfigObj] = useState<Record<string, unknown>>({});
+  const [defaultProfile, setDefaultProfile] =
+    useState<EmbeddingProfileView | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -314,8 +316,10 @@ export const AdminKnowledgePage = () => {
     const profiles: EmbeddingProfileView[] = resp?.profiles || [];
     const def = profiles.find(p => p.is_default) || profiles[0];
     if (!def) {
+      setDefaultProfile(null);
       return;
     }
+    setDefaultProfile(def);
     let cfg: Record<string, unknown> = {};
     try {
       cfg = JSON.parse(def.config_json || '{}') as Record<string, unknown>;
@@ -402,7 +406,11 @@ export const AdminKnowledgePage = () => {
     >
       <Banner
         type="info"
-        description="向量维度必须与 PGVECTOR_DIM 一致（当前 1024）。相同模型配置下 API Key 留空保留原密钥；若修改模型、Base URL 或维度，需重新填写 API Key。"
+        description={
+          defaultProfile
+            ? `当前默认 Profile：${defaultProfile.model || '未命名模型'}，维度 ${defaultProfile.dim}（ID ${defaultProfile.profile_id}）。向量维度由 Embedding Profile 决定（1~4000），无需与任何环境变量对齐。此处保存只影响新建知识库；已有知识库须在发布面板「应用到当前知识库」切换（会触发全库重嵌入），已发布版本沿用发布时固化的 Profile 与维度，不受影响。`
+            : '尚未配置默认 Embedding Profile，请先保存一个向量模型后新建知识库。向量维度由 Profile 决定（1~4000），无需与任何环境变量对齐。'
+        }
       />
 
       <EmbeddingConfigSection
