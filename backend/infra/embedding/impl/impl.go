@@ -19,6 +19,8 @@ package impl
 import (
 	"context"
 	"fmt"
+	"net/url"
+	"strings"
 
 	"github.com/cloudwego/eino-ext/components/embedding/gemini"
 	"github.com/cloudwego/eino-ext/components/embedding/ollama"
@@ -52,7 +54,11 @@ func GetEmbedding(ctx context.Context, cfg *config.EmbeddingConfig) (embedding.E
 			APIVersion: openaiConnCfg.APIVersion,
 		}
 
-		if embeddingInfo.Dims > 0 {
+		// Only OpenAI's native embedding API accepts the `dimensions` truncation
+		// parameter. Third-party OpenAI-compatible providers (e.g. Qianfan,
+		// vLLM, OneAPI) expose fixed-dimension models and reject it with
+		// "invalid dimensions", so omit it for non-OpenAI hosts.
+		if embeddingInfo.Dims > 0 && shouldSendDimensions(connInfo.BaseURL, openaiConnCfg.ByAzure) {
 			openAICfg.Dimensions = ptr.Of(int(embeddingInfo.Dims))
 		}
 
@@ -130,4 +136,15 @@ func GetEmbedding(ctx context.Context, cfg *config.EmbeddingConfig) (embedding.E
 	}
 
 	return emb, nil
+}
+
+func shouldSendDimensions(baseURL string, byAzure bool) bool {
+	if byAzure {
+		return true
+	}
+	u, err := url.Parse(strings.TrimSpace(baseURL))
+	if err != nil {
+		return false
+	}
+	return strings.EqualFold(u.Hostname(), "api.openai.com")
 }
