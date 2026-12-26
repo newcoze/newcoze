@@ -18,7 +18,10 @@ package redis
 
 import (
 	"context"
+	"crypto/tls"
 	"os"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -29,6 +32,9 @@ import (
 type Cmdable = cache.Cmdable
 
 func New() cache.Cmdable {
+	if rawURL := strings.TrimSpace(os.Getenv("REDIS_URL")); rawURL != "" {
+		return NewWithAddrAndPassword(rawURL, os.Getenv("REDIS_PASSWORD"))
+	}
 	addr := os.Getenv("REDIS_ADDR")
 	password := os.Getenv("REDIS_PASSWORD")
 
@@ -38,21 +44,47 @@ func New() cache.Cmdable {
 func NewWithAddrAndPassword(addr, password string) cache.Cmdable {
 	cache.SetDefaultNilError(redis.Nil)
 
-	rdb := redis.NewClient(&redis.Options{
-		Addr:     addr, // Redis地址
-		DB:       0,    // 默认数据库
-		Password: password,
-		// connection pool configuration
-		PoolSize:        100,             // Maximum number of connections (recommended to set to CPU cores * 10)
-		MinIdleConns:    10,              // minimum idle connection
-		MaxIdleConns:    30,              // maximum idle connection
-		ConnMaxIdleTime: 5 * time.Minute, // Idle connection timeout
+	var opts *redis.Options
+	trimmed := strings.TrimSpace(addr)
+	if strings.HasPrefix(trimmed, "redis://") || strings.HasPrefix(trimmed, "rediss://") {
+		if parsed, err := redis.ParseURL(trimmed); err == nil {
+			opts = parsed
+			if password != "" && opts.Password == "" {
+				opts.Password = password
+			}
+		}
+	}
+	if opts == nil {
+		opts = &redis.Options{
+			Addr:     trimmed,
+			DB:       0,
+			Password: password,
+		}
+	}
 
-		// timeout configuration
-		DialTimeout:  5 * time.Second, // Connection establishment timed out
-		ReadTimeout:  3 * time.Second, // read operation timed out
-		WriteTimeout: 3 * time.Second, // write operation timed out
-	})
+	if dbStr := strings.TrimSpace(os.Getenv("REDIS_DB")); dbStr != "" {
+		if dbIdx, err := strconv.Atoi(dbStr); err == nil && dbIdx >= 0 {
+			opts.DB = dbIdx
+		}
+	}
+	if tlsEnv := strings.ToLower(strings.TrimSpace(os.Getenv("REDIS_TLS"))); tlsEnv == "1" || tlsEnv == "true" || tlsEnv == "yes" {
+		if opts.TLSConfig == nil {
+			opts.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+		}
+	}
+
+	// connection pool configuration
+	opts.PoolSize = 100
+	opts.MinIdleConns = 10
+	opts.MaxIdleConns = 30
+	opts.ConnMaxIdleTime = 5 * time.Minute
+
+	// timeout configuration
+	opts.DialTimeout = 5 * time.Second
+	opts.ReadTimeout = 3 * time.Second
+	opts.WriteTimeout = 3 * time.Second
+
+	rdb := redis.NewClient(opts)
 
 	return &redisImpl{client: rdb}
 }

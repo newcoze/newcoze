@@ -48,10 +48,17 @@ var defaultCORSHeaders = []string{
 func buildCORSHandler(raw string) app.HandlerFunc {
 	cfg := cors.DefaultConfig()
 	origins := system.SplitCORSOrigins(raw)
-	if len(origins) == 0 || slices.Contains(origins, "*") {
+	switch {
+	case len(origins) == 0:
+		// Same-origin by default: do not emit permissive wildcard CORS headers.
+		return func(ctx context.Context, c *app.RequestContext) {
+			c.Next(ctx)
+		}
+	case slices.Contains(origins, "*"):
 		cfg.AllowAllOrigins = true
-	} else {
+	default:
 		cfg.AllowOrigins = origins
+		cfg.AllowCredentials = true
 	}
 	cfg.AllowHeaders = defaultCORSHeaders
 	return cors.New(cfg)

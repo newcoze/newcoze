@@ -133,7 +133,7 @@ func GetFileUrls(ctx context.Context, c *app.RequestContext) {
 	var req playground.GetFileUrlsRequest
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	iconList, err := upload.SVC.GetShortcutIcons(ctx)

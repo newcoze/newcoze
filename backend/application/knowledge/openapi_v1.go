@@ -54,7 +54,6 @@ type OpenAPIDatasetItem struct {
 	DatasetID       string `json:"dataset_id"`
 	Name            string `json:"name"`
 	Description     string `json:"description"`
-	IconURI         string `json:"icon_uri"`
 	SourceType      int32  `json:"source_type"`
 	LatestVersion   string `json:"latest_version"`
 	LatestReleaseID string `json:"latest_release_id"`
@@ -65,6 +64,7 @@ type OpenAPIDatasetItem struct {
 type OpenAPIListDatasetsData struct {
 	DatasetList []*OpenAPIDatasetItem `json:"dataset_list"`
 	TotalCount  int32                 `json:"total_count"`
+	HasMore     bool                  `json:"has_more"`
 }
 
 type OpenAPIListDatasetsResponse struct {
@@ -95,7 +95,6 @@ func (k *KnowledgeApplicationService) ListDatasetOpenAPIV1(ctx context.Context, 
 		ID              int64  `gorm:"column:id"`
 		Name            string `gorm:"column:name"`
 		Description     string `gorm:"column:description"`
-		IconURI         string `gorm:"column:icon_uri"`
 		SourceType      int32  `gorm:"column:source_type"`
 		LatestVersion   string `gorm:"column:latest_version"`
 		LatestReleaseID int64  `gorm:"column:latest_release_id"`
@@ -104,7 +103,7 @@ func (k *KnowledgeApplicationService) ListDatasetOpenAPIV1(ctx context.Context, 
 		TotalCount      int64  `gorm:"column:total_count"`
 	}, 0)
 	err = appinfra.ActiveDeps().DB.WithContext(ctx).Raw(
-		`SELECT k.id, k.name, COALESCE(k.description, '') AS description, COALESCE(k.icon_uri, '') AS icon_uri,
+		`SELECT k.id, k.name, COALESCE(k.description, '') AS description,
 		        COALESCE(k.source_type, 0) AS source_type,
 		        CASE WHEN COALESCE(k.source_type, 0) = 1 THEN 'external' ELSE COALESCE(r.version, '') END AS latest_version,
 		        COALESCE(r.id, 0) AS latest_release_id,
@@ -130,7 +129,6 @@ func (k *KnowledgeApplicationService) ListDatasetOpenAPIV1(ctx context.Context, 
 			DatasetID:       strconv.FormatInt(r.ID, 10),
 			Name:            r.Name,
 			Description:     r.Description,
-			IconURI:         r.IconURI,
 			SourceType:      r.SourceType,
 			LatestVersion:   r.LatestVersion,
 			LatestReleaseID: strconv.FormatInt(r.LatestReleaseID, 10),
@@ -138,9 +136,10 @@ func (k *KnowledgeApplicationService) ListDatasetOpenAPIV1(ctx context.Context, 
 			SliceCount:      r.SliceCount,
 		})
 	}
+	hasMore := pageNum*pageSize < total
 	return &OpenAPIListDatasetsResponse{
 		Code: 0, Msg: "",
-		Data:   &OpenAPIListDatasetsData{DatasetList: items, TotalCount: int32(total)},
+		Data:   &OpenAPIListDatasetsData{DatasetList: items, TotalCount: int32(total), HasMore: hasMore},
 		Detail: openAPIDetailFromCtx(ctx),
 	}, nil
 }
@@ -360,6 +359,7 @@ type OpenAPIDatasetVersionItem struct {
 type OpenAPIListDatasetVersionsData struct {
 	Versions   []*OpenAPIDatasetVersionItem `json:"versions"`
 	TotalCount int32                        `json:"total_count"`
+	HasMore    bool                         `json:"has_more"`
 }
 
 type OpenAPIListDatasetVersionsResponse struct {
@@ -436,9 +436,10 @@ func (k *KnowledgeApplicationService) ListDatasetVersionsOpenAPIV1(ctx context.C
 			PublishedAt:  r.PublishedAt,
 		})
 	}
+	hasMore := pageNum*pageSize < total
 	return &OpenAPIListDatasetVersionsResponse{
 		Code: 0, Msg: "",
-		Data:   &OpenAPIListDatasetVersionsData{Versions: versions, TotalCount: int32(total)},
+		Data:   &OpenAPIListDatasetVersionsData{Versions: versions, TotalCount: int32(total), HasMore: hasMore},
 		Detail: openAPIDetailFromCtx(ctx),
 	}, nil
 }

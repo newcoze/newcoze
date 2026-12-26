@@ -57,9 +57,10 @@ export interface PassportWebEmailLoginPostResponse {
   msg: string,
 }
 export interface PassportWebEmailPasswordResetGetRequest {
+  old_password?: string,
   password: string,
-  code: string,
-  email: string,
+  code?: string,
+  email?: string,
 }
 export interface PassportWebEmailPasswordResetGetResponse {
   code: number,
@@ -108,7 +109,7 @@ export const PassportWebEmailRegisterV2Post = /*#__PURE__*/createAPI<PassportWeb
 /** log out */
 export const PassportWebLogoutGet = /*#__PURE__*/createAPI<PassportWebLogoutGetRequest, PassportWebLogoutGetResponse>({
   "url": "/api/passport/web/logout/",
-  "method": "GET",
+  "method": "POST",
   "name": "PassportWebLogoutGet",
   "reqType": "PassportWebLogoutGetRequest",
   "reqMapping": {},
@@ -132,11 +133,11 @@ export const PassportWebEmailLoginPost = /*#__PURE__*/createAPI<PassportWebEmail
 /** Reset password via email */
 export const PassportWebEmailPasswordResetGet = /*#__PURE__*/createAPI<PassportWebEmailPasswordResetGetRequest, PassportWebEmailPasswordResetGetResponse>({
   "url": "/api/passport/web/email/password/reset/",
-  "method": "GET",
+  "method": "POST",
   "name": "PassportWebEmailPasswordResetGet",
   "reqType": "PassportWebEmailPasswordResetGetRequest",
   "reqMapping": {
-    "query": ["password", "code", "email"]
+    "body": ["old_password", "password", "code", "email"]
   },
   "resType": "PassportWebEmailPasswordResetGetResponse",
   "schemaRoot": "api://schemas/idl_passport_passport",

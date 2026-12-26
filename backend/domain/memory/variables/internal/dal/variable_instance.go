@@ -21,6 +21,7 @@ import (
 
 	"gorm.io/gen"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/newcoze/newcoze/backend/api/model/data/variable/project_memory"
 	"github.com/newcoze/newcoze/backend/domain/memory/variables/entity"
@@ -197,7 +198,18 @@ func (m *VariablesDAO) InsertVariableInstance(ctx context.Context, KVs []*entity
 		pos = append(pos, p)
 	}
 
-	err = table.WithContext(ctx).CreateInBatches(pos, 10)
+	err = table.WithContext(ctx).
+		Clauses(clause.OnConflict{
+			Columns: []clause.Column{
+				{Name: "space_id"},
+				{Name: "biz_id"},
+				{Name: "biz_type"},
+				{Name: "version"},
+				{Name: "keyword"},
+			},
+			DoUpdates: clause.AssignmentColumns([]string{"content", "type", "updated_at"}),
+		}).
+		CreateInBatches(pos, 10)
 	if err != nil {
 		return errorx.WrapByCode(err, errno.ErrMemoryInsertVariableInstanceCode)
 	}

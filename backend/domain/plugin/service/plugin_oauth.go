@@ -35,6 +35,7 @@ import (
 	"github.com/newcoze/newcoze/backend/domain/plugin/dto"
 	"github.com/newcoze/newcoze/backend/domain/plugin/encrypt"
 	"github.com/newcoze/newcoze/backend/domain/plugin/entity"
+	"github.com/newcoze/newcoze/backend/infra/cache"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/pkg/lang/conv"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
@@ -51,14 +52,16 @@ var (
 )
 
 const (
-	oauthNonceKeyPrefix       = "oauth_state_nonce:"
-	oauthNonceTTL             = 10 * time.Minute
-	oauthConfirmCodeKeyPrefix = "oauth_confirm_code:"
-	oauthConfirmCodeTTL       = 3 * time.Minute
+	oauthNonceTTL       = 10 * time.Minute
+	oauthConfirmCodeTTL = 3 * time.Minute
 )
 
+func makeOAuthNonceKey(nonce string) string {
+	return cache.FormatKey("plugin_oauth", "nonce", nonce)
+}
+
 func makeConfirmCodeKey(confirmCode string) string {
-	return oauthConfirmCodeKeyPrefix + confirmCode
+	return cache.FormatKey("plugin_oauth", "confirm_code", confirmCode)
 }
 
 func (p *pluginServiceImpl) processOAuthAccessToken(ctx context.Context) {
@@ -634,7 +637,7 @@ func genAuthURL(ctx context.Context, info *dto.AuthorizationCodeInfo, nonce, use
 
 func (p *pluginServiceImpl) generateOAuthNonce(ctx context.Context, userID string) (string, error) {
 	nonce := uuid.New().String()
-	key := oauthNonceKeyPrefix + nonce
+	key := makeOAuthNonceKey(nonce)
 	ttl := oauthNonceTTL
 	err := p.oauthCache.Set(ctx, key, userID, &ttl)
 	if err != nil {
@@ -648,7 +651,7 @@ func (p *pluginServiceImpl) validateOAuthNonce(ctx context.Context, state *dto.O
 		return errorx.New(errno.ErrPluginOAuthFailed, errorx.KV(errno.PluginMsgKey, "invalid or expired state"))
 	}
 
-	key := oauthNonceKeyPrefix + state.Nonce
+	key := makeOAuthNonceKey(state.Nonce)
 	storedUserID, exist, err := p.oauthCache.Get(ctx, key)
 	if err != nil {
 		return errorx.Wrapf(err, "get oauth nonce failed")

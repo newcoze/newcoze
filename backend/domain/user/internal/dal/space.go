@@ -81,6 +81,16 @@ func (dao *SpaceDAO) DeleteSpaceCascade(ctx context.Context, spaceID int64) erro
 		).Error; err != nil {
 			return err
 		}
+		for _, table := range []string{
+			"plugin_oauth_auth",
+			"space_resource_star",
+			"space_resource_group_item",
+			"space_resource_group",
+		} {
+			if err := tx.Exec("DELETE FROM "+table+" WHERE space_id = ?", spaceID).Error; err != nil {
+				return err
+			}
+		}
 		return nil
 	})
 }

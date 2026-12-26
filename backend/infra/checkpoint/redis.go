@@ -19,7 +19,6 @@ package checkpoint
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/cloudwego/eino/compose"
@@ -32,12 +31,15 @@ type redisStore struct {
 }
 
 const (
-	checkpointKeyTpl = "checkpoint_key:%s"
 	checkpointExpire = 24 * 7 * 3600 * time.Second
 )
 
+func checkpointKey(checkPointID string) string {
+	return cache.FormatKey("checkpoint", checkPointID)
+}
+
 func (r *redisStore) Get(ctx context.Context, checkPointID string) ([]byte, bool, error) {
-	v, err := r.client.Get(ctx, fmt.Sprintf(checkpointKeyTpl, checkPointID)).Bytes()
+	v, err := r.client.Get(ctx, checkpointKey(checkPointID)).Bytes()
 	if err != nil {
 		if errors.Is(err, cache.Nil) {
 			return nil, false, nil
@@ -48,7 +50,7 @@ func (r *redisStore) Get(ctx context.Context, checkPointID string) ([]byte, bool
 }
 
 func (r *redisStore) Set(ctx context.Context, checkPointID string, checkPoint []byte) error {
-	return r.client.Set(ctx, fmt.Sprintf(checkpointKeyTpl, checkPointID), checkPoint, checkpointExpire).Err()
+	return r.client.Set(ctx, checkpointKey(checkPointID), checkPoint, checkpointExpire).Err()
 }
 
 func NewRedisStore(client cache.Cmdable) compose.CheckPointStore {

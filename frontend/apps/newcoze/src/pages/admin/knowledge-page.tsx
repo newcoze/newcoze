@@ -103,7 +103,10 @@ const EmbeddingConfigSection = ({
       description="保存后立即对后续知识库文档向量化与检索生效。"
     >
       <AdminFieldGrid>
-        <AdminField label="Embedding 类型">
+        <AdminField
+          label="Embedding 类型"
+          hint="决定知识库文档向量化与语义检索时调用的接口协议"
+        >
           <Select
             value={provider}
             onChange={v => setProvider(String(v))}
@@ -111,7 +114,10 @@ const EmbeddingConfigSection = ({
             className="w-full"
           />
         </AdminField>
-        <AdminField label="模型名称">
+        <AdminField
+          label="模型名称"
+          hint="知识库文档切片入库与召回查询时实际调用的向量模型标识"
+        >
           <Input
             className="w-full"
             value={model}
@@ -119,7 +125,10 @@ const EmbeddingConfigSection = ({
             placeholder="qwen3-embedding-8b"
           />
         </AdminField>
-        <AdminField label="Base URL">
+        <AdminField
+          label="Base URL"
+          hint="向量化服务的 API 地址，影响知识库文档解析入库与检索请求"
+        >
           <Input
             className="w-full"
             value={baseUrl}
@@ -131,8 +140,8 @@ const EmbeddingConfigSection = ({
           label="API Key"
           hint={
             apiKeyMasked
-              ? `当前已保存：${apiKeyMasked}，留空保留原密钥`
-              : '留空保留同配置已保存的密钥'
+              ? `调用向量模型接口的鉴权密钥；当前已保存 ${apiKeyMasked}，留空保留原密钥`
+              : '调用向量模型接口的鉴权密钥；留空保留同配置已保存的密钥'
           }
         >
           <Input
@@ -142,7 +151,10 @@ const EmbeddingConfigSection = ({
             onChange={setApiKey}
           />
         </AdminField>
-        <AdminField label="向量维度" hint="需与 PGVECTOR_DIM 一致">
+        <AdminField
+          label="向量维度"
+          hint="知识库向量存储与相似度检索的维度，须与 PGVECTOR_DIM 一致"
+        >
           <InputNumber
             className="w-full"
             value={dims}
@@ -219,12 +231,15 @@ const RerankConfigSection = () => {
         divided={false}
       >
         <AdminFieldGrid>
-          <AdminField label="启用 Cross-Encoder 重排">
+          <AdminField
+            label="启用 Cross-Encoder 重排"
+            hint="开启后对知识库召回的候选片段进行二次语义精排，提升检索相关性"
+          >
             <Switch checked={enabled} onChange={setEnabled} />
           </AdminField>
           <AdminField
             label="Base URL"
-            hint="例如 https://rerank.example.com/v1（自动补全 /rerank）"
+            hint="重排服务接口地址（自动补全 /rerank），影响知识库检索重排请求"
           >
             <Input
               className="w-full"
@@ -233,7 +248,10 @@ const RerankConfigSection = () => {
               placeholder="https://api.example.com/v1"
             />
           </AdminField>
-          <AdminField label="模型名称" hint="留空默认 bge-reranker-v2-m3">
+          <AdminField
+            label="模型名称"
+            hint="执行知识库片段重排的模型标识，留空默认 bge-reranker-v2-m3"
+          >
             <Input
               className="w-full"
               value={model}
@@ -245,8 +263,8 @@ const RerankConfigSection = () => {
             label="API Key"
             hint={
               apiKeyMasked
-                ? `当前已保存：${apiKeyMasked}，留空保留原密钥`
-                : '可选；留空保留已保存的密钥'
+                ? `调用重排服务的鉴权密钥；当前已保存 ${apiKeyMasked}，留空保留原密钥`
+                : '调用重排服务的鉴权密钥（可选），留空保留已保存的密钥'
             }
           >
             <Input
@@ -380,7 +398,7 @@ export const AdminKnowledgePage = () => {
   return (
     <AdminPageShell
       title="知识库"
-      description="配置知识库默认 Embedding Profile（向量模型）与可选的 Cross-Encoder 重排模型。"
+      description="配置知识库文档向量化使用的默认向量模型与检索重排模型。"
     >
       <Banner
         type="info"

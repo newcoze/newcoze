@@ -17,6 +17,8 @@
 import {
   type PropsWithChildren,
   type ReactNode,
+  createContext,
+  useContext,
   useRef,
   useState,
   useEffect,
@@ -24,7 +26,6 @@ import {
 
 import classNames from 'classnames';
 import { useRequest } from 'ahooks';
-import { userStoreService } from '@newcoze/user-store';
 import {
   passportApi,
   usernameRegExpValidate,
@@ -33,11 +34,12 @@ import { UpdateUserAvatar } from '@newcoze-common/biz-components';
 import { REPORT_EVENTS, createReportEvent } from '@newcoze-arch/report-events';
 import { I18n } from '@newcoze-arch/i18n';
 import { refreshUserInfo } from '@newcoze-arch/foundation-sdk';
-import { IconCozWarningCircleFillPalette } from '@coze-arch/coze-design/icons';
-import { Input, Toast, Select } from '@coze-arch/coze-design';
 import { Form, type Upload } from '@newcoze-arch/bot-semi';
 import { isApiError } from '@newcoze-arch/bot-http';
 import { DeveloperApi } from '@newcoze-arch/bot-api';
+import { userStoreService } from '@newcoze/user-store';
+import { IconCozWarningCircleFillPalette } from '@coze-arch/coze-design/icons';
+import { Input, Toast, Select } from '@coze-arch/coze-design';
 
 import { UsernameInput } from './username-input';
 import { UserInfoField, type UserInfoFieldProps } from './user-info-field';
@@ -76,17 +78,37 @@ const WrappedUsernameInput: React.FC<
   />
 );
 
+const OldPasswordContext = createContext<{
+  oldPassword: string;
+  setOldPassword: (v: string) => void;
+}>({
+  oldPassword: '',
+  setOldPassword: () => undefined,
+});
+
 const WrappedPasswordInput: React.FC<
   Pick<UserInfoFieldProps, 'value' | 'onChange' | 'onEnterPress'>
-> = ({ value, onChange, onEnterPress }) => (
-  <Input
-    mode="password"
-    value={value}
-    onChange={onChange}
-    autoFocus
-    onEnterPress={onEnterPress}
-  />
-);
+> = ({ value, onChange, onEnterPress }) => {
+  const { oldPassword, setOldPassword } = useContext(OldPasswordContext);
+  return (
+    <div className="flex flex-col gap-[8px] w-full">
+      <Input
+        mode="password"
+        value={oldPassword}
+        onChange={val => setOldPassword(val ?? '')}
+        placeholder="当前密码"
+        autoFocus
+      />
+      <Input
+        mode="password"
+        value={value}
+        onChange={onChange}
+        onEnterPress={onEnterPress}
+        placeholder="新密码"
+      />
+    </div>
+  );
+};
 
 const getLanguageOptions = () => [
   {
@@ -135,10 +157,10 @@ const updateProfileCheckEvent = createReportEvent({
 
 const getUserName = (userInfo?: DataItem.UserInfo | null): string =>
   userInfo?.bui_audit_info?.audit_status === 1
-    ? userInfo?.bui_audit_info?.audit_info.user_unique_name ??
+    ? (userInfo?.bui_audit_info?.audit_info.user_unique_name ??
       userInfo?.app_user_info.user_unique_name ??
-      ''
-    : userInfo?.app_user_info.user_unique_name ?? '';
+      '')
+    : (userInfo?.app_user_info.user_unique_name ?? '');
 
 // eslint-disable-next-line @newcoze-arch/max-line-per-function
 export const UserInfoPanel = () => {
@@ -152,6 +174,7 @@ export const UserInfoPanel = () => {
 
   const [lang, setLang] = useState(userInfo?.locale || 'zh-CN');
 
+  const [oldPassword, setOldPassword] = useState('');
   const [password, setPassword] = useState('');
 
   const [loading, setLoading] = useState(false);
@@ -185,9 +208,12 @@ export const UserInfoPanel = () => {
     try {
       updateProfileEvent.start();
       await passportApi.updatePassword({
+        old_password: oldPassword,
         password: newPassword ?? '',
         email: userInfo?.email ?? '',
       });
+      setOldPassword('');
+      setPassword('');
       updateProfileEvent.success();
     } catch (error) {
       updateProfileEvent.error({
@@ -308,11 +334,15 @@ export const UserInfoPanel = () => {
     setAvatar(userInfo?.avatar_url ?? '');
   }, [userInfo]);
 
-  // Refresh user information once upon entry and exit
+  // Refresh user information once upon entry and exit (only while still signed in)
   useEffect(() => {
-    refreshUserInfo();
-    return () => {
+    if (userStoreService.getUserInfo()?.user_id_str) {
       refreshUserInfo();
+    }
+    return () => {
+      if (userStoreService.getUserInfo()?.user_id_str) {
+        refreshUserInfo();
+      }
     };
   }, []);
 
@@ -403,15 +433,21 @@ export const UserInfoPanel = () => {
       </UserInfoFieldWrap>
       <UserInfoFieldWrap label={I18n.t('user_info_password')}>
         <div className="flex">
-          <UserInfoField
-            className={styles['info-field']}
-            value={password}
-            customContent={'******' /*<PasswordDesc value={password} />*/}
-            customComponent={WrappedPasswordInput}
-            onChange={val => setPassword(val ?? '')}
-            onSave={onPasswordChange}
-            onCancel={onUserInfoFieldCancel}
-          />
+          <OldPasswordContext.Provider value={{ oldPassword, setOldPassword }}>
+            <UserInfoField
+              className={styles['info-field']}
+              value={password}
+              customContent={'******' /*<PasswordDesc value={password} />*/}
+              customComponent={WrappedPasswordInput}
+              onChange={val => setPassword(val ?? '')}
+              onSave={onPasswordChange}
+              onCancel={() => {
+                setOldPassword('');
+                setPassword('');
+                onUserInfoFieldCancel();
+              }}
+            />
+          </OldPasswordContext.Provider>
         </div>
       </UserInfoFieldWrap>
       <UserInfoFieldWrap label={I18n.t('language')}>

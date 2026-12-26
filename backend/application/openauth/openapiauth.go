@@ -20,8 +20,10 @@ import (
 	"context"
 	"strings"
 
+	"github.com/newcoze/newcoze/backend/application/user"
 	"github.com/newcoze/newcoze/backend/domain/openauth/openapiauth"
 	"github.com/newcoze/newcoze/backend/domain/openauth/openapiauth/entity"
+	userentity "github.com/newcoze/newcoze/backend/domain/user/entity"
 )
 
 type OpenAuthApplicationService struct {
@@ -48,7 +50,36 @@ func (s *OpenAuthApplicationService) RevokeAPIKey(ctx context.Context, id int64)
 
 func (s *OpenAuthApplicationService) AuthenticateToken(ctx context.Context, plainToken string) (*entity.ApiKey, error) {
 	if strings.HasPrefix(plainToken, openapiauth.WebTokenPrefix) {
-		return openapiauth.AuthenticateWebToken(plainToken)
+		apiKey, err := openapiauth.AuthenticateWebToken(plainToken)
+		if err != nil || apiKey == nil {
+			return nil, err
+		}
+		if user.UserApplicationSVC == nil || user.UserApplicationSVC.DomainSVC == nil {
+			return nil, nil
+		}
+		// Verify live user status, active session, and space membership on every request so
+		// disabled, logged-out, or removed users' web impersonation tokens fail immediately.
+		u, err := user.UserApplicationSVC.DomainSVC.GetUserInfo(ctx, apiKey.CreatedBy)
+		if err != nil || u == nil || u.Status != 1 {
+			return nil, nil
+		}
+		hasSess, err := user.UserApplicationSVC.DomainSVC.HasActiveSession(ctx, apiKey.CreatedBy)
+		if err != nil || !hasSess {
+			return nil, nil
+		}
+		role, ok, err := user.UserApplicationSVC.DomainSVC.GetSpaceUserRole(ctx, apiKey.SpaceID, apiKey.CreatedBy)
+		if err != nil || !ok {
+			return nil, nil
+		}
+		if role == userentity.SpaceRoleViewer {
+			// Strictly forbid space viewers from calling execute/clear /v1/* endpoints.
+			apiKey.Scopes = []string{"workflows:read", "datasets:read", "datasets:retrieve"}
+		} else if role == userentity.SpaceRoleEditor {
+			apiKey.Scopes = []string{entity.DefaultAPIKeyScope}
+		} else {
+			return nil, nil
+		}
+		return apiKey, nil
 	}
 	return s.OpenAPIDomainSVC.Authenticate(ctx, plainToken)
 }

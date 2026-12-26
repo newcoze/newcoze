@@ -77,7 +77,7 @@ type MessageDetail struct {
 }
 
 type ErrorDetail struct {
-	Code     string `form:"code,required" json:"code,required"`
+	Code     int64  `form:"code,required" json:"code,required"`
 	Msg      string `form:"msg,required" json:"msg,required"`
 	DebugUrl string `form:"debug_url" json:"debug_url,omitempty"`
 }

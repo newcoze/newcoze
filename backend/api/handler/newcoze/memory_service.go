@@ -35,7 +35,7 @@ func GetSysVariableConf(ctx context.Context, c *app.RequestContext) {
 	var req kvmemory.GetSysVariableConfRequest
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 

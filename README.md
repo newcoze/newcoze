@@ -59,7 +59,7 @@
 | 工作流与对话流 | 拖拽式 DAG 编排（LLM、条件分支、循环、批处理、代码节点、HTTP、数据库等），支持只读成员试运行/调试 |
 | 知识库与数据 | 文档/表格/图片知识库（`pgvector` + `pg_trgm` 混合检索）、自定义插件、提示词与结构化数据库，6 类资源独立列表管理 + 空间共享星标 |
 | 管理后台 (`/admin`) | 统一 React + Semi 设计风格：用户管理（关闭自主注册）、空间与成员（编辑/只读，管理员不自动加入所有空间）、空间 API Key、模型管理、知识库配置、对象存储、代码沙箱、插件市场配置、系统与 SSRF 安全 |
-| OpenAPI | 提供工作流/对话流执行（`/v1/workflow/run`、`/v1/workflow/stream_run` 等），仅允许空间级 API Key 调用且审计只记录 `api_key_id` |
+| OpenAPI | 提供工作流/对话流执行与知识库检索（`/v1/workflows/run`、`/v1/workflows/stream_run`、`/v1/workflows/chat`、`/v1/datasets/retrieval` 等，规范见 [docs/openapi.md](docs/openapi.md) 与 [docs/openapi.yaml](docs/openapi.yaml)），仅允许空间级 `sk-` API Key 调用（支持 `scopes` 细粒度授权） |
 
 ## 快速开始
 
@@ -81,13 +81,15 @@
    make web
 
    # Windows 或手动执行
-   cp ./docker/.env.postgres.example ./docker/.env
+   cp ./docker/.env.example ./docker/.env
    # 建议先修改 docker/.env 中的 CONFIG_ENCRYPT_KEY、INIT_ADMIN_PASSWORD 和数据库密码
-   docker compose -f ./docker/docker-compose-postgres.yml up -d --build
+   # 如需内置 HTTPS，可设置 USE_SSL=1、TLS_CERT_FILE 与 TLS_KEY_FILE
+   docker compose -f ./docker/docker-compose.yml up -d --build
    ```
 
 3. 登录管理后台并初始化空间：
-   - 首次空库自动创建默认管理员：邮箱 `admin@newcoze.local`，固定初始密码 `newcoze`（可通过 `INIT_ADMIN_EMAIL` / `INIT_ADMIN_PASSWORD` 覆盖）；
+   - 启动时 `migrate` init 容器自动执行数据库迁移（本地开发可运行 `cd backend && go run ./cmd/migrate`）；
+   - 首次空库自动创建默认管理员：邮箱 `admin@newcoze.local`（通过 `INIT_ADMIN_EMAIL` / `INIT_ADMIN_PASSWORD` 配置，未设置密码时会在启动日志生成随机高强度密码）；
    - 访问 `http://localhost:8888/sign` 登录（已移除用户自主注册）；
    - 从左下角「管理后台」（仅管理员可见）进入 `/admin`，创建用户、空间、分配成员角色（编辑/只读）、生成空间 API Key 并配置模型/知识库（Embedding 与 Rerank）/对象存储/代码沙箱/系统与安全（Server Host、CORS、Cookie、SSRF）；
    - 访问 `http://localhost:8888/` 开始使用 Newcoze（未加入空间的用户会进入「未加入空间」提示页）。

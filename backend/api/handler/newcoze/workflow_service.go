@@ -23,6 +23,7 @@ import (
 	"errors"
 	"io"
 	"strconv"
+	"strings"
 
 	"github.com/cloudwego/eino/schema"
 	"github.com/cloudwego/hertz/pkg/app"
@@ -149,7 +150,7 @@ func BatchDeleteWorkflow(ctx context.Context, c *app.RequestContext) {
 
 	resp, err := appworkflow.SVC.BatchDeleteWorkflow(ctx, &req)
 	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
+		internalServerErrorResponse(ctx, c, err)
 		return
 	}
 
@@ -593,9 +594,9 @@ func GetWorkflowDetail(ctx context.Context, c *app.RequestContext) {
 	}
 
 	response := map[string]any{
-		"data":    workflowDetailDataList,
-		"code":    0,
-		"message": "",
+		"data": workflowDetailDataList,
+		"code": 0,
+		"msg":  "",
 	}
 
 	c.JSON(consts.StatusOK, response)
@@ -619,9 +620,9 @@ func GetWorkflowDetailInfo(ctx context.Context, c *app.RequestContext) {
 	}
 
 	response := map[string]any{
-		"data":    workflowDetailInfoDataList,
-		"code":    0,
-		"message": "",
+		"data": workflowDetailInfoDataList,
+		"code": 0,
+		"msg":  "",
 	}
 
 	c.JSON(consts.StatusOK, response)
@@ -819,7 +820,7 @@ func OpenAPIGetWorkflowInfo(ctx context.Context, c *app.RequestContext) {
 func OpenAPIRunFlow(ctx context.Context, c *app.RequestContext) {
 	var req appworkflow.OpenAPIRunRequest
 	if err := c.BindJSON(&req); err != nil {
-		invalidParamRequestResponse(c, err.Error())
+		invalidParamRequestResponse(c, describeJSONError(c.Request.Body(), &req, err))
 		return
 	}
 
@@ -831,6 +832,7 @@ func OpenAPIRunFlow(ctx context.Context, c *app.RequestContext) {
 				Code:     int64(se.OpenAPICode()),
 				Msg:      se.Msg(),
 				DebugURL: se.DebugURL(),
+				Detail:   openAPILogDetail(c),
 			})
 			return
 		}
@@ -845,7 +847,7 @@ func OpenAPIRunFlow(ctx context.Context, c *app.RequestContext) {
 func OpenAPIResumeFlow(ctx context.Context, c *app.RequestContext) {
 	var req appworkflow.OpenAPIResumeRequest
 	if err := c.BindJSON(&req); err != nil {
-		invalidParamRequestResponse(c, err.Error())
+		invalidParamRequestResponse(c, describeJSONError(c.Request.Body(), &req, err))
 		return
 	}
 
@@ -857,6 +859,7 @@ func OpenAPIResumeFlow(ctx context.Context, c *app.RequestContext) {
 				Code:     int64(se.OpenAPICode()),
 				Msg:      se.Msg(),
 				DebugURL: se.DebugURL(),
+				Detail:   openAPILogDetail(c),
 			})
 			return
 		}
@@ -864,6 +867,54 @@ func OpenAPIResumeFlow(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 	c.JSON(consts.StatusOK, resp)
+}
+
+func openAPILogDetail(c *app.RequestContext) *appworkflow.OpenAPIDetail {
+	if c == nil {
+		return nil
+	}
+	if id := strings.TrimSpace(string(c.Response.Header.Peek("X-Log-ID"))); id != "" {
+		return &appworkflow.OpenAPIDetail{LogID: id}
+	}
+	return nil
+}
+
+func marshalWorkflowSSEError(err error) []byte {
+	code := int64(500)
+	msg := "internal stream error"
+	if err != nil {
+		var se vo.WorkflowError
+		if errors.As(err, &se) {
+			code = int64(se.OpenAPICode())
+			msg = se.Msg()
+		} else {
+			msg = err.Error()
+		}
+	}
+	b, _ := sonic.Marshal(map[string]any{
+		"error_code":    code,
+		"error_message": msg,
+	})
+	return b
+}
+
+func marshalChatFlowSSEError(err error) []byte {
+	code := int64(500)
+	msg := "internal stream error"
+	if err != nil {
+		var se vo.WorkflowError
+		if errors.As(err, &se) {
+			code = int64(se.OpenAPICode())
+			msg = se.Msg()
+		} else {
+			msg = err.Error()
+		}
+	}
+	b, _ := sonic.Marshal(map[string]any{
+		"code": code,
+		"msg":  msg,
+	})
+	return b
 }
 
 func sendStreamRunSSEV1(ctx context.Context, w *sse.Writer, sr *schema.StreamReader[*appworkflow.OpenAPIStreamEvent]) {
@@ -880,7 +931,7 @@ func sendStreamRunSSEV1(ctx context.Context, w *sse.Writer, sr *schema.StreamRea
 			}
 			event := &sse.Event{
 				Type: "Error",
-				Data: []byte(err.Error()),
+				Data: marshalWorkflowSSEError(err),
 			}
 			if err = w.Write(event); err != nil {
 				logs.CtxErrorf(ctx, "publish stream event failed, err:%v", err)
@@ -892,7 +943,7 @@ func sendStreamRunSSEV1(ctx context.Context, w *sse.Writer, sr *schema.StreamRea
 		if err != nil {
 			event := &sse.Event{
 				Type: "Error",
-				Data: []byte(err.Error()),
+				Data: marshalWorkflowSSEError(err),
 			}
 			if err = w.Write(event); err != nil {
 				logs.CtxErrorf(ctx, "publish stream event failed, err:%v", err)
@@ -917,7 +968,7 @@ func sendStreamRunSSEV1(ctx context.Context, w *sse.Writer, sr *schema.StreamRea
 func OpenAPIStreamRunFlow(ctx context.Context, c *app.RequestContext) {
 	var req appworkflow.OpenAPIRunRequest
 	if err := c.BindJSON(&req); err != nil {
-		invalidParamRequestResponse(c, err.Error())
+		invalidParamRequestResponse(c, describeJSONError(c.Request.Body(), &req, err))
 		return
 	}
 
@@ -931,7 +982,6 @@ func OpenAPIStreamRunFlow(ctx context.Context, c *app.RequestContext) {
 	c.SetContentType("text/event-stream; charset=utf-8")
 	c.Response.Header.Set("Cache-Control", "no-cache")
 	c.Response.Header.Set("Connection", "keep-alive")
-	c.Response.Header.Set("Access-Control-Allow-Origin", "*")
 
 	sendStreamRunSSEV1(ctx, w, sr)
 }
@@ -941,7 +991,7 @@ func OpenAPIStreamRunFlow(ctx context.Context, c *app.RequestContext) {
 func OpenAPIStreamResumeFlow(ctx context.Context, c *app.RequestContext) {
 	var req appworkflow.OpenAPIResumeRequest
 	if err := c.BindJSON(&req); err != nil {
-		invalidParamRequestResponse(c, err.Error())
+		invalidParamRequestResponse(c, describeJSONError(c.Request.Body(), &req, err))
 		return
 	}
 
@@ -955,7 +1005,6 @@ func OpenAPIStreamResumeFlow(ctx context.Context, c *app.RequestContext) {
 	c.SetContentType("text/event-stream; charset=utf-8")
 	c.Response.Header.Set("Cache-Control", "no-cache")
 	c.Response.Header.Set("Connection", "keep-alive")
-	c.Response.Header.Set("Access-Control-Allow-Origin", "*")
 
 	sendStreamRunSSEV1(ctx, w, sr)
 }
@@ -975,8 +1024,9 @@ func OpenAPIGetWorkflowRunHistory(ctx context.Context, c *app.RequestContext) {
 		var se vo.WorkflowError
 		if errors.As(err, &se) {
 			c.JSON(consts.StatusOK, &appworkflow.OpenAPIRunHistoryResponse{
-				Code: int64(se.OpenAPICode()),
-				Msg:  se.Msg(),
+				Code:   int64(se.OpenAPICode()),
+				Msg:    se.Msg(),
+				Detail: openAPILogDetail(c),
 			})
 			return
 		}
@@ -991,7 +1041,7 @@ func OpenAPIGetWorkflowRunHistory(ctx context.Context, c *app.RequestContext) {
 func OpenAPIChatFlowRun(ctx context.Context, c *app.RequestContext) {
 	var req appworkflow.OpenAPIChatRequest
 	if err := c.BindJSON(&req); err != nil {
-		invalidParamRequestResponse(c, err.Error())
+		invalidParamRequestResponse(c, describeJSONError(c.Request.Body(), &req, err))
 		return
 	}
 
@@ -1005,7 +1055,6 @@ func OpenAPIChatFlowRun(ctx context.Context, c *app.RequestContext) {
 	c.SetContentType("text/event-stream; charset=utf-8")
 	c.Response.Header.Set("Cache-Control", "no-cache")
 	c.Response.Header.Set("Connection", "keep-alive")
-	c.Response.Header.Set("Access-Control-Allow-Origin", "*")
 
 	sendChatFlowStreamRunSSEV1(ctx, w, sr)
 }
@@ -1024,7 +1073,7 @@ func sendChatFlowStreamRunSSEV1(ctx context.Context, w *sse.Writer, sr *schema.S
 			}
 			event := &sse.Event{
 				Type: "error",
-				Data: []byte(err.Error()),
+				Data: marshalChatFlowSSEError(err),
 			}
 			if err = w.Write(event); err != nil {
 				logs.CtxErrorf(ctx, "publish stream event failed, err:%v", err)
@@ -1052,7 +1101,7 @@ func sendChatFlowStreamRunSSEV1(ctx context.Context, w *sse.Writer, sr *schema.S
 func OpenAPIClearChatFlowContext(ctx context.Context, c *app.RequestContext) {
 	var req appworkflow.OpenAPIClearChatContextRequest
 	if err := c.BindJSON(&req); err != nil {
-		invalidParamRequestResponse(c, err.Error())
+		invalidParamRequestResponse(c, describeJSONError(c.Request.Body(), &req, err))
 		return
 	}
 

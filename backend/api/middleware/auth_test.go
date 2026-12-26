@@ -34,9 +34,9 @@ func TestParseBearerAuthToken(t *testing.T) {
 		header string
 		want   string
 	}{
-		{"Bearer ncz_12345", "ncz_12345"},
-		{"bearer ncz_lower", "ncz_lower"},
-		{"BEARER   ncz_spaces  ", "ncz_spaces"},
+		{"Bearer sk-12345", "sk-12345"},
+		{"bearer sk-lower", "sk-lower"},
+		{"BEARER   sk-spaces  ", "sk-spaces"},
 		{"Bearer tokenWithBearerInside", "tokenWithBearerInside"},
 		{"Basic dXNlcjpwYXNz", ""},
 		{"Bearer", ""},

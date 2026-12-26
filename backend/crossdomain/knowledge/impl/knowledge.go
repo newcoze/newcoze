@@ -76,6 +76,7 @@ func (i *impl) ListKnowledgeDetail(ctx context.Context, req *model.ListKnowledge
 		KnowledgeDetails: slices.Transform(response.Knowledge, func(a *model.Knowledge) *model.KnowledgeDetail {
 			return &model.KnowledgeDetail{
 				ID:          a.ID,
+				SpaceID:     a.SpaceID,
 				Name:        a.Name,
 				Description: a.Description,
 				IconURL:     a.IconURL,

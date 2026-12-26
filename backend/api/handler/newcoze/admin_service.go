@@ -175,8 +175,8 @@ func AdminCreateUser(ctx context.Context, c *app.RequestContext) {
 		errJSON(c, http.StatusBadRequest, "valid email is required")
 		return
 	}
-	if len(req.Password) < 4 {
-		errJSON(c, http.StatusBadRequest, "valid email and password (min 4 chars) are required")
+	if len(req.Password) < 8 {
+		errJSON(c, http.StatusBadRequest, "valid email and password (min 8 chars) are required")
 		return
 	}
 	u, err := user.UserApplicationSVC.DomainSVC.Create(ctx, &usersvc.CreateUserRequest{
@@ -432,9 +432,10 @@ func AdminListAPIKeys(ctx context.Context, c *app.RequestContext) {
 
 func AdminCreateAPIKey(ctx context.Context, c *app.RequestContext) {
 	var req struct {
-		SpaceID     string `json:"space_id"`
-		Name        string `json:"name"`
-		ExpiredAtMs int64  `json:"expired_at_ms"`
+		SpaceID     string   `json:"space_id"`
+		Name        string   `json:"name"`
+		Scopes      []string `json:"scopes"`
+		ExpiredAtMs int64    `json:"expired_at_ms"`
 	}
 	if err := c.BindJSON(&req); err != nil {
 		errJSON(c, http.StatusBadRequest, err.Error())
@@ -453,6 +454,7 @@ func AdminCreateAPIKey(ctx context.Context, c *app.RequestContext) {
 	created, err := openauth.OpenAuthApplication.CreateSpaceAPIKey(ctx, &entity.CreateApiKey{
 		SpaceID:     sid,
 		Name:        strings.TrimSpace(req.Name),
+		Scopes:      req.Scopes,
 		ExpiredAtMs: req.ExpiredAtMs,
 		CreatedBy:   creatorID,
 	})

@@ -35,21 +35,29 @@ func newCORSTestServer(raw string) *server.Hertz {
 	return h
 }
 
-func TestBuildCORSHandlerAllowAllAndRestrict(t *testing.T) {
+func TestBuildCORSHandlerSameOriginExplicitAndWildcard(t *testing.T) {
+	// Empty config defaults to same-origin (no permissive Access-Control-Allow-Origin header).
 	w := ut.PerformRequest(newCORSTestServer("").Engine, "GET", "/ping", nil, ut.Header{Key: "Origin", Value: "https://any.example.com"})
 	require.Equal(t, 200, w.Code)
-	require.Equal(t, "*", w.Header().Get("Access-Control-Allow-Origin"))
+	require.Empty(t, w.Header().Get("Access-Control-Allow-Origin"))
 
+	// Explicit "*" enables wildcard CORS.
+	wWild := ut.PerformRequest(newCORSTestServer("*").Engine, "GET", "/ping", nil, ut.Header{Key: "Origin", Value: "https://any.example.com"})
+	require.Equal(t, 200, wWild.Code)
+	require.Equal(t, "*", wWild.Header().Get("Access-Control-Allow-Origin"))
+
+	// Explicit origins allow matching origin with credentials and block others.
 	eng := newCORSTestServer("https://allowed.example.com,https://second.example.com").Engine
 	wOK := ut.PerformRequest(eng, "GET", "/ping", nil, ut.Header{Key: "Origin", Value: "https://allowed.example.com"})
 	require.Equal(t, 200, wOK.Code)
 	require.Equal(t, "https://allowed.example.com", wOK.Header().Get("Access-Control-Allow-Origin"))
+	require.Equal(t, "true", wOK.Header().Get("Access-Control-Allow-Credentials"))
 
 	wBlocked := ut.PerformRequest(eng, "GET", "/ping", nil, ut.Header{Key: "Origin", Value: "https://evil.example.com"})
 	require.Empty(t, wBlocked.Header().Get("Access-Control-Allow-Origin"))
 }
 
-func TestDynamicCORSMWFallsBackToAllowAll(t *testing.T) {
+func TestDynamicCORSMWDefaultsToSameOrigin(t *testing.T) {
 	h := server.Default()
 	h.Use(DynamicCORSMW())
 	h.GET("/ping", func(_ context.Context, c *app.RequestContext) {
@@ -57,5 +65,5 @@ func TestDynamicCORSMWFallsBackToAllowAll(t *testing.T) {
 	})
 	w := ut.PerformRequest(h.Engine, "GET", "/ping", nil, ut.Header{Key: "Origin", Value: "https://any.example.com"})
 	require.Equal(t, 200, w.Code)
-	require.Equal(t, "*", w.Header().Get("Access-Control-Allow-Origin"))
+	require.Empty(t, w.Header().Get("Access-Control-Allow-Origin"))
 }

@@ -31,7 +31,7 @@ type KnowledgeDocument struct {
 	ID              int64              `gorm:"column:id;primaryKey;comment:id" json:"id"`                                                                 // id
 	KnowledgeID     int64              `gorm:"column:knowledge_id;not null;comment:knowledge id" json:"knowledge_id"`                                     // knowledge id
 	Name            string             `gorm:"column:name;not null;comment:document name" json:"name"`                                                    // document name
-	FileExtension   string             `gorm:"column:file_extension;not null;default:0;comment:Document type, txt/pdf/csv etc.." json:"file_extension"`   // Document type, txt/pdf/csv etc..
+	FileExtension   string             `gorm:"column:file_extension;not null;default:'';comment:Document type, txt/pdf/csv etc.." json:"file_extension"`  // Document type, txt/pdf/csv etc..
 	DocumentType    int32              `gorm:"column:document_type;not null;comment:Document type: 0: Text 1: Table 2: Image" json:"document_type"`       // Document type: 0: Text 1: Table 2: Image
 	URI             string             `gorm:"column:uri;comment:uri" json:"uri"`                                                                         // uri
 	Size            int64              `gorm:"column:size;not null;comment:document size" json:"size"`                                                    // document size

@@ -37,14 +37,22 @@ interface CustomAxiosConfig {
  */
 export type BotAPIRequestConfig = AxiosRequestConfig & CustomAxiosConfig;
 
+const isUnauthenticatedSessionError = (msg?: string) =>
+  typeof msg === 'string' && /missing session key/i.test(msg);
+
 axiosInstance.interceptors.response.use(
   response => response.data,
   error => {
     // business logic
+    const isOnSignPage =
+      typeof window !== 'undefined' &&
+      window.location?.pathname?.startsWith('/sign');
     if (
       isApiError(error) &&
       error.msg &&
-      !(error.config as CustomAxiosConfig).__disableErrorToast
+      !(error.config as CustomAxiosConfig).__disableErrorToast &&
+      !isUnauthenticatedSessionError(error.msg) &&
+      !(isOnSignPage && (error.code === '401' || error.code === '700012006'))
     ) {
       Toast.error({
         content: error.msg,

@@ -27,7 +27,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"runtime/debug"
 	"strings"
 
 	"github.com/cloudwego/hertz/pkg/app/server"
@@ -37,6 +36,7 @@ import (
 	"github.com/newcoze/newcoze/backend/api/middleware"
 	"github.com/newcoze/newcoze/backend/api/router"
 	"github.com/newcoze/newcoze/backend/application"
+	"github.com/newcoze/newcoze/backend/application/base/appinfra"
 	"github.com/newcoze/newcoze/backend/pkg/lang/conv"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ternary"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
@@ -44,9 +44,8 @@ import (
 )
 
 func main() {
-	ctx := context.Background()
-	// Please do not change the order of the function calls below
-	setCrashOutput()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 
 	if err := loadEnv(); err != nil {
 		panic("loadEnv failed, err=" + err.Error())
@@ -58,10 +57,10 @@ func main() {
 		panic("InitializeInfra failed, err=" + err.Error())
 	}
 
-	startHttpServer()
+	startHttpServer(cancel)
 }
 
-func startHttpServer() {
+func startHttpServer(cancelRoot context.CancelFunc) {
 	maxRequestBodySize := os.Getenv("MAX_REQUEST_BODY_SIZE")
 	maxSize := conv.StrToInt64D(maxRequestBodySize, 1024*1024*200)
 	addr := getEnv("LISTEN_ADDR", ":8888")
@@ -73,24 +72,31 @@ func startHttpServer() {
 
 	useSSL := getEnv(consts.UseSSL, "0")
 	if useSSL == "1" {
-		cert, err := tls.LoadX509KeyPair(getEnv(consts.SSLCertFile, ""),
-			getEnv(consts.SSLKeyFile, ""))
+		cert, err := tls.LoadX509KeyPair(getEnv(consts.TLSCertFile, ""),
+			getEnv(consts.TLSKeyFile, ""))
 		if err != nil {
 			panic("load TLS key pair failed: " + err.Error())
 		}
 		cfg := &tls.Config{MinVersion: tls.VersionTLS12}
 		cfg.Certificates = append(cfg.Certificates, cert)
 		opts = append(opts, server.WithTLS(cfg))
-		logs.Infof("Use SSL")
+		logs.Infof("Use TLS")
 	}
 
 	s := server.Default(opts...)
+
+	s.OnShutdown = append(s.OnShutdown, func(shutdownCtx context.Context) {
+		logs.Infof("shutting down background workers and infrastructure...")
+		cancelRoot()
+		appinfra.Close(shutdownCtx)
+	})
 
 	// Middleware order matters: auth middlewares are attached directly on route groups
 	// inside api/router/newcoze/api.go (fail-closed, zero path allowlists).
 	s.Use(middleware.ContextCacheMW()) // must be first
 	s.Use(middleware.SetHostMW())
 	s.Use(middleware.SetLogIDMW())
+	s.Use(middleware.SecurityHeadersMW())
 	s.Use(middleware.DynamicCORSMW())
 	s.Use(middleware.AccessLogMW())
 	s.Use(middleware.I18nMW())
@@ -147,9 +153,4 @@ func setLogLevel() {
 	default:
 		logs.SetLevel(logs.LevelInfo)
 	}
-}
-
-func setCrashOutput() {
-	crashFile, _ := os.Create("crash.log")
-	debug.SetCrashOutput(crashFile, debug.CrashOptions{})
 }

@@ -315,6 +315,7 @@ type DeleteDocumentResponse struct {
 
 type KnowledgeDetail struct {
 	ID          int64  `json:"id"`
+	SpaceID     int64  `json:"-"`
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	IconURL     string `json:"-"`

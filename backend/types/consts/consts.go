@@ -40,8 +40,8 @@ const (
 	OpenapiAuthKeyInCtx = "openapi_auth_key_in_ctx"
 
 	UseSSL      = "USE_SSL"
-	SSLCertFile = "SSL_CERT_FILE"
-	SSLKeyFile  = "SSL_KEY_FILE"
+	TLSCertFile = "TLS_CERT_FILE"
+	TLSKeyFile  = "TLS_KEY_FILE"
 )
 
 const (

@@ -17,6 +17,8 @@
 package newcoze
 
 import (
+	"time"
+
 	"github.com/cloudwego/hertz/pkg/app/server"
 
 	newcoze "github.com/newcoze/newcoze/backend/api/handler/newcoze"
@@ -35,7 +37,7 @@ func Register(r *server.Hertz) {
 	publicAPI := root.Group("/api")
 	{
 		publicAPI.GET("/config/public", newcoze.GetPublicConfig)
-		publicAPI.POST("/passport/web/email/login/", newcoze.PassportWebEmailLoginPost)
+		publicAPI.POST("/passport/web/email/login/", middleware.LoginRateLimitMW(20, time.Minute), newcoze.PassportWebEmailLoginPost)
 		publicAPI.GET("/oauth/authorization_code", newcoze.OauthAuthorizationCode)
 		publicAPI.GET("/plugin_oauth/:plugin_id/authorization_code", newcoze.PluginOauthAuthorizationCode)
 	}
@@ -95,8 +97,8 @@ func Register(r *server.Hertz) {
 		// Passport / User Profile
 		authAPI.POST("/passport/account/info/v2/", newcoze.PassportAccountInfoV2)
 		authAPI.POST("/permission_api/newcoze_web_app/impersonate_newcoze_user", newcoze.ImpersonateNewcozeUser)
-		authAPI.GET("/passport/web/logout/", newcoze.PassportWebLogoutGet)
-		authAPI.GET("/passport/web/email/password/reset/", newcoze.PassportWebEmailPasswordResetGet)
+		authAPI.POST("/passport/web/logout/", newcoze.PassportWebLogoutGet)
+		authAPI.POST("/passport/web/email/password/reset/", newcoze.PassportWebEmailPasswordResetGet)
 		authAPI.POST("/user/update_profile", newcoze.UserUpdateProfile)
 		authAPI.POST("/user/update_profile_check", newcoze.UpdateUserProfileCheck)
 		authAPI.POST("/web/user/update/upload_avatar/", newcoze.UserUpdateAvatar)
@@ -212,7 +214,6 @@ func Register(r *server.Hertz) {
 			pg.POST("/get_file_list", newcoze.GetFileUrls)
 			pg.POST("/get_imagex_url", newcoze.GetImagexShortUrl)
 			pg.POST("/mget_user_info", newcoze.MGetUserBasicInfo)
-			pg.POST("/report_user_behavior", newcoze.ReportUserBehavior)
 			pg.POST("/space/list", newcoze.GetSpaceListV2)
 		}
 
@@ -266,7 +267,6 @@ func Register(r *server.Hertz) {
 			wf.GET("/get_process", newcoze.GetWorkFlowProcess)
 			wf.POST("/get_trace", newcoze.GetTraceSDK)
 			wf.POST("/history_schema", newcoze.GetHistorySchema)
-			wf.POST("/list_publish_workflow", newcoze.ListPublishWorkflow)
 			wf.POST("/list_spans", newcoze.ListRootSpans)
 			wf.POST("/llm_fc_setting_detail", newcoze.GetLLMNodeFCSettingDetail)
 			wf.POST("/llm_fc_setting_merged", newcoze.GetLLMNodeFCSettingsMerged)
@@ -293,23 +293,23 @@ func Register(r *server.Hertz) {
 		}
 	}
 
-	// ---------------- Space-Bound OpenAPI v1 (Authorization: Bearer ncz_...) ----------------
+	// ---------------- Space-Bound OpenAPI v1 (Authorization: Bearer sk-...) ----------------
 	v1 := root.Group("/v1", middleware.OpenapiAuthMW())
 	{
 		// Workflows & Chatflows (9 endpoints)
-		v1.GET("/workflows", newcoze.OpenAPIListWorkflows)
-		v1.GET("/workflows/:workflow_id", newcoze.OpenAPIGetWorkflowInfo)
-		v1.POST("/workflows/run", newcoze.OpenAPIRunFlow)
-		v1.POST("/workflows/stream_run", newcoze.OpenAPIStreamRunFlow)
-		v1.POST("/workflows/resume", newcoze.OpenAPIResumeFlow)
-		v1.POST("/workflows/stream_resume", newcoze.OpenAPIStreamResumeFlow)
-		v1.GET("/workflows/:workflow_id/run_histories/:execute_id", newcoze.OpenAPIGetWorkflowRunHistory)
-		v1.POST("/workflows/chat", newcoze.OpenAPIChatFlowRun)
-		v1.POST("/workflows/chat/clear", newcoze.OpenAPIClearChatFlowContext)
+		v1.GET("/workflows", middleware.RequireOpenAPIScope("workflows:read"), newcoze.OpenAPIListWorkflows)
+		v1.GET("/workflows/:workflow_id", middleware.RequireOpenAPIScope("workflows:read"), newcoze.OpenAPIGetWorkflowInfo)
+		v1.POST("/workflows/run", middleware.RequireOpenAPIScope("workflows:run"), newcoze.OpenAPIRunFlow)
+		v1.POST("/workflows/stream_run", middleware.RequireOpenAPIScope("workflows:run"), newcoze.OpenAPIStreamRunFlow)
+		v1.POST("/workflows/resume", middleware.RequireOpenAPIScope("workflows:run"), newcoze.OpenAPIResumeFlow)
+		v1.POST("/workflows/stream_resume", middleware.RequireOpenAPIScope("workflows:run"), newcoze.OpenAPIStreamResumeFlow)
+		v1.GET("/workflows/:workflow_id/run_histories/:execute_id", middleware.RequireOpenAPIScope("workflows:read"), newcoze.OpenAPIGetWorkflowRunHistory)
+		v1.POST("/workflows/chat", middleware.RequireOpenAPIScope("workflows:run"), newcoze.OpenAPIChatFlowRun)
+		v1.POST("/workflows/chat/clear", middleware.RequireOpenAPIScope("workflows:run"), newcoze.OpenAPIClearChatFlowContext)
 
-		// Knowledge Datasets (2 endpoints)
-		v1.GET("/datasets", newcoze.ListDatasetOpenAPI)
-		v1.POST("/datasets/retrieval", newcoze.RetrieveDatasetOpenAPI)
-		v1.GET("/datasets/:dataset_id/versions", newcoze.ListDatasetVersionsOpenAPI)
+		// Knowledge Datasets (3 endpoints)
+		v1.GET("/datasets", middleware.RequireOpenAPIScope("datasets:read"), newcoze.ListDatasetOpenAPI)
+		v1.POST("/datasets/retrieval", middleware.RequireOpenAPIScope("datasets:retrieve"), newcoze.RetrieveDatasetOpenAPI)
+		v1.GET("/datasets/:dataset_id/versions", middleware.RequireOpenAPIScope("datasets:read"), newcoze.ListDatasetVersionsOpenAPI)
 	}
 }

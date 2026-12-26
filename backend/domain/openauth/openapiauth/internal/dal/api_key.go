@@ -22,6 +22,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -31,7 +32,27 @@ import (
 	"github.com/newcoze/newcoze/backend/infra/idgen"
 )
 
-const TokenPrefix = "ncz_"
+const TokenPrefix = "sk-"
+
+func NormalizeScopes(scopes []string) []string {
+	seen := make(map[string]struct{}, len(scopes))
+	out := make([]string, 0, len(scopes))
+	for _, s := range scopes {
+		s = strings.TrimSpace(s)
+		if s == "" {
+			continue
+		}
+		if _, dup := seen[s]; dup {
+			continue
+		}
+		seen[s] = struct{}{}
+		out = append(out, s)
+	}
+	if len(out) == 0 {
+		return []string{entity.DefaultAPIKeyScope}
+	}
+	return out
+}
 
 type ApiKeyDAO struct {
 	IDGen idgen.IDGenerator
@@ -77,6 +98,7 @@ func (a *ApiKeyDAO) Create(ctx context.Context, do *entity.CreateApiKey) (*entit
 		Name:        do.Name,
 		KeyPrefix:   prefix,
 		KeyHash:     hash,
+		Scopes:      NormalizeScopes(do.Scopes),
 		Status:      entity.ApiKeyStatusActive,
 		ExpiredAtMs: do.ExpiredAtMs,
 		CreatedBy:   do.CreatedBy,
@@ -86,7 +108,7 @@ func (a *ApiKeyDAO) Create(ctx context.Context, do *entity.CreateApiKey) (*entit
 	if err := a.db.WithContext(ctx).Create(po).Error; err != nil {
 		return nil, err
 	}
-	out := poToDo(po)
+	out := PoToDo(po)
 	out.PlainKey = plain
 	return out, nil
 }
@@ -155,7 +177,7 @@ func (a *ApiKeyDAO) UpdateLastUsedAt(ctx context.Context, id int64, nowMs int64)
 		UpdateColumn("last_used_at_ms", nowMs).Error
 }
 
-func poToDo(po *model.APIKey) *entity.ApiKey {
+func PoToDo(po *model.APIKey) *entity.ApiKey {
 	if po == nil {
 		return nil
 	}
@@ -164,6 +186,7 @@ func poToDo(po *model.APIKey) *entity.ApiKey {
 		SpaceID:      po.SpaceID,
 		Name:         po.Name,
 		KeyPrefix:    po.KeyPrefix,
+		Scopes:       NormalizeScopes(po.Scopes),
 		Status:       po.Status,
 		ExpiredAtMs:  po.ExpiredAtMs,
 		LastUsedAtMs: po.LastUsedAtMs,

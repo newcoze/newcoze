@@ -97,7 +97,7 @@ func (dao *KnowledgeDAO) UpdateWithTx(ctx context.Context, tx *gorm.DB, knowledg
 
 func (dao *KnowledgeDAO) FindKnowledgeByCondition(ctx context.Context, opts *entity.WhereKnowledgeOption) (knowledge []*model.Knowledge, total int64, err error) {
 	k := dao.Query.Knowledge
-	do := k.WithContext(ctx).Debug()
+	do := k.WithContext(ctx)
 	if opts == nil {
 		return nil, 0, fmt.Errorf("where knowledge option is required")
 	}

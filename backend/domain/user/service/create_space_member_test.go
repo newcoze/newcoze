@@ -18,7 +18,6 @@ package service
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -67,7 +66,7 @@ func (csFakeOSS) GetObjectUrl(_ context.Context, _ string, _ ...storage.GetOptFn
 	return "https://example.invalid/icon.png", nil
 }
 
-func TestCreateSpaceAddsCreatorAsEditor(t *testing.T) {
+func TestCreateSpaceStartsWithEmptyMembers(t *testing.T) {
 	repo := &csFakeSpaceRepo{}
 	u := &userImpl{Components: &Components{
 		IconOSS:   csFakeOSS{},
@@ -79,14 +78,6 @@ func TestCreateSpaceAddsCreatorAsEditor(t *testing.T) {
 	require.NotNil(t, sp)
 	require.NotNil(t, repo.created)
 	require.EqualValues(t, 8801, repo.created.ID)
-	require.EqualValues(t, 8801, repo.replacedFor)
-	require.Len(t, repo.members, 1)
-	require.EqualValues(t, 42, repo.members[0].UserID)
-	require.EqualValues(t, model.SpaceRoleEditor, repo.members[0].RoleType)
-
-	// 成员写入失败必须向上传递错误（不静默吞掉）
-	repo2 := &csFakeSpaceRepo{replaceErr: errors.New("db write failed")}
-	u2 := &userImpl{Components: &Components{IconOSS: csFakeOSS{}, IDGen: csFakeIDGen{id: 8802}, SpaceRepo: repo2}}
-	_, err = u2.CreateSpace(context.Background(), 42, "fail space", "")
-	require.Error(t, err)
+	require.EqualValues(t, 0, repo.replacedFor)
+	require.Empty(t, repo.members)
 }

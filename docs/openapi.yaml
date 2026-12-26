@@ -1,0 +1,835 @@
+openapi: 3.0.3
+info:
+  title: Newcoze OpenAPI v1
+  version: 1.0.0
+  description: |
+    Authoritative runtime OpenAPI v1 specification for Newcoze (Workflows, ChatFlows, and Knowledge Datasets).
+    Authenticated via space-bound Bearer API keys (`sk-...`) with optional scope restrictions (`*`, `workflows:read`, `workflows:run`, `datasets:read`, `datasets:retrieve`).
+servers:
+  - url: http://localhost:8888
+    description: Local development server
+security:
+  - BearerAuth: []
+tags:
+  - name: Workflows
+    description: Published workflow discovery, execution, resume, and run history
+  - name: ChatFlows
+    description: Multi-turn chatflow streaming execution and context reset
+  - name: Datasets
+    description: Versioned knowledge dataset discovery, version listing, and RAG retrieval
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: sk-<space_api_key>
+      description: Space-bound API key issued in /admin/api-keys.
+  headers:
+    X-Log-ID:
+      description: Request correlation log ID
+      schema:
+        type: string
+  schemas:
+    OpenAPIDetail:
+      type: object
+      properties:
+        logid:
+          type: string
+    ErrorResponse:
+      type: object
+      required: [code, msg]
+      properties:
+        code:
+          type: integer
+          format: int64
+        msg:
+          type: string
+        detail:
+          $ref: '#/components/schemas/OpenAPIDetail'
+    Usage:
+      type: object
+      properties:
+        input_count:
+          type: integer
+          format: int64
+        output_count:
+          type: integer
+          format: int64
+        token_count:
+          type: integer
+          format: int64
+    InterruptData:
+      type: object
+      properties:
+        event_id:
+          type: string
+        type:
+          type: integer
+          format: int64
+          description: "2 = question interrupt, 5 = input interrupt"
+        data:
+          type: string
+        required_parameters:
+          type: object
+          additionalProperties: true
+    WorkflowSummary:
+      type: object
+      properties:
+        workflow_id:
+          type: string
+        workflow_name:
+          type: string
+        workflow_mode:
+          type: string
+          enum: [workflow, chatflow]
+        description:
+          type: string
+        latest_version:
+          type: string
+    ParameterSchema:
+      type: object
+      properties:
+        type:
+          type: string
+        required:
+          type: boolean
+        description:
+          type: string
+        default_value: {}
+        properties:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/ParameterSchema'
+        items:
+          $ref: '#/components/schemas/ParameterSchema'
+    WorkflowRunRequest:
+      type: object
+      required: [workflow_id]
+      properties:
+        workflow_id:
+          type: string
+        parameters:
+          oneOf:
+            - type: object
+              additionalProperties: true
+            - type: string
+        is_async:
+          type: boolean
+          default: false
+        workflow_version:
+          type: string
+    WorkflowRunResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          format: int64
+        msg:
+          type: string
+        data:
+          type: string
+        execute_id:
+          type: string
+        debug_url:
+          type: string
+        usage:
+          $ref: '#/components/schemas/Usage'
+        interrupt_data:
+          $ref: '#/components/schemas/InterruptData'
+        detail:
+          $ref: '#/components/schemas/OpenAPIDetail'
+    WorkflowResumeRequest:
+      type: object
+      required: [workflow_id, event_id, resume_data, interrupt_type]
+      properties:
+        workflow_id:
+          type: string
+        event_id:
+          type: string
+        resume_data:
+          type: string
+        interrupt_type:
+          type: integer
+          format: int32
+    RunHistoryItem:
+      type: object
+      properties:
+        execute_id:
+          type: string
+        workflow_id:
+          type: string
+        execute_status:
+          type: string
+          enum: [Running, Success, Fail, Interrupted]
+        run_mode:
+          type: integer
+          format: int32
+          description: "0 = Sync, 1 = Stream, 2 = Async"
+        create_time:
+          type: integer
+          format: int64
+        update_time:
+          type: integer
+          format: int64
+        input:
+          type: string
+        output:
+          type: string
+        usage:
+          $ref: '#/components/schemas/Usage'
+        debug_url:
+          type: string
+        error_code:
+          type: string
+        error_message:
+          type: string
+        logid:
+          type: string
+    ChatMessage:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: string
+        content_type:
+          type: string
+          enum: [text, object_string]
+          default: text
+        meta_data:
+          type: object
+          additionalProperties:
+            type: string
+    ChatFlowRequest:
+      type: object
+      required: [workflow_id, message]
+      properties:
+        workflow_id:
+          type: string
+        message:
+          $ref: '#/components/schemas/ChatMessage'
+        conversation_id:
+          type: string
+        parameters:
+          oneOf:
+            - type: object
+              additionalProperties: true
+            - type: string
+        workflow_version:
+          type: string
+        execute_mode:
+          type: string
+          description: "Internal debug only (requires nczweb_ token; rejected with 403 for sk- keys)"
+        suggest_reply_info:
+          type: object
+          additionalProperties: true
+    DatasetItem:
+      type: object
+      properties:
+        dataset_id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        source_type:
+          type: integer
+          format: int32
+          description: "0 = built-in vector KB, 1 = external KB"
+        latest_version:
+          type: string
+        latest_release_id:
+          type: string
+        doc_count:
+          type: integer
+          format: int32
+        slice_count:
+          type: integer
+          format: int32
+    DatasetVersionItem:
+      type: object
+      properties:
+        dataset_id:
+          type: string
+        version:
+          type: string
+        release_id:
+          type: string
+        doc_count:
+          type: integer
+          format: int32
+        slice_count:
+          type: integer
+          format: int32
+        manifest_hash:
+          type: string
+        published_at:
+          type: integer
+          format: int64
+    DatasetRetrievalRequest:
+      type: object
+      required: [knowledge_id, query]
+      properties:
+        knowledge_id:
+          type: string
+          description: "Dataset ID or '<id>@<version>' shorthand"
+        version:
+          type: string
+          default: latest
+          description: "vX.Y.Z, latest, or external"
+        query:
+          type: string
+        retrieval_setting:
+          type: object
+          properties:
+            top_k:
+              type: integer
+              minimum: 1
+              maximum: 50
+            score_threshold:
+              type: number
+              format: double
+              minimum: 0
+              maximum: 1
+        search_type:
+          type: string
+          enum: [hybrid, semantic, full_text]
+        enable_rerank:
+          type: boolean
+          default: false
+    DatasetRetrievalRecord:
+      type: object
+      properties:
+        content:
+          type: string
+        score:
+          type: number
+          format: double
+        title:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+    DatasetRetrievalResponse:
+      type: object
+      properties:
+        records:
+          type: array
+          items:
+            $ref: '#/components/schemas/DatasetRetrievalRecord'
+        knowledge_id:
+          type: string
+        version:
+          type: string
+        release_id:
+          type: string
+        manifest_hash:
+          type: string
+    DatasetRetrievalErrorResponse:
+      type: object
+      properties:
+        error_code:
+          type: integer
+        error_msg:
+          type: string
+        code:
+          type: integer
+        msg:
+          type: string
+        detail:
+          $ref: '#/components/schemas/OpenAPIDetail'
+
+paths:
+  /v1/workflows:
+    get:
+      tags: [Workflows]
+      summary: List published workflows and chatflows
+      description: Requires scope `workflows:read`.
+      parameters:
+        - name: workflow_mode
+          in: query
+          schema:
+            type: string
+            enum: [workflow, chatflow]
+        - name: page_num
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Log-ID:
+              $ref: '#/components/headers/X-Log-ID'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                  msg:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/WorkflowSummary'
+                      has_more:
+                        type: boolean
+                      total_count:
+                        type: integer
+                        format: int64
+                  detail:
+                    $ref: '#/components/schemas/OpenAPIDetail'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /v1/workflows/{workflow_id}:
+    get:
+      tags: [Workflows]
+      summary: Get published workflow detail and optional I/O schema
+      description: Requires scope `workflows:read`. `is_debug=true` is restricted to internal `nczweb_` tokens and returns 403 for `sk-` API keys.
+      parameters:
+        - name: workflow_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: include_input_output
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - name: is_debug
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Log-ID:
+              $ref: '#/components/headers/X-Log-ID'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                  msg:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      workflow_detail:
+                        $ref: '#/components/schemas/WorkflowSummary'
+                      input:
+                        type: object
+                        properties:
+                          parameters:
+                            type: object
+                            additionalProperties:
+                              $ref: '#/components/schemas/ParameterSchema'
+                      output:
+                        type: object
+                        properties:
+                          terminate_plan:
+                            type: string
+                          parameters:
+                            type: object
+                            additionalProperties:
+                              $ref: '#/components/schemas/ParameterSchema'
+                          content:
+                            type: string
+                      chat_flow_role:
+                        type: object
+                        additionalProperties: true
+                  detail:
+                    $ref: '#/components/schemas/OpenAPIDetail'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /v1/workflows/run:
+    post:
+      tags: [Workflows]
+      summary: Run a workflow (sync or async)
+      description: Requires scope `workflows:run`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowRunRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Log-ID:
+              $ref: '#/components/headers/X-Log-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowRunResponse'
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /v1/workflows/stream_run:
+    post:
+      tags: [Workflows]
+      summary: Stream-run a workflow (SSE)
+      description: Requires scope `workflows:run`. Emits SSE events `Message`, `Interrupt`, `Error`, `Done`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowRunRequest'
+      responses:
+        '200':
+          description: SSE event stream
+          headers:
+            X-Log-ID:
+              $ref: '#/components/headers/X-Log-ID'
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /v1/workflows/resume:
+    post:
+      tags: [Workflows]
+      summary: Resume an interrupted workflow (non-streaming)
+      description: Requires scope `workflows:run`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowResumeRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Log-ID:
+              $ref: '#/components/headers/X-Log-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowRunResponse'
+
+  /v1/workflows/stream_resume:
+    post:
+      tags: [Workflows]
+      summary: Stream-resume an interrupted workflow (SSE)
+      description: Requires scope `workflows:run`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowResumeRequest'
+      responses:
+        '200':
+          description: SSE event stream
+          headers:
+            X-Log-ID:
+              $ref: '#/components/headers/X-Log-ID'
+          content:
+            text/event-stream:
+              schema:
+                type: string
+
+  /v1/workflows/{workflow_id}/run_histories/{execute_id}:
+    get:
+      tags: [Workflows]
+      summary: Retrieve workflow execution history
+      description: Requires scope `workflows:read`.
+      parameters:
+        - name: workflow_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: execute_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Log-ID:
+              $ref: '#/components/headers/X-Log-ID'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                  msg:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RunHistoryItem'
+                  detail:
+                    $ref: '#/components/schemas/OpenAPIDetail'
+
+  /v1/workflows/chat:
+    post:
+      tags: [ChatFlows]
+      summary: Execute a chatflow (SSE)
+      description: Requires scope `workflows:run`. Automatically creates or reuses a conversation.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatFlowRequest'
+      responses:
+        '200':
+          description: SSE event stream
+          headers:
+            X-Log-ID:
+              $ref: '#/components/headers/X-Log-ID'
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /v1/workflows/chat/clear:
+    post:
+      tags: [ChatFlows]
+      summary: Clear chatflow conversation context
+      description: Requires scope `workflows:run`. Starts a new section_id for the conversation.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [conversation_id]
+              properties:
+                conversation_id:
+                  type: string
+                workflow_id:
+                  type: string
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Log-ID:
+              $ref: '#/components/headers/X-Log-ID'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                  msg:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      conversation_id:
+                        type: string
+                      workflow_id:
+                        type: string
+                  detail:
+                    $ref: '#/components/schemas/OpenAPIDetail'
+
+  /v1/datasets:
+    get:
+      tags: [Datasets]
+      summary: List enabled and published knowledge datasets
+      description: Requires scope `datasets:read`.
+      parameters:
+        - name: name
+          in: query
+          schema:
+            type: string
+        - name: page_num
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Log-ID:
+              $ref: '#/components/headers/X-Log-ID'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                  msg:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      dataset_list:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/DatasetItem'
+                      total_count:
+                        type: integer
+                        format: int32
+                      has_more:
+                        type: boolean
+                  detail:
+                    $ref: '#/components/schemas/OpenAPIDetail'
+
+  /v1/datasets/retrieval:
+    post:
+      tags: [Datasets]
+      summary: Retrieve knowledge chunks (Dify External Knowledge API + version pinning)
+      description: Requires scope `datasets:retrieve`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DatasetRetrievalRequest'
+      responses:
+        '200':
+          description: Retrieval results
+          headers:
+            X-Log-ID:
+              $ref: '#/components/headers/X-Log-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DatasetRetrievalResponse'
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DatasetRetrievalErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DatasetRetrievalErrorResponse'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DatasetRetrievalErrorResponse'
+
+  /v1/datasets/{dataset_id}/versions:
+    get:
+      tags: [Datasets]
+      summary: List published release versions of a dataset
+      description: Requires scope `datasets:read`.
+      parameters:
+        - name: dataset_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: page_num
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Log-ID:
+              $ref: '#/components/headers/X-Log-ID'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                  msg:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      versions:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/DatasetVersionItem'
+                      total_count:
+                        type: integer
+                        format: int32
+                      has_more:
+                        type: boolean
+                  detail:
+                    $ref: '#/components/schemas/OpenAPIDetail'

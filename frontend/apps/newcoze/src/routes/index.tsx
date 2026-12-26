@@ -130,9 +130,9 @@ export const router: ReturnType<typeof createBrowserRouter> =
             subMenu: adminSubMenu,
           }),
           children: [
-            { index: true, element: <Navigate to="users" replace /> },
-            { path: 'users', Component: AdminUsersPage },
+            { index: true, element: <Navigate to="spaces" replace /> },
             { path: 'spaces', Component: AdminSpacesPage },
+            { path: 'users', Component: AdminUsersPage },
             { path: 'api-keys', Component: AdminApiKeysPage },
             { path: 'models', Component: AdminModelsPage },
             { path: 'knowledge', Component: AdminKnowledgePage },

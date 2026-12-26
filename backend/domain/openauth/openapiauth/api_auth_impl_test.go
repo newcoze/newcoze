@@ -57,8 +57,16 @@ func TestApiAuthImpl_SpaceBoundLifecycle(t *testing.T) {
 	require.NotNil(t, created)
 	assert.Equal(t, int64(42), created.SpaceID)
 	assert.Equal(t, "space-key", created.Name)
-	assert.True(t, strings.HasPrefix(created.PlainKey, "ncz_"))
+	assert.True(t, strings.HasPrefix(created.PlainKey, "sk-"))
 	assert.NotEmpty(t, created.KeyPrefix)
+	assert.Equal(t, []string{"*"}, created.Scopes)
+	assert.True(t, created.HasScope("workflow:run"))
+
+	scoped := &entity.ApiKey{Scopes: []string{"workflow:run", "knowledge:*"}}
+	assert.True(t, scoped.HasScope("workflow:run"))
+	assert.False(t, scoped.HasScope("workflow:write"))
+	assert.True(t, scoped.HasScope("knowledge:read"))
+	assert.False(t, scoped.HasScope("files:write"))
 }
 
 func TestApiAuthImpl_GetListAndStatus(t *testing.T) {
@@ -70,7 +78,7 @@ func TestApiAuthImpl_GetListAndStatus(t *testing.T) {
 			ID:          101,
 			SpaceID:     42,
 			Name:        "k1",
-			KeyPrefix:   "ncz_aaaa",
+			KeyPrefix:   "sk-aaaa",
 			KeyHash:     "hash1",
 			Status:      entity.ApiKeyStatusActive,
 			ExpiredAtMs: now + 3600_000,
@@ -81,7 +89,7 @@ func TestApiAuthImpl_GetListAndStatus(t *testing.T) {
 			ID:          102,
 			SpaceID:     43,
 			Name:        "k2",
-			KeyPrefix:   "ncz_bbbb",
+			KeyPrefix:   "sk-bbbb",
 			KeyHash:     "hash2",
 			Status:      entity.ApiKeyStatusDisabled,
 			ExpiredAtMs: now + 3600_000,

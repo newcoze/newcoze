@@ -111,10 +111,17 @@ func (p *PluginApplicationService) getPlaygroundPluginListByIDs(ctx context.Cont
 }
 
 func (p *PluginApplicationService) getPlaygroundPluginList(ctx context.Context, req *pluginAPI.GetPlaygroundPluginListRequest) (plugins []*entity.PluginInfo, total int64, err error) {
+	if req.GetSize() <= 0 {
+		return nil, 0, errorx.New(errno.ErrPluginInvalidParamCode, errorx.KV(errno.PluginMsgKey, "size must be greater than 0"))
+	}
+	size := int(req.GetSize())
+	if size > 100 {
+		size = 100
+	}
 	pageInfo := dto.PageInfo{
 		Name: req.Name,
 		Page: int(req.GetPage()),
-		Size: int(req.GetSize()),
+		Size: size,
 		SortBy: func() *dto.SortField {
 			if req.GetOrderBy() == 0 {
 				return ptr.Of(dto.SortByUpdatedAt)

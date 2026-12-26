@@ -50,18 +50,7 @@ func (a *apiAuthImpl) Get(ctx context.Context, id int64) (*entity.ApiKey, error)
 	if err != nil || po == nil {
 		return nil, err
 	}
-	return &entity.ApiKey{
-		ID:           po.ID,
-		SpaceID:      po.SpaceID,
-		Name:         po.Name,
-		KeyPrefix:    po.KeyPrefix,
-		Status:       po.Status,
-		ExpiredAtMs:  po.ExpiredAtMs,
-		LastUsedAtMs: po.LastUsedAtMs,
-		CreatedBy:    po.CreatedBy,
-		CreatedAtMs:  po.CreatedAtMs,
-		UpdatedAtMs:  po.UpdatedAtMs,
-	}, nil
+	return dal.PoToDo(po), nil
 }
 
 func (a *apiAuthImpl) List(ctx context.Context, req *entity.ListApiKey) (*entity.ListApiKeyResp, error) {
@@ -71,18 +60,7 @@ func (a *apiAuthImpl) List(ctx context.Context, req *entity.ListApiKey) (*entity
 	}
 	items := make([]*entity.ApiKey, 0, len(list))
 	for _, po := range list {
-		items = append(items, &entity.ApiKey{
-			ID:           po.ID,
-			SpaceID:      po.SpaceID,
-			Name:         po.Name,
-			KeyPrefix:    po.KeyPrefix,
-			Status:       po.Status,
-			ExpiredAtMs:  po.ExpiredAtMs,
-			LastUsedAtMs: po.LastUsedAtMs,
-			CreatedBy:    po.CreatedBy,
-			CreatedAtMs:  po.CreatedAtMs,
-			UpdatedAtMs:  po.UpdatedAtMs,
-		})
+		items = append(items, dal.PoToDo(po))
 	}
 	return &entity.ListApiKeyResp{ApiKeys: items, Total: total}, nil
 }
@@ -114,18 +92,7 @@ func (a *apiAuthImpl) Authenticate(ctx context.Context, plainToken string) (*ent
 	if po.ExpiredAtMs > 0 && time.Now().UnixMilli() > po.ExpiredAtMs {
 		return nil, nil
 	}
-	return &entity.ApiKey{
-		ID:           po.ID,
-		SpaceID:      po.SpaceID,
-		Name:         po.Name,
-		KeyPrefix:    po.KeyPrefix,
-		Status:       po.Status,
-		ExpiredAtMs:  po.ExpiredAtMs,
-		LastUsedAtMs: po.LastUsedAtMs,
-		CreatedBy:    po.CreatedBy,
-		CreatedAtMs:  po.CreatedAtMs,
-		UpdatedAtMs:  po.UpdatedAtMs,
-	}, nil
+	return dal.PoToDo(po), nil
 }
 
 func (a *apiAuthImpl) TouchLastUsed(ctx context.Context, id int64) error {

@@ -412,7 +412,7 @@ func (t *ToolDraftDAO) UpdateWithTX(ctx context.Context, tx *query.QueryTx, tool
 	}
 
 	table := tx.ToolDraft
-	_, err = table.Debug().WithContext(ctx).
+	_, err = table.WithContext(ctx).
 		Where(table.ID.Eq(tool.ID)).
 		Updates(m)
 	if err != nil {

@@ -69,6 +69,16 @@ func (u *UserApplicationService) PassportWebEmailPasswordResetGet(ctx context.Co
 	if req.GetEmail() != "" && !strings.EqualFold(session.UserEmail, req.GetEmail()) {
 		return nil, errorx.New(errno.ErrUserPermissionCode, errorx.KV("msg", "email mismatch"))
 	}
+	if strings.TrimSpace(req.GetOldPassword()) == "" {
+		return nil, errorx.New(errno.ErrUserInvalidParamCode, errorx.KV("msg", "current password is required"))
+	}
+	valid, err := u.DomainSVC.VerifyPasswordByID(ctx, session.UserID, req.GetOldPassword())
+	if err != nil {
+		return nil, err
+	}
+	if !valid {
+		return nil, errorx.New(errno.ErrUserInvalidParamCode, errorx.KV("msg", "current password is incorrect"))
+	}
 	if err := u.DomainSVC.ResetPasswordByID(ctx, session.UserID, req.GetPassword()); err != nil {
 		return nil, err
 	}

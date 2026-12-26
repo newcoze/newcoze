@@ -74,7 +74,7 @@ func SaveBasicConfiguration(ctx context.Context, c *app.RequestContext) {
 	var req config.SaveBasicConfigurationReq
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
@@ -160,7 +160,7 @@ func UpdateKnowledgeConfig(ctx context.Context, c *app.RequestContext) {
 	var req config.UpdateKnowledgeConfigReq
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
@@ -267,10 +267,13 @@ func UpdateKnowledgeConfig(ctx context.Context, c *app.RequestContext) {
 		internalServerErrorResponse(ctx, c, fmt.Errorf("save knowledge config failed: %w", err))
 		return
 	}
-	// Rebuild the runtime embedding/searchstore managers so the new config is
-	// used immediately by document processing and retrieval.
+	// Rebuild the runtime embedding/searchstore managers locally and notify cluster nodes
+	// so the new config takes effect across the entire cluster without a restart.
 	if rErr := knowledgeapp.KnowledgeSVC.ReloadSearchStoreManagers(ctx); rErr != nil {
 		logs.CtxWarnf(ctx, "reload knowledge searchstore managers failed, err: %v", rErr)
+	}
+	if _, bErr := bizConf.System().BumpVersion(ctx); bErr == nil {
+		appinfra.NotifyConfigReload(ctx)
 	}
 
 	resp := new(config.UpdateKnowledgeConfigResp)
@@ -285,7 +288,7 @@ func GetModelList(ctx context.Context, c *app.RequestContext) {
 	var req config.GetModelListReq
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
@@ -308,7 +311,7 @@ func CreateModel(ctx context.Context, c *app.RequestContext) {
 	var req config.CreateModelReq
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
@@ -371,7 +374,7 @@ func DeleteModel(ctx context.Context, c *app.RequestContext) {
 	var req config.DeleteModelReq
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
@@ -404,6 +407,10 @@ func AdminUpdateModel(ctx context.Context, c *app.RequestContext) {
 	}
 	if err := c.BindJSON(&req); err != nil {
 		errJSON(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	if req.MaxTokens < 0 {
+		errJSON(c, consts.StatusBadRequest, "max_tokens must be non-negative")
 		return
 	}
 	var modelClass developer_api.ModelClass

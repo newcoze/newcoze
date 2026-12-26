@@ -42,14 +42,16 @@ vi.mock('@newcoze-arch/bot-http', () => {
       },
     },
     isApiError: vi.fn(),
-    ApiError: vi
-      .fn()
-      .mockImplementation(function (this: any, code: string, msg: string) {
-        this.code = code;
-        this.msg = msg;
-        this.config = {};
-        this.name = 'ApiError';
-      }),
+    ApiError: vi.fn().mockImplementation(function (
+      this: any,
+      code: string,
+      msg: string,
+    ) {
+      this.code = code;
+      this.msg = msg;
+      this.config = {};
+      this.name = 'ApiError';
+    }),
   };
 });
 
@@ -117,6 +119,21 @@ describe('axios configuration', () => {
       try {
         onRejected(apiError);
         // If no errors are thrown, the test should fail
+        expect(true).toBe(false);
+      } catch (error) {
+        expect(isApiError).toHaveBeenCalledWith(apiError);
+        expect(Toast.error).not.toHaveBeenCalled();
+        expect(error).toBe(apiError);
+      }
+    });
+
+    it('should not show error toast when error message is missing session key', () => {
+      const apiError = new (ApiError as any)('401', 'missing session key');
+
+      (isApiError as any).mockReturnValue(true);
+
+      try {
+        onRejected(apiError);
         expect(true).toBe(false);
       } catch (error) {
         expect(isApiError).toHaveBeenCalledWith(apiError);

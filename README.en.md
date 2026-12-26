@@ -59,7 +59,7 @@ Instead of operating MySQL, Elasticsearch, Milvus, MinIO, NSQ, and Etcd, Newcoze
 | Workflows & Chatflows | Drag-and-drop DAG builder (LLM, branching, loops, batch, code sandbox, HTTP, database) with read-only viewer debug support |
 | Knowledge & Resources | Document/table/image RAG (`pgvector` + `pg_trgm`), plugins, prompts, and databases across 6 dedicated space-isolated lists with space-shared stars |
 | Admin Console (`/admin`) | Unified React + Semi Design console: Users (no self-registration), Spaces & Members (`editor`/`viewer`, admins not auto-added), Space API Keys, Models, Knowledge Config, Storage, Sandbox, SaaS Plugin Market, System & SSRF |
-| OpenAPI | Workflow & chatflow execution (`/v1/workflow/run`, `/v1/workflow/stream_run`, etc.) scoped strictly to space-bound API keys (`api_key_id` audit only) |
+| OpenAPI | Workflow & chatflow execution and versioned dataset retrieval (`/v1/workflows/run`, `/v1/workflows/stream_run`, `/v1/workflows/chat`, `/v1/datasets/retrieval`, etc.; see [docs/openapi.md](docs/openapi.md) & [docs/openapi.yaml](docs/openapi.yaml)) scoped strictly to space-bound `sk-` API keys with optional scopes |
 
 ## Quickstart
 
@@ -81,13 +81,15 @@ Instead of operating MySQL, Elasticsearch, Milvus, MinIO, NSQ, and Etcd, Newcoze
    make web
 
    # Windows (or manual startup)
-   cp ./docker/.env.postgres.example ./docker/.env
+   cp ./docker/.env.example ./docker/.env
    # Review docker/.env (update CONFIG_ENCRYPT_KEY, INIT_ADMIN_PASSWORD, and DB password)
-   docker compose -f ./docker/docker-compose-postgres.yml up -d --build
+   # For native TLS, configure USE_SSL=1, TLS_CERT_FILE, and TLS_KEY_FILE
+   docker compose -f ./docker/docker-compose.yml up -d --build
    ```
 
 3. Initial setup:
-   - On an empty database, the backend initializes one default admin: `admin@newcoze.local` with fixed initial password `newcoze` (override via `INIT_ADMIN_EMAIL` / `INIT_ADMIN_PASSWORD`).
+   - The `migrate` init container automatically applies SQL migrations on startup (or run `cd backend && go run ./cmd/migrate` locally).
+   - On an empty database, the backend initializes one default admin: `admin@newcoze.local` (configure via `INIT_ADMIN_EMAIL` / `INIT_ADMIN_PASSWORD`; when password is unset, a random password is generated and logged at startup).
    - Sign in at `http://localhost:8888/sign` (self-registration is disabled).
    - Open the Admin Console at `/admin` (visible only to admins in the bottom-left rail) to create users, spaces, assign members (`editor`/`viewer`), generate space API keys, and configure models, knowledge (embedding & rerank), storage, sandbox, and system security (Server Host, CORS, Cookie, SSRF).
    - Open Newcoze Studio at `http://localhost:8888/` (users with zero spaces see the `/no-space` prompt).

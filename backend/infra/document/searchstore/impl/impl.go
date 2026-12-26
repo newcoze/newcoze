@@ -45,7 +45,17 @@ func New(ctx context.Context, conf *config.KnowledgeConfig) ([]Manager, error) {
 	if err != nil {
 		return nil, fmt.Errorf("init pgvector embedding failed, err=%w", err)
 	}
-	vecMgr, err := storepgvector.NewVectorManager(db, emb)
+	dim := 0
+	if conf != nil && conf.EmbeddingConfig != nil && conf.EmbeddingConfig.Connection != nil && conf.EmbeddingConfig.Connection.EmbeddingInfo != nil {
+		dim = int(conf.EmbeddingConfig.Connection.EmbeddingInfo.Dims)
+	}
+	vecMgr, err := storepgvector.NewManager(&storepgvector.ManagerConfig{
+		DB:        db,
+		Embedding: emb,
+		StoreType: searchstore.TypeVectorStore,
+		Mode:      storepgvector.ModeVector,
+		Dim:       dim,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("init pgvector store failed, err=%w", err)
 	}

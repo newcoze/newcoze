@@ -27,7 +27,7 @@ type Knowledge struct {
 	LatestReleaseID    int64          `gorm:"column:latest_release_id;not null;default:0"`
 	LastReleaseVersion string         `gorm:"column:last_release_version;size:32;not null;default:''"`
 	ChunkStrategy            string         `gorm:"column:chunk_strategy;type:jsonb;not null;default:'{}'"`
-	GateConfig               string         `gorm:"column:gate_config;type:jsonb;not null"`
+	GateConfig               string         `gorm:"column:gate_config;type:jsonb;not null;default:'{\"mode\":\"block\",\"top_k\":10,\"max_hit_rate_drop\":0.05,\"max_mrr_drop\":0.05}'"`
 	SourceType               int32          `gorm:"column:source_type;not null;default:0"`
 	ExternalConfig           string         `gorm:"column:external_config;type:jsonb;not null;default:'{}'"`
 	ExternalAPIKeyCiphertext string         `gorm:"column:external_api_key_ciphertext;not null;default:''"`

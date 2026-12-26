@@ -22,6 +22,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"strings"
 
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/protocol/consts"
@@ -40,7 +41,7 @@ func CreateDataset(ctx context.Context, c *app.RequestContext) {
 	var req dataset.CreateDatasetRequest
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	resp := new(dataset.CreateDatasetResponse)
@@ -59,7 +60,7 @@ func DatasetDetail(ctx context.Context, c *app.RequestContext) {
 	var req dataset.DatasetDetailRequest
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	resp := new(dataset.DatasetDetailResponse)
@@ -78,7 +79,7 @@ func ListDataset(ctx context.Context, c *app.RequestContext) {
 	var req dataset.ListDatasetRequest
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
@@ -98,7 +99,7 @@ func DeleteDataset(ctx context.Context, c *app.RequestContext) {
 	var req dataset.DeleteDatasetRequest
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
@@ -118,7 +119,7 @@ func UpdateDataset(ctx context.Context, c *app.RequestContext) {
 	var req dataset.UpdateDatasetRequest
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
@@ -138,7 +139,7 @@ func CreateDocument(ctx context.Context, c *app.RequestContext) {
 	var req dataset.CreateDocumentRequest
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
@@ -158,7 +159,7 @@ func ListDocument(ctx context.Context, c *app.RequestContext) {
 	var req dataset.ListDocumentRequest
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
@@ -178,7 +179,7 @@ func DeleteDocument(ctx context.Context, c *app.RequestContext) {
 	var req dataset.DeleteDocumentRequest
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
@@ -198,7 +199,7 @@ func UpdateDocument(ctx context.Context, c *app.RequestContext) {
 	var req dataset.UpdateDocumentRequest
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
@@ -218,7 +219,7 @@ func GetDocumentProgress(ctx context.Context, c *app.RequestContext) {
 	var req dataset.GetDocumentProgressRequest
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
@@ -238,7 +239,7 @@ func Resegment(ctx context.Context, c *app.RequestContext) {
 	var req dataset.ResegmentRequest
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
@@ -258,7 +259,7 @@ func DeleteSlice(ctx context.Context, c *app.RequestContext) {
 	var req dataset.DeleteSliceRequest
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
@@ -278,7 +279,7 @@ func CreateSlice(ctx context.Context, c *app.RequestContext) {
 	var req dataset.CreateSliceRequest
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
@@ -298,7 +299,7 @@ func UpdateSlice(ctx context.Context, c *app.RequestContext) {
 	var req dataset.UpdateSliceRequest
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
@@ -318,7 +319,7 @@ func ListSlice(ctx context.Context, c *app.RequestContext) {
 	var req dataset.ListSliceRequest
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
@@ -338,7 +339,7 @@ func CreateDocumentReview(ctx context.Context, c *app.RequestContext) {
 	var req dataset.CreateDocumentReviewRequest
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
@@ -358,7 +359,7 @@ func MGetDocumentReview(ctx context.Context, c *app.RequestContext) {
 	var req dataset.MGetDocumentReviewRequest
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
@@ -378,7 +379,7 @@ func SaveDocumentReview(ctx context.Context, c *app.RequestContext) {
 	var req dataset.SaveDocumentReviewRequest
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
@@ -398,7 +399,7 @@ func GetIconForDataset(ctx context.Context, c *app.RequestContext) {
 	var req dataset.GetIconRequest
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
@@ -447,12 +448,17 @@ func ListDatasetOpenAPI(ctx context.Context, c *app.RequestContext) {
 func RetrieveDatasetOpenAPI(ctx context.Context, c *app.RequestContext) {
 	var req application.OpenAPIRetrieveDatasetRequest
 	if err := c.BindJSON(&req); err != nil {
-		c.JSON(consts.StatusBadRequest, map[string]any{
+		msg := describeJSONError(c.Request.Body(), &req, err)
+		body := map[string]any{
 			"error_code": 1001,
-			"error_msg":  err.Error(),
+			"error_msg":  msg,
 			"code":       errno.ErrKnowledgeInvalidParamCode,
-			"msg":        err.Error(),
-		})
+			"msg":        msg,
+		}
+		if logID := strings.TrimSpace(string(c.Response.Header.Peek("X-Log-ID"))); logID != "" {
+			body["detail"] = map[string]string{"logid": logID}
+		}
+		c.JSON(consts.StatusBadRequest, body)
 		return
 	}
 	resp, err := application.KnowledgeSVC.RetrieveDatasetOpenAPIV1(ctx, &req)
@@ -488,12 +494,16 @@ func writeExternalRetrievalError(c *app.RequestContext, err error) {
 			difyErrCode = 2002
 		}
 	}
-	c.JSON(httpStatus, map[string]any{
+	body := map[string]any{
 		"error_code": difyErrCode,
 		"error_msg":  msg,
 		"code":       bizCode,
 		"msg":        msg,
-	})
+	}
+	if logID := strings.TrimSpace(string(c.Response.Header.Peek("X-Log-ID"))); logID != "" {
+		body["detail"] = map[string]string{"logid": logID}
+	}
+	c.JSON(httpStatus, body)
 }
 
 // ListDatasetVersionsOpenAPI .

@@ -30,7 +30,185 @@ import {
 import { adminFetch, type AdminUser, formatTimestamp } from './api';
 import { AdminPageShell } from './admin-form-ui';
 
-export const AdminUsersPage = () => {
+interface CreateUserFormState {
+  email: string;
+  password: string;
+  name: string;
+  locale: string;
+  is_admin: boolean;
+}
+
+const buildUserColumns = ({
+  onToggleAdmin,
+  onResetPassword,
+  onToggleStatus,
+}: {
+  onToggleAdmin: (u: AdminUser, next: boolean) => void;
+  onResetPassword: (u: AdminUser) => void;
+  onToggleStatus: (u: AdminUser) => void;
+}) => [
+  {
+    title: '用户',
+    render: (_: unknown, r: AdminUser) => (
+      <div>
+        <div className="font-medium">{r.name || r.email}</div>
+        <div className="text-[12px] coz-fg-dim">{r.email}</div>
+      </div>
+    ),
+  },
+  {
+    title: '语言',
+    dataIndex: 'locale',
+    width: 90,
+  },
+  {
+    title: '管理员',
+    width: 90,
+    render: (_: unknown, r: AdminUser) => (
+      <Switch
+        size="small"
+        checked={r.is_admin}
+        onChange={v => onToggleAdmin(r, v)}
+      />
+    ),
+  },
+  {
+    title: '所属工作空间',
+    render: (_: unknown, r: AdminUser) =>
+      r.spaces?.length ? (
+        <div className="flex flex-wrap gap-[4px]">
+          {r.spaces.map(sp => (
+            <Tag key={sp.space_id} color="blue" size="small">
+              {sp.name} ({sp.role_type === 1 ? '编辑' : '只读'})
+            </Tag>
+          ))}
+        </div>
+      ) : (
+        <span className="coz-fg-dim text-[12px]">未加入工作空间</span>
+      ),
+  },
+  {
+    title: '状态',
+    width: 80,
+    render: (_: unknown, r: AdminUser) => (
+      <Tag color={r.status === 1 ? 'green' : 'red'} size="small">
+        {r.status === 1 ? '正常' : '禁用'}
+      </Tag>
+    ),
+  },
+  {
+    title: '创建时间',
+    width: 170,
+    render: (_: unknown, r: AdminUser) => formatTimestamp(r.created_at),
+  },
+  {
+    title: '操作',
+    align: 'left' as const,
+    width: 180,
+    render: (_: unknown, r: AdminUser) => (
+      <div className="flex items-center gap-[4px]">
+        <Button
+          size="small"
+          theme="borderless"
+          onClick={() => onResetPassword(r)}
+        >
+          重置密码
+        </Button>
+        <Button
+          size="small"
+          theme="borderless"
+          type={r.status === 1 ? 'danger' : undefined}
+          onClick={() => onToggleStatus(r)}
+        >
+          {r.status === 1 ? '禁用' : '启用'}
+        </Button>
+      </div>
+    ),
+  },
+];
+
+const CreateUserModal = ({
+  visible,
+  form,
+  onChange,
+  onCancel,
+  onOk,
+}: {
+  visible: boolean;
+  form: CreateUserFormState;
+  onChange: (
+    updater: (prev: CreateUserFormState) => CreateUserFormState,
+  ) => void;
+  onCancel: () => void;
+  onOk: () => void;
+}) => (
+  <Modal
+    title="新建用户"
+    visible={visible}
+    onCancel={onCancel}
+    onOk={onOk}
+    okText="创建"
+  >
+    <div className="flex flex-col gap-[12px]">
+      <div>
+        <div className="text-[13px] mb-[4px]">邮箱 *</div>
+        <Input
+          value={form.email}
+          onChange={v => onChange(f => ({ ...f, email: v }))}
+          placeholder="user@example.com"
+        />
+      </div>
+      <div>
+        <div className="text-[13px] mb-[4px]">初始密码 *</div>
+        <Input
+          mode="password"
+          value={form.password}
+          onChange={v => onChange(f => ({ ...f, password: v }))}
+          placeholder="至少 4 位字符"
+        />
+      </div>
+      <div>
+        <div className="text-[13px] mb-[4px]">昵称</div>
+        <Input
+          value={form.name}
+          onChange={v => onChange(f => ({ ...f, name: v }))}
+          placeholder="显示名称"
+        />
+      </div>
+      <div className="flex items-center gap-[16px]">
+        <div>
+          <div className="text-[13px] mb-[4px]">默认语言</div>
+          <Select
+            value={form.locale}
+            onChange={v => onChange(f => ({ ...f, locale: String(v) }))}
+            optionList={[
+              { label: '中文 (zh-CN)', value: 'zh-CN' },
+              { label: 'English (en-US)', value: 'en-US' },
+            ]}
+            className="w-[180px]"
+          />
+        </div>
+        <div className="flex items-center gap-[8px] pt-[18px]">
+          <Switch
+            checked={form.is_admin}
+            onChange={v => onChange(f => ({ ...f, is_admin: v }))}
+          />
+          <span className="text-[13px]">设为系统管理员</span>
+        </div>
+      </div>
+    </div>
+  </Modal>
+);
+
+const EMPTY_USER_FORM: CreateUserFormState = {
+  email: '',
+  password: '',
+  name: '',
+  locale: 'zh-CN',
+  is_admin: false,
+};
+
+const useAdminUsers = () => {
   const [list, setList] = useState<AdminUser[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -38,14 +216,7 @@ export const AdminUsersPage = () => {
   const [loading, setLoading] = useState(false);
 
   const [createOpen, setCreateOpen] = useState(false);
-  const [form, setForm] = useState({
-    email: '',
-    password: '',
-    name: '',
-    locale: 'zh-CN',
-    is_admin: false,
-  });
-
+  const [form, setForm] = useState<CreateUserFormState>(EMPTY_USER_FORM);
   const [resetTarget, setResetTarget] = useState<AdminUser | null>(null);
   const [newPassword, setNewPassword] = useState('');
 
@@ -81,13 +252,7 @@ export const AdminUsersPage = () => {
       });
       Toast.success('用户已创建');
       setCreateOpen(false);
-      setForm({
-        email: '',
-        password: '',
-        name: '',
-        locale: 'zh-CN',
-        is_admin: false,
-      });
+      setForm(EMPTY_USER_FORM);
       load();
     } catch (e) {
       Toast.error((e as Error).message);
@@ -126,10 +291,13 @@ export const AdminUsersPage = () => {
       return;
     }
     try {
-      await adminFetch(`/api/admin/users/${resetTarget.user_id}/reset_password`, {
-        method: 'POST',
-        body: JSON.stringify({ password: newPassword }),
-      });
+      await adminFetch(
+        `/api/admin/users/${resetTarget.user_id}/reset_password`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ password: newPassword }),
+        },
+      );
       Toast.success('密码已重置');
       setResetTarget(null);
       setNewPassword('');
@@ -138,10 +306,58 @@ export const AdminUsersPage = () => {
     }
   };
 
+  return {
+    list,
+    total,
+    page,
+    setPage,
+    keyword,
+    setKeyword,
+    loading,
+    createOpen,
+    setCreateOpen,
+    form,
+    setForm,
+    resetTarget,
+    setResetTarget,
+    newPassword,
+    setNewPassword,
+    load,
+    handleCreate,
+    toggleAdmin,
+    toggleStatus,
+    handleResetPassword,
+  };
+};
+
+export const AdminUsersPage = () => {
+  const {
+    list,
+    total,
+    page,
+    setPage,
+    keyword,
+    setKeyword,
+    loading,
+    createOpen,
+    setCreateOpen,
+    form,
+    setForm,
+    resetTarget,
+    setResetTarget,
+    newPassword,
+    setNewPassword,
+    load,
+    handleCreate,
+    toggleAdmin,
+    toggleStatus,
+    handleResetPassword,
+  } = useAdminUsers();
+
   return (
     <AdminPageShell
       title="用户"
-      description="系统已关闭自主注册，所有账号由管理员创建并分配至对应工作空间。"
+      description="创建与管理平台用户账号，配置管理员权限、启用状态及重置密码。"
       extra={
         <Button
           color="hgltplus"
@@ -164,7 +380,9 @@ export const AdminUsersPage = () => {
             showClear
           />
         </div>
-        <Button theme="borderless" onClick={load}>刷新</Button>
+        <Button theme="borderless" onClick={load}>
+          刷新
+        </Button>
       </div>
 
       <div className="coz-bg-max rounded-[12px] border border-solid coz-stroke-primary p-[12px]">
@@ -179,148 +397,25 @@ export const AdminUsersPage = () => {
               total,
               onPageChange: setPage,
             },
-            columns: [
-              {
-                title: '用户',
-                render: (_: any, r: AdminUser) => (
-                  <div>
-                    <div className="font-medium">{r.name || r.email}</div>
-                    <div className="text-[12px] coz-fg-dim">{r.email}</div>
-                  </div>
-                ),
+            columns: buildUserColumns({
+              onToggleAdmin: toggleAdmin,
+              onResetPassword: u => {
+                setResetTarget(u);
+                setNewPassword('');
               },
-              {
-                title: '语言',
-                dataIndex: 'locale',
-                width: 90,
-              },
-              {
-                title: '管理员',
-                width: 90,
-                render: (_: any, r: AdminUser) => (
-                  <Switch
-                    size="small"
-                    checked={r.is_admin}
-                    onChange={v => toggleAdmin(r, v)}
-                  />
-                ),
-              },
-              {
-                title: '所属工作空间',
-                render: (_: any, r: AdminUser) =>
-                  r.spaces?.length ? (
-                    <div className="flex flex-wrap gap-[4px]">
-                      {r.spaces.map(sp => (
-                        <Tag key={sp.space_id} color="blue" size="small">
-                          {sp.name} ({sp.role_type === 1 ? '编辑' : '只读'})
-                        </Tag>
-                      ))}
-                    </div>
-                  ) : (
-                    <span className="coz-fg-dim text-[12px]">未加入工作空间</span>
-                  ),
-              },
-              {
-                title: '状态',
-                width: 80,
-                render: (_: any, r: AdminUser) => (
-                  <Tag color={r.status === 1 ? 'green' : 'red'} size="small">
-                    {r.status === 1 ? '正常' : '禁用'}
-                  </Tag>
-                ),
-              },
-              {
-                title: '创建时间',
-                width: 170,
-                render: (_: any, r: AdminUser) => formatTimestamp(r.created_at),
-              },
-              {
-                title: '操作',
-                width: 180,
-                render: (_: any, r: AdminUser) => (
-                  <div className="flex items-center gap-[4px]">
-                    <Button
-                      size="small"
-                      theme="borderless"
-                      onClick={() => {
-                        setResetTarget(r);
-                        setNewPassword('');
-                      }}
-                    >
-                      重置密码
-                    </Button>
-                    <Button
-                      size="small"
-                      theme="borderless"
-                      type={r.status === 1 ? 'danger' : undefined}
-                      onClick={() => toggleStatus(r)}
-                    >
-                      {r.status === 1 ? '禁用' : '启用'}
-                    </Button>
-                  </div>
-                ),
-              },
-            ],
+              onToggleStatus: toggleStatus,
+            }),
           }}
         />
       </div>
 
-      <Modal
-        title="新建用户"
+      <CreateUserModal
         visible={createOpen}
+        form={form}
+        onChange={setForm}
         onCancel={() => setCreateOpen(false)}
         onOk={handleCreate}
-        okText="创建"
-      >
-        <div className="flex flex-col gap-[12px]">
-          <div>
-            <div className="text-[13px] mb-[4px]">邮箱 *</div>
-            <Input
-              value={form.email}
-              onChange={v => setForm(f => ({ ...f, email: v }))}
-              placeholder="user@example.com"
-            />
-          </div>
-          <div>
-            <div className="text-[13px] mb-[4px]">初始密码 *</div>
-            <Input
-              mode="password"
-              value={form.password}
-              onChange={v => setForm(f => ({ ...f, password: v }))}
-              placeholder="至少 4 位字符"
-            />
-          </div>
-          <div>
-            <div className="text-[13px] mb-[4px]">昵称</div>
-            <Input
-              value={form.name}
-              onChange={v => setForm(f => ({ ...f, name: v }))}
-              placeholder="显示名称"
-            />
-          </div>
-          <div className="flex items-center gap-[16px]">
-            <div>
-              <div className="text-[13px] mb-[4px]">默认语言</div>
-              <Select
-                value={form.locale}
-                onChange={v => setForm(f => ({ ...f, locale: String(v) }))}
-                optionList={[
-                  { label: '中文 (zh-CN)', value: 'zh-CN' },
-                  { label: 'English (en-US)', value: 'en-US' },
-                ]}
-                className="w-[180px]"
-              />
-            </div>
-            <div className="flex items-center gap-[8px] pt-[18px]">
-              <Switch
-                checked={form.is_admin}
-                onChange={v => setForm(f => ({ ...f, is_admin: v }))}
-              />
-              <span className="text-[13px]">设为系统管理员</span>
-            </div>
-          </div>
-        </div>
-      </Modal>
+      />
 
       <Modal
         title={`重置密码：${resetTarget?.email ?? ''}`}

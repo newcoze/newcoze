@@ -23,6 +23,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -36,7 +37,7 @@ import (
 	cacheredis "github.com/newcoze/newcoze/backend/infra/cache/impl/redis"
 	coderunner "github.com/newcoze/newcoze/backend/infra/coderunner/impl"
 	messages2query "github.com/newcoze/newcoze/backend/infra/document/messages2query/impl"
-		ocr "github.com/newcoze/newcoze/backend/infra/document/ocr/impl"
+	ocr "github.com/newcoze/newcoze/backend/infra/document/ocr/impl"
 	parser "github.com/newcoze/newcoze/backend/infra/document/parser/impl"
 	rerank "github.com/newcoze/newcoze/backend/infra/document/rerank/impl"
 	searchstore "github.com/newcoze/newcoze/backend/infra/document/searchstore/impl"
@@ -53,6 +54,10 @@ import (
 )
 
 const ConfigReloadChannel = "newcoze:config:reload"
+
+// ReloadHook is invoked during ReloadDynamicComponents so higher-level services
+// (e.g. Knowledge SearchStoreManagers / Reranker / OCR) can hot-reload across nodes.
+type ReloadHook func(ctx context.Context, deps *AppDependencies) error
 
 type AppDependencies struct {
 	DB                       *gorm.DB
@@ -79,7 +84,45 @@ var (
 	activeDeps       atomic.Pointer[AppDependencies]
 	loadedConfigVer  atomic.Int64
 	configReloadOnce sync.Once
+	reloadMu         sync.Mutex
+	reloadHooksMu    sync.RWMutex
+	reloadHooks      []ReloadHook
 )
+
+func configReloadChannel() string {
+	return cache.FormatKey("config", "reload")
+}
+
+// RegisterReloadHook registers a callback executed whenever ReloadDynamicComponents
+// observes a newer config_version.
+func RegisterReloadHook(fn ReloadHook) {
+	if fn == nil {
+		return
+	}
+	reloadHooksMu.Lock()
+	reloadHooks = append(reloadHooks, fn)
+	reloadHooksMu.Unlock()
+}
+
+// Close releases underlying Redis and PostgreSQL connections during graceful shutdown.
+func Close(ctx context.Context) {
+	deps := activeDeps.Load()
+	if deps == nil {
+		return
+	}
+	if deps.RedisClient != nil {
+		if err := deps.RedisClient.Close(); err != nil {
+			logs.CtxWarnf(ctx, "close redis client failed: %v", err)
+		}
+	}
+	if deps.DB != nil {
+		if sqlDB, err := deps.DB.DB(); err == nil {
+			if err := sqlDB.Close(); err != nil {
+				logs.CtxWarnf(ctx, "close postgres db failed: %v", err)
+			}
+		}
+	}
+}
 
 // CheckHealth verifies live connectivity to PostgreSQL and Redis for readiness probes.
 func CheckHealth(ctx context.Context) error {
@@ -145,22 +188,23 @@ func Init(ctx context.Context) (*AppDependencies, error) {
 		return nil, fmt.Errorf("init id gen svc failed, err=%w", err)
 	}
 
-	// Load system config (including storage config) before constructing DynamicStorage.
 	sysStore := config.InitSystem(deps.DB)
-	storageCfg, err := sysStore.GetStorageConfig(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("load storage config failed, err=%w", err)
-	}
-	dynOSS, err := storage.NewDynamic(ctx, storageCfg)
-	if err != nil {
-		return nil, fmt.Errorf("init dynamic storage failed, err=%w", err)
-	}
-	deps.DynamicOSS = dynOSS
-	deps.OSS = dynOSS
-	deps.ImageXClient = dynOSS
 
-	// Serialize startup default assets and config/model initialization across instances.
+	// Serialize initial storage secret generation, default asset seeding, and config/model
+	// initialization across instances.
 	err = postgres.WithAdvisoryLock(ctx, deps.DB, "newcoze_init", func() error {
+		storageCfg, sErr := sysStore.GetStorageConfig(ctx)
+		if sErr != nil {
+			return fmt.Errorf("load storage config failed, err=%w", sErr)
+		}
+		dynOSS, dErr := storage.NewDynamic(ctx, storageCfg)
+		if dErr != nil {
+			return fmt.Errorf("init dynamic storage failed, err=%w", dErr)
+		}
+		deps.DynamicOSS = dynOSS
+		deps.OSS = dynOSS
+		deps.ImageXClient = dynOSS
+
 		if seedErr := storage.SeedDefaultAssets(ctx, deps.OSS); seedErr != nil {
 			logs.CtxWarnf(ctx, "seed default static assets failed, err=%v", seedErr)
 		}
@@ -215,7 +259,7 @@ func Init(ctx context.Context) (*AppDependencies, error) {
 		return nil, fmt.Errorf("init rewriter failed, err=%w", err)
 	}
 
-dynRunner := coderunner.NewDynamic(basicConfig)
+	dynRunner := coderunner.NewDynamic(basicConfig)
 	deps.DynamicCodeRunner = dynRunner
 	deps.CodeRunner = dynRunner
 
@@ -248,20 +292,28 @@ func NotifyConfigReload(ctx context.Context) {
 		logs.CtxWarnf(ctx, "[config-reload] local reload failed: %v", err)
 	}
 	if deps.RedisClient != nil {
-		_ = deps.RedisClient.Publish(ctx, ConfigReloadChannel, "reload").Err()
+		_ = deps.RedisClient.Publish(ctx, configReloadChannel(), "reload").Err()
 	}
 }
 
 // ReloadDynamicComponents refreshes cached system settings, object storage backend
-// (seeding default icons before swapping), and code runner from DB.
+// (seeding default icons before swapping), code runner, and any registered hooks from DB.
 func ReloadDynamicComponents(ctx context.Context, deps *AppDependencies) error {
 	if deps == nil || config.System() == nil {
 		return nil
 	}
+
+	reloadMu.Lock()
+	defer reloadMu.Unlock()
+
 	ver, err := config.System().GetVersion(ctx)
 	if err != nil {
 		return err
 	}
+	if ver <= loadedConfigVer.Load() {
+		return nil
+	}
+
 	if _, err := config.System().GetSettings(ctx); err != nil {
 		return err
 	}
@@ -278,6 +330,16 @@ func ReloadDynamicComponents(ctx context.Context, deps *AppDependencies) error {
 	if basicCfg, err := config.Base().GetBaseConfig(ctx); err == nil && deps.DynamicCodeRunner != nil {
 		deps.DynamicCodeRunner.Swap(coderunner.New(basicCfg))
 	}
+
+	reloadHooksMu.RLock()
+	hooks := append([]ReloadHook(nil), reloadHooks...)
+	reloadHooksMu.RUnlock()
+	for _, hook := range hooks {
+		if hErr := hook(ctx, deps); hErr != nil {
+			logs.CtxWarnf(ctx, "[config-reload] reload hook failed: %v", hErr)
+		}
+	}
+
 	loadedConfigVer.Store(ver)
 	return nil
 }
@@ -288,7 +350,7 @@ func startConfigReloader(ctx context.Context, deps *AppDependencies) {
 	configReloadOnce.Do(func() {
 		if deps.RedisClient != nil {
 			go func() {
-				sub := deps.RedisClient.Subscribe(ctx, ConfigReloadChannel)
+				sub := deps.RedisClient.Subscribe(ctx, configReloadChannel())
 				defer func() { _ = sub.Close() }()
 				ch := sub.Channel()
 				for {
@@ -319,7 +381,7 @@ func startConfigReloader(ctx context.Context, deps *AppDependencies) {
 				case <-ticker.C:
 					pctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 					ver, err := config.System().GetVersion(pctx)
-					if err == nil && ver != loadedConfigVer.Load() {
+					if err == nil && ver > loadedConfigVer.Load() {
 						if rErr := ReloadDynamicComponents(pctx, deps); rErr != nil {
 							logs.Warnf("[config-reload] poll reload failed: %v", rErr)
 						}
@@ -332,16 +394,19 @@ func startConfigReloader(ctx context.Context, deps *AppDependencies) {
 }
 
 func initCache(ctx context.Context) (cache.Cmdable, *redis.Client, error) {
-	addr := os.Getenv("REDIS_ADDR")
-	if addr == "" {
-		return nil, nil, fmt.Errorf("REDIS_ADDR is required (redis is a mandatory dependency)")
+	target := strings.TrimSpace(os.Getenv("REDIS_URL"))
+	if target == "" {
+		target = strings.TrimSpace(os.Getenv("REDIS_ADDR"))
 	}
-	cli := cacheredis.NewWithAddrAndPassword(addr, os.Getenv("REDIS_PASSWORD"))
+	if target == "" {
+		return nil, nil, fmt.Errorf("REDIS_ADDR or REDIS_URL is required (redis is a mandatory dependency)")
+	}
+	cli := cacheredis.NewWithAddrAndPassword(target, os.Getenv("REDIS_PASSWORD"))
 	if pinger, ok := cli.(interface{ Ping(context.Context) error }); ok {
 		pctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
 		if err := pinger.Ping(pctx); err != nil {
-			return nil, nil, fmt.Errorf("ping redis %s failed: %w", addr, err)
+			return nil, nil, fmt.Errorf("ping redis %s failed: %w", target, err)
 		}
 	}
 	var rdb *redis.Client

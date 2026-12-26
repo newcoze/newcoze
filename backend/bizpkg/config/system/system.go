@@ -21,6 +21,7 @@ package system
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -28,6 +29,7 @@ import (
 	"sync/atomic"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	storageimpl "github.com/newcoze/newcoze/backend/infra/storage/impl"
 	"github.com/newcoze/newcoze/backend/pkg/kvstore"
@@ -69,6 +71,7 @@ type VersionPayload struct {
 }
 
 type Store struct {
+	db         *gorm.DB
 	settingsKV *kvstore.KVStore[Settings]
 	storageKV  *kvstore.KVStore[storageimpl.BackendConfig]
 	versionKV  *kvstore.KVStore[VersionPayload]
@@ -77,6 +80,7 @@ type Store struct {
 
 func NewStore(db *gorm.DB) *Store {
 	return &Store{
+		db:         db,
 		settingsKV: kvstore.New[Settings](db),
 		storageKV:  kvstore.New[storageimpl.BackendConfig](db),
 		versionKV:  kvstore.New[VersionPayload](db),
@@ -352,12 +356,69 @@ func (s *Store) GetVersion(ctx context.Context) (int64, error) {
 }
 
 func (s *Store) BumpVersion(ctx context.Context) (int64, error) {
-	cur, err := s.GetVersion(ctx)
-	if err != nil {
-		return 0, err
+	if s.db == nil {
+		cur, err := s.GetVersion(ctx)
+		if err != nil {
+			return 0, err
+		}
+		next := cur + 1
+		if err := s.versionKV.Save(ctx, Namespace, configVersionKey, &VersionPayload{Version: next}); err != nil {
+			return 0, err
+		}
+		return next, nil
 	}
-	next := cur + 1
-	if err := s.versionKV.Save(ctx, Namespace, configVersionKey, &VersionPayload{Version: next}); err != nil {
+
+	var next int64
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		type kvRow struct {
+			ID        int64  `gorm:"column:id;primaryKey"`
+			Namespace string `gorm:"column:namespace"`
+			KeyData   string `gorm:"column:key_data"`
+			ValueData []byte `gorm:"column:value_data"`
+		}
+
+		q := tx.Table("kv_entries").Where("namespace = ? AND key_data = ?", Namespace, configVersionKey)
+		if tx.Dialector.Name() == "postgres" {
+			q = q.Clauses(clause.Locking{Strength: "UPDATE"})
+		}
+
+		var row kvRow
+		err := q.First(&row).Error
+		var cur int64
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+		if err == nil && len(row.ValueData) > 0 {
+			var vp VersionPayload
+			if uErr := json.Unmarshal(row.ValueData, &vp); uErr == nil {
+				cur = vp.Version
+			}
+		}
+
+		next = cur + 1
+		payload, mErr := json.Marshal(&VersionPayload{Version: next})
+		if mErr != nil {
+			return mErr
+		}
+
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return tx.Table("kv_entries").
+				Clauses(clause.OnConflict{
+					Columns:   []clause.Column{{Name: "namespace"}, {Name: "key_data"}},
+					DoUpdates: clause.Assignments(map[string]any{"value_data": payload}),
+				}).
+				Create(&kvRow{
+					Namespace: Namespace,
+					KeyData:   configVersionKey,
+					ValueData: payload,
+				}).Error
+		}
+
+		return tx.Table("kv_entries").
+			Where("namespace = ? AND key_data = ?", Namespace, configVersionKey).
+			Update("value_data", payload).Error
+	})
+	if err != nil {
 		return 0, err
 	}
 	return next, nil

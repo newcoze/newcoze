@@ -33,7 +33,9 @@ if [[ "$APP_ENV" == "debug" ]]; then
     ENV_FILE="$DOCKER_DIR/.env.debug"
 fi
 
+set -a
 source "$ENV_FILE"
+set +a
 
 if ! command -v deno &> /dev/null; then
     echo "ℹ️  deno is not installed; install it if you plan to use the Deno sandbox mode in /admin/sandbox."

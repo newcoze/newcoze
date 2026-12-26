@@ -17,6 +17,8 @@ struct User {
     9: optional string locale
 
     10: i64 user_create_time // unix timestamp in seconds
+    11: optional bool is_admin
+    12: optional i16 status
 }
 
 struct PassportWebEmailRegisterV2PostRequest {
@@ -60,6 +62,7 @@ struct PassportWebEmailPasswordResetGetRequest {
     1: string password
     2: string code
     3: string email
+    4: optional string old_password
 }
 
 struct PassportWebEmailPasswordResetGetResponse {
@@ -109,14 +112,14 @@ service PassportService {
     PassportWebEmailRegisterV2PostResponse PassportWebEmailRegisterV2Post(1: PassportWebEmailRegisterV2PostRequest req) (api.post="/api/passport/web/email/register/v2/")
 
     // log out
-    PassportWebLogoutGetResponse PassportWebLogoutGet(1: PassportWebLogoutGetRequest req) (api.get="/api/passport/web/logout/")
+    PassportWebLogoutGetResponse PassportWebLogoutGet(1: PassportWebLogoutGetRequest req) (api.post="/api/passport/web/logout/")
 
     // Email account password login
     PassportWebEmailLoginPostResponse PassportWebEmailLoginPost(1: PassportWebEmailLoginPostRequest req) (api.post="/api/passport/web/email/login/")
 
 
     // Reset password via email
-    PassportWebEmailPasswordResetGetResponse PassportWebEmailPasswordResetGet(1: PassportWebEmailPasswordResetGetRequest req) (api.get="/api/passport/web/email/password/reset/")
+    PassportWebEmailPasswordResetGetResponse PassportWebEmailPasswordResetGet(1: PassportWebEmailPasswordResetGetRequest req) (api.post="/api/passport/web/email/password/reset/")
 
     // account information
     PassportAccountInfoV2Response PassportAccountInfoV2(1: PassportAccountInfoV2Request req) (api.post="/api/passport/account/info/v2/")

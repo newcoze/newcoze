@@ -22,13 +22,14 @@ name: newcoze
 #                           In production point POSTGRES_DSN to an HA cluster.
 #   - redis               : required runtime cache / workflow checkpoint / signal store
 #                           (enable AOF + primary/replica or managed Redis in production).
+#   - migrate             : one-shot schema migration runner (idempotent, advisory-locked).
 #   - newcoze-server      : backend, built locally from backend/Dockerfile.
 #   - newcoze-web         : frontend + nginx reverse proxy, built locally from
 #                           frontend/Dockerfile; serves the SPA and proxies the API.
 #
 # Both application images are built locally from this repository:
-#   cp .env.postgres.example .env
-#   docker compose -f docker-compose-postgres.yml up -d --build
+#   cp .env.example .env
+#   docker compose up -d --build
 #
 # Data directories: ./data/postgres, ./data/redis (created automatically).
 
@@ -54,6 +55,8 @@ x-newcoze-server-common: &newcoze-server-common
       condition: service_healthy
     redis:
       condition: service_healthy
+    migrate:
+      condition: service_completed_successfully
   healthcheck:
     test: ['CMD-SHELL', 'curl -fsS http://127.0.0.1:8888/healthz >/dev/null || exit 1']
     interval: 10s
@@ -66,7 +69,7 @@ services:
   postgres:
     image: newcoze-postgres:pg18
     build:
-      context: ./postgres      # 相对 docker/docker-compose-postgres.yml 解析为 docker/postgres/
+      context: ./postgres      # 相对 docker/docker-compose.yml 解析为 docker/postgres/
       dockerfile: Dockerfile   # 上下文内 vendor/ 即 docker/postgres/vendor/，与 Dockerfile 的 COPY vendor/ 匹配
       args:
         APT_MIRROR: ${PG_APT_MIRROR:-}   # 国内部署可在 docker/.env 设 PG_APT_MIRROR=mirrors.aliyun.com（仅替换主机名）
@@ -106,14 +109,35 @@ services:
   redis:
     image: redis:7.4-alpine
     restart: always
-    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "512mb", "--maxmemory-policy", "volatile-lru"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    command:
+      - sh
+      - -c
+      - 'if [ -n "$REDIS_PASSWORD" ]; then exec redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy noeviction --requirepass "$REDIS_PASSWORD"; else exec redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy noeviction; fi'
     volumes:
       - ./data/redis:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ['CMD-SHELL', 'if [ -n "$REDIS_PASSWORD" ]; then redis-cli -a "$REDIS_PASSWORD" ping; else redis-cli ping; fi']
       interval: 5s
       timeout: 3s
       retries: 10
+    networks:
+      - newcoze-network
+
+  migrate:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    image: newcoze-server:local
+    restart: "no"
+    env_file: *env_file
+    volumes:
+      - .env:/app/.env:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ['/app/migrate']
     networks:
       - newcoze-network
 

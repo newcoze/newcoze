@@ -24,6 +24,7 @@ import (
 
 	"github.com/newcoze/newcoze/backend/api/internal/httputil"
 	"github.com/newcoze/newcoze/backend/application/openauth"
+	openapiauthentity "github.com/newcoze/newcoze/backend/domain/openauth/openapiauth/entity"
 	"github.com/newcoze/newcoze/backend/pkg/ctxcache"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
 	"github.com/newcoze/newcoze/backend/types/consts"
@@ -39,7 +40,7 @@ func parseBearerAuthToken(authHeader string) string {
 	return strings.TrimSpace(trimmed[len("Bearer "):])
 }
 
-// OpenapiAuthMW enforces a valid active, unexpired space-bound API key (Authorization: Bearer ncz_...).
+// OpenapiAuthMW enforces a valid active, unexpired space-bound API key (Authorization: Bearer sk-...).
 // Attach directly to the /v1 route group (fail-closed, zero path allowlists).
 func OpenapiAuthMW() app.HandlerFunc {
 	return func(ctx context.Context, c *app.RequestContext) {
@@ -66,6 +67,23 @@ func OpenapiAuthMW() app.HandlerFunc {
 			if err := openauth.OpenAuthApplication.TouchLastUsed(ctx, apiKeyInfo.ID); err != nil {
 				logs.CtxWarnf(ctx, "[OpenapiAuthMW] update last_used_at failed: %v", err)
 			}
+		}
+		c.Next(ctx)
+	}
+}
+
+// RequireOpenAPIScope enforces that the authenticated API key (or web impersonation token)
+// holds the required scope for the target OpenAPI v1 endpoint.
+func RequireOpenAPIScope(scope string) app.HandlerFunc {
+	return func(ctx context.Context, c *app.RequestContext) {
+		apiKeyInfo, ok := ctxcache.Get[*openapiauthentity.ApiKey](ctx, consts.OpenapiAuthKeyInCtx)
+		if !ok || apiKeyInfo == nil {
+			httputil.Unauthorized(c, "missing API key context")
+			return
+		}
+		if !apiKeyInfo.HasScope(scope) {
+			httputil.Forbidden(c, "insufficient API key scope: "+scope)
+			return
 		}
 		c.Next(ctx)
 	}

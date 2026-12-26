@@ -30,6 +30,7 @@ import (
 	"github.com/newcoze/newcoze/backend/domain/plugin/internal/dal/query"
 	"github.com/newcoze/newcoze/backend/infra/idgen"
 	"github.com/newcoze/newcoze/backend/pkg/lang/slices"
+	"github.com/newcoze/newcoze/backend/pkg/secretbox"
 )
 
 func NewPluginOAuthAuthDAO(db *gorm.DB, idGen idgen.IDGenerator) *PluginOAuthAuthDAO {
@@ -57,6 +58,15 @@ func (p pluginOAuthAuthPO) ToDO() *dto.AuthorizationCodeInfo {
 		}
 	}
 
+	cfg := p.OauthConfig
+	if cfg != nil && cfg.ClientSecret != "" {
+		cp := *cfg
+		if dec, err := secretbox.Decrypt(cp.ClientSecret); err == nil {
+			cp.ClientSecret = dec
+		}
+		cfg = &cp
+	}
+
 	return &dto.AuthorizationCodeInfo{
 		RecordID: p.ID,
 		Meta: &dto.AuthorizationCodeMeta{
@@ -64,7 +74,7 @@ func (p pluginOAuthAuthPO) ToDO() *dto.AuthorizationCodeInfo {
 			PluginID: p.PluginID,
 			IsDraft:  p.IsDraft,
 		},
-		Config:               p.OauthConfig,
+		Config:               cfg,
 		AccessToken:          p.AccessToken,
 		RefreshToken:         p.RefreshToken,
 		TokenExpiredAtMS:     p.TokenExpiredAt,
@@ -124,6 +134,17 @@ func (p *PluginOAuthAuthDAO) Upsert(ctx context.Context, info *dto.Authorization
 		}
 	}
 
+	oauthCfg := info.Config
+	if oauthCfg != nil && oauthCfg.ClientSecret != "" {
+		cp := *oauthCfg
+		encSecret, encErr := secretbox.Encrypt(cp.ClientSecret)
+		if encErr != nil {
+			return fmt.Errorf("encrypt oauth client_secret: %w", encErr)
+		}
+		cp.ClientSecret = encSecret
+		oauthCfg = &cp
+	}
+
 	table := p.query.PluginOauthAuth
 	_, err = table.WithContext(ctx).
 		Select(table.ID).
@@ -152,7 +173,7 @@ func (p *PluginOAuthAuthDAO) Upsert(ctx context.Context, info *dto.Authorization
 			RefreshToken:       refreshToken,
 			TokenExpiredAt:     info.TokenExpiredAtMS,
 			NextTokenRefreshAt: info.GetNextTokenRefreshAtMS(),
-			OauthConfig:        info.Config,
+			OauthConfig:        oauthCfg,
 			LastActiveAt:       info.LastActiveAtMS,
 		}
 
@@ -175,8 +196,8 @@ func (p *PluginOAuthAuthDAO) Upsert(ctx context.Context, info *dto.Authorization
 	if info.LastActiveAtMS > 0 {
 		updateMap[table.LastActiveAt.ColumnName().String()] = info.LastActiveAtMS
 	}
-	if info.Config != nil {
-		b, mErr := json.Marshal(info.Config)
+	if oauthCfg != nil {
+		b, mErr := json.Marshal(oauthCfg)
 		if mErr != nil {
 			return mErr
 		}

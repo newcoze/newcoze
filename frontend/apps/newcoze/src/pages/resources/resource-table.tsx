@@ -265,6 +265,7 @@ export const ResourceTable = ({
             },
             {
               title: '操作',
+              align: 'left',
               width: isDatabase ? 160 : 120,
               render: (_: unknown, r: ResourceListItem) => (
                 <div

@@ -64,7 +64,7 @@ func (dao *ConversationDAO) Create(ctx context.Context, msg *entity.Conversation
 }
 
 func (dao *ConversationDAO) GetByID(ctx context.Context, id int64) (*entity.Conversation, error) {
-	poData, err := dao.query.Conversation.WithContext(ctx).Debug().Where(dao.query.Conversation.ID.Eq(id)).First()
+	poData, err := dao.query.Conversation.WithContext(ctx).Where(dao.query.Conversation.ID.Eq(id)).First()
 
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil

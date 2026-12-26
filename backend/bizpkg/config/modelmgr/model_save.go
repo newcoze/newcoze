@@ -164,7 +164,7 @@ func (c *ModelConfig) UpdateModel(ctx context.Context, modelID int64, modelClass
 	}
 	oldConn, err := decryptConn(ctx, existing.Connection)
 	if err != nil {
-		oldConn = existing.Connection
+		return fmt.Errorf("decrypt existing model connection: %w", err)
 	}
 	if conn != nil && conn.BaseConnInfo != nil {
 		// Preserve stored API key when UI leaves the masked secret field empty.

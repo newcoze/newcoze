@@ -24,16 +24,21 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/redis/go-redis/v9"
+
+	"github.com/newcoze/newcoze/backend/infra/cache"
 )
 
-const (
-	sessionKeyPrefix     = "ncz:session:"
-	userSessionSetPrefix = "ncz:user_sessions:"
-)
+func sessionKey(hash string) string {
+	return cache.FormatKey("session", hash)
+}
+
+func userSessionSetKey(userID int64) string {
+	return cache.FormatKey("user_sessions", strconv.FormatInt(userID, 10))
+}
 
 type storedSession struct {
 	UserID      int64 `json:"user_id"`
@@ -79,8 +84,8 @@ func (s *SessionStore) Create(ctx context.Context, userID int64, ttl time.Durati
 	}
 
 	pipe := s.rdb.Pipeline()
-	pipe.Set(ctx, sessionKeyPrefix+hash, payload, ttl)
-	setKey := fmt.Sprintf("%s%d", userSessionSetPrefix, userID)
+	pipe.Set(ctx, sessionKey(hash), payload, ttl)
+	setKey := userSessionSetKey(userID)
 	pipe.SAdd(ctx, setKey, hash)
 	pipe.Expire(ctx, setKey, ttl+time.Hour)
 	if _, err := pipe.Exec(ctx); err != nil {
@@ -94,7 +99,7 @@ func (s *SessionStore) Lookup(ctx context.Context, token string) (userID int64, 
 		return 0, "", time.Time{}, time.Time{}, false, nil
 	}
 	hash := HashSessionToken(token)
-	raw, err := s.rdb.Get(ctx, sessionKeyPrefix+hash).Bytes()
+	raw, err := s.rdb.Get(ctx, sessionKey(hash)).Bytes()
 	if errors.Is(err, redis.Nil) {
 		return 0, hash, time.Time{}, time.Time{}, false, nil
 	}
@@ -128,9 +133,9 @@ func (s *SessionStore) RevokeByHash(ctx context.Context, userID int64, tokenHash
 		return nil
 	}
 	pipe := s.rdb.Pipeline()
-	pipe.Del(ctx, sessionKeyPrefix+tokenHash)
+	pipe.Del(ctx, sessionKey(tokenHash))
 	if userID > 0 {
-		pipe.SRem(ctx, fmt.Sprintf("%s%d", userSessionSetPrefix, userID), tokenHash)
+		pipe.SRem(ctx, userSessionSetKey(userID), tokenHash)
 	}
 	_, err := pipe.Exec(ctx)
 	return err
@@ -140,15 +145,30 @@ func (s *SessionStore) RevokeAllForUser(ctx context.Context, userID int64) error
 	if s == nil || s.rdb == nil || userID <= 0 {
 		return nil
 	}
-	setKey := fmt.Sprintf("%s%d", userSessionSetPrefix, userID)
+	setKey := userSessionSetKey(userID)
 	hashes, err := s.rdb.SMembers(ctx, setKey).Result()
 	if err != nil && !errors.Is(err, redis.Nil) {
 		return err
 	}
 	keys := make([]string, 0, len(hashes)+1)
 	for _, h := range hashes {
-		keys = append(keys, sessionKeyPrefix+h)
+		keys = append(keys, sessionKey(h))
 	}
 	keys = append(keys, setKey)
 	return s.rdb.Del(ctx, keys...).Err()
+}
+
+// HasActiveSession reports whether the user currently has at least one live session in Redis.
+func (s *SessionStore) HasActiveSession(ctx context.Context, userID int64) (bool, error) {
+	if s == nil || s.rdb == nil || userID <= 0 {
+		return false, nil
+	}
+	n, err := s.rdb.SCard(ctx, userSessionSetKey(userID)).Result()
+	if errors.Is(err, redis.Nil) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return n > 0, nil
 }

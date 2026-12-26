@@ -163,7 +163,14 @@ const useAdminModelsData = () => {
       const data = await adminFetch<{ groups?: ModelGroupRecord[] }>(
         '/api/admin/config/model_group/list',
       );
-      setModelGroups(data.groups || []);
+      setModelGroups(
+        (data.groups || []).map(g => ({
+          ...g,
+          id: String(g.id),
+          model_ids: (g.model_ids || []).map(id => String(id)),
+          models: (g.models || []).map(m => ({ ...m, id: String(m.id) })),
+        })),
+      );
     } catch (e) {
       Toast.error((e as Error).message);
     } finally {
@@ -369,7 +376,7 @@ export const AdminModelsPage = () => {
   return (
     <AdminPageShell
       title="模型"
-      description="先在「底层模型」配置具体的 LLM 接口，再通过「模型分组」编排主备顺序。工作流节点直接选择模型分组，实现自动灾备与无感切换模型。"
+      description="配置大语言模型接入参数，并编排用于工作流调用的模型分组及主备顺序。"
       extra={
         <Button
           color="hgltplus"

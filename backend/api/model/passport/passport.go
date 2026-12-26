@@ -2015,9 +2015,10 @@ func (p *PassportWebEmailLoginPostResponse) String() string {
 }
 
 type PassportWebEmailPasswordResetGetRequest struct {
-	Password string `thrift:"password,1" form:"password" json:"password" query:"password"`
-	Code     string `thrift:"code,2" form:"code" json:"code" query:"code"`
-	Email    string `thrift:"email,3" form:"email" json:"email" query:"email"`
+	Password    string `thrift:"password,1" form:"password" json:"password" query:"password"`
+	Code        string `thrift:"code,2" form:"code" json:"code" query:"code"`
+	Email       string `thrift:"email,3" form:"email" json:"email" query:"email"`
+	OldPassword string `thrift:"old_password,4" form:"old_password" json:"old_password" query:"old_password"`
 }
 
 func NewPassportWebEmailPasswordResetGetRequest() *PassportWebEmailPasswordResetGetRequest {
@@ -2037,6 +2038,10 @@ func (p *PassportWebEmailPasswordResetGetRequest) GetCode() (v string) {
 
 func (p *PassportWebEmailPasswordResetGetRequest) GetEmail() (v string) {
 	return p.Email
+}
+
+func (p *PassportWebEmailPasswordResetGetRequest) GetOldPassword() (v string) {
+	return p.OldPassword
 }
 
 var fieldIDToName_PassportWebEmailPasswordResetGetRequest = map[int16]string{

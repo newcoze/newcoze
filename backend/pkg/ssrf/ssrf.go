@@ -45,6 +45,10 @@ var (
 		"127.0.0.0/8",
 		"169.254.0.0/16",
 		"0.0.0.0/8",
+		"198.18.0.0/15",
+		"240.0.0.0/4",
+		"255.255.255.255/32",
+		"64:ff9b::/96",
 		"fc00::/7",
 		"fe80::/10",
 		"::1/128",
@@ -369,50 +373,16 @@ func NewSafeTransport(base *http.Transport) *http.Transport {
 		tr = &http.Transport{}
 	}
 
+	// Disable ambient HTTP(S)_PROXY to prevent SSRF bypass via proxy forwarding.
+	tr.Proxy = nil
+
 	dialer := &net.Dialer{
 		Timeout:   30 * time.Second,
 		KeepAlive: 30 * time.Second,
 	}
 
 	tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
-		host, port, err := net.SplitHostPort(addr)
-		if err != nil {
-			return nil, err
-		}
-		if isHostAllowed(host) {
-			return dialer.DialContext(ctx, network, addr)
-		}
-
-		if ip := net.ParseIP(host); ip != nil {
-			if IsBlockedIP(ip) {
-				return nil, fmt.Errorf("ssrf protection blocked connection to %s", ip.String())
-			}
-			return dialer.DialContext(ctx, network, net.JoinHostPort(normalizeIP(ip).String(), port))
-		}
-
-		ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
-		if err != nil {
-			return nil, err
-		}
-		if len(ips) == 0 {
-			return nil, fmt.Errorf("no ip addresses resolved for host %s", host)
-		}
-
-		for _, ipAddr := range ips {
-			if IsBlockedIP(ipAddr.IP) {
-				return nil, fmt.Errorf("ssrf protection blocked connection to %s (%s)", host, ipAddr.IP.String())
-			}
-		}
-
-		var lastErr error
-		for _, ipAddr := range ips {
-			conn, dialErr := dialer.DialContext(ctx, network, net.JoinHostPort(normalizeIP(ipAddr.IP).String(), port))
-			if dialErr == nil {
-				return conn, nil
-			}
-			lastErr = dialErr
-		}
-		return nil, lastErr
+		return safeDialWithPolicy(ctx, dialer, network, addr, currentHTTPPolicy(), true, "http")
 	}
 
 	return tr

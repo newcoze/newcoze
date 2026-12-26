@@ -157,7 +157,7 @@ func (dao *KnowledgeDocumentDAO) SetStatus(ctx context.Context, documentID int64
 		k.FailReason.ColumnName().String(): reason,
 		k.UpdatedAt.ColumnName().String():  time.Now().UnixMilli(),
 	}
-	_, err := k.WithContext(ctx).Debug().Where(k.ID.Eq(documentID)).Updates(updates)
+	_, err := k.WithContext(ctx).Where(k.ID.Eq(documentID)).Updates(updates)
 	return err
 }
 
@@ -165,7 +165,7 @@ func (dao *KnowledgeDocumentDAO) CreateWithTx(ctx context.Context, tx *gorm.DB, 
 	if len(documents) == 0 {
 		return nil
 	}
-	tx = tx.WithContext(ctx).Debug().CreateInBatches(documents, len(documents))
+	tx = tx.WithContext(ctx).CreateInBatches(documents, len(documents))
 	return tx.Error
 }
 

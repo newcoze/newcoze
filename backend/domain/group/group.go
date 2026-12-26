@@ -240,6 +240,11 @@ func (r *Repo) Unassign(ctx context.Context, spaceID int64, resType int16, resID
 		Delete(&Item{}).Error
 }
 
+// RemoveItem is an alias for Unassign, called when a resource is deleted to prevent orphan group items.
+func (r *Repo) RemoveItem(ctx context.Context, spaceID int64, resType int16, resID int64) error {
+	return r.Unassign(ctx, spaceID, resType, resID)
+}
+
 // CountsByGroup returns the number of resources of a given type per group.
 func (r *Repo) CountsByGroup(ctx context.Context, spaceID int64, resType int16) (map[int64]int64, error) {
 	out := make(map[int64]int64)
@@ -275,6 +280,14 @@ func (r *Repo) Exists(ctx context.Context, spaceID, groupID int64, resType int16
 		return false, err
 	}
 	return count > 0, nil
+}
+
+// AssertResourceExistsInSpace verifies that the given resource exists and belongs to spaceID.
+func (r *Repo) AssertResourceExistsInSpace(ctx context.Context, spaceID int64, resType int16, resID int64) error {
+	if r == nil || r.db == nil {
+		return fmt.Errorf("group repository not initialized")
+	}
+	return r.assertResourceExistsInSpace(ctx, spaceID, resType, resID)
 }
 
 func (r *Repo) assertResourceExistsInSpace(ctx context.Context, spaceID int64, resType int16, resID int64) error {

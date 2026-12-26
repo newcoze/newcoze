@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/newcoze/newcoze/backend/infra/document/rerank"
+	"github.com/newcoze/newcoze/backend/pkg/ssrf"
 )
 
 // CrossEncoderReranker 通用 HTTP cross-encoder 客户端，兼容 TEI（数组响应、score 字段）与 vLLM/Xinference（results 包装、relevance_score 字段）。
@@ -51,7 +52,7 @@ func NewCrossEncoderReranker(baseURL, model, apiKey string) rerank.Reranker {
 		endpoint: b,
 		model:    model,
 		apiKey:   apiKey,
-		client:   &stdhttp.Client{Timeout: 10 * time.Second},
+		client:   ssrf.NewSafeHTTPClient(10 * time.Second),
 	}
 }
 

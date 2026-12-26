@@ -14,10 +14,12 @@
  * limitations under the License.
  */
 
-import { useEffect, type ReactNode } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, type ReactNode } from 'react';
 
-import { Toast } from '@coze-arch/coze-design';
+import { buildDefaultSpacePath } from '@newcoze-foundation/space-ui-adapter';
+import { useSpaceStore } from '@newcoze-foundation/space-store';
+import { userStoreService } from '@newcoze/user-store';
 import {
   IconCozCode,
   IconCozDatabase,
@@ -28,9 +30,7 @@ import {
   IconCozTeam,
   IconCozWorkspace,
 } from '@coze-arch/coze-design/icons';
-import { userStoreService } from '@newcoze/user-store';
-import { useSpaceStore } from '@newcoze-foundation/space-store';
-import { buildDefaultSpacePath } from '@newcoze-foundation/space-ui-adapter';
+import { Toast } from '@coze-arch/coze-design';
 
 interface AdminNavItem {
   key: string;
@@ -41,14 +41,62 @@ interface AdminNavItem {
 }
 
 export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
-  { key: 'users', label: '用户', path: '/admin/users', group: '组织与权限', icon: <IconCozTeam className="w-[16px] h-[16px]" /> },
-  { key: 'spaces', label: '工作空间', path: '/admin/spaces', group: '组织与权限', icon: <IconCozWorkspace className="w-[16px] h-[16px]" /> },
-  { key: 'api-keys', label: 'API Key', path: '/admin/api-keys', group: '组织与权限', icon: <IconCozLock className="w-[16px] h-[16px]" /> },
-  { key: 'models', label: '模型', path: '/admin/models', group: '平台配置', icon: <IconCozModel className="w-[16px] h-[16px]" /> },
-  { key: 'knowledge', label: '知识库', path: '/admin/knowledge', group: '平台配置', icon: <IconCozKnowledge className="w-[16px] h-[16px]" /> },
-  { key: 'storage', label: '对象存储', path: '/admin/storage', group: '平台配置', icon: <IconCozDatabase className="w-[16px] h-[16px]" /> },
-  { key: 'sandbox', label: '代码沙箱', path: '/admin/sandbox', group: '平台配置', icon: <IconCozCode className="w-[16px] h-[16px]" /> },
-  { key: 'system', label: '系统与安全', path: '/admin/system', group: '平台配置', icon: <IconCozSetting className="w-[16px] h-[16px]" /> },
+  {
+    key: 'spaces',
+    label: '工作空间',
+    path: '/admin/spaces',
+    group: '组织与权限',
+    icon: <IconCozWorkspace className="w-[16px] h-[16px]" />,
+  },
+  {
+    key: 'users',
+    label: '用户',
+    path: '/admin/users',
+    group: '组织与权限',
+    icon: <IconCozTeam className="w-[16px] h-[16px]" />,
+  },
+  {
+    key: 'api-keys',
+    label: 'API Key',
+    path: '/admin/api-keys',
+    group: '组织与权限',
+    icon: <IconCozLock className="w-[16px] h-[16px]" />,
+  },
+  {
+    key: 'models',
+    label: '模型',
+    path: '/admin/models',
+    group: '平台配置',
+    icon: <IconCozModel className="w-[16px] h-[16px]" />,
+  },
+  {
+    key: 'knowledge',
+    label: '知识库',
+    path: '/admin/knowledge',
+    group: '平台配置',
+    icon: <IconCozKnowledge className="w-[16px] h-[16px]" />,
+  },
+  {
+    key: 'storage',
+    label: '对象存储',
+    path: '/admin/storage',
+    group: '平台配置',
+    icon: <IconCozDatabase className="w-[16px] h-[16px]" />,
+  },
+  {
+    key: 'sandbox',
+    label: '代码沙箱',
+    path: '/admin/sandbox',
+    group: '平台配置',
+    icon: <IconCozCode className="w-[16px] h-[16px]" />,
+  },
+  {
+    key: 'system',
+    label: '系统与安全',
+    path: '/admin/system',
+    group: '平台配置',
+    icon: <IconCozSetting className="w-[16px] h-[16px]" />,
+  },
 ];
 
 export const AdminSubMenu = () => {
@@ -60,7 +108,9 @@ export const AdminSubMenu = () => {
     <div className="w-full h-full flex flex-col gap-[16px]">
       <div className="px-[8px] pt-[6px] pb-[10px] border-0 border-b-[1px] border-solid coz-stroke-primary">
         <div className="text-[15px] font-semibold coz-fg-plus">管理</div>
-        <div className="text-[11px] coz-fg-secondary mt-[2px]">平台全局设置</div>
+        <div className="text-[11px] coz-fg-secondary mt-[2px]">
+          平台全局设置
+        </div>
       </div>
       {groups.map(group => (
         <div key={group} className="flex flex-col gap-[4px]">
@@ -70,7 +120,7 @@ export const AdminSubMenu = () => {
           {ADMIN_NAV_ITEMS.filter(item => item.group === group).map(item => {
             const active =
               location.pathname === item.path ||
-              (item.key === 'users' && location.pathname === '/admin');
+              (item.key === 'spaces' && location.pathname === '/admin');
             return (
               <div
                 key={item.key}

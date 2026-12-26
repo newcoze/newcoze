@@ -14,14 +14,17 @@
  * limitations under the License.
  */
 
-import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
 
-import { Avatar, Dropdown, Space, Typography } from '@coze-arch/coze-design';
-import { IconCozWorkspace } from '@coze-arch/coze-design/icons';
+import { DEFAULT_SPACE_SUB_MENU } from '@newcoze-foundation/space-ui-base';
 import { useSpaceStore } from '@newcoze-foundation/space-store';
 import { localStorageService } from '@newcoze-foundation/local-storage';
-import { DEFAULT_SPACE_SUB_MENU } from '@newcoze-foundation/space-ui-base';
+import {
+  IconCozArrowDown,
+  IconCozWorkspace,
+} from '@coze-arch/coze-design/icons';
+import { Avatar, Dropdown, Space, Typography } from '@coze-arch/coze-design';
 
 const RESOURCE_SUB_ROUTES = new Set([
   'workflows',
@@ -30,6 +33,17 @@ const RESOURCE_SUB_ROUTES = new Set([
   'plugins',
   'databases',
 ]);
+
+const SPACE_SUB_ROUTE_MIN_SEGMENTS = 3;
+
+const resolveTargetSubRoute = (pathname: string) => {
+  const parts = pathname.split('/').filter(Boolean);
+  const maybeSub =
+    parts[0] === 'space' && parts.length >= SPACE_SUB_ROUTE_MIN_SEGMENTS
+      ? parts[2]
+      : '';
+  return RESOURCE_SUB_ROUTES.has(maybeSub) ? maybeSub : DEFAULT_SPACE_SUB_MENU;
+};
 
 export const SpaceSwitcher = ({
   stayOnCurrentRoute = false,
@@ -48,10 +62,10 @@ export const SpaceSwitcher = ({
   const setSpace = useSpaceStore(state => state.setSpace);
 
   useEffect(() => {
-    if (!inited) {
+    if (!inited && !location.pathname.startsWith('/sign')) {
       fetchSpaces(false).catch(() => undefined);
     }
-  }, [inited, fetchSpaces]);
+  }, [inited, fetchSpaces, location.pathname]);
 
   const activeSpace =
     spaceList.find(s => s.id === space_id) ||
@@ -65,8 +79,9 @@ export const SpaceSwitcher = ({
     }
     try {
       setSpace(targetSpaceId);
-    } catch {
+    } catch (err) {
       // space list may be refreshing
+      console.warn(err);
     }
     localStorageService.setValue('workspace-spaceId', targetSpaceId);
 
@@ -74,11 +89,7 @@ export const SpaceSwitcher = ({
       return;
     }
 
-    const parts = location.pathname.split('/').filter(Boolean);
-    const maybeSub = parts[0] === 'space' && parts.length >= 3 ? parts[2] : '';
-    const subRoute = RESOURCE_SUB_ROUTES.has(maybeSub)
-      ? maybeSub
-      : DEFAULT_SPACE_SUB_MENU;
+    const subRoute = resolveTargetSubRoute(location.pathname);
     navigate(`/space/${targetSpaceId}/${subRoute}`);
   };
 
@@ -146,11 +157,19 @@ export const SpaceSwitcher = ({
       }
     >
       <div
-        className="cursor-pointer w-full"
+        role="button"
+        tabIndex={0}
+        title="切换工作空间"
+        className="cursor-pointer w-full group"
         data-testid="workspace-space-switcher"
       >
         <Space
-          className="h-[48px] px-[8px] w-full hover:coz-mg-secondary-hovered rounded-[8px] transition-colors"
+          className={[
+            'h-[48px] px-[10px] w-full rounded-[8px] border border-solid transition-all',
+            visible
+              ? 'coz-mg-secondary-hovered coz-stroke-primary'
+              : 'coz-mg-secondary/50 border-transparent hover:coz-mg-secondary-hovered hover:coz-stroke-primary',
+          ].join(' ')}
           spacing={8}
         >
           <Avatar
@@ -165,7 +184,12 @@ export const SpaceSwitcher = ({
           >
             {activeSpace?.name || '选择工作空间'}
           </Typography.Text>
-          <span className="text-[10px] coz-fg-dim shrink-0">▾</span>
+          <IconCozArrowDown
+            className={[
+              'w-[16px] h-[16px] text-[16px] coz-fg-secondary group-hover:coz-fg-primary shrink-0 transition-transform duration-150',
+              visible ? 'rotate-180 coz-fg-primary' : '',
+            ].join(' ')}
+          />
         </Space>
       </div>
     </Dropdown>

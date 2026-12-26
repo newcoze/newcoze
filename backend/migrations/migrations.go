@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,26 +14,12 @@
  * limitations under the License.
  */
 
-package dynconf
+// Package migrations embeds the SQL schema migration files for the standalone migrate CLI.
+package migrations
 
-import "context"
+import "embed"
 
-//  zookeeper, etcd, nacos
-
-type Provider interface {
-	Initialize(ctx context.Context, namespace, group string, opts ...Option) (DynamicClient, error)
-}
-
-type DynamicClient interface {
-	AddListener(key string, callback func(value string, err error)) error
-	RemoveListener(key string) error
-	Get(ctx context.Context, key string) (string, error)
-}
-
-type options struct{}
-
-type Option struct {
-	apply func(opts *options)
-
-	implSpecificOptFn any
-}
+// FS contains all embedded *.up.sql migration files in lexicographical version order.
+//
+//go:embed *.up.sql
+var FS embed.FS

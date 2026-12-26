@@ -42,7 +42,10 @@ func (c *ModelConfig) GetProviderModelList(ctx context.Context) ([]*config.Provi
 
 	modelClass2Models := make(map[developer_api.ModelClass][]*config.Model)
 	for _, model := range allModels {
-		m := c.toModel(ctx, model)
+		m, err := c.toModel(ctx, model)
+		if err != nil {
+			return nil, fmt.Errorf("load model %d: %w", model.ID, err)
+		}
 		m.Capability = nil
 		m.Provider = nil
 		m.Parameters = nil
@@ -112,7 +115,10 @@ func (c *ModelConfig) getModelList(ctx context.Context, includeDeleteModel bool)
 
 	modelList := make([]*Model, 0, len(allModels))
 	for _, model := range allModels {
-		m := c.toModel(ctx, model)
+		m, err := c.toModel(ctx, model)
+		if err != nil {
+			return nil, fmt.Errorf("load model %d: %w", model.ID, err)
+		}
 		modelList = append(modelList, m)
 	}
 
@@ -139,7 +145,10 @@ func (c *ModelConfig) GetOnlineModelListWithLimit(ctx context.Context, limit int
 
 	modelList := make([]*Model, 0, len(allModels))
 	for _, model := range allModels {
-		m := c.toModel(ctx, model)
+		m, err := c.toModel(ctx, model)
+		if err != nil {
+			return nil, fmt.Errorf("load model %d: %w", model.ID, err)
+		}
 		modelList = append(modelList, m)
 	}
 
@@ -174,7 +183,10 @@ func (c *ModelConfig) MGetModelByID(ctx context.Context, ids []int64) ([]*Model,
 	}
 
 	for _, model := range models {
-		m := c.toModel(ctx, model)
+		m, err := c.toModel(ctx, model)
+		if err != nil {
+			return nil, fmt.Errorf("load model %d: %w", model.ID, err)
+		}
 		modelList = append(modelList, m)
 	}
 
@@ -207,10 +219,10 @@ func (c *ModelConfig) getModelByID(ctx context.Context, modelID int64) (*Model, 
 		return nil, err
 	}
 
-	return c.toModel(ctx, m), nil
+	return c.toModel(ctx, m)
 }
 
-func (c *ModelConfig) toModel(ctx context.Context, q *model.ModelInstance) *Model {
+func (c *ModelConfig) toModel(ctx context.Context, q *model.ModelInstance) (*Model, error) {
 	if q.Provider.IconURI != "" {
 		url, err := c.oss.GetObjectUrl(ctx, q.Provider.IconURI)
 		if err != nil {
@@ -221,12 +233,14 @@ func (c *ModelConfig) toModel(ctx context.Context, q *model.ModelInstance) *Mode
 	}
 	conn, err := decryptConn(ctx, q.Connection)
 	if err != nil {
-		logs.CtxWarnf(ctx, "decrypt model connection failed, err: %v", err)
+		return nil, fmt.Errorf("decrypt model connection failed: %w", err)
 	}
 
 	extra := &ModelExtra{}
-	if err := json.Unmarshal([]byte(q.Extra), extra); err != nil {
-		logs.CtxWarnf(ctx, "unmarshal model extra (%s) failed, err: %v", q.Extra, err)
+	if strings.TrimSpace(q.Extra) != "" {
+		if err := json.Unmarshal([]byte(q.Extra), extra); err != nil {
+			logs.CtxWarnf(ctx, "unmarshal model extra (%s) failed, err: %v", q.Extra, err)
+		}
 	}
 
 	m := &Model{
@@ -248,5 +262,5 @@ func (c *ModelConfig) toModel(ctx context.Context, q *model.ModelInstance) *Mode
 	m.Status = ternary.IFElse(q.DeletedAt.Time.IsZero(), config.ModelStatus_StatusInUse,
 		config.ModelStatus_StatusDeleted)
 
-	return m
+	return m, nil
 }

@@ -17,9 +17,9 @@
 import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 
+import { logout } from '@newcoze-foundation/account-adapter';
 import { I18n } from '@newcoze-arch/i18n';
 import { Modal } from '@coze-arch/coze-design';
-import { logout } from '@newcoze-foundation/account-adapter';
 
 export interface UseLogoutReturnType {
   open: () => void;
@@ -38,10 +38,10 @@ export const useLogout = (): UseLogoutReturnType => {
       cancelText={I18n.t('Cancel')}
       centered
       onOk={async () => {
-        await logout();
         setVisible(false);
-        // Jump to root path
-        navigate('/');
+        await logout();
+        // Navigate directly to login page so authenticated layouts don't briefly mount
+        navigate('/sign', { replace: true });
       }}
       onCancel={() => {
         setVisible(false);

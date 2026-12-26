@@ -50,7 +50,7 @@ enum ModelType {
 }
 
 struct Model {
-    1: i64 id
+    1: i64 id (agw.js_conv="str", api.js_conv="true")
     2: ModelProvider provider
     3: DisplayInfo display_info
     4: developer_api.ModelAbility capability  
@@ -256,7 +256,7 @@ struct KnowledgeConfig {
     2: RerankConfig rerank_config
     3: OCRConfig ocr_config
     4: ParserConfig parser_config
-    5: i64 builtin_model_id
+    5: i64 builtin_model_id (agw.js_conv="str", api.js_conv="true")
 }
 
 struct EmbeddingConfig {

@@ -23,6 +23,7 @@ import (
 	common "github.com/newcoze/newcoze/backend/api/model/plugin_develop/common"
 	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
 	"github.com/newcoze/newcoze/backend/crossdomain/plugin/model"
+	"github.com/newcoze/newcoze/backend/domain/group"
 	"github.com/newcoze/newcoze/backend/domain/permission"
 	"github.com/newcoze/newcoze/backend/domain/plugin/dto"
 	"github.com/newcoze/newcoze/backend/domain/star"
@@ -63,6 +64,7 @@ func (p *PluginApplicationService) DelPlugin(ctx context.Context, req *pluginAPI
 	}
 
 	_ = star.Default().Delete(ctx, pl.SpaceID, star.ResTypePlugin, req.PluginID)
+	_ = group.Default().RemoveItem(ctx, pl.SpaceID, group.ResTypePlugin, req.PluginID)
 
 	resp = &pluginAPI.DelPluginResponse{}
 

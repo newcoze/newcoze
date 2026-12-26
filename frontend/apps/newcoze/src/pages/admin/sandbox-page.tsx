@@ -87,14 +87,17 @@ export const AdminSandboxPage = () => {
   return (
     <AdminPageShell
       title="代码沙箱"
-      description="配置工作流代码节点的执行引擎与资源限制，保存后热更新生效。"
+      description="配置工作流代码节点的运行引擎及单次执行的超时与内存限制。"
     >
       <AdminFormSection
         title="执行引擎"
         description="决定代码节点中的脚本在何种隔离环境中运行。"
       >
         <AdminFieldGrid>
-          <AdminField label="运行模式">
+          <AdminField
+            label="运行模式"
+            hint="决定工作流代码节点脚本在本地进程还是 Deno 隔离沙箱中执行"
+          >
             <Select
               value={runnerType}
               onChange={v => setRunnerType(Number(v))}
@@ -114,7 +117,10 @@ export const AdminSandboxPage = () => {
         divided={false}
       >
         <AdminFieldGrid>
-          <AdminField label="执行超时（秒）">
+          <AdminField
+            label="执行超时（秒）"
+            hint="工作流代码节点单次运行的最大耗时，超时将自动终止并报错"
+          >
             <InputNumber
               className="w-full"
               min={1}
@@ -123,7 +129,10 @@ export const AdminSandboxPage = () => {
               onChange={v => setTimeoutSec(Number(v) || 30)}
             />
           </AdminField>
-          <AdminField label="内存上限（MB）">
+          <AdminField
+            label="内存上限（MB）"
+            hint="工作流代码节点单次运行可占用的最大内存，防止异常脚本影响服务稳定"
+          >
             <InputNumber
               className="w-full"
               min={32}

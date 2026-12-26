@@ -49,7 +49,10 @@ const BasicSettingsSection = ({
     description="影响全站访问地址、文档入口与默认语言。"
   >
     <AdminFieldGrid>
-      <AdminField label="Server Host">
+      <AdminField
+        label="Server Host"
+        hint="影响平台对外生成的回调地址、静态文件链接及分享链接的站点域名"
+      >
         <Input
           className="w-full"
           value={settings.server_host}
@@ -57,7 +60,10 @@ const BasicSettingsSection = ({
           placeholder="https://newcoze.example.com"
         />
       </AdminField>
-      <AdminField label="左下角「文档」链接地址">
+      <AdminField
+        label="左下角「文档」链接地址"
+        hint="控制左侧导航栏左下角「文档」入口的跳转地址，留空则隐藏该入口"
+      >
         <Input
           className="w-full"
           value={settings.docs_url}
@@ -65,7 +71,10 @@ const BasicSettingsSection = ({
           placeholder="https://docs.example.com（留空则隐藏按钮）"
         />
       </AdminField>
-      <AdminField label="系统默认语言">
+      <AdminField
+        label="系统默认语言"
+        hint="决定新用户首次访问及未单独配置个人语言时的界面默认展示语言"
+      >
         <Select
           className="w-full"
           value={settings.default_locale}
@@ -76,7 +85,10 @@ const BasicSettingsSection = ({
           ]}
         />
       </AdminField>
-      <AdminField label="登录会话有效期（天）">
+      <AdminField
+        label="登录会话有效期（天）"
+        hint="决定用户登录后 Session Cookie 的免密保持时长，过期需重新登录"
+      >
         <InputNumber
           className="w-full"
           min={1}
@@ -87,7 +99,7 @@ const BasicSettingsSection = ({
       </AdminField>
       <AdminField
         label="Cookie SameSite"
-        hint="设为 none 时浏览器要求同时启用 Secure（HTTPS）"
+        hint="控制跨站请求是否携带登录 Cookie；设为 none 时浏览器要求同时启用 Secure（HTTPS）"
       >
         <Select
           className="w-full"
@@ -106,7 +118,7 @@ const BasicSettingsSection = ({
       </AdminField>
       <AdminField
         label="Cookie Secure"
-        hint="auto 将根据 USE_SSL 与 X-Forwarded-Proto 自动判定"
+        hint="控制登录 Cookie 是否仅在 HTTPS 下传输；auto 将根据 USE_SSL 与 X-Forwarded-Proto 自动判定"
       >
         <Select
           className="w-full"
@@ -125,7 +137,7 @@ const BasicSettingsSection = ({
       </AdminField>
       <AdminField
         label="CORS 允许的来源"
-        hint="逗号或换行分隔完整 http(s) 域名（留空则允许所有来源）"
+        hint="控制允许跨域调用平台 API 的前端来源域名，逗号或换行分隔（留空则允许所有来源）"
       >
         <Input
           className="w-full"
@@ -150,14 +162,17 @@ const NetworkPolicySections = ({
       <AdminFieldGrid>
         <AdminField
           label="允许访问内网地址"
-          hint="云元数据 169.254.169.254 始终拦截"
+          hint="控制工作流 HTTP 节点与自定义插件是否可请求内网 IP；云元数据 169.254.169.254 始终拦截"
         >
           <Switch
             checked={settings.ssrf_allow_private_network}
             onChange={v => updateSettings({ ssrf_allow_private_network: v })}
           />
         </AdminField>
-        <AdminField label="允许的主机白名单（逗号分隔）">
+        <AdminField
+          label="允许的主机白名单（逗号分隔）"
+          hint="允许工作流 HTTP 节点与插件访问的特定内网域名，逗号分隔"
+        >
           <Input
             className="w-full"
             value={settings.ssrf_allow_hosts}
@@ -165,7 +180,10 @@ const NetworkPolicySections = ({
             placeholder="internal.svc,api.local"
           />
         </AdminField>
-        <AdminField label="允许的 CIDR 白名单（逗号分隔）">
+        <AdminField
+          label="允许的 CIDR 白名单（逗号分隔）"
+          hint="允许工作流 HTTP 节点与插件访问的特定内网网段，逗号分隔"
+        >
           <Input
             className="w-full"
             value={settings.ssrf_allow_cidrs}
@@ -184,14 +202,17 @@ const NetworkPolicySections = ({
       <AdminFieldGrid>
         <AdminField
           label="允许连接内网数据库"
-          hint="云元数据地址（如 169.254.169.254）无条件拦截，不可通过白名单放行"
+          hint="控制空间「数据库」模块与工作流 SQL 节点是否可直连内网数据库；云元数据地址始终拦截"
         >
           <Switch
             checked={settings.ext_db_allow_private_network}
             onChange={v => updateSettings({ ext_db_allow_private_network: v })}
           />
         </AdminField>
-        <AdminField label="允许的数据库主机（逗号或换行分隔）">
+        <AdminField
+          label="允许的数据库主机（逗号或换行分隔）"
+          hint="允许外部数据库连接访问的特定内网主机名，支持通配符"
+        >
           <Input
             className="w-full"
             value={settings.ext_db_allow_hosts}
@@ -199,7 +220,10 @@ const NetworkPolicySections = ({
             placeholder="db.internal,*.pg.local"
           />
         </AdminField>
-        <AdminField label="允许的数据库 CIDR（逗号或换行分隔）">
+        <AdminField
+          label="允许的数据库 CIDR（逗号或换行分隔）"
+          hint="允许外部数据库连接访问的特定内网网段"
+        >
           <Input
             className="w-full"
             value={settings.ext_db_allow_cidrs}
@@ -257,7 +281,7 @@ export const AdminSystemPage = () => {
   return (
     <AdminPageShell
       title="系统与安全"
-      description="管理站点域名、文档链接、默认语言、会话 Cookie、CORS 白名单与出网 SSRF 策略。数据库 / Redis / 监听端口 / 加密主密钥等基础设施配置仍由环境变量管理。"
+      description="配置站点访问地址、文档入口、默认语言、登录会话与跨域策略，以及出网与外部数据库白名单。"
     >
       <BasicSettingsSection
         settings={settings}

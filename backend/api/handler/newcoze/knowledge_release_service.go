@@ -30,7 +30,7 @@ import (
 func CreateRelease(ctx context.Context, c *app.RequestContext) {
 	var req dataset.CreateReleaseRequest
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	resp, err := application.KnowledgeSVC.CreateRelease(ctx, &req)
@@ -45,7 +45,7 @@ func CreateRelease(ctx context.Context, c *app.RequestContext) {
 func RetryRelease(ctx context.Context, c *app.RequestContext) {
 	var req dataset.ReleaseIDRequest
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	resp, err := application.KnowledgeSVC.RetryRelease(ctx, &req)
@@ -60,7 +60,7 @@ func RetryRelease(ctx context.Context, c *app.RequestContext) {
 func ForcePassRelease(ctx context.Context, c *app.RequestContext) {
 	var req dataset.ForcePassReleaseRequest
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	resp, err := application.KnowledgeSVC.ForcePassRelease(ctx, &req)
@@ -75,7 +75,7 @@ func ForcePassRelease(ctx context.Context, c *app.RequestContext) {
 func CancelRelease(ctx context.Context, c *app.RequestContext) {
 	var req dataset.ReleaseIDRequest
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	resp, err := application.KnowledgeSVC.CancelRelease(ctx, &req)
@@ -90,7 +90,7 @@ func CancelRelease(ctx context.Context, c *app.RequestContext) {
 func ListRelease(ctx context.Context, c *app.RequestContext) {
 	var req dataset.ListReleaseRequest
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	resp, err := application.KnowledgeSVC.ListRelease(ctx, &req)
@@ -105,7 +105,7 @@ func ListRelease(ctx context.Context, c *app.RequestContext) {
 func GetReleaseDetail(ctx context.Context, c *app.RequestContext) {
 	var req dataset.ReleaseIDRequest
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	resp, err := application.KnowledgeSVC.GetReleaseDetail(ctx, &req)
@@ -120,7 +120,7 @@ func GetReleaseDetail(ctx context.Context, c *app.RequestContext) {
 func RevokeRelease(ctx context.Context, c *app.RequestContext) {
 	var req dataset.RevokeReleaseRequest
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	resp, err := application.KnowledgeSVC.RevokeRelease(ctx, &req)
@@ -135,7 +135,7 @@ func RevokeRelease(ctx context.Context, c *app.RequestContext) {
 func PurgeRelease(ctx context.Context, c *app.RequestContext) {
 	var req dataset.PurgeReleaseRequest
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	resp, err := application.KnowledgeSVC.PurgeRelease(ctx, &req)
@@ -150,7 +150,7 @@ func PurgeRelease(ctx context.Context, c *app.RequestContext) {
 func SetLatestRelease(ctx context.Context, c *app.RequestContext) {
 	var req dataset.ReleaseIDRequest
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	resp, err := application.KnowledgeSVC.SetLatestRelease(ctx, &req)
@@ -165,7 +165,7 @@ func SetLatestRelease(ctx context.Context, c *app.RequestContext) {
 func DiffRelease(ctx context.Context, c *app.RequestContext) {
 	var req dataset.DiffReleaseRequest
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	resp, err := application.KnowledgeSVC.DiffRelease(ctx, &req)
@@ -180,7 +180,7 @@ func DiffRelease(ctx context.Context, c *app.RequestContext) {
 func ListReleaseSlices(ctx context.Context, c *app.RequestContext) {
 	var req dataset.ListReleaseSlicesRequest
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	resp, err := application.KnowledgeSVC.ListReleaseSlices(ctx, &req)
@@ -195,7 +195,7 @@ func ListReleaseSlices(ctx context.Context, c *app.RequestContext) {
 func ListKnowledgeDependents(ctx context.Context, c *app.RequestContext) {
 	var req dataset.ListDependentsRequest
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	resp, err := application.KnowledgeSVC.ListKnowledgeDependents(ctx, &req)
@@ -210,7 +210,7 @@ func ListKnowledgeDependents(ctx context.Context, c *app.RequestContext) {
 func TestRetrieve(ctx context.Context, c *app.RequestContext) {
 	var req dataset.RetrieveTestRequest
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	resp, err := application.KnowledgeSVC.TestRetrieve(ctx, &req)
@@ -225,7 +225,7 @@ func TestRetrieve(ctx context.Context, c *app.RequestContext) {
 func ListEmbeddingProfiles(ctx context.Context, c *app.RequestContext) {
 	var req dataset.ListEmbeddingProfilesRequest
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	resp, err := application.KnowledgeSVC.ListEmbeddingProfiles(ctx, &req)
@@ -240,7 +240,7 @@ func ListEmbeddingProfiles(ctx context.Context, c *app.RequestContext) {
 func SaveEmbeddingProfile(ctx context.Context, c *app.RequestContext) {
 	var req dataset.SaveEmbeddingProfileRequest
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	resp, err := application.KnowledgeSVC.SaveEmbeddingProfile(ctx, &req)
@@ -255,7 +255,7 @@ func SaveEmbeddingProfile(ctx context.Context, c *app.RequestContext) {
 func SwitchKnowledgeEmbeddingProfile(ctx context.Context, c *app.RequestContext) {
 	var req dataset.SwitchEmbeddingProfileRequest
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	resp, err := application.KnowledgeSVC.SwitchKnowledgeEmbeddingProfile(ctx, &req)
@@ -270,7 +270,7 @@ func SwitchKnowledgeEmbeddingProfile(ctx context.Context, c *app.RequestContext)
 func ListEvalCases(ctx context.Context, c *app.RequestContext) {
 	var req dataset.ListEvalCasesRequest
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	resp, err := application.KnowledgeSVC.ListEvalCases(ctx, &req)
@@ -285,7 +285,7 @@ func ListEvalCases(ctx context.Context, c *app.RequestContext) {
 func CreateEvalCase(ctx context.Context, c *app.RequestContext) {
 	var req dataset.CreateEvalCaseRequest
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	resp, err := application.KnowledgeSVC.CreateEvalCase(ctx, &req)
@@ -300,7 +300,7 @@ func CreateEvalCase(ctx context.Context, c *app.RequestContext) {
 func UpdateEvalCase(ctx context.Context, c *app.RequestContext) {
 	var req dataset.UpdateEvalCaseRequest
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	resp, err := application.KnowledgeSVC.UpdateEvalCase(ctx, &req)
@@ -315,7 +315,7 @@ func UpdateEvalCase(ctx context.Context, c *app.RequestContext) {
 func DeleteEvalCase(ctx context.Context, c *app.RequestContext) {
 	var req dataset.DeleteEvalCaseRequest
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	resp, err := application.KnowledgeSVC.DeleteEvalCase(ctx, &req)

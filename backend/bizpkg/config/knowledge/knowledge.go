@@ -19,6 +19,7 @@ package knowledge
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"gorm.io/gorm"
@@ -65,7 +66,9 @@ func (c *KnowledgeConfig) GetKnowledgeConfig(ctx context.Context) (*config.Knowl
 		return nil, err
 	}
 
-	decryptKnowledgeSecrets(conf)
+	if err := decryptKnowledgeSecrets(conf); err != nil {
+		return nil, err
+	}
 	return conf, nil
 }
 
@@ -122,29 +125,36 @@ func (c *KnowledgeConfig) SaveCrossEncoderRerankConfig(ctx context.Context, in *
 	return c.rerank.Save(ctx, consts.KnowledgeConfigSpace, crossEncoderRerankKey, &out)
 }
 
-func decryptKnowledgeSecrets(conf *config.KnowledgeConfig) {
+func decryptKnowledgeSecrets(conf *config.KnowledgeConfig) error {
 	if conf == nil {
-		return
+		return nil
 	}
 	if conf.EmbeddingConfig != nil && conf.EmbeddingConfig.Connection != nil && conf.EmbeddingConfig.Connection.BaseConnInfo != nil {
 		if v := conf.EmbeddingConfig.Connection.BaseConnInfo.APIKey; v != "" {
-			if dec, err := secretbox.Decrypt(v); err == nil {
-				conf.EmbeddingConfig.Connection.BaseConnInfo.APIKey = dec
+			dec, err := secretbox.Decrypt(v)
+			if err != nil {
+				return fmt.Errorf("decrypt embedding api_key: %w", err)
 			}
+			conf.EmbeddingConfig.Connection.BaseConnInfo.APIKey = dec
 		}
 	}
 	if conf.RerankConfig != nil && conf.RerankConfig.VikingdbConfig != nil {
 		if v := conf.RerankConfig.VikingdbConfig.Sk; v != "" {
-			if dec, err := secretbox.Decrypt(v); err == nil {
-				conf.RerankConfig.VikingdbConfig.Sk = dec
+			dec, err := secretbox.Decrypt(v)
+			if err != nil {
+				return fmt.Errorf("decrypt vikingdb sk: %w", err)
 			}
+			conf.RerankConfig.VikingdbConfig.Sk = dec
 		}
 	}
 	if conf.OcrConfig != nil && conf.OcrConfig.VolcengineSk != "" {
-		if dec, err := secretbox.Decrypt(conf.OcrConfig.VolcengineSk); err == nil {
-			conf.OcrConfig.VolcengineSk = dec
+		dec, err := secretbox.Decrypt(conf.OcrConfig.VolcengineSk)
+		if err != nil {
+			return fmt.Errorf("decrypt ocr volcengine_sk: %w", err)
 		}
+		conf.OcrConfig.VolcengineSk = dec
 	}
+	return nil
 }
 
 func encryptKnowledgeSecrets(conf *config.KnowledgeConfig) (*config.KnowledgeConfig, error) {

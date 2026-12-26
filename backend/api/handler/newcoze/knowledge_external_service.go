@@ -30,7 +30,7 @@ import (
 func CreateExternalKnowledge(ctx context.Context, c *app.RequestContext) {
 	var req application.CreateExternalKnowledgeReq
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	resp, err := application.KnowledgeSVC.CreateExternalKnowledge(ctx, &req)
@@ -51,7 +51,7 @@ func CreateExternalKnowledge(ctx context.Context, c *app.RequestContext) {
 func GetExternalKnowledgeDetail(ctx context.Context, c *app.RequestContext) {
 	var req application.ExternalKnowledgeDetailReq
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	resp, err := application.KnowledgeSVC.GetExternalKnowledgeDetail(ctx, &req)
@@ -71,7 +71,7 @@ func GetExternalKnowledgeDetail(ctx context.Context, c *app.RequestContext) {
 func UpdateExternalKnowledge(ctx context.Context, c *app.RequestContext) {
 	var req application.UpdateExternalKnowledgeReq
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	if err := application.KnowledgeSVC.UpdateExternalKnowledge(ctx, &req); err != nil {
@@ -89,7 +89,7 @@ func UpdateExternalKnowledge(ctx context.Context, c *app.RequestContext) {
 func TestExternalKnowledge(ctx context.Context, c *app.RequestContext) {
 	var req application.TestExternalKnowledgeAppReq
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	resp, err := application.KnowledgeSVC.TestExternalKnowledge(ctx, &req)

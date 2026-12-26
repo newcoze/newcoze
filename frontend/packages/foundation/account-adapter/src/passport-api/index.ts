@@ -14,22 +14,26 @@
  * limitations under the License.
  */
 
+import {
+  resetUserStore,
+  type UserInfo,
+} from '@newcoze-foundation/account-base';
 import { type UserUpdateProfileRequest } from '@newcoze/api-schema/passport';
 import { passport } from '@newcoze/api-schema';
-import { resetUserStore, type UserInfo } from '@newcoze-foundation/account-base';
 
 export const passportApi = {
   checkLogin: async () => {
-    const res = (await passport.PassportAccountInfoV2({})) as unknown as {
+    const res = (await passport.PassportAccountInfoV2(
+      {},
+      { __disableErrorToast: true },
+    )) as unknown as {
       data: UserInfo;
     };
     return res.data;
   },
 
   logout: async () => {
-    await passport.PassportWebLogoutGet({
-      next: '/',
-    });
+    await passport.PassportWebLogoutGet({});
   },
 
   uploadAvatar: async ({ avatar }: { avatar: File }) => {
@@ -40,7 +44,11 @@ export const passportApi = {
     return res.data;
   },
 
-  updatePassword: async (params: { password: string; email: string }) => {
+  updatePassword: async (params: {
+    old_password?: string;
+    password: string;
+    email?: string;
+  }) => {
     await passport.PassportWebEmailPasswordResetGet({ ...params, code: '' });
     // After updating the password, the current login state is invalid, reset the store
     resetUserStore();

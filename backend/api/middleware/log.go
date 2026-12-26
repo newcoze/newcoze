@@ -85,7 +85,11 @@ func isSensitiveLogPath(path string) bool {
 	return strings.HasPrefix(path, "/api/passport/") ||
 		strings.HasPrefix(path, "/api/admin/api_keys") ||
 		strings.HasPrefix(path, "/api/admin/users") ||
-		strings.HasPrefix(path, "/api/admin/config/")
+		strings.HasPrefix(path, "/api/admin/config/") ||
+		strings.HasPrefix(path, "/api/memory/datasource/connection/") ||
+		strings.HasPrefix(path, "/api/knowledge/external/") ||
+		strings.HasPrefix(path, "/api/knowledge/embedding_profile/") ||
+		strings.HasPrefix(path, "/api/permission_api/newcoze_web_app/impersonate_newcoze_user")
 }
 
 func SetLogIDMW() app.HandlerFunc {

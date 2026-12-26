@@ -39,6 +39,7 @@ import (
 	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
 	agententity "github.com/newcoze/newcoze/backend/domain/conversation/agentrun/entity"
 	conventity "github.com/newcoze/newcoze/backend/domain/conversation/conversation/entity"
+	"github.com/newcoze/newcoze/backend/domain/openauth/openapiauth"
 	"github.com/newcoze/newcoze/backend/domain/permission"
 	uploadservice "github.com/newcoze/newcoze/backend/domain/upload/service"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
@@ -183,8 +184,9 @@ type OpenAPIWorkflowSummary struct {
 }
 
 type OpenAPIListWorkflowsData struct {
-	Items   []*OpenAPIWorkflowSummary `json:"items"`
-	HasMore bool                      `json:"has_more"`
+	Items      []*OpenAPIWorkflowSummary `json:"items"`
+	HasMore    bool                      `json:"has_more"`
+	TotalCount int64                     `json:"total_count"`
 }
 
 type OpenAPIListWorkflowsResponse struct {
@@ -272,8 +274,9 @@ func (w *ApplicationService) OpenAPIListWorkflows(ctx context.Context, req *Open
 		Code: 0,
 		Msg:  "",
 		Data: &OpenAPIListWorkflowsData{
-			Items:   items,
-			HasMore: hasMore,
+			Items:      items,
+			HasMore:    hasMore,
+			TotalCount: total,
 		},
 		Detail: openAPIDetailFromCtx(ctx),
 	}, nil
@@ -306,11 +309,46 @@ type OpenAPIWorkflowOutputSchema struct {
 	Content       string                             `json:"content,omitempty"`
 }
 
+// OpenAPIChatFlowRole is the public OpenAPI representation of a chatflow role
+// without internal fields such as connector_id.
+type OpenAPIChatFlowRole struct {
+	ID                  string                        `json:"id"`
+	WorkflowID          string                        `json:"workflow_id"`
+	Avatar              *workflow.AvatarConfig        `json:"avatar,omitempty"`
+	Description         *string                       `json:"description,omitempty"`
+	OnboardingInfo      *workflow.OnboardingInfo      `json:"onboarding_info,omitempty"`
+	Name                *string                       `json:"name,omitempty"`
+	SuggestReplyInfo    *workflow.SuggestReplyInfo    `json:"suggest_reply_info,omitempty"`
+	BackgroundImageInfo *workflow.BackgroundImageInfo `json:"background_image_info,omitempty"`
+	AudioConfig         *workflow.AudioConfig         `json:"audio_config,omitempty"`
+	UserInputConfig     *workflow.UserInputConfig     `json:"user_input_config,omitempty"`
+	ProjectVersion      *string                       `json:"project_version,omitempty"`
+}
+
+func toOpenAPIChatFlowRole(r *workflow.ChatFlowRole) *OpenAPIChatFlowRole {
+	if r == nil {
+		return nil
+	}
+	return &OpenAPIChatFlowRole{
+		ID:                  r.ID,
+		WorkflowID:          r.WorkflowID,
+		Avatar:              r.Avatar,
+		Description:         r.Description,
+		OnboardingInfo:      r.OnboardingInfo,
+		Name:                r.Name,
+		SuggestReplyInfo:    r.SuggestReplyInfo,
+		BackgroundImageInfo: r.BackgroundImageInfo,
+		AudioConfig:         r.AudioConfig,
+		UserInputConfig:     r.UserInputConfig,
+		ProjectVersion:      r.ProjectVersion,
+	}
+}
+
 type OpenAPIGetWorkflowInfoData struct {
 	WorkflowDetail *OpenAPIWorkflowSummary      `json:"workflow_detail"`
 	Input          *OpenAPIWorkflowInputSchema  `json:"input,omitempty"`
 	Output         *OpenAPIWorkflowOutputSchema `json:"output,omitempty"`
-	ChatFlowRole   *workflow.ChatFlowRole       `json:"chat_flow_role,omitempty"`
+	ChatFlowRole   *OpenAPIChatFlowRole         `json:"chat_flow_role,omitempty"`
 }
 
 type OpenAPIGetWorkflowInfoV1Response struct {
@@ -411,6 +449,9 @@ func (w *ApplicationService) OpenAPIGetWorkflowInfoV1(ctx context.Context, req *
 	if apiKeyInfo == nil || apiKeyInfo.SpaceID <= 0 {
 		return nil, vo.NewError(errno.ErrUserAuthenticationFailed)
 	}
+	if req.IsDebug && apiKeyInfo.ID < openapiauth.WebImpersonationIDBase {
+		return nil, permission.ErrForbidden
+	}
 	wfID, err := parseRequiredID("workflow_id", req.WorkflowID)
 	if err != nil {
 		return nil, err
@@ -480,7 +521,7 @@ func (w *ApplicationService) OpenAPIGetWorkflowInfoV1(ctx context.Context, req *
 			if cErr != nil {
 				return nil, cErr
 			}
-			data.ChatFlowRole = wfRole
+			data.ChatFlowRole = toOpenAPIChatFlowRole(wfRole)
 		}
 	}
 
@@ -1122,7 +1163,7 @@ type chatObjectPart struct {
 	FileID  *string `json:"file_id,omitempty"`
 }
 
-func resolveObjectPartURL(ctx context.Context, ct *chatObjectPart) (url string, uri string, name string, err error) {
+func resolveObjectPartURL(ctx context.Context, spaceID int64, ct *chatObjectPart) (url string, uri string, name string, err error) {
 	if ct.FileURL != nil && strings.TrimSpace(*ct.FileURL) != "" {
 		return strings.TrimSpace(*ct.FileURL), "", "", nil
 	}
@@ -1138,12 +1179,15 @@ func resolveObjectPartURL(ctx context.Context, ct *chatObjectPart) (url string, 
 		if file.File == nil {
 			return "", "", "", fmt.Errorf("file not found")
 		}
+		if err := permission.AssertResourceInSpace(file.File.SpaceID, spaceID); err != nil {
+			return "", "", "", err
+		}
 		return file.File.Url, file.File.TosURI, file.File.Name, nil
 	}
 	return "", "", "", fmt.Errorf("invalid object_string item for type %q: text, file_url, or file_id required", ct.Type)
 }
 
-func chatMessageToUserInput(ctx context.Context, msg *OpenAPIChatMessage) (string, error) {
+func chatMessageToUserInput(ctx context.Context, spaceID int64, msg *OpenAPIChatMessage) (string, error) {
 	ct := msg.ContentType
 	if ct == "" || ct == "text" {
 		return msg.Content, nil
@@ -1164,7 +1208,7 @@ func chatMessageToUserInput(ctx context.Context, msg *OpenAPIChatMessage) (strin
 		if p.Text != nil && len(*p.Text) > 0 {
 			texts = append(texts, *p.Text)
 		} else if (p.FileURL != nil && *p.FileURL != "") || (p.FileID != nil && *p.FileID != "") {
-			u, _, _, err := resolveObjectPartURL(ctx, p)
+			u, _, _, err := resolveObjectPartURL(ctx, spaceID, p)
 			if err != nil {
 				return "", err
 			}
@@ -1222,7 +1266,7 @@ func chatMessageToConvMessage(ctx context.Context, spaceID, workflowID, convID, 
 				Text: *p.Text,
 			})
 		} else {
-			u, uri, name, err := resolveObjectPartURL(ctx, p)
+			u, uri, name, err := resolveObjectPartURL(ctx, spaceID, p)
 			if err != nil {
 				return nil, err
 			}
@@ -1241,7 +1285,7 @@ func chatMessageToConvMessage(ctx context.Context, spaceID, workflowID, convID, 
 	return m, nil
 }
 
-func chatMessageToSchemaMessage(ctx context.Context, msg *OpenAPIChatMessage) (*schema.Message, error) {
+func chatMessageToSchemaMessage(ctx context.Context, spaceID int64, msg *OpenAPIChatMessage) (*schema.Message, error) {
 	ct := msg.ContentType
 	if ct == "" || ct == "text" {
 		return &schema.Message{
@@ -1273,7 +1317,7 @@ func chatMessageToSchemaMessage(ctx context.Context, msg *OpenAPIChatMessage) (*
 				Text: *p.Text,
 			})
 		} else {
-			u, _, _, err := resolveObjectPartURL(ctx, p)
+			u, _, _, err := resolveObjectPartURL(ctx, spaceID, p)
 			if err != nil {
 				return nil, err
 			}
@@ -1338,6 +1382,9 @@ func (w *ApplicationService) OpenAPIChatFlowRunV1(ctx context.Context, req *Open
 	spaceID := apiKeyInfo.SpaceID
 	apiKeyID := apiKeyInfo.ID
 	isDebug := strings.EqualFold(strings.TrimSpace(req.ExecuteMode), "DEBUG")
+	if isDebug && apiKeyInfo.ID < openapiauth.WebImpersonationIDBase {
+		return nil, permission.ErrForbidden
+	}
 
 	meta, err := GetWorkflowDomainSVC().Get(ctx, &vo.GetPolicy{
 		ID:       workflowID,
@@ -1431,7 +1478,7 @@ func (w *ApplicationService) OpenAPIChatFlowRunV1(ctx context.Context, req *Open
 		return nil, err
 	}
 
-	userSchemaMessage, err := chatMessageToSchemaMessage(ctx, req.Message)
+	userSchemaMessage, err := chatMessageToSchemaMessage(ctx, spaceID, req.Message)
 	if err != nil {
 		return nil, err
 	}
@@ -1481,7 +1528,7 @@ func (w *ApplicationService) OpenAPIChatFlowRunV1(ctx context.Context, req *Open
 		return schema.StreamReaderWithConvert(sr, w.convertChatFlowV1SSE(ctx, convInfo)), nil
 	}
 
-	parameters[vo.UserInputKey], err = chatMessageToUserInput(ctx, req.Message)
+	parameters[vo.UserInputKey], err = chatMessageToUserInput(ctx, spaceID, req.Message)
 	if err != nil {
 		return nil, err
 	}
@@ -1642,12 +1689,12 @@ func (w *ApplicationService) convertChatFlowV1SSE(ctx context.Context, info conv
 
 			case entity.WorkflowFailed:
 				var wfe vo.WorkflowError
-				codeStr := strconv.Itoa(int(errno.ErrWorkflowExecuteFail))
+				codeVal := int64(errno.ErrWorkflowExecuteFail)
 				errMsg := ""
 				debugURL := debugutil.GetWorkflowDebugURL(ctx, workflowID, spaceID, executeID)
 				if msg.StateMessage.LastError != nil {
 					if errors.As(msg.StateMessage.LastError, &wfe) {
-						codeStr = strconv.Itoa(int(wfe.OpenAPICode()))
+						codeVal = int64(wfe.OpenAPICode())
 						errMsg = wfe.Msg()
 						if u := wfe.DebugURL(); u != "" {
 							debugURL = u
@@ -1666,7 +1713,7 @@ func (w *ApplicationService) convertChatFlowV1SSE(ctx context.Context, info conv
 					ExecuteID:      strconv.FormatInt(executeID, 10),
 				})
 				errData, _ := sonic.MarshalString(&vo.ErrorDetail{
-					Code:     codeStr,
+					Code:     codeVal,
 					Msg:      errMsg,
 					DebugUrl: debugURL,
 				})

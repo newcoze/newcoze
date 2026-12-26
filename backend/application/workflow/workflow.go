@@ -40,6 +40,7 @@ import (
 	model "github.com/newcoze/newcoze/backend/crossdomain/knowledge/model"
 	crossuser "github.com/newcoze/newcoze/backend/crossdomain/user"
 	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
+	"github.com/newcoze/newcoze/backend/domain/group"
 	"github.com/newcoze/newcoze/backend/domain/permission"
 	"github.com/newcoze/newcoze/backend/domain/star"
 	domainWorkflow "github.com/newcoze/newcoze/backend/domain/workflow"
@@ -361,6 +362,11 @@ func (w *ApplicationService) deleteWorkflowResource(ctx context.Context, spaceID
 	if repo := star.Default(); repo != nil && spaceID > 0 {
 		for _, id := range ids {
 			_ = repo.Delete(ctx, spaceID, star.ResTypeWorkflow, id)
+		}
+	}
+	if grpRepo := group.Default(); grpRepo != nil && spaceID > 0 {
+		for _, id := range ids {
+			_ = grpRepo.RemoveItem(ctx, spaceID, group.ResTypeWorkflow, id)
 		}
 	}
 	return nil
@@ -1103,6 +1109,20 @@ func (w *ApplicationService) ValidateTree(ctx context.Context, req *workflow.Val
 	if len(canvasSchema) == 0 {
 		return nil, errors.New("validate tree schema is required")
 	}
+	wfID, err := parseRequiredID("workflow_id", req.GetWorkflowID())
+	if err != nil {
+		return nil, err
+	}
+	wfMeta, err := GetWorkflowDomainSVC().Get(ctx, &vo.GetPolicy{
+		ID:       wfID,
+		MetaOnly: true,
+	})
+	if err != nil {
+		return nil, err
+	}
+	if err := requireWorkflowAccess(ctx, ctxutil.MustGetUIDFromCtx(ctx), wfMeta.SpaceID, wfID, permission.ActionRead); err != nil {
+		return nil, err
+	}
 	response := &workflow.ValidateTreeResponse{}
 
 	validateTreeCfg := vo.ValidateTreeConfig{
@@ -1116,7 +1136,7 @@ func (w *ApplicationService) ValidateTree(ctx context.Context, req *workflow.Val
 		validateTreeCfg.AppID = ptr.Of(pId)
 	}
 
-	wfValidateInfos, err := GetWorkflowDomainSVC().ValidateTree(ctx, mustParseInt64(req.GetWorkflowID()), validateTreeCfg)
+	wfValidateInfos, err := GetWorkflowDomainSVC().ValidateTree(ctx, wfID, validateTreeCfg)
 	if err != nil {
 		return nil, err
 	}
@@ -1960,7 +1980,8 @@ func (w *ApplicationService) GetApiDetail(ctx context.Context, req *workflow.Get
 		}
 	}()
 
-	if err := checkUserSpace(ctx, ctxutil.MustGetUIDFromCtx(ctx), mustParseInt64(req.GetSpaceID())); err != nil {
+	spaceID := mustParseInt64(req.GetSpaceID())
+	if err := checkUserSpace(ctx, ctxutil.MustGetUIDFromCtx(ctx), spaceID); err != nil {
 		return nil, err
 	}
 
@@ -1982,6 +2003,9 @@ func (w *ApplicationService) GetApiDetail(ctx context.Context, req *workflow.Get
 		ToolIDs: []int64{toolID},
 	})
 	if err != nil {
+		return nil, err
+	}
+	if err := permission.AssertResourceInSpace(toolInfoResponse.SpaceID, spaceID); err != nil {
 		return nil, err
 	}
 
@@ -2037,7 +2061,8 @@ func (w *ApplicationService) GetLLMNodeFCSettingDetail(ctx context.Context, req 
 		}
 	}()
 
-	if err := checkUserSpace(ctx, ctxutil.MustGetUIDFromCtx(ctx), mustParseInt64(req.GetSpaceID())); err != nil {
+	spaceID := mustParseInt64(req.GetSpaceID())
+	if err := checkUserSpace(ctx, ctxutil.MustGetUIDFromCtx(ctx), spaceID); err != nil {
 		return nil, err
 	}
 
@@ -2079,6 +2104,9 @@ func (w *ApplicationService) GetLLMNodeFCSettingDetail(ctx context.Context, req 
 		for _, r := range pluginToolsInfoReqs {
 			resp, err := plugin.GetPluginToolsInfo(ctx, r)
 			if err != nil {
+				return nil, err
+			}
+			if err := permission.AssertResourceInSpace(resp.SpaceID, spaceID); err != nil {
 				return nil, err
 			}
 
@@ -2145,7 +2173,8 @@ func (w *ApplicationService) GetLLMNodeFCSettingDetail(ctx context.Context, req 
 		if len(draftIDs) > 0 {
 			wfs, _, err = GetWorkflowDomainSVC().MGet(ctx, &vo.MGetPolicy{
 				MetaQuery: vo.MetaQuery{
-					IDs: draftIDs,
+					IDs:     draftIDs,
+					SpaceID: ptr.Of(spaceID),
 				},
 				QType:    workflowModel.FromDraft,
 				MetaOnly: false,
@@ -2158,7 +2187,8 @@ func (w *ApplicationService) GetLLMNodeFCSettingDetail(ctx context.Context, req 
 		if len(id2Version) > 0 {
 			wfs2, _, err := GetWorkflowDomainSVC().MGet(ctx, &vo.MGetPolicy{
 				MetaQuery: vo.MetaQuery{
-					IDs: versionIDs,
+					IDs:     versionIDs,
+					SpaceID: ptr.Of(spaceID),
 				},
 				QType:    workflowModel.FromSpecificVersion,
 				MetaOnly: false,
@@ -2171,6 +2201,9 @@ func (w *ApplicationService) GetLLMNodeFCSettingDetail(ctx context.Context, req 
 		}
 
 		for _, wf := range wfs {
+			if err := permission.AssertResourceInSpace(wf.SpaceID, spaceID); err != nil {
+				return nil, err
+			}
 			wfIDStr := strconv.FormatInt(wf.ID, 10)
 			workflowParameters, err := slices.TransformWithErrorCheck(wf.InputParams, toWorkflowAPIParameter)
 			if err != nil {
@@ -2207,6 +2240,11 @@ func (w *ApplicationService) GetLLMNodeFCSettingDetail(ctx context.Context, req 
 		if err != nil {
 			return nil, err
 		}
+		for _, kd := range details.KnowledgeDetails {
+			if err := permission.AssertResourceInSpace(kd.SpaceID, spaceID); err != nil {
+				return nil, err
+			}
+		}
 		knowledgeDetailMap = slices.ToMap(details.KnowledgeDetails, func(kd *model.KnowledgeDetail) (string, *workflow.DatasetDetail) {
 			return strconv.FormatInt(kd.ID, 10), &workflow.DatasetDetail{
 				ID:      strconv.FormatInt(kd.ID, 10),
@@ -2242,7 +2280,8 @@ func (w *ApplicationService) GetLLMNodeFCSettingsMerged(ctx context.Context, req
 		}
 	}()
 
-	if err := checkUserSpace(ctx, ctxutil.MustGetUIDFromCtx(ctx), mustParseInt64(req.GetSpaceID())); err != nil {
+	spaceID := mustParseInt64(req.GetSpaceID())
+	if err := checkUserSpace(ctx, ctxutil.MustGetUIDFromCtx(ctx), spaceID); err != nil {
 		return nil, err
 	}
 
@@ -2274,6 +2313,9 @@ func (w *ApplicationService) GetLLMNodeFCSettingsMerged(ctx context.Context, req
 
 		pInfo, err := plugin.GetPluginToolsInfo(ctx, pluginReq)
 		if err != nil {
+			return nil, err
+		}
+		if err := permission.AssertResourceInSpace(pInfo.SpaceID, spaceID); err != nil {
 			return nil, err
 		}
 		toolInfo, ok := pInfo.ToolInfoList[toolID]
@@ -2312,6 +2354,9 @@ func (w *ApplicationService) GetLLMNodeFCSettingsMerged(ctx context.Context, req
 
 		wf, err := GetWorkflowDomainSVC().Get(ctx, policy)
 		if err != nil {
+			return nil, err
+		}
+		if err := permission.AssertResourceInSpace(wf.SpaceID, spaceID); err != nil {
 			return nil, err
 		}
 
@@ -2573,13 +2618,20 @@ func (w *ApplicationService) GetExampleWorkFlowList(ctx context.Context, req *wo
 		}
 	}()
 
-	page := &vo.Page{}
+	page := &vo.Page{
+		Page: 1,
+		Size: 20,
+	}
 	if req.GetPage() > 0 {
 		page.Page = req.GetPage()
 	}
 
 	if req.GetSize() > 0 {
-		page.Size = req.GetSize()
+		size := req.GetSize()
+		if size > 100 {
+			size = 100
+		}
+		page.Size = size
 	}
 
 	option := vo.MetaQuery{

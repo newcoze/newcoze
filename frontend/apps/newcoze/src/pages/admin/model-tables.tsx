@@ -83,6 +83,7 @@ export const ModelGroupsTable = ({
           },
           {
             title: '操作',
+            align: 'left',
             width: 150,
             render: (_: unknown, g: ModelGroupRecord) => (
               <div className="flex items-center gap-[8px]">
@@ -166,6 +167,7 @@ export const UnderlyingModelsTable = ({
           },
           {
             title: '操作',
+            align: 'left',
             width: 150,
             render: (_: unknown, r: ModelRecord) => (
               <div className="flex items-center gap-[8px]">

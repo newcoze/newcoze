@@ -31,7 +31,6 @@ import (
 	"github.com/newcoze/newcoze/backend/bizpkg/config"
 	"github.com/newcoze/newcoze/backend/bizpkg/config/system"
 	"github.com/newcoze/newcoze/backend/domain/user/entity"
-	"github.com/newcoze/newcoze/backend/pkg/hertzutil/domain"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
 	"github.com/newcoze/newcoze/backend/types/consts"
 )
@@ -88,7 +87,7 @@ func PassportWebLogoutGet(ctx context.Context, c *app.RequestContext) {
 	}
 
 	sameSite, secure := sessionCookieAttrs(c)
-	c.SetCookie(entity.SessionKey, "", -1, "/", domain.GetOriginHost(c), sameSite, secure, true)
+	c.SetCookie(entity.SessionKey, "", -1, "/", "", sameSite, secure, true)
 	c.JSON(http.StatusOK, resp)
 }
 
@@ -96,7 +95,7 @@ func PassportWebLogoutGet(ctx context.Context, c *app.RequestContext) {
 func PassportWebEmailLoginPost(ctx context.Context, c *app.RequestContext) {
 	var req passport.PassportWebEmailLoginPostRequest
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(http.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
@@ -110,7 +109,7 @@ func PassportWebEmailLoginPost(ctx context.Context, c *app.RequestContext) {
 	c.SetCookie(entity.SessionKey,
 		sessionKey,
 		sessionCookieMaxAge(),
-		"/", domain.GetOriginHost(c),
+		"/", "",
 		sameSite,
 		secure, true)
 	c.JSON(http.StatusOK, resp)
@@ -120,7 +119,7 @@ func PassportWebEmailLoginPost(ctx context.Context, c *app.RequestContext) {
 func PassportWebEmailPasswordResetGet(ctx context.Context, c *app.RequestContext) {
 	var req passport.PassportWebEmailPasswordResetGetRequest
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(http.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
@@ -131,14 +130,14 @@ func PassportWebEmailPasswordResetGet(ctx context.Context, c *app.RequestContext
 	}
 
 	sameSite, secure := sessionCookieAttrs(c)
-	c.SetCookie(entity.SessionKey, "", -1, "/", domain.GetOriginHost(c), sameSite, secure, true)
+	c.SetCookie(entity.SessionKey, "", -1, "/", "", sameSite, secure, true)
 	c.JSON(http.StatusOK, resp)
 }
 
 func PassportAccountInfoV2(ctx context.Context, c *app.RequestContext) {
 	var req passport.PassportAccountInfoV2Request
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(http.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
@@ -186,7 +185,7 @@ func UserUpdateAvatar(ctx context.Context, c *app.RequestContext) {
 func UserUpdateProfile(ctx context.Context, c *app.RequestContext) {
 	var req passport.UserUpdateProfileRequest
 	if err := c.BindAndValidate(&req); err != nil {
-		c.String(http.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 	resp, err := user.UserApplicationSVC.UserUpdateProfile(ctx, &req)

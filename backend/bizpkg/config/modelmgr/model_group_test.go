@@ -64,7 +64,7 @@ func setupModelGroupTestConfig(t *testing.T) (*ModelConfig, *gorm.DB) {
 		db: db,
 		kv: kvstore.New[struct{}](db),
 	}
-	require.NoError(t, c.ensureModelGroupTable(context.Background()))
+	require.NoError(t, db.AutoMigrate(&ModelGroupPO{}))
 	require.NoError(t, c.SetDoNotUseOldModelConf(context.Background()))
 	return c, db
 }

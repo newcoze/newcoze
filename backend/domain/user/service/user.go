@@ -77,6 +77,8 @@ type User interface {
 	Logout(ctx context.Context, userID int64) error
 	ResetPassword(ctx context.Context, email, password string) error
 	ResetPasswordByID(ctx context.Context, userID int64, password string) error
+	VerifyPasswordByID(ctx context.Context, userID int64, password string) (bool, error)
+	HasActiveSession(ctx context.Context, userID int64) (bool, error)
 	GetUserInfo(ctx context.Context, userID int64) (user *entity.User, err error)
 	UpdateAvatar(ctx context.Context, userID int64, ext string, imagePayload []byte) (url string, err error)
 	UpdateProfile(ctx context.Context, req *UpdateProfileRequest) error

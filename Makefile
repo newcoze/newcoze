@@ -15,21 +15,21 @@
 # This file has been modified by newcoze Authors ("newcoze Modifications").
 # All newcoze Modifications are Copyright 2026 newcoze Authors.
 
-.PHONY: env web fe server build_server down down_web clean python help
+.PHONY: env web fe server build_server migrate down down_web clean python help
 
 # Script paths
 SCRIPTS_DIR := ./scripts
 BUILD_FE_SCRIPT := $(SCRIPTS_DIR)/build_fe.sh
 BUILD_SERVER_SCRIPT := $(SCRIPTS_DIR)/setup/server.sh
 SETUP_PYTHON_SCRIPT := $(SCRIPTS_DIR)/setup/python.sh
-COMPOSE_FILE := docker/docker-compose-postgres.yml
+COMPOSE_FILE := docker/docker-compose.yml
 ENV_FILE := ./docker/.env
-ENV_EXAMPLE := ./docker/.env.postgres.example
+ENV_EXAMPLE := ./docker/.env.example
 STATIC_DIR := ./bin/resources/static
 
 env:
 	@if [ ! -f "$(ENV_FILE)" ]; then \
-		echo "Env file '$(ENV_FILE)' not found, using postgres example env..."; \
+		echo "Env file '$(ENV_FILE)' not found, copying from $(ENV_EXAMPLE)..."; \
 		cp $(ENV_EXAMPLE) $(ENV_FILE); \
 	fi
 
@@ -66,6 +66,9 @@ server: env
 build_server: env
 	@bash $(BUILD_SERVER_SCRIPT)
 
+migrate: env
+	@set -a && . $(ENV_FILE) && set +a && cd backend && go run ./cmd/migrate
+
 python:
 	@bash $(SETUP_PYTHON_SCRIPT)
 
@@ -73,7 +76,7 @@ help:
 	@echo "Usage: make [target]"
 	@echo ""
 	@echo "Targets:"
-	@echo "  env          - Create docker/.env from docker/.env.postgres.example."
+	@echo "  env          - Create docker/.env from docker/.env.example."
 	@echo "  web          - Build local images and start the quick-start stack (PostgreSQL + Redis)."
 	@echo "  down         - Stop the quick-start stack."
 	@echo "  down_web     - Alias of down."
@@ -81,5 +84,6 @@ help:
 	@echo "  fe           - Build the frontend bundle locally."
 	@echo "  server       - Build and run the Go server binary locally."
 	@echo "  build_server - Build the Go server binary locally."
+	@echo "  migrate      - Run PostgreSQL schema migrations locally."
 	@echo "  python       - Setup python environment."
 	@echo "  help         - Show this help message."

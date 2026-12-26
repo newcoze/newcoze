@@ -400,10 +400,15 @@ func AssignResourceGroup(ctx context.Context, c *app.RequestContext) {
 		writeGroupError(c, http.StatusInternalServerError, err)
 		return
 	}
+	// Verify target resource belongs to spaceID before assigning or unassigning.
+	if err := repo.AssertResourceExistsInSpace(ctx, spaceID, req.ResType, resID); err != nil {
+		writeGroupError(c, http.StatusNotFound, err)
+		return
+	}
 	// group_id "0" (or empty) means "remove from group".
 	groupID := int64(0)
-	if strings.TrimSpace(req.GroupID) != "" {
-		groupID, err = parseIDParam(req.GroupID)
+	if raw := strings.TrimSpace(req.GroupID); raw != "" && raw != "0" {
+		groupID, err = parseIDParam(raw)
 		if err != nil {
 			errJSON(c, http.StatusBadRequest, "invalid group_id")
 			return

@@ -53,12 +53,17 @@ const ProtocolExtraFields = ({
   if (editing.model_class === MODEL_CLASS_OPENAI) {
     return (
       <div className="flex flex-col gap-[10px]">
-        <div className="flex items-center gap-[8px]">
-          <Switch
-            checked={editing.by_azure}
-            onChange={v => onChange(p => (p ? { ...p, by_azure: v } : p))}
-          />
-          <span className="text-[13px]">使用 Azure OpenAI 接口</span>
+        <div className="flex flex-col gap-[4px]">
+          <div className="flex items-center gap-[8px]">
+            <Switch
+              checked={editing.by_azure}
+              onChange={v => onChange(p => (p ? { ...p, by_azure: v } : p))}
+            />
+            <span className="text-[13px]">使用 Azure OpenAI 接口</span>
+          </div>
+          <div className="text-[12px] coz-fg-secondary">
+            开启后按 Azure OpenAI 部署路由格式发起模型调用请求
+          </div>
         </div>
         {editing.by_azure ? (
           <div>
@@ -68,6 +73,9 @@ const ProtocolExtraFields = ({
               onChange={v => onChange(p => (p ? { ...p, api_version: v } : p))}
               placeholder="2024-10-21"
             />
+            <div className="text-[12px] coz-fg-secondary mt-[4px]">
+              Azure OpenAI 接口请求的 api-version 查询参数版本
+            </div>
           </div>
         ) : null}
       </div>
@@ -87,6 +95,10 @@ const ProtocolExtraFields = ({
             optionList={GEMINI_BACKEND_OPTIONS}
             className="w-full"
           />
+          <div className="text-[12px] coz-fg-secondary mt-[4px]">
+            决定通过 Google AI Studio 还是 Google Cloud Vertex AI 端点调用
+            Gemini
+          </div>
         </div>
         {editing.gemini_backend === GEMINI_BACKEND_VERTEX_AI ? (
           <div className="grid grid-cols-2 gap-[12px]">
@@ -99,6 +111,9 @@ const ProtocolExtraFields = ({
                 }
                 placeholder="my-gcp-project"
               />
+              <div className="text-[12px] coz-fg-secondary mt-[4px]">
+                Vertex AI 请求所属的 GCP 项目 ID
+              </div>
             </div>
             <div>
               <div className="text-[13px] mb-[4px]">Location</div>
@@ -109,6 +124,9 @@ const ProtocolExtraFields = ({
                 }
                 placeholder="us-central1"
               />
+              <div className="text-[12px] coz-fg-secondary mt-[4px]">
+                Vertex AI 模型部署所在的区域
+              </div>
             </div>
           </div>
         ) : null}
@@ -152,6 +170,9 @@ export const ModelEditModal = ({
               optionList={MODEL_CLASS_OPTIONS}
               className="w-full"
             />
+            <div className="text-[12px] coz-fg-secondary mt-[4px]">
+              决定调用上游大模型 API 时使用的请求格式与流式解析协议
+            </div>
           </div>
           <div>
             <div className="text-[13px] mb-[4px]">显示名称 *</div>
@@ -159,6 +180,9 @@ export const ModelEditModal = ({
               value={editing.model_name}
               onChange={v => onChange(p => (p ? { ...p, model_name: v } : p))}
             />
+            <div className="text-[12px] coz-fg-secondary mt-[4px]">
+              在底层模型列表与模型分组编排中展示的识别名称
+            </div>
           </div>
           <div>
             <div className="text-[13px] mb-[4px]">Base URL</div>
@@ -167,6 +191,9 @@ export const ModelEditModal = ({
               onChange={v => onChange(p => (p ? { ...p, base_url: v } : p))}
               placeholder={hints.baseUrl}
             />
+            <div className="text-[12px] coz-fg-secondary mt-[4px]">
+              模型服务根地址，影响所有引用该模型的工作流与对话流调用
+            </div>
           </div>
           <div>
             <div className="text-[13px] mb-[4px]">Model ID</div>
@@ -175,6 +202,9 @@ export const ModelEditModal = ({
               onChange={v => onChange(p => (p ? { ...p, model: v } : p))}
               placeholder={hints.modelId}
             />
+            <div className="text-[12px] coz-fg-secondary mt-[4px]">
+              传递给上游模型接口的实际模型标识（如 gpt-4o-mini）
+            </div>
           </div>
           <div>
             <div className="text-[13px] mb-[4px]">
@@ -185,6 +215,9 @@ export const ModelEditModal = ({
               value={editing.api_key}
               onChange={v => onChange(p => (p ? { ...p, api_key: v } : p))}
             />
+            <div className="text-[12px] coz-fg-secondary mt-[4px]">
+              调用上游模型接口的鉴权密钥，服务端加密保存
+            </div>
           </div>
           <div>
             <div className="text-[13px] mb-[4px]">思考 / 推理模式</div>
@@ -196,9 +229,12 @@ export const ModelEditModal = ({
               optionList={THINKING_TYPE_OPTIONS}
               className="w-full"
             />
+            <div className="text-[12px] coz-fg-secondary mt-[4px]">
+              控制支持推理的模型在工作流 LLM 节点中是否开启深度思考过程
+            </div>
           </div>
           <ProtocolExtraFields editing={editing} onChange={onChange} />
-          <div className="flex items-center gap-[16px]">
+          <div className="flex flex-col gap-[10px]">
             <div>
               <div className="text-[13px] mb-[4px]">Max Tokens</div>
               <InputNumber
@@ -208,24 +244,39 @@ export const ModelEditModal = ({
                   onChange(p => (p ? { ...p, max_tokens: Number(v) || 0 } : p))
                 }
               />
+              <div className="text-[12px] coz-fg-secondary mt-[4px]">
+                单次模型响应允许生成的最大 Token 上限（0 表示沿用模型默认值）
+              </div>
             </div>
-            <div className="flex items-center gap-[8px] pt-[18px]">
-              <Switch
-                checked={editing.enable_base64_url}
-                onChange={v =>
-                  onChange(p => (p ? { ...p, enable_base64_url: v } : p))
-                }
-              />
-              <span className="text-[13px]">Base64 图片</span>
+            <div className="flex flex-col gap-[2px]">
+              <div className="flex items-center gap-[8px]">
+                <Switch
+                  checked={editing.enable_base64_url}
+                  onChange={v =>
+                    onChange(p => (p ? { ...p, enable_base64_url: v } : p))
+                  }
+                />
+                <span className="text-[13px]">Base64 图片</span>
+              </div>
+              <div className="text-[12px] coz-fg-secondary">
+                开启后将多模态图片转为 Base64
+                内联传给上游，适用于上游无法直连图片 URL 的内网环境
+              </div>
             </div>
-            <div className="flex items-center gap-[8px] pt-[18px]">
-              <Switch
-                checked={editing.skip_tls_verify}
-                onChange={v =>
-                  onChange(p => (p ? { ...p, skip_tls_verify: v } : p))
-                }
-              />
-              <span className="text-[13px]">跳过 TLS 校验</span>
+            <div className="flex flex-col gap-[2px]">
+              <div className="flex items-center gap-[8px]">
+                <Switch
+                  checked={editing.skip_tls_verify}
+                  onChange={v =>
+                    onChange(p => (p ? { ...p, skip_tls_verify: v } : p))
+                  }
+                />
+                <span className="text-[13px]">跳过 TLS 校验</span>
+              </div>
+              <div className="text-[12px] coz-fg-secondary">
+                开启后跳过上游 HTTPS
+                证书校验，仅建议在私有部署自签名证书场景下使用
+              </div>
             </div>
           </div>
         </div>

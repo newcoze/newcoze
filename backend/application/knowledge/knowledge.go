@@ -30,6 +30,7 @@ import (
 	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
 	model "github.com/newcoze/newcoze/backend/crossdomain/knowledge/model"
 	crossuser "github.com/newcoze/newcoze/backend/crossdomain/user"
+	"github.com/newcoze/newcoze/backend/domain/group"
 	"github.com/newcoze/newcoze/backend/domain/knowledge/entity"
 	"github.com/newcoze/newcoze/backend/domain/knowledge/service"
 	"github.com/newcoze/newcoze/backend/domain/permission"
@@ -338,12 +339,15 @@ func (k *KnowledgeApplicationService) ListKnowledge(ctx context.Context, req *da
 		nv := req.GetFilter().GetName()
 		name = &nv
 	}
-	page, pageSize := 0, 0
+	page, pageSize := 1, 20
 	if req.Page != nil && *req.Page > 0 {
 		page = int(*req.Page)
 	}
 	if req.Size != nil && *req.Size > 0 {
 		pageSize = int(*req.Size)
+		if pageSize > 100 {
+			pageSize = 100
+		}
 	}
 	request, err := k.buildListKnowledgeRequest(ctx, req.GetSpaceID(), name, page, pageSize)
 	if err != nil {
@@ -535,6 +539,9 @@ func (k *KnowledgeApplicationService) ListDocument(ctx context.Context, req *dat
 	limit := int(req.GetSize())
 	if limit <= 0 {
 		limit = 20
+	}
+	if limit > 100 {
+		limit = 100
 	}
 	page := int(req.GetPage())
 	if page <= 0 {
@@ -755,6 +762,7 @@ func (k *KnowledgeApplicationService) DeleteKnowledge(ctx context.Context, req *
 	}
 
 	_ = star.Default().Delete(ctx, kn.SpaceID, star.ResTypeKnowledge, req.GetDatasetID())
+	_ = group.Default().RemoveItem(ctx, kn.SpaceID, group.ResTypeKnowledge, req.GetDatasetID())
 
 	return &dataset.DeleteDatasetResponse{}, nil
 }

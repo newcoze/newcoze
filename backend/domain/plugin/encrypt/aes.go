@@ -25,13 +25,17 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/bytedance/gopkg/util/logger"
 
 	"github.com/newcoze/newcoze/backend/pkg/secretbox"
 )
 
-const encryptVersion = "aes-cbc-v1"
+const (
+	encryptVersion = "aes-cbc-v1"
+	gcmPrefix      = "gcm:v1:"
+)
 
 // AuthSecret derives the 32-byte AES-256 key for plugin manifest auth payloads
 // from CONFIG_ENCRYPT_KEY via domain-separated HMAC-SHA256.
@@ -69,42 +73,27 @@ type AESEncryption struct {
 	EncryptedData []byte `json:"encrypted_data"`
 }
 
+// EncryptByAES encrypts val using AES-256-GCM (authenticated encryption) with the
+// provided secret key, returning a "gcm:v1:" tagged base64url envelope.
 func EncryptByAES(val []byte, secret string) (string, error) {
 	if secret == "" {
 		return "", fmt.Errorf("secret is required")
 	}
 
-	sb := []byte(secret)
-
-	block, err := aes.NewCipher(sb)
+	block, err := aes.NewCipher([]byte(secret))
 	if err != nil {
 		return "", err
 	}
-
-	blockSize := block.BlockSize()
-	paddingData := pkcs7Padding(val, blockSize)
-
-	iv := make([]byte, blockSize)
-	if _, err = io.ReadFull(rand.Reader, iv); err != nil {
-		return "", err
-	}
-
-	encrypted := make([]byte, len(paddingData))
-	blockMode := cipher.NewCBCEncrypter(block, iv)
-	blockMode.CryptBlocks(encrypted, paddingData)
-
-	en := &AESEncryption{
-		Version:       encryptVersion,
-		IV:            iv,
-		EncryptedData: encrypted,
-	}
-
-	encrypted, err = json.Marshal(en)
+	gcm, err := cipher.NewGCM(block)
 	if err != nil {
 		return "", err
 	}
-
-	return base64.RawURLEncoding.EncodeToString(encrypted), nil
+	nonce := make([]byte, gcm.NonceSize())
+	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
+		return "", err
+	}
+	sealed := gcm.Seal(nonce, nonce, val, nil)
+	return gcmPrefix + base64.RawURLEncoding.EncodeToString(sealed), nil
 }
 
 func pkcs7Padding(data []byte, blockSize int) []byte {
@@ -114,9 +103,31 @@ func pkcs7Padding(data []byte, blockSize int) []byte {
 	return append(data, padText...)
 }
 
+// DecryptByAES decrypts AES-256-GCM ("gcm:v1:") payloads, with backward-compatible
+// fallback to legacy AES-CBC payloads.
 func DecryptByAES(data, secret string) ([]byte, error) {
 	if secret == "" {
 		return nil, fmt.Errorf("secret is required")
+	}
+
+	if strings.HasPrefix(data, gcmPrefix) {
+		raw, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(data, gcmPrefix))
+		if err != nil {
+			return nil, err
+		}
+		block, err := aes.NewCipher([]byte(secret))
+		if err != nil {
+			return nil, err
+		}
+		gcm, err := cipher.NewGCM(block)
+		if err != nil {
+			return nil, err
+		}
+		if len(raw) < gcm.NonceSize() {
+			return nil, fmt.Errorf("invalid gcm ciphertext")
+		}
+		nonce, ct := raw[:gcm.NonceSize()], raw[gcm.NonceSize():]
+		return gcm.Open(nil, nonce, ct, nil)
 	}
 
 	enBytes, err := base64.RawURLEncoding.DecodeString(data)

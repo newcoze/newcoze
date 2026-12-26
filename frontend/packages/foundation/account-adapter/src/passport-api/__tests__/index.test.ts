@@ -47,16 +47,17 @@ describe('passportApi', () => {
 
       const result = await passportApi.checkLogin();
       expect(result).toEqual(mockUserInfo);
-      expect(passport.PassportAccountInfoV2).toHaveBeenCalledWith({});
+      expect(passport.PassportAccountInfoV2).toHaveBeenCalledWith(
+        {},
+        { __disableErrorToast: true },
+      );
     });
   });
 
   describe('logout', () => {
     it('should correctly call the logout API', async () => {
       await passportApi.logout();
-      expect(passport.PassportWebLogoutGet).toHaveBeenCalledWith({
-        next: '/',
-      });
+      expect(passport.PassportWebLogoutGet).toHaveBeenCalledWith({});
     });
   });
 
@@ -76,7 +77,11 @@ describe('passportApi', () => {
 
   describe('updatePassword', () => {
     it('should correctly call the password reset API', async () => {
-      const params = { password: 'newpass', email: 'test@example.com' };
+      const params = {
+        old_password: 'oldpass',
+        password: 'newpass',
+        email: 'test@example.com',
+      };
       await passportApi.updatePassword(params);
       expect(passport.PassportWebEmailPasswordResetGet).toHaveBeenCalledWith({
         ...params,

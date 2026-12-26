@@ -89,6 +89,14 @@ axiosInstance.interceptors.response.use(
           break;
         }
         default: {
+          if (
+            typeof (message ?? msg) === 'string' &&
+            /missing session key/i.test(message ?? msg)
+          ) {
+            // @ts-expect-error type safe
+            apiError.config.__disableErrorToast = true;
+            emitAPIErrorEvent(APIErrorEvent.UNAUTHORIZED, apiError);
+          }
           break;
         }
       }

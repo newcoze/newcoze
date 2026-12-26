@@ -78,6 +78,7 @@ func (runner *runner) Run(ctx context.Context, request *coderunner.RunRequest) (
 	defer func() { _ = r.Close() }()
 
 	cmd := exec.CommandContext(ctx, runner.pyPath, runner.scriptPath)
+	cmd.Env = coderunner.SafeSubprocessEnv()
 	cmd.ExtraFiles = []*os.File{w, pr}
 	if err = cmd.Start(); err != nil {
 		_ = pr.Close()

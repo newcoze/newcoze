@@ -61,7 +61,7 @@ func GetUploadAuthToken(ctx context.Context, c *app.RequestContext) {
 	var req developer_api.GetUploadAuthTokenRequest
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
@@ -99,7 +99,7 @@ func UpdateUserProfileCheck(ctx context.Context, c *app.RequestContext) {
 	var req developer_api.UpdateUserProfileCheckRequest
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 
@@ -119,7 +119,7 @@ func GetTypeList(ctx context.Context, c *app.RequestContext) {
 	var req developer_api.GetTypeListRequest
 	err = c.BindAndValidate(&req)
 	if err != nil {
-		c.String(consts.StatusBadRequest, err.Error())
+		invalidParamRequestResponse(c, err.Error())
 		return
 	}
 

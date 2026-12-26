@@ -1,24 +1,49 @@
 # Newcoze OpenAPI v1 规范
 
-本文档定义 Newcoze 对外开放的唯一权威 OpenAPI 契约，作为主服务后端、前端调试客户端以及全部多语言 SDK（Go / Python / JS & TS / Java / C）与 MCP Server 的统一对齐基准。
+本文档定义 Newcoze 对外开放的唯一权威 OpenAPI 契约（机器可读规范见 [openapi.yaml](./openapi.yaml)），作为主服务后端、前端调试客户端以及全部多语言 SDK（Go / Python / JS & TS / Java / C）与 MCP Server 的统一对齐基准。
 
 ## 设计原则
 
 - **职责分离**：资源编排、知识库文档/分片/图片管理与测试发布均在 Studio（`/api/*`）完成；OpenAPI（`/v1/*`）仅提供生产态**运行时调用**与**外部 AI 工具/MCP 参数自发现**能力。
 - **三大一等业务单元**：**工作流（Workflow）**、**对话流（ChatFlow）**、**知识库（Dataset）** 同等优先级，均归口统一复数 RESTful 路径 `/v1/workflows/*` 与 `/v1/datasets*`（无 `/open_api/*`、无单数 `/v1/workflow/*`、无独立会话/消息 CRUD 接口）。
 - **零 `bot_id` / 零 `user_id`**：鉴权采用空间绑定 API Key，服务端自动推导 `space_id`；所有请求/响应均不携带 `user_id`、`bot_id`、`app_id`、`connector_id`、`space_id`/`workspace_id`。
-- **64 位整数 ID 序列化**：所有资源 ID（`workflow_id`、`execute_id`、`conversation_id`、`section_id`、`dataset_id`、`document_id`、`slice_id`、`id`）在 JSON 中均以**字符串**表示，避免前端与跨语言精度丢失。
-- **仅暴露可对外服务的资源**：OpenAPI 仅返回**已发布**（`published_online`）的工作流/对话流与**已启用**（`status=Enable`）的知识库；未发布草稿不出现在工作流列表且详情默认拒绝，禁用知识库不出现在知识库列表且检索返回错误。资源详情响应只返回必要业务字段，不返回 `icon_url`、`created_at`、`updated_at` 等展示/时间字段（运行记录中的执行时间字段除外）。
+- **64 位整数 ID 序列化**：所有资源 ID（`workflow_id`、`execute_id`、`conversation_id`、`section_id`、`dataset_id`、`release_id`、`document_id`、`slice_id`、`id`）在 JSON 中均以**字符串**表示，避免前端与跨语言精度丢失。
+- **仅暴露可对外服务的资源**：OpenAPI 仅返回**已发布**（`published_online`）的工作流/对话流与**已启用且已发布稳态版本**（或外部库）的知识库；未发布草稿不出现在工作流列表且详情默认拒绝，禁用或未发布版本的知识库不出现在知识库列表且检索返回错误。资源详情响应只返回必要业务字段，不返回 `icon_uri`、`icon_url`、`created_at`、`updated_at` 等展示/时间字段（运行记录与版本发布时间字段除外）。
 
 ---
 
-## 鉴权与通用约定
+## 鉴权、作用域与通用约定
 
-### 鉴权 Header
+### 鉴权 Header 与 API Key 格式
 ```http
-Authorization: Bearer ncz_<space_api_key>
+Authorization: Bearer sk-<space_api_key>
 Content-Type: application/json
 ```
+- 生产态空间 API Key 统一以 **`sk-`** 为前缀，在管理后台 `/admin/api-keys` 创建。
+- 每个 API Key 可配置 **`scopes`**（默认 `["*"]` 表示全量权限），支持精确匹配与 `<domain>:*` 通配：
+  - `workflows:read`：`GET /v1/workflows`、`GET /v1/workflows/:workflow_id`、`GET /v1/workflows/:workflow_id/run_histories/:execute_id`
+  - `workflows:run`：`POST /v1/workflows/run`、`stream_run`、`resume`、`stream_resume`、`chat`、`chat/clear`
+  - `datasets:read`：`GET /v1/datasets`、`GET /v1/datasets/:dataset_id/versions`
+  - `datasets:retrieve`：`POST /v1/datasets/retrieval`
+- 内部 Web Studio 临时调试令牌使用 `nczweb_` 前缀（最长 15 分钟，强绑定用户在线状态与空间成员角色；空间 `viewer` 角色严禁调用执行/清理类接口）。生产态 `sk-` API Key **严禁**使用 `is_debug=true` 或 `execute_mode="DEBUG"`，传入一律返回 `403 Forbidden`。
+
+### 链路追踪与响应头
+- 所有 `/v1/*` 响应（含成功、错误、SSE 流式响应）均携带 **`X-Log-ID`** 响应头，同时 JSON 响应体中包含 `detail.logid` 字段用于全链路排查。
+- 幂等与限流约定：
+  - 客户端可按需传递 `Idempotency-Key` 请求头以便上层网关/代理去重；
+  - 触发限流时返回 `429 Too Many Requests`，并携带 `Retry-After`、`X-RateLimit-Limit`、`X-RateLimit-Remaining` 响应头。
+
+### HTTP 状态码与错误约定
+
+| HTTP 状态码 | 典型场景 | 响应体特征 |
+|---|---|---|
+| `200 OK` | 请求成功，或业务级错误（如工作流未发布/执行失败） | `{"code":0,"msg":"","data":...,"detail":{"logid":"..."}}` 或业务错误码 `code != 0` |
+| `400 Bad Request` | JSON 语法错误、字段类型不匹配、参数校验失败 | `{"code":400,"msg":"...","detail":{"logid":"..."}}`（检索接口同时含 `error_code`/`error_msg`） |
+| `401 Unauthorized` | 缺少或无效/过期/已吊销的 Bearer Token | `{"code":401,"msg":"...","detail":{"logid":"..."}}` |
+| `403 Forbidden` | 跨空间访问、API Key `scopes` 不足、或生产 `sk-` Key 传入 `is_debug=true` / `execute_mode="DEBUG"` | `{"code":403,"msg":"...","detail":{"logid":"..."}}` |
+| `404 Not Found` | 路径不存在、知识库或发布版本不存在 | `{"code":404,"msg":"...","detail":{"logid":"..."}}` |
+| `429 Too Many Requests` | 触发频率限制 | 含 `Retry-After` / `X-RateLimit-*` 响应头 |
+| `500 Internal Server Error` | 服务内部异常 | `{"code":500,"msg":"internal server error","detail":{"logid":"..."}}` |
 
 ### 通用响应结构（非流式）
 ```json
@@ -27,12 +52,12 @@ Content-Type: application/json
   "msg": "",
   "data": {},
   "detail": {
-    "logid": "20261222051000ABCDEF"
+    "logid": "550e8400-e29b-41d4-a716-446655440000"
   }
 }
 ```
 - `code = 0` 表示成功；非 `0` 表示失败，`msg` 为错误描述。
-- `detail.logid`（可选）用于链路排查。
+- `detail.logid` 与响应头 `X-Log-ID` 一致，用于链路排查。
 
 ### 通用子对象
 
@@ -64,22 +89,22 @@ Content-Type: application/json
 
 ---
 
-## 端点总览（共 11 个）
+## 端点总览（共 12 个）
 
-| 业务单元 | # | Method | Path | 用途 |
-|---|---|---|---|---|
-| **工作流** | 1 | `GET` | `/v1/workflows` | 发现空间内已发布的工作流与对话流列表 |
-| | 2 | `GET` | `/v1/workflows/:workflow_id` | 查询已发布工作流详情及输入/输出参数 Schema |
-| | 3 | `POST` | `/v1/workflows/run` | 同步或异步执行工作流 |
-| | 4 | `POST` | `/v1/workflows/stream_run` | 流式执行工作流（SSE） |
-| | 5 | `POST` | `/v1/workflows/resume` | 非流式恢复中断的工作流 |
-| | 6 | `POST` | `/v1/workflows/stream_resume` | 流式恢复中断的工作流（SSE） |
-| | 7 | `GET` | `/v1/workflows/:workflow_id/run_histories/:execute_id` | 查询异步工作流执行结果 |
-| **对话流** | 8 | `POST` | `/v1/workflows/chat` | 流式执行对话流（SSE），自动建会话或复用会话 |
-| | 9 | `POST` | `/v1/workflows/chat/clear` | 清除指定会话上下文（重置 `section_id`） |
-| **知识库** | 10 | `GET` | `/v1/datasets` | 发现空间内已启用的知识库列表（含自建已发布库与外部库） |
-| | 11 | `POST` | `/v1/datasets/retrieval` | 知识库 RAG 检索召回（兼容 Dify External Knowledge API + 版本号） |
-| | 12 | `GET` | `/v1/datasets/:dataset_id/versions` | 查询知识库可用发布版本列表（`vX.Y.Z`） |
+| 业务单元 | # | Method | Path | 所需 Scope | 用途 |
+|---|---|---|---|---|---|
+| **工作流** | 1 | `GET` | `/v1/workflows` | `workflows:read` | 发现空间内已发布的工作流与对话流列表 |
+| | 2 | `GET` | `/v1/workflows/:workflow_id` | `workflows:read` | 查询已发布工作流详情及输入/输出参数 Schema |
+| | 3 | `POST` | `/v1/workflows/run` | `workflows:run` | 同步或异步执行工作流 |
+| | 4 | `POST` | `/v1/workflows/stream_run` | `workflows:run` | 流式执行工作流（SSE） |
+| | 5 | `POST` | `/v1/workflows/resume` | `workflows:run` | 非流式恢复中断的工作流 |
+| | 6 | `POST` | `/v1/workflows/stream_resume` | `workflows:run` | 流式恢复中断的工作流（SSE） |
+| | 7 | `GET` | `/v1/workflows/:workflow_id/run_histories/:execute_id` | `workflows:read` | 查询异步工作流执行结果 |
+| **对话流** | 8 | `POST` | `/v1/workflows/chat` | `workflows:run` | 流式执行对话流（SSE），自动建会话或复用会话 |
+| | 9 | `POST` | `/v1/workflows/chat/clear` | `workflows:run` | 清除指定会话上下文（重置 `section_id`） |
+| **知识库** | 10 | `GET` | `/v1/datasets` | `datasets:read` | 发现空间内已启用的知识库列表（含自建已发布库与外部库） |
+| | 11 | `POST` | `/v1/datasets/retrieval` | `datasets:retrieve` | 知识库 RAG 检索召回（兼容 Dify External Knowledge API + 版本号） |
+| | 12 | `GET` | `/v1/datasets/:dataset_id/versions` | `datasets:read` | 查询知识库可用发布版本列表（`vX.Y.Z`） |
 
 ---
 
@@ -107,7 +132,8 @@ Content-Type: application/json
       "latest_version": "v0.0.1"
     }
   ],
-  "has_more": false
+  "has_more": false,
+  "total_count": 1
 }
 ```
 
@@ -124,7 +150,7 @@ Content-Type: application/json
 | 参数 | 类型 | 必选 | 默认值 | 说明 |
 |---|---|---|---|---|
 | `include_input_output` | boolean | 否 | `false` | 为 `true` 时返回开始节点 `input` 与结束节点 `output` Schema，供外部 AI 工具自动构造调用参数 |
-| `is_debug` | boolean | 否 | `false` | Studio 内部试运行读取草稿及对话流角色配置（仅配合临时调试 Token 使用） |
+| `is_debug` | boolean | 否 | `false` | Studio 内部试运行读取草稿及对话流角色配置（**严格限定 `nczweb_` 令牌**，生产 `sk-` Key 传入返回 `403 Forbidden`） |
 
 **响应 `data`**
 ```json
@@ -166,8 +192,7 @@ Content-Type: application/json
   "chat_flow_role": {}
 }
 ```
-> `input` 与 `output` 仅在 `include_input_output=true` 时返回；`chat_flow_role` 仅在对话流配置了角色/开场白时返回。详情响应不再返回 `icon_url`、`created_at`、`updated_at`。
-> `is_debug=true` 仅用于 Studio 内部试运行读取草稿，开放调用方应保持默认 `false`。
+> `input` 与 `output` 仅在 `include_input_output=true` 时返回；`chat_flow_role` 仅在对话流配置了角色/开场白时返回（且不包含内部 `connector_id` 字段）。详情响应不再返回 `icon_url`、`created_at`、`updated_at`。
 
 ---
 
@@ -217,6 +242,8 @@ Content-Type: application/json
 | `Interrupt` | `{"interrupt_data":{"event_id":"...","type":2,"data":"...","required_parameters":{...}}}` |
 | `Error` | `{"error_code":4000,"error_message":"...","debug_url":"..."}` |
 | `Done` | `{"debug_url":"..."}` |
+
+> 所有 SSE `Error` 事件的 `data` 均为合法 JSON 对象，绝不返回裸文本错误。
 
 ---
 
@@ -287,11 +314,11 @@ Content-Type: application/json
 | 参数 | 类型 | 必选 | 说明 |
 |---|---|---|---|
 | `workflow_id` | string | 是 | 对话流 ID（须为 `chatflow` 模式） |
-| `message` | object | 是 | 本轮单条用户输入：`{"content":"你好","content_type":"text","meta_data":{}}`。`content_type` 默认 `"text"`，也支持 `"object_string"`（JSON 数组，项含 `type`、`text` 或 `file_url`） |
+| `message` | object | 是 | 本轮单条用户输入：`{"content":"你好","content_type":"text","meta_data":{}}`。`content_type` 默认 `"text"`，也支持 `"object_string"`（JSON 数组，项含 `type`、`text` 或 `file_url` / 空间内 `file_id`） |
 | `conversation_id` | string | 否 | 省略则自动新建会话并在 SSE 事件中返回 `conversation_id`；传入则校验归属该空间与对话流并复用上下文 |
 | `parameters` | object \| string | 否 | 除 `USER_INPUT`、`CONVERSATION_ID` 外的自定义开始节点入参 |
 | `workflow_version` | string | 否 | 指定已发布版本号；省略则执行最新已发布版本 |
-| `execute_mode` | string | 否 | 内部调试保留字段（`"DEBUG"` 表示试运行草稿） |
+| `execute_mode` | string | 否 | 内部调试保留字段（`"DEBUG"` 表示试运行草稿，**严格限定 `nczweb_` 令牌**，生产 `sk-` Key 传入返回 `403 Forbidden`） |
 | `suggest_reply_info` | object | 否 | 推荐回复配置（`suggest_reply_mode`、`customized_suggest_prompt`） |
 
 > 服务端自动将 `message` 注入开始节点 `USER_INPUT`，并将新建或复用的 `conversation_id` 注入开始节点 `CONVERSATION_ID`。若该会话处于中断等待恢复状态，再次调用本接口将自动恢复中断执行。
@@ -306,7 +333,7 @@ Content-Type: application/json
 | `conversation.chat.requires_action` | `{"id":"<run_id>","conversation_id":"<conv_id>","workflow_id":"<wf_id>","section_id":"<sec_id>","execute_id":"<exec_id>","status":"requires_action"}` |
 | `conversation.chat.completed` | `{"id":"<run_id>","conversation_id":"<conv_id>","workflow_id":"<wf_id>","section_id":"<sec_id>","execute_id":"<exec_id>","status":"completed","usage":{"input_count":50,"output_count":100,"token_count":150}}` |
 | `conversation.chat.failed` | `{"id":"<run_id>","conversation_id":"<conv_id>","workflow_id":"<wf_id>","section_id":"<sec_id>","execute_id":"<exec_id>","status":"failed"}` |
-| `error` | `{"code":"4000","msg":"...","debug_url":"..."}` |
+| `error` | `{"code":4000,"msg":"...","debug_url":"..."}`（`code` 为整数） |
 | `done` | `{"debug_url":"..."}` |
 
 ---
@@ -341,7 +368,7 @@ Content-Type: application/json
 
 ## 三、知识库（Datasets）
 
-知识库文档、分片、图片等维护操作在 Studio 中完成；OpenAPI 仅提供运行时自发现与 RAG 检索召回接口。
+知识库文档、分片与版本发布在 Studio 中完成；OpenAPI 仅提供运行时自发现、版本列表查询与稳态版本 RAG 检索召回接口。
 
 ### 10. 查询知识库列表
 `GET /v1/datasets`
@@ -361,18 +388,20 @@ Content-Type: application/json
       "dataset_id": "7446689358658300001",
       "name": "产品手册",
       "description": "面向客户的产品使用指南",
-      "status": 1,
+      "source_type": 0,
+      "latest_version": "v1.0.0",
+      "latest_release_id": "9001",
       "doc_count": 12,
       "slice_count": 340
     }
   ],
-  "total_count": 1
+  "total_count": 1,
+  "has_more": false
 }
 ```
 
-> 仅返回 `status=1`（启用/Enable）的知识库；初始化（`0`）或禁用（`3`）的知识库不会出现在列表中。列表不返回 `created_at`、`updated_at`。
->
-> 当前知识库**没有独立的发布版本/快照**概念，采用「启用即对外」的轻量约定：只有启用状态的知识库可被 OpenAPI 发现和检索；在 Studio 工作区内增删文档、重新切片/重新向量化会实时影响对外检索结果，禁用后立即从对外列表隐藏且检索被拒绝。如需对外提供稳定发布态，需后续引入草稿/发布版本机制。
+> 仅返回 `status=1`（启用）且具备已发布稳态版本（或 `source_type=1` 外部知识库）的知识库；未发布草稿或已禁用知识库不会出现在列表中。列表不返回 `icon_uri`、`status`、`created_at`、`updated_at`。
+> - `source_type`：`0` = 内置向量知识库，`1` = 外部知识库（此时 `latest_version` 固定为 `"external"`）。
 
 ---
 
@@ -401,7 +430,7 @@ Content-Type: application/json
       "title": "快速入门.md",
       "metadata": {
         "slice_id": "7500000000000000101",
-        "document_id": "7500000000000000010",
+        "document_id": "750000000000000010",
         "knowledge_id": "7446689358658300001",
         "version": "v1.0.0",
         "release_id": "9001",
@@ -416,13 +445,49 @@ Content-Type: application/json
 }
 ```
 
-**错误响应（兼容 Dify `error_code`/`error_msg` 与 Newcoze `code`/`msg`）**
+**错误响应（兼容 Dify `error_code`/`error_msg` 与 Newcoze `code`/`msg` + `detail.logid`）**
 ```json
 {
   "error_code": 1001,
   "error_msg": "invalid knowledge version selector: draft",
   "code": 105000045,
-  "msg": "invalid knowledge version selector: draft"
+  "msg": "invalid knowledge version selector: draft",
+  "detail": {
+    "logid": "550e8400-e29b-41d4-a716-446655440000"
+  }
+}
+```
+
+---
+
+### 12. 查询知识库发布版本列表
+`GET /v1/datasets/:dataset_id/versions`
+
+查询指定已启用知识库的稳态发布版本列表（按 `published_at DESC` 倒序）。
+
+**Path / Query 参数**
+| 参数 | 位置 | 类型 | 必选 | 默认值 | 说明 |
+|---|---|---|---|---|---|
+| `dataset_id` | path | string | 是 | - | 知识库 ID |
+| `page_num` | query | integer | 否 | `1` | 页码（≥ 1） |
+| `page_size` | query | integer | 否 | `20` | 每页数量（1 ~ 100） |
+
+**响应 `data`**
+```json
+{
+  "versions": [
+    {
+      "dataset_id": "7446689358658300001",
+      "version": "v1.0.0",
+      "release_id": "9001",
+      "doc_count": 12,
+      "slice_count": 340,
+      "manifest_hash": "a1b2c3...",
+      "published_at": 1752060790000
+    }
+  ],
+  "total_count": 1,
+  "has_more": false
 }
 ```
 
@@ -430,18 +495,19 @@ Content-Type: application/json
 
 ## SDK 方法映射约定
 
-各语言 SDK（Go / Python / JS & TS / Java / C）均仅保留 `TokenAuth` 鉴权，并按以下一致结构映射全部 11 个端点：
+各语言 SDK（Go / Python / JS & TS / Java / C）均仅保留 `TokenAuth` 鉴权（`Authorization: Bearer sk-...`），自动读取 `X-Log-ID`，并按以下一致结构映射全部 12 个端点：
 
-| 端点 | Go (`CozeAPI`) | Python (`Coze` / `AsyncCoze`) | JS/TS (`CozeAPI`) | Java (`CozeAPI`) | C (`coze_*`) | MCP Tool |
+| 端点 | Go (`NewcozeAPI`) | Python (`Newcoze` / `AsyncNewcoze`) | JS/TS (`NewcozeAPI`) | Java (`NewcozeAPI`) | C (`newcoze_*`) | MCP Tool |
 |---|---|---|---|---|---|---|
-| `GET /v1/workflows` | `Workflows.List` | `workflows.list` | `workflows.list` | `workflows().list` | `coze_workflows_list` | `list_workflows` |
-| `GET /v1/workflows/:id` | `Workflows.Retrieve` | `workflows.retrieve` | `workflows.retrieve` | `workflows().retrieve` | `coze_workflows_retrieve` | `get_workflow_info` |
-| `POST /v1/workflows/run` | `Workflows.Runs.Create` | `workflows.runs.create` | `workflows.runs.create` | `workflows().runs().create` | `coze_workflows_runs_create` | `run_workflow` |
-| `POST /v1/workflows/stream_run` | `Workflows.Runs.Stream` | `workflows.runs.stream` | `workflows.runs.stream` | `workflows().runs().stream` | `coze_workflows_runs_stream` | - |
-| `POST /v1/workflows/resume` | `Workflows.Runs.Resume` | `workflows.runs.resume` | `workflows.runs.resume` | `workflows().runs().resume` | `coze_workflows_runs_resume` | - |
-| `POST /v1/workflows/stream_resume` | `Workflows.Runs.StreamResume` | `workflows.runs.stream_resume` | `workflows.runs.streamResume` | `workflows().runs().streamResume` | `coze_workflows_runs_stream_resume` | - |
-| `GET /v1/workflows/:id/run_histories/:exec` | `Workflows.Runs.Histories.Retrieve` | `workflows.runs.run_histories.retrieve` | `workflows.runs.history` | `workflows().runs().histories().retrieve` | `coze_workflows_runs_history` | - |
-| `POST /v1/workflows/chat` | `Workflows.Chat.Stream` | `workflows.chat.stream` | `workflows.chat.stream` | `workflows().chat().stream` | `coze_workflows_chat_stream` | `chat_with_workflow` |
-| `POST /v1/workflows/chat/clear` | `Workflows.Chat.Clear` | `workflows.chat.clear` | `workflows.chat.clear` | `workflows().chat().clear` | `coze_workflows_chat_clear` | `clear_chat_context` |
-| `GET /v1/datasets` | `Datasets.List` | `datasets.list` | `datasets.list` | `datasets().list` | `coze_datasets_list` | `list_datasets` |
-| `POST /v1/datasets/retrieval` | `Datasets.Retrieve` | `datasets.retrieve` | `datasets.retrieve` | `datasets().retrieve` | `coze_datasets_retrieve` | `retrieve_dataset` |
+| `GET /v1/workflows` | `Workflows.List` | `workflows.list` | `workflows.list` | `workflows().list` | `newcoze_workflows_list` | `list_workflows` |
+| `GET /v1/workflows/:id` | `Workflows.Retrieve` | `workflows.retrieve` | `workflows.retrieve` | `workflows().retrieve` | `newcoze_workflows_retrieve` | `get_workflow_info` |
+| `POST /v1/workflows/run` | `Workflows.Runs.Create` | `workflows.runs.create` | `workflows.runs.create` | `workflows().runs().create` | `newcoze_workflows_runs_create` | `run_workflow` |
+| `POST /v1/workflows/stream_run` | `Workflows.Runs.Stream` | `workflows.runs.stream` | `workflows.runs.stream` | `workflows().runs().stream` | `newcoze_workflows_runs_stream` | - |
+| `POST /v1/workflows/resume` | `Workflows.Runs.Resume` | `workflows.runs.resume` | `workflows.runs.resume` | `workflows().runs().resume` | `newcoze_workflows_runs_resume` | - |
+| `POST /v1/workflows/stream_resume` | `Workflows.Runs.StreamResume` | `workflows.runs.stream_resume` | `workflows.runs.streamResume` | `workflows().runs().streamResume` | `newcoze_workflows_runs_stream_resume` | - |
+| `GET /v1/workflows/:id/run_histories/:exec` | `Workflows.Runs.Histories.Retrieve` | `workflows.runs.run_histories.retrieve` | `workflows.runs.history` | `workflows().runs().histories().retrieve` | `newcoze_workflows_runs_history` | - |
+| `POST /v1/workflows/chat` | `Workflows.Chat.Stream` | `workflows.chat.stream` | `workflows.chat.stream` | `workflows().chat().stream` | `newcoze_workflows_chat_stream` | `chat_with_workflow` |
+| `POST /v1/workflows/chat/clear` | `Workflows.Chat.Clear` | `workflows.chat.clear` | `workflows.chat.clear` | `workflows().chat().clear` | `newcoze_workflows_chat_clear` | `clear_chat_context` |
+| `GET /v1/datasets` | `Datasets.List` | `datasets.list` | `datasets.list` | `datasets().list` | `newcoze_datasets_list` | `list_datasets` |
+| `POST /v1/datasets/retrieval` | `Datasets.Retrieve` | `datasets.retrieve` | `datasets.retrieve` | `datasets().retrieve` | `newcoze_datasets_retrieve` | `retrieve_dataset` |
+| `GET /v1/datasets/:id/versions` | `Datasets.ListVersions` | `datasets.list_versions` | `datasets.listVersions` | `datasets().listVersions` | `newcoze_datasets_list_versions` | `list_dataset_versions` |

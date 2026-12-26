@@ -23,10 +23,11 @@ import (
 )
 
 type KnowledgeVersionDependency struct {
-	WorkflowID      int64          `gorm:"column:workflow_id;primaryKey" json:"workflow_id"`
-	Version         string         `gorm:"column:version;primaryKey" json:"version"`
-	ResourceType    int16          `gorm:"column:resource_type;primaryKey" json:"resource_type"`
-	ResourceID      int64          `gorm:"column:resource_id;primaryKey" json:"resource_id"`
+	ID              int64          `gorm:"column:id;primaryKey;autoIncrement" json:"id"`
+	WorkflowID      int64          `gorm:"column:workflow_id" json:"workflow_id"`
+	Version         string         `gorm:"column:version" json:"version"`
+	ResourceType    int16          `gorm:"column:resource_type" json:"resource_type"`
+	ResourceID      int64          `gorm:"column:resource_id" json:"resource_id"`
 	ResourceVersion string         `gorm:"column:resource_version" json:"resource_version"`
 	ReleaseID       int64          `gorm:"column:release_id" json:"release_id"`
 	ManifestHash    string         `gorm:"column:manifest_hash" json:"manifest_hash"`

@@ -8,8 +8,8 @@ Newcoze (纽扣) is an open-source, enterprise-focused AI application building a
 
 Core product positioning:
 - **Product teams** iterate on **Workflows**, **Chatflows**, **Knowledge Bases**, **Plugins**, **Prompts**, and **Databases** inside strict space-isolated lists with space-shared stars.
-- **Engineering teams** integrate published workflows and chatflows via OpenAPI (`/v1/*`, `/open_api/*`) authenticated exclusively by **space-bound API keys** (managed in `/admin/api-keys`).
-- **Admin Console (`/admin/*`)**: Unified React + Semi Design (`#2B5CFF`) console for Users (no self-registration; initial admin `admin@newcoze.local` / `newcoze`), Spaces & Members (`editor=1`, `viewer=2`; admins are not auto-added to spaces), Space API Keys, Models (encrypted API keys), Knowledge Embedding, Object Storage (`localfs` ↔ `s3` hot-reload with risk warning modal, no auto-migration), Code Sandbox, SaaS Plugin Market, and System/SSRF settings.
+- **Engineering teams** integrate published workflows, chatflows, and knowledge datasets via OpenAPI (`/v1/*`, spec in `docs/openapi.md` & `docs/openapi.yaml`) authenticated exclusively by **space-bound `sk-` API keys** with optional scopes (managed in `/admin/api-keys`).
+- **Admin Console (`/admin/*`)**: Unified React + Semi Design (`#2B5CFF`) console for Users (no self-registration; initial admin `admin@newcoze.local` with random generated password when `INIT_ADMIN_PASSWORD` is unset), Spaces & Members (`editor=1`, `viewer=2`; admins are not auto-added to spaces), Space API Keys (`sk-`, scopes), Models (encrypted API keys), Knowledge Embedding, Object Storage (`localfs` ↔ `s3` hot-reload with risk warning modal, no auto-migration), Code Sandbox, and System/SSRF settings.
 - **Minimal infrastructure**: Only **PostgreSQL 18** (`pgvector` + `pg_trgm`) and **Redis 7.4** are required external services.
 
 ## Development Commands
@@ -23,10 +23,11 @@ cd newcoze
 # Install frontend dependencies (Node.js 24+, Rush 5.182.2 / pnpm 12.29.0)
 rush update
 
-# For Docker-based development (PostgreSQL + Redis + server + web)
-cp docker/.env.postgres.example docker/.env
+# For Docker-based development (PostgreSQL + Redis + migrate + server + web)
+cp docker/.env.example docker/.env
 # Update CONFIG_ENCRYPT_KEY / INIT_ADMIN_PASSWORD / DB credentials in docker/.env;
-# configure models, embedding/rerank, storage, sandbox, CORS, Cookie & SSRF in /admin after startup.
+# optional native TLS uses USE_SSL=1 + TLS_CERT_FILE + TLS_KEY_FILE.
+# Configure models, embedding/rerank, storage, sandbox, CORS, Cookie & SSRF in /admin after startup.
 make web
 # Access at http://localhost:8888
 ```
@@ -88,7 +89,8 @@ cd backend && PG_TEST_DSN="postgres://newcoze:newcoze123@127.0.0.1:5432/newcoze?
 - **Structure**:
   - `domain/`: Business logic and entities
   - `application/`: Application services and use cases (`application/base/appinfra` wires all infrastructure)
-  - `api/`: HTTP handlers, middleware, and routing (`/healthz`, `/readyz`, `/api/*`, `/v1/*`, `/v3/*`, `/open_api/*`, `/admin`)
+  - `api/`: HTTP handlers, middleware, and routing (`/healthz`, `/readyz`, `/api/*`, `/v1/*`, `/admin`)
+  - `cmd/migrate/`: Standalone SQL migration CLI (`go run ./cmd/migrate`, also run as the `migrate` init container in `docker/docker-compose.yml`)
   - `infra/`: Infrastructure implementations
   - `crossdomain/`: Cross-domain contracts
 

@@ -68,7 +68,8 @@ func staticFileRegister(r *server.Hertz) {
 		checkCtx, cancel := context.WithTimeout(c, 3*time.Second)
 		defer cancel()
 		if err := appinfra.CheckHealth(checkCtx); err != nil {
-			ctx.JSON(http.StatusServiceUnavailable, map[string]any{"status": "unavailable", "error": err.Error()})
+			logs.CtxWarnf(c, "[readyz] dependency health check failed: %v", err)
+			ctx.JSON(http.StatusServiceUnavailable, map[string]any{"status": "unavailable", "error": "dependency unavailable"})
 			return
 		}
 		ctx.JSON(http.StatusOK, map[string]any{"status": "ready"})
@@ -95,7 +96,6 @@ func staticFileRegister(r *server.Hertz) {
 	r.NoRoute(func(c context.Context, ctx *app.RequestContext) {
 		reqPath := string(ctx.GetRequest().URI().Path())
 		if strings.HasPrefix(reqPath, "/api/") ||
-			strings.HasPrefix(reqPath, "/open_api/") ||
 			strings.HasPrefix(reqPath, "/v1/") {
 			ctx.JSON(404, data{
 				Code: 404,

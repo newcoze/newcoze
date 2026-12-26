@@ -27,6 +27,7 @@ import (
 
 	"github.com/newcoze/newcoze/backend/application/base/appinfra"
 	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
+	"github.com/newcoze/newcoze/backend/domain/group"
 	"github.com/newcoze/newcoze/backend/domain/permission"
 	"github.com/newcoze/newcoze/backend/domain/star"
 )
@@ -140,6 +141,12 @@ func StarResource(ctx context.Context, c *app.RequestContext) {
 	if err := permission.RequireSpaceRole(ctx, spaceID, uid, permission.ActionWrite); err != nil {
 		errJSON(c, http.StatusForbidden, "editor permission required to star resources")
 		return
+	}
+	if grpRepo := group.Default(); grpRepo != nil {
+		if err := grpRepo.AssertResourceExistsInSpace(ctx, spaceID, req.ResType, resID); err != nil {
+			errJSON(c, http.StatusNotFound, err.Error())
+			return
+		}
 	}
 	repo := star.Default()
 	if repo == nil {

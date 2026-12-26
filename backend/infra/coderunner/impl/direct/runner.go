@@ -73,12 +73,13 @@ func (r *runner) Run(ctx context.Context, request *coderunner.RunRequest) (*code
 	return nil, fmt.Errorf("unsupported language: %s", request.Language)
 }
 
-func (r *runner) pythonCmdRun(_ context.Context, code string, params map[string]any) (map[string]any, error) {
+func (r *runner) pythonCmdRun(ctx context.Context, code string, params map[string]any) (map[string]any, error) {
 	bs, err := sonic.Marshal(params)
 	if err != nil {
 		return nil, fmt.Errorf("failed to marshal params to json, err: %w", err)
 	}
-	cmd := exec.Command(fileutil.GetPython3Path(), "-c", fmt.Sprintf(pythonCode, code), string(bs)) // ignore_security_alert RCE
+	cmd := exec.CommandContext(ctx, fileutil.GetPython3Path(), "-c", fmt.Sprintf(pythonCode, code), string(bs)) // ignore_security_alert RCE
+	cmd.Env = coderunner.SafeSubprocessEnv()
 	stdout := new(bytes.Buffer)
 	stderr := new(bytes.Buffer)
 	cmd.Stdout = stdout

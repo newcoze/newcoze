@@ -67,14 +67,24 @@ func TestChatMessageToUserInput(t *testing.T) {
 			expected:  "look,https://example.com/a.png",
 		},
 		{
-			name: "object_string with file_id",
+			name: "object_string with file_id in same space",
 			msg:  &OpenAPIChatMessage{ContentType: "object_string", Content: `[{"type":"file","file_id":"123"}]`},
 			setupMock: func() {
 				mockUpload.EXPECT().GetFile(gomock.Any(), &service.GetFileRequest{ID: 123}).Return(&service.GetFileResponse{
-					File: &uploadentity.File{Url: "https://example.com/file"},
+					File: &uploadentity.File{SpaceID: 10, Url: "https://example.com/file"},
 				}, nil)
 			},
 			expected: "https://example.com/file",
+		},
+		{
+			name: "object_string with file_id in different space rejected",
+			msg:  &OpenAPIChatMessage{ContentType: "object_string", Content: `[{"type":"file","file_id":"124"}]`},
+			setupMock: func() {
+				mockUpload.EXPECT().GetFile(gomock.Any(), &service.GetFileRequest{ID: 124}).Return(&service.GetFileResponse{
+					File: &uploadentity.File{SpaceID: 999, Url: "https://example.com/other"},
+				}, nil)
+			},
+			expectErr: true,
 		},
 		{
 			name: "get file error",
@@ -95,7 +105,7 @@ func TestChatMessageToUserInput(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			tt.setupMock()
-			got, err := chatMessageToUserInput(ctx, tt.msg)
+			got, err := chatMessageToUserInput(ctx, 10, tt.msg)
 			if tt.expectErr {
 				assert.Error(t, err)
 			} else {
@@ -121,7 +131,7 @@ func TestChatMessageToConvAndSchemaMessage(t *testing.T) {
 	assert.Equal(t, messageentity.ContentTypeText, convMsg.ContentType)
 	assert.Equal(t, "v", convMsg.Ext["k"])
 
-	scMsg, err := chatMessageToSchemaMessage(ctx, &OpenAPIChatMessage{
+	scMsg, err := chatMessageToSchemaMessage(ctx, 10, &OpenAPIChatMessage{
 		ContentType: "object_string",
 		Content:     `[{"type":"text","text":"describe"},{"type":"image","file_url":"https://img.test/1.png"}]`,
 	})

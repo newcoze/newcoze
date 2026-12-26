@@ -69,3 +69,40 @@ func TestSecretboxRoundTripAndValidation(t *testing.T) {
 	assert.Len(t, k1, 32)
 	assert.NotEqual(t, k1, k2)
 }
+
+func TestSecretboxRejectsPlaceholdersAndSupportsRotation(t *testing.T) {
+	require.ErrorIs(t, SetMasterKeyString("CHANGE_ME_GENERATE_WITH_OPENSSL_RAND_HEX_32"), ErrKeyInvalid)
+	require.ErrorIs(t, SetMasterKeyString("change-me-please-generate-a-real-key-1234"), ErrKeyInvalid)
+	require.ErrorIs(t, SetMasterKeyString("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), ErrKeyInvalid)
+
+	oldKey := make([]byte, 32)
+	newKey := make([]byte, 32)
+	_, err := rand.Read(oldKey)
+	require.NoError(t, err)
+	_, err = rand.Read(newKey)
+	require.NoError(t, err)
+	oldKeyB64 := base64.StdEncoding.EncodeToString(oldKey)
+	newKeyB64 := base64.StdEncoding.EncodeToString(newKey)
+
+	require.NoError(t, SetMasterKeyString(oldKeyB64))
+	require.NoError(t, SetMasterKeyID("k1"))
+	encOld, err := Encrypt("secret-before-rotation")
+	require.NoError(t, err)
+	assert.Contains(t, encOld, "enc:v1:k1:")
+
+	// Rotate to k2 with k1 in fallback keyring.
+	require.NoError(t, SetMasterKeyString(newKeyB64))
+	require.NoError(t, SetMasterKeyID("k2"))
+	require.NoError(t, SetFallbackKeysString("k1:"+oldKeyB64))
+
+	decOld, err := Decrypt(encOld)
+	require.NoError(t, err)
+	assert.Equal(t, "secret-before-rotation", decOld)
+
+	encNew, err := Encrypt("secret-after-rotation")
+	require.NoError(t, err)
+	assert.Contains(t, encNew, "enc:v1:k2:")
+	decNew, err := Decrypt(encNew)
+	require.NoError(t, err)
+	assert.Equal(t, "secret-after-rotation", decNew)
+}

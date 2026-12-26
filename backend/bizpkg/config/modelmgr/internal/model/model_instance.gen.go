@@ -38,7 +38,7 @@ type ModelInstance struct {
 	Connection  *config.Connection              `gorm:"column:connection;not null;comment:Connection Information;serializer:json" json:"connection"`           // Connection Information
 	Capability  *developer_api.ModelAbility     `gorm:"column:capability;not null;comment:Model Capability;serializer:json" json:"capability"`                 // Model Capability
 	Parameters  []*developer_api.ModelParameter `gorm:"column:parameters;not null;comment:Model Parameters;serializer:json" json:"parameters"`                 // Model Parameters
-	Extra       string                          `gorm:"column:extra;comment:Extra Information" json:"extra"`                                                   // Extra Information
+	Extra       string                          `gorm:"column:extra;not null;default:'{}';comment:Extra Information" json:"extra"`                                    // Extra Information
 	CreatedAt   int64                           `gorm:"column:created_at;not null;autoCreateTime:milli;comment:Create Time in Milliseconds" json:"created_at"` // Create Time in Milliseconds
 	UpdatedAt   int64                           `gorm:"column:updated_at;not null;autoUpdateTime:milli;comment:Update Time in Milliseconds" json:"updated_at"` // Update Time in Milliseconds
 	DeletedAt   gorm.DeletedAt                  `gorm:"column:deleted_at;comment:Delete Time" json:"deleted_at"`                                               // Delete Time

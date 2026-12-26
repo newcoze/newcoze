@@ -19,6 +19,7 @@ package base
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"gorm.io/gorm"
 
@@ -62,9 +63,10 @@ func (c *BaseConfig) GetBaseConfig(ctx context.Context) (*config.BasicConfigurat
 
 	if conf.PluginConfiguration != nil && conf.PluginConfiguration.NewcozeAPIToken != "" {
 		dec, dErr := secretbox.Decrypt(conf.PluginConfiguration.NewcozeAPIToken)
-		if dErr == nil {
-			conf.PluginConfiguration.NewcozeAPIToken = dec
+		if dErr != nil {
+			return nil, fmt.Errorf("decrypt plugin api token: %w", dErr)
 		}
+		conf.PluginConfiguration.NewcozeAPIToken = dec
 	}
 
 	return conf, nil

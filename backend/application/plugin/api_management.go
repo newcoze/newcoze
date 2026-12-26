@@ -80,9 +80,16 @@ func (p *PluginApplicationService) GetPluginAPIs(ctx context.Context, req *plugi
 		total = int64(len(draftTools))
 
 	} else {
+		if req.Size <= 0 {
+			return nil, errorx.New(errno.ErrPluginInvalidParamCode, errorx.KV(errno.PluginMsgKey, "size must be greater than 0"))
+		}
+		size := int(req.Size)
+		if size > 100 {
+			size = 100
+		}
 		pageInfo := dto.PageInfo{
 			Page:       int(req.Page),
-			Size:       int(req.Size),
+			Size:       size,
 			SortBy:     ptr.Of(dto.SortByCreatedAt),
 			OrderByACS: ptr.Of(false),
 		}

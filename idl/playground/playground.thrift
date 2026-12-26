@@ -229,9 +229,8 @@ enum SpaceTag {
 
 enum SpaceRoleType {
     Default = 0 // default
-    Owner   = 1 // owner
-    Admin   = 2 // administrator
-    Member  = 3 // ordinary member
+    Editor  = 1 // editor (read & write)
+    Viewer  = 2 // viewer (read-only)
 }
 
 // Application management list
@@ -263,7 +262,7 @@ struct BotSpaceV2 {
     6: SpaceType           space_type     // space type
     7: list<ConnectorInfo> connectors     // publishing platform
     8: bool                hide_operation // Whether to hide New, Copy Delete buttons
-    9: i32                 role_type      // Role in team 1-owner 2-admin 3-member
+    9: i32                 role_type      // Role in team: 1-editor 2-viewer
     10: optional SpaceMode space_mode     // Spatial Mode
     11: bool               display_local_plugin // Whether to display the end-side plug-in creation entry
     12: SpaceRoleType      space_role_type // Role type, enumeration
@@ -292,7 +291,7 @@ struct GetSpaceListV2Response {
     1:   SpaceInfo       data
     253: required i64    code
     254: required string msg
-    255: required base.BaseResp BaseResp
+    255: required base.BaseResp BaseResp (api.none="true")
 }
 
 struct GetImagexShortUrlResponse{
@@ -405,7 +404,7 @@ struct ReportUserBehaviorRequest {
 struct ReportUserBehaviorResponse {
     253: required i64    code
     254: required string msg
-    255: required base.BaseResp BaseResp
+    255: required base.BaseResp BaseResp (api.none="true")
 }
 
 enum SpaceResourceType {
@@ -436,7 +435,7 @@ struct GetFileUrlsResponse {
     1 : list<FileInfo> file_list
     253: i64 code
     254: string msg
-    255: base.BaseResp BaseResp
+    255: base.BaseResp BaseResp (api.none="true")
 }
 
 

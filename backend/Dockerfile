@@ -35,8 +35,9 @@ RUN go mod download
 # Copy the entire backend source code
 COPY backend/ ./
 
-# Build the Go application
-RUN go build -ldflags="-s -w" -o /app/newcoze main.go
+# Build the Go server and standalone migration CLI
+RUN go build -ldflags="-s -w" -o /app/newcoze main.go && \
+    go build -ldflags="-s -w" -o /app/migrate ./cmd/migrate
 
 
 # Stage 2: Final image
@@ -49,6 +50,7 @@ WORKDIR /app
 # bind-tools for nslookup etc., file for debugging file types
 RUN apk add --no-cache pax-utils python3 python3-dev bind-tools file deno curl
 
+ENV DENO_DIR=/app/.deno
 RUN deno run -A --node-modules-dir=auto jsr:@langchain/pyodide-sandbox@0.0.4 -c "print('Hello, World')"
 
 # Install Python build dependencies, create venv, install packages, then remove build deps.
@@ -66,8 +68,9 @@ RUN apk add --no-cache --virtual .python-build-deps build-base py3-pip git && \
     pip install --no-cache-dir h11==0.16.0 httpx==0.29.0 pillow==13.0.0 pdfplumber==0.11.11 python-docx==1.2.0 numpy==2.5.5 && \
     apk del .python-build-deps
 
-# Copy the built Go binary from the builder stage
+# Copy the built Go binaries from the builder stage
 COPY --from=builder /app/newcoze /app/newcoze
+COPY --from=builder /app/migrate /app/migrate
 
 # Copy open-source license and attribution notices (Apache-2.0 §4(a) & §4(d))
 COPY LICENSE LICENSE-APACHE NOTICE /app/
@@ -79,17 +82,22 @@ COPY backend/infra/coderunner/impl/script/sandbox.py /app/sandbox.py
 
 # Copy configuration and static assets (default icons are seeded on startup)
 COPY backend/conf /app/resources/conf/
-COPY docker/.env.postgres.example /app/.env.example
+COPY docker/.env.example /app/.env.example
 
 # Set PATH to prioritize venv's binaries
 ENV PATH="/app/.venv/bin:${PATH}"
 
-# Ensure python scripts and venv executables are executable
-RUN chmod +x /app/parse_pdf.py /app/parse_docx.py && \
-    find /app/.venv/bin -type f -exec chmod +x {} \;
+# Ensure python scripts and venv executables are executable, create non-root user and data directory
+RUN chmod +x /app/parse_pdf.py /app/parse_docx.py /app/newcoze /app/migrate && \
+    find /app/.venv/bin -type f -exec chmod +x {} \; && \
+    addgroup -S newcoze && adduser -S -G newcoze newcoze && \
+    mkdir -p /data/newcoze-files && \
+    chown -R newcoze:newcoze /app /data/newcoze-files
 
 EXPOSE 8888
 
 ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
+
+USER newcoze
 
 CMD ["/app/newcoze"]

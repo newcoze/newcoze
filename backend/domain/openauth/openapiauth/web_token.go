@@ -37,6 +37,10 @@ const (
 	// WebImpersonationIDBase keeps synthetic conversation/api-key ids clearly
 	// separated from real database ids.
 	WebImpersonationIDBase int64 = 1 << 60
+	// WebTokenDefaultDurationSeconds is the default TTL for web impersonation tokens (5 minutes).
+	WebTokenDefaultDurationSeconds int64 = 300
+	// WebTokenMaxDurationSeconds is the maximum allowed TTL for web impersonation tokens (15 minutes).
+	WebTokenMaxDurationSeconds int64 = 900
 )
 
 var webTokenSubKeyPurpose = []byte("newcoze-web-impersonation-token-v1")
@@ -57,16 +61,16 @@ func signWebTokenPayload(payload []byte) (string, error) {
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil)), nil
 }
 
-// CreateWebImpersonationToken issues a signed, space-bound token for the web UI.
+// CreateWebImpersonationToken issues a short-lived, signed, space-bound token for the web UI.
 func CreateWebImpersonationToken(userID, spaceID, durationSeconds int64) (string, int64, error) {
 	if userID <= 0 || spaceID <= 0 {
 		return "", 0, errors.New("invalid user or space")
 	}
 	if durationSeconds <= 0 {
-		durationSeconds = 3600
+		durationSeconds = WebTokenDefaultDurationSeconds
 	}
-	if durationSeconds > 86400 {
-		durationSeconds = 86400
+	if durationSeconds > WebTokenMaxDurationSeconds {
+		durationSeconds = WebTokenMaxDurationSeconds
 	}
 	expiry := time.Now().Add(time.Duration(durationSeconds) * time.Second).Unix()
 	payload := []byte(strconv.FormatInt(userID, 10) + ":" + strconv.FormatInt(spaceID, 10) + ":" + strconv.FormatInt(expiry, 10))
@@ -116,6 +120,7 @@ func AuthenticateWebToken(token string) (*entity.ApiKey, error) {
 		ID:          WebImpersonationIDBase + userID,
 		SpaceID:     spaceID,
 		Name:        "web_impersonation",
+		Scopes:      []string{entity.DefaultAPIKeyScope},
 		Status:      entity.ApiKeyStatusActive,
 		ExpiredAtMs: expiry * 1000,
 		CreatedBy:   userID,

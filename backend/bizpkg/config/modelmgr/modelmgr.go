@@ -73,12 +73,6 @@ func Init(ctx context.Context, db *gorm.DB, oss storage.Storage) (*ModelConfig, 
 		ModelMetaConf: mMetaConf,
 	}
 
-	if err := c.ensureModelGroupTable(ctx); err != nil {
-		return nil, err
-	}
-
-	// logs.CtxDebugf(ctx, "init model config, oss: %v, kv: %v, model_meta_conf: %v", oss, c.kv, c.ModelMetaConf)
-
 	// init old model conf, dependent on model_meta_conf
 	err = initOldModelConf(ctx, oss, c)
 	if err != nil {

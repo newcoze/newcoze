@@ -50,6 +50,216 @@ const EMPTY_STORAGE: StorageConfig = {
   s3_skip_bucket_check: false,
 };
 
+const LocalFsConfigSection = ({
+  form,
+  localSecret,
+  onFormChange,
+  onSecretChange,
+}: {
+  form: StorageConfig;
+  localSecret: string;
+  onFormChange: (updater: (prev: StorageConfig) => StorageConfig) => void;
+  onSecretChange: (v: string) => void;
+}) => (
+  <AdminFormSection
+    title="本地目录配置"
+    description="文件将保存在服务器磁盘上，并通过签名 URL 前缀对外访问。"
+    divided={false}
+  >
+    <AdminFieldGrid>
+      <AdminField
+        label="本地存储根目录"
+        hint="本地模式下知识库文件、图标与附件在服务器磁盘上的存储路径"
+        required
+      >
+        <Input
+          className="w-full"
+          value={form.localfs_root}
+          onChange={v => onFormChange(f => ({ ...f, localfs_root: v }))}
+          placeholder="/app/data/storage"
+        />
+      </AdminField>
+      <AdminField
+        label="文件访问 URL 前缀"
+        hint="浏览器与工作流访问本地静态文件时拼接的路由前缀"
+      >
+        <Input
+          className="w-full"
+          value={form.localfs_url_base}
+          onChange={v => onFormChange(f => ({ ...f, localfs_url_base: v }))}
+          placeholder="/api/static"
+        />
+      </AdminField>
+      <AdminField
+        label="HMAC 签名密钥"
+        hint={
+          form.has_localfs_secret
+            ? '用于校验本地文件签名 URL 合法性；当前已配置，留空保留'
+            : '用于校验本地文件访问签名 URL 合法性，防止未授权下载'
+        }
+      >
+        <Input
+          className="w-full"
+          mode="password"
+          value={localSecret}
+          onChange={onSecretChange}
+        />
+      </AdminField>
+    </AdminFieldGrid>
+  </AdminFormSection>
+);
+
+const S3ConfigSection = ({
+  form,
+  s3Secret,
+  onFormChange,
+  onSecretChange,
+}: {
+  form: StorageConfig;
+  s3Secret: string;
+  onFormChange: (updater: (prev: StorageConfig) => StorageConfig) => void;
+  onSecretChange: (v: string) => void;
+}) => (
+  <AdminFormSection
+    title="S3 连接配置"
+    description="兼容 AWS S3、MinIO、RustFS 以及支持 S3 协议的 OSS 服务。"
+    divided={false}
+  >
+    <AdminFieldGrid>
+      <AdminField
+        label="S3 Endpoint"
+        hint="对象存储服务访问地址，影响文件上传、知识库解析与附件下载"
+        required
+      >
+        <Input
+          className="w-full"
+          value={form.s3_endpoint}
+          onChange={v => onFormChange(f => ({ ...f, s3_endpoint: v }))}
+          placeholder="https://s3.amazonaws.com 或 http://minio:9000"
+        />
+      </AdminField>
+      <AdminField
+        label="Region"
+        hint="S3 签名计算使用的区域标识，影响对象存储请求鉴权"
+      >
+        <Input
+          className="w-full"
+          value={form.s3_region}
+          onChange={v => onFormChange(f => ({ ...f, s3_region: v }))}
+        />
+      </AdminField>
+      <AdminField
+        label="Bucket"
+        hint="存放知识库文档、头像图标与工作流附件的目标存储桶名称"
+        required
+      >
+        <Input
+          className="w-full"
+          value={form.s3_bucket}
+          onChange={v => onFormChange(f => ({ ...f, s3_bucket: v }))}
+        />
+      </AdminField>
+      <AdminField
+        label="Access Key"
+        hint="访问 S3 存储桶的身份凭证，影响文件读写与预签名 URL 生成"
+        required
+      >
+        <Input
+          className="w-full"
+          value={form.s3_access_key}
+          onChange={v => onFormChange(f => ({ ...f, s3_access_key: v }))}
+        />
+      </AdminField>
+      <AdminField
+        label="Secret Key"
+        hint={
+          form.has_s3_secret
+            ? '与 Access Key 配对的签名密钥；当前已配置，留空保留'
+            : '与 Access Key 配对的签名密钥，用于服务端对象存储鉴权'
+        }
+      >
+        <Input
+          className="w-full"
+          mode="password"
+          value={s3Secret}
+          onChange={onSecretChange}
+        />
+      </AdminField>
+    </AdminFieldGrid>
+    <AdminFieldGrid>
+      <AdminField
+        label="Force Path Style"
+        hint="开启后按路径样式访问桶（适配 MinIO/RustFS），关闭后按虚拟主机域名访问"
+      >
+        <Switch
+          checked={form.s3_force_path_style}
+          onChange={v => onFormChange(f => ({ ...f, s3_force_path_style: v }))}
+        />
+      </AdminField>
+      <AdminField
+        label="跳过 Bucket 检查"
+        hint="开启后启动与保存时不再自动检查或创建存储桶，适用于只读权限凭证"
+      >
+        <Switch
+          checked={form.s3_skip_bucket_check}
+          onChange={v => onFormChange(f => ({ ...f, s3_skip_bucket_check: v }))}
+        />
+      </AdminField>
+    </AdminFieldGrid>
+  </AdminFormSection>
+);
+
+const StorageBackendSection = ({
+  form,
+  onFormChange,
+}: {
+  form: StorageConfig;
+  onFormChange: (updater: (prev: StorageConfig) => StorageConfig) => void;
+}) => (
+  <AdminFormSection
+    title="存储后端"
+    description="选择文件实际落盘的位置。切换后端前请确认历史文件迁移方案。"
+  >
+    <AdminFieldGrid>
+      <AdminField
+        label="存储后端"
+        hint="决定知识库文档、头像、图标及工作流上传附件的实际存储位置"
+      >
+        <RadioGroup
+          type="button"
+          value={form.type}
+          onChange={e =>
+            onFormChange(f => ({
+              ...f,
+              type: e.target.value as 'localfs' | 's3',
+            }))
+          }
+        >
+          <Radio value="localfs">服务器本地目录 (LocalFS)</Radio>
+          <Radio value="s3">S3 兼容对象存储</Radio>
+        </RadioGroup>
+      </AdminField>
+
+      <AdminField
+        label="签名 URL 协议"
+        hint="控制生成文件下载与预览签名链接时使用的 HTTP/HTTPS 协议"
+      >
+        <Select
+          value={form.upload_http_scheme}
+          onChange={v =>
+            onFormChange(f => ({ ...f, upload_http_scheme: String(v) }))
+          }
+          optionList={[
+            { label: 'http', value: 'http' },
+            { label: 'https', value: 'https' },
+          ]}
+          className="w-full"
+        />
+      </AdminField>
+    </AdminFieldGrid>
+  </AdminFormSection>
+);
+
 export const AdminStoragePage = () => {
   const [form, setForm] = useState<StorageConfig>(EMPTY_STORAGE);
   const [originalType, setOriginalType] = useState<'localfs' | 's3'>('localfs');
@@ -124,156 +334,29 @@ export const AdminStoragePage = () => {
   return (
     <AdminPageShell
       title="对象存储"
-      description="支持服务器本地目录或 S3 兼容对象存储（AWS S3 / MinIO / RustFS / OSS S3 协议等），保存后多实例通过 Redis 广播热切换。"
+      description="配置平台文件存储后端（本地目录或 S3 兼容对象存储）及访问签名参数。"
     >
       <Banner
         type="warning"
         description="重要提示：切换存储类型或修改 Bucket/根目录不会自动迁移历史文件。"
       />
 
-      <AdminFormSection
-        title="存储后端"
-        description="选择文件实际落盘的位置。切换后端前请确认历史文件迁移方案。"
-      >
-        <AdminFieldGrid>
-          <AdminField label="存储后端">
-            <RadioGroup
-              type="button"
-              value={form.type}
-              onChange={e =>
-                setForm(f => ({
-                  ...f,
-                  type: e.target.value as 'localfs' | 's3',
-                }))
-              }
-            >
-              <Radio value="localfs">服务器本地目录 (LocalFS)</Radio>
-              <Radio value="s3">S3 兼容对象存储</Radio>
-            </RadioGroup>
-          </AdminField>
-
-          <AdminField label="签名 URL 协议">
-            <Select
-              value={form.upload_http_scheme}
-              onChange={v =>
-                setForm(f => ({ ...f, upload_http_scheme: String(v) }))
-              }
-              optionList={[
-                { label: 'http', value: 'http' },
-                { label: 'https', value: 'https' },
-              ]}
-              className="w-full"
-            />
-          </AdminField>
-        </AdminFieldGrid>
-      </AdminFormSection>
+      <StorageBackendSection form={form} onFormChange={setForm} />
 
       {form.type === 'localfs' ? (
-        <AdminFormSection
-          title="本地目录配置"
-          description="文件将保存在服务器磁盘上，并通过签名 URL 前缀对外访问。"
-          divided={false}
-        >
-          <AdminFieldGrid>
-            <AdminField label="本地存储根目录" required>
-              <Input
-                className="w-full"
-                value={form.localfs_root}
-                onChange={v => setForm(f => ({ ...f, localfs_root: v }))}
-                placeholder="/app/data/storage"
-              />
-            </AdminField>
-            <AdminField label="文件访问 URL 前缀">
-              <Input
-                className="w-full"
-                value={form.localfs_url_base}
-                onChange={v => setForm(f => ({ ...f, localfs_url_base: v }))}
-                placeholder="/api/static"
-              />
-            </AdminField>
-            <AdminField
-              label="HMAC 签名密钥"
-              hint={form.has_localfs_secret ? '已配置，留空保留' : undefined}
-            >
-              <Input
-                className="w-full"
-                mode="password"
-                value={localSecret}
-                onChange={setLocalSecret}
-              />
-            </AdminField>
-          </AdminFieldGrid>
-        </AdminFormSection>
+        <LocalFsConfigSection
+          form={form}
+          localSecret={localSecret}
+          onFormChange={setForm}
+          onSecretChange={setLocalSecret}
+        />
       ) : (
-        <AdminFormSection
-          title="S3 连接配置"
-          description="兼容 AWS S3、MinIO、RustFS 以及支持 S3 协议的 OSS 服务。"
-          divided={false}
-        >
-          <AdminFieldGrid>
-            <AdminField label="S3 Endpoint" required>
-              <Input
-                className="w-full"
-                value={form.s3_endpoint}
-                onChange={v => setForm(f => ({ ...f, s3_endpoint: v }))}
-                placeholder="https://s3.amazonaws.com 或 http://minio:9000"
-              />
-            </AdminField>
-            <AdminField label="Region">
-              <Input
-                className="w-full"
-                value={form.s3_region}
-                onChange={v => setForm(f => ({ ...f, s3_region: v }))}
-              />
-            </AdminField>
-            <AdminField label="Bucket" required>
-              <Input
-                className="w-full"
-                value={form.s3_bucket}
-                onChange={v => setForm(f => ({ ...f, s3_bucket: v }))}
-              />
-            </AdminField>
-            <AdminField label="Access Key" required>
-              <Input
-                className="w-full"
-                value={form.s3_access_key}
-                onChange={v => setForm(f => ({ ...f, s3_access_key: v }))}
-              />
-            </AdminField>
-            <AdminField
-              label="Secret Key"
-              hint={form.has_s3_secret ? '已配置，留空保留' : undefined}
-            >
-              <Input
-                className="w-full"
-                mode="password"
-                value={s3Secret}
-                onChange={setS3Secret}
-              />
-            </AdminField>
-          </AdminFieldGrid>
-          <AdminFieldGrid>
-            <AdminField
-              label="Force Path Style"
-              hint="关闭后按 bucket.region.amazonaws.com 形式访问"
-            >
-              <Switch
-                checked={form.s3_force_path_style}
-                onChange={v =>
-                  setForm(f => ({ ...f, s3_force_path_style: v }))
-                }
-              />
-            </AdminField>
-            <AdminField label="跳过 Bucket 检查" hint="开启后不再自动创建或检查 Bucket">
-              <Switch
-                checked={form.s3_skip_bucket_check}
-                onChange={v =>
-                  setForm(f => ({ ...f, s3_skip_bucket_check: v }))
-                }
-              />
-            </AdminField>
-          </AdminFieldGrid>
-        </AdminFormSection>
+        <S3ConfigSection
+          form={form}
+          s3Secret={s3Secret}
+          onFormChange={setForm}
+          onSecretChange={setS3Secret}
+        />
       )}
 
       <AdminFormActions>

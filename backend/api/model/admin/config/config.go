@@ -1877,7 +1877,7 @@ func (p *DisplayInfo) String() string {
 }
 
 type Model struct {
-	ID              int64                           `thrift:"id,1" form:"id" json:"id" query:"id"`
+	ID              int64                           `thrift:"id,1" form:"id" json:"id,string" query:"id"`
 	Provider        *ModelProvider                  `thrift:"provider,2" form:"provider" json:"provider" query:"provider"`
 	DisplayInfo     *DisplayInfo                    `thrift:"display_info,3" form:"display_info" json:"display_info" query:"display_info"`
 	Capability      *developer_api.ModelAbility     `thrift:"capability,4" form:"capability" json:"capability" query:"capability"`
@@ -8858,7 +8858,7 @@ type KnowledgeConfig struct {
 	RerankConfig    *RerankConfig    `thrift:"rerank_config,2" form:"rerank_config" json:"rerank_config" query:"rerank_config"`
 	OcrConfig       *OCRConfig       `thrift:"ocr_config,3" form:"ocr_config" json:"ocr_config" query:"ocr_config"`
 	ParserConfig    *ParserConfig    `thrift:"parser_config,4" form:"parser_config" json:"parser_config" query:"parser_config"`
-	BuiltinModelID  int64            `thrift:"builtin_model_id,5" form:"builtin_model_id" json:"builtin_model_id" query:"builtin_model_id"`
+	BuiltinModelID  int64            `thrift:"builtin_model_id,5" form:"builtin_model_id" json:"builtin_model_id,string" query:"builtin_model_id"`
 }
 
 func NewKnowledgeConfig() *KnowledgeConfig {

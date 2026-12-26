@@ -136,8 +136,8 @@ func (u *userImpl) ResetPassword(ctx context.Context, email, password string) er
 }
 
 func (u *userImpl) ResetPasswordByID(ctx context.Context, userID int64, password string) error {
-	if len(password) < 4 {
-		return errorx.New(errno.ErrUserInvalidParamCode, errorx.KV("msg", "password must be at least 4 characters"))
+	if len(password) < 8 {
+		return errorx.New(errno.ErrUserInvalidParamCode, errorx.KV("msg", "password must be at least 8 characters"))
 	}
 	if _, err := u.UserRepo.GetUserByID(ctx, userID); err != nil {
 		return errorx.New(errno.ErrUserResourceNotFound, errorx.KV("type", "user"), errorx.KV("id", strconv.FormatInt(userID, 10)))
@@ -151,6 +151,24 @@ func (u *userImpl) ResetPasswordByID(ctx context.Context, userID int64, password
 	}
 	// Immediately revoke every active session after password reset.
 	return u.SessionStore.RevokeAllForUser(ctx, userID)
+}
+
+func (u *userImpl) VerifyPasswordByID(ctx context.Context, userID int64, password string) (bool, error) {
+	if userID <= 0 || password == "" {
+		return false, nil
+	}
+	userModel, err := u.UserRepo.GetUserByID(ctx, userID)
+	if err != nil {
+		return false, err
+	}
+	return verifyPassword(password, userModel.Password)
+}
+
+func (u *userImpl) HasActiveSession(ctx context.Context, userID int64) (bool, error) {
+	if u.SessionStore == nil || userID <= 0 {
+		return false, nil
+	}
+	return u.SessionStore.HasActiveSession(ctx, userID)
 }
 
 func (u *userImpl) GetUserInfo(ctx context.Context, userID int64) (*userEntity.User, error) {
@@ -306,8 +324,14 @@ func (u *userImpl) EnsureInitialAdmin(ctx context.Context, email, password, name
 		email = "admin@newcoze.local"
 	}
 	if count == 0 {
+		generated := false
 		if password == "" {
-			password = "newcoze"
+			raw := make([]byte, 12)
+			if _, rErr := rand.Read(raw); rErr != nil {
+				return fmt.Errorf("generate initial admin password: %w", rErr)
+			}
+			password = base64.RawURLEncoding.EncodeToString(raw)
+			generated = true
 		}
 		if strings.TrimSpace(name) == "" {
 			name = "管理员"
@@ -322,7 +346,11 @@ func (u *userImpl) EnsureInitialAdmin(ctx context.Context, email, password, name
 		if err != nil {
 			return err
 		}
-		logs.CtxWarnf(ctx, "[bootstrap] initialized default admin account email=%s (please change password in production)", email)
+		if generated {
+			logs.CtxWarnf(ctx, "[bootstrap] initialized default admin account email=%s generated_password=%s (please save and change immediately)", email, password)
+		} else {
+			logs.CtxWarnf(ctx, "[bootstrap] initialized default admin account email=%s (please change password in production)", email)
+		}
 		return u.ensureDefaultWorkspaceForAdmin(ctx, admin.UserID)
 	}
 
@@ -562,11 +590,6 @@ func (u *userImpl) CreateSpace(ctx context.Context, creatorID int64, name, descr
 		UpdatedAt:   now,
 	}
 	if err := u.SpaceRepo.CreateSpace(ctx, po); err != nil {
-		return nil, err
-	}
-	if err := u.ReplaceSpaceMembers(ctx, po.ID, []SpaceMemberInput{
-		{UserID: creatorID, RoleType: userEntity.SpaceRoleEditor},
-	}); err != nil {
 		return nil, err
 	}
 	iconURL, _ := u.IconOSS.GetObjectUrl(ctx, po.IconURI)

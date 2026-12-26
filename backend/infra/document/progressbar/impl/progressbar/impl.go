@@ -19,7 +19,7 @@ package progressbar
 import (
 	"context"
 	"errors"
-	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/newcoze/newcoze/backend/infra/cache"
@@ -36,22 +36,22 @@ type ProgressBarImpl struct {
 }
 
 const (
-	ttl                             = time.Hour * 2
-	ProgressBarStartTimeRedisKey    = "RedisBiz.Knowledge_ProgressBar_StartTime_%d"
-	ProgressBarErrMsgRedisKey       = "RedisBiz.Knowledge_ProgressBar_ErrMsg_%d"
-	ProgressBarTotalNumRedisKey     = "RedisBiz.Knowledge_ProgressBar_TotalNum_%d"
-	ProgressBarProcessedNumRedisKey = "RedisBiz.Knowledge_ProgressBar_ProcessedNum_%d"
-	DefaultProcessTime              = 300
-	ProcessDone                     = progressbar.ProcessDone
-	ProcessInit                     = progressbar.ProcessInit
+	ttl                = time.Hour * 2
+	DefaultProcessTime = 300
+	ProcessDone        = progressbar.ProcessDone
+	ProcessInit        = progressbar.ProcessInit
 )
+
+func progressBarKey(field string, pkID int64) string {
+	return cache.FormatKey("knowledge", "progressbar", field, strconv.FormatInt(pkID, 10))
+}
 
 func NewProgressBar(ctx context.Context, pkID int64, total int64, CacheCli cache.Cmdable, needInit bool) progressbar.ProgressBar {
 	if needInit {
-		CacheCli.Set(ctx, fmt.Sprintf(ProgressBarTotalNumRedisKey, pkID), total, ttl)
-		CacheCli.Set(ctx, fmt.Sprintf(ProgressBarProcessedNumRedisKey, pkID), 0, ttl)
-		CacheCli.Set(ctx, fmt.Sprintf(ProgressBarErrMsgRedisKey, pkID), "", ttl)
-		CacheCli.Set(ctx, fmt.Sprintf(ProgressBarStartTimeRedisKey, pkID), time.Now().Unix(), ttl)
+		CacheCli.Set(ctx, progressBarKey("total_num", pkID), total, ttl)
+		CacheCli.Set(ctx, progressBarKey("processed_num", pkID), 0, ttl)
+		CacheCli.Set(ctx, progressBarKey("err_msg", pkID), "", ttl)
+		CacheCli.Set(ctx, progressBarKey("start_time", pkID), time.Now().Unix(), ttl)
 	}
 	return &ProgressBarImpl{
 		PrimaryKeyID: pkID,
@@ -64,7 +64,7 @@ func (p *ProgressBarImpl) AddN(n int) error {
 	if p.ErrMsg != "" {
 		return errors.New(p.ErrMsg)
 	}
-	_, err := p.CacheCli.IncrBy(context.Background(), fmt.Sprintf(ProgressBarProcessedNumRedisKey, p.PrimaryKeyID), int64(n)).Result()
+	_, err := p.CacheCli.IncrBy(context.Background(), progressBarKey("processed_num", p.PrimaryKeyID), int64(n)).Result()
 	if err != nil {
 		return err
 	}
@@ -73,7 +73,7 @@ func (p *ProgressBarImpl) AddN(n int) error {
 
 func (p *ProgressBarImpl) ReportError(err error) error {
 	p.ErrMsg = err.Error()
-	_, err = p.CacheCli.Set(context.Background(), fmt.Sprintf(ProgressBarErrMsgRedisKey, p.PrimaryKeyID), err.Error(), ttl).Result()
+	_, err = p.CacheCli.Set(context.Background(), progressBarKey("err_msg", p.PrimaryKeyID), err.Error(), ttl).Result()
 	if err != nil {
 		return err
 	}
@@ -87,7 +87,7 @@ func (p *ProgressBarImpl) GetProgress(ctx context.Context) (percent int, remainS
 		startTime    *int64
 		err          error
 	)
-	errMsg, err = p.CacheCli.Get(ctx, fmt.Sprintf(ProgressBarErrMsgRedisKey, p.PrimaryKeyID)).Result()
+	errMsg, err = p.CacheCli.Get(ctx, progressBarKey("err_msg", p.PrimaryKeyID)).Result()
 	if err == cache.Nil {
 		errMsg = ""
 	} else if err != nil {
@@ -96,7 +96,7 @@ func (p *ProgressBarImpl) GetProgress(ctx context.Context) (percent int, remainS
 	if len(errMsg) != 0 {
 		return ProcessDone, 0, errMsg
 	}
-	totalNumStr, err := p.CacheCli.Get(ctx, fmt.Sprintf(ProgressBarTotalNumRedisKey, p.PrimaryKeyID)).Result()
+	totalNumStr, err := p.CacheCli.Get(ctx, progressBarKey("total_num", p.PrimaryKeyID)).Result()
 	if err == cache.Nil || len(totalNumStr) == 0 {
 		totalNum = ptr.Of(int64(0))
 	} else if err != nil {
@@ -109,7 +109,7 @@ func (p *ProgressBarImpl) GetProgress(ctx context.Context) (percent int, remainS
 			totalNum = ptr.Of(num)
 		}
 	}
-	processedNumStr, err := p.CacheCli.Get(ctx, fmt.Sprintf(ProgressBarProcessedNumRedisKey, p.PrimaryKeyID)).Result()
+	processedNumStr, err := p.CacheCli.Get(ctx, progressBarKey("processed_num", p.PrimaryKeyID)).Result()
 	if err == cache.Nil || len(processedNumStr) == 0 {
 		processedNum = ptr.Of(int64(0))
 	} else if err != nil {
@@ -125,7 +125,7 @@ func (p *ProgressBarImpl) GetProgress(ctx context.Context) (percent int, remainS
 	if ptr.From(totalNum) == 0 {
 		return ProcessInit, DefaultProcessTime, ""
 	}
-	startTimeStr, err := p.CacheCli.Get(ctx, fmt.Sprintf(ProgressBarStartTimeRedisKey, p.PrimaryKeyID)).Result()
+	startTimeStr, err := p.CacheCli.Get(ctx, progressBarKey("start_time", p.PrimaryKeyID)).Result()
 	if err == cache.Nil || len(startTimeStr) == 0 {
 		startTime = ptr.Of(int64(0))
 	} else if err != nil {

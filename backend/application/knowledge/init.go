@@ -20,6 +20,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/newcoze/newcoze/backend/application/base/appinfra"
 	knowledgeImpl "github.com/newcoze/newcoze/backend/domain/knowledge/service"
 	"github.com/newcoze/newcoze/backend/infra/eventbus"
 	"github.com/newcoze/newcoze/backend/types/consts"
@@ -36,5 +37,10 @@ func InitService(ctx context.Context, c *ServiceComponents) (*KnowledgeApplicati
 
 	KnowledgeSVC.DomainSVC = knowledgeDomainSVC
 	KnowledgeSVC.storage = c.Storage
+
+	appinfra.RegisterReloadHook(func(reloadCtx context.Context, _ *appinfra.AppDependencies) error {
+		return KnowledgeSVC.ReloadSearchStoreManagers(reloadCtx)
+	})
+
 	return KnowledgeSVC, nil
 }
