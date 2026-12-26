@@ -82,18 +82,18 @@ Instead of operating MySQL, Elasticsearch, Milvus, MinIO, NSQ, and Etcd, Newcoze
 
    # Windows (or manual startup)
    cp ./docker/.env.postgres.example ./docker/.env
-   # Review docker/.env (update LOCALFS_URL_SECRET, DB password, and optional embedding settings)
+   # Review docker/.env (update CONFIG_ENCRYPT_KEY, INIT_ADMIN_PASSWORD, and DB password)
    docker compose -f ./docker/docker-compose-postgres.yml up -d --build
    ```
 
 3. Initial setup:
    - On an empty database, the backend initializes one default admin: `admin@newcoze.local` with fixed initial password `newcoze` (override via `INIT_ADMIN_EMAIL` / `INIT_ADMIN_PASSWORD`).
    - Sign in at `http://localhost:8888/sign` (self-registration is disabled).
-   - Open the Admin Console at `/admin` (visible only to admins in the bottom-left rail) to create users, spaces, assign members (`editor`/`viewer`), generate space API keys, and configure models/knowledge/storage.
+   - Open the Admin Console at `/admin` (visible only to admins in the bottom-left rail) to create users, spaces, assign members (`editor`/`viewer`), generate space API keys, and configure models, knowledge (embedding & rerank), storage, sandbox, and system security (Server Host, CORS, Cookie, SSRF).
    - Open Newcoze Studio at `http://localhost:8888/` (users with zero spaces see the `/no-space` prompt).
 
 > [!WARNING]
-> **Production Security Checklist**: Before exposing Newcoze on a corporate or public network, replace `CONFIG_ENCRYPT_KEY` (32-byte random master key), `INIT_ADMIN_PASSWORD`, `LOCALFS_URL_SECRET`, and default database credentials in `docker/.env`, restrict `CORS_ALLOW_ORIGINS`, review SSRF policies in `/admin/system`, and place TLS termination in front of the service.
+> **Production Security Checklist**: Before exposing Newcoze on a corporate or public network, replace `CONFIG_ENCRYPT_KEY` (32-byte random master key), `INIT_ADMIN_PASSWORD`, and default database credentials in `docker/.env`; configure CORS allowlist, Cookie `SameSite`/`Secure`, and SSRF policies in `/admin/system`; manage object storage in `/admin/storage` (localfs auto-generates an encrypted random HMAC secret on first boot); and place TLS termination in front of the service.
 
 ## Developer Guide
 

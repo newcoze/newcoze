@@ -25,7 +25,8 @@ rush update
 
 # For Docker-based development (PostgreSQL + Redis + server + web)
 cp docker/.env.postgres.example docker/.env
-# Configure model/embedding settings in docker/.env (ensure embedding dims match PGVECTOR_DIM)
+# Update CONFIG_ENCRYPT_KEY / INIT_ADMIN_PASSWORD / DB credentials in docker/.env;
+# configure models, embedding/rerank, storage, sandbox, CORS, Cookie & SSRF in /admin after startup.
 make web
 # Access at http://localhost:8888
 ```

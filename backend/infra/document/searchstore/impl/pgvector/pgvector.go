@@ -38,7 +38,6 @@ import (
 	"github.com/newcoze/newcoze/backend/infra/document"
 	"github.com/newcoze/newcoze/backend/infra/document/searchstore"
 	"github.com/newcoze/newcoze/backend/infra/embedding"
-	"github.com/newcoze/newcoze/backend/pkg/envkey"
 )
 
 const (
@@ -116,14 +115,12 @@ func NewManager(cfg *ManagerConfig) (searchstore.Manager, error) {
 }
 
 // NewVectorManager is a convenience constructor for the vector store manager.
-// Search mode defaults to vector, or hybrid when PGVECTOR_SEARCH_MODE=hybrid.
 func NewVectorManager(db *gorm.DB, emb embedding.Embedder) (searchstore.Manager, error) {
-	mode := envkey.GetStringD("PGVECTOR_SEARCH_MODE", ModeVector)
 	return NewManager(&ManagerConfig{
 		DB:        db,
 		Embedding: emb,
 		StoreType: searchstore.TypeVectorStore,
-		Mode:      mode,
+		Mode:      ModeVector,
 	})
 }
 

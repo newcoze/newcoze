@@ -41,19 +41,6 @@ func GetBuiltinChatModel(ctx context.Context, envPrefix string) (bcm BaseChatMod
 		return bcm, true, nil
 	}
 
-	// Honor explicit per-purpose env prefix (e.g., "IA_", "WKR_") before falling back.
-	if envPrefix != "" {
-		envModel, envErr := config.ModelConf().GetModelByEnvPrefix(ctx, envPrefix)
-		if envErr == nil && envModel != nil {
-			bcm, err = BuildModelWithConf(ctx, envModel)
-			if err == nil {
-				ctxcache.Store(ctx, cacheKey, bcm)
-				return bcm, true, nil
-			}
-			logs.CtxWarnf(ctx, "build env builtin model %s failed: %v", envPrefix, err)
-		}
-	}
-
 	knowledgeConf, err := config.Knowledge().GetKnowledgeConfig(ctx)
 	if err != nil {
 		return nil, false, fmt.Errorf("get knowledge config failed: %w", err)

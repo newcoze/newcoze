@@ -27,26 +27,41 @@ import (
 	"io"
 
 	"github.com/bytedance/gopkg/util/logger"
-)
 
-const (
-	AuthSecretEnv       = "PLUGIN_AES_AUTH_SECRET"
-	StateSecretEnv      = "PLUGIN_AES_STATE_SECRET"
-	OAuthTokenSecretEnv = "PLUGIN_AES_OAUTH_TOKEN_SECRET"
+	"github.com/newcoze/newcoze/backend/pkg/secretbox"
 )
 
 const encryptVersion = "aes-cbc-v1"
 
-// In order to be compatible with the problem of no existing env configuration,
-// these default values are temporarily retained.
-const (
-	// Deprecated. Configuring AuthSecretEnv in env instead.
-	DefaultAuthSecret = "^*6x3hdu2nc%-p38"
-	// Deprecated. Configuring StateSecretEnv in env instead.
-	DefaultStateSecret = "osj^kfhsd*(z!sno"
-	// Deprecated. Configuring OAuthTokenSecretEnv in env instead.
-	DefaultOAuthTokenSecret = "cn+$PJ(HhJ[5d*z9"
-)
+// AuthSecret derives the 32-byte AES-256 key for plugin manifest auth payloads
+// from CONFIG_ENCRYPT_KEY via domain-separated HMAC-SHA256.
+func AuthSecret() (string, error) {
+	k, err := secretbox.DeriveSubKey("plugin:auth")
+	if err != nil {
+		return "", err
+	}
+	return string(k), nil
+}
+
+// StateSecret derives the 32-byte AES-256 key for plugin OAuth CSRF state
+// from CONFIG_ENCRYPT_KEY via domain-separated HMAC-SHA256.
+func StateSecret() (string, error) {
+	k, err := secretbox.DeriveSubKey("plugin:state")
+	if err != nil {
+		return "", err
+	}
+	return string(k), nil
+}
+
+// OAuthTokenSecret derives the 32-byte AES-256 key for persisted plugin OAuth
+// tokens from CONFIG_ENCRYPT_KEY via domain-separated HMAC-SHA256.
+func OAuthTokenSecret() (string, error) {
+	k, err := secretbox.DeriveSubKey("plugin:oauth_token")
+	if err != nil {
+		return "", err
+	}
+	return string(k), nil
+}
 
 type AESEncryption struct {
 	Version       string `json:"version"`

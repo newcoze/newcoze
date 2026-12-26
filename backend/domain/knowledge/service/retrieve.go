@@ -20,7 +20,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"regexp"
 	"sort"
 	"strconv"
@@ -724,10 +723,10 @@ func appendUniqueRerankData(dst []*rerank.Data, in []*rerank.Data) []*rerank.Dat
 }
 
 func (k *knowledgeSVC) runCrossEncoder(ctx context.Context, query string, pool []*rerank.Data, topK int64) ([]*rerank.Data, error) {
-	baseURL := strings.TrimSpace(os.Getenv("KNOWLEDGE_RERANK_BASE_URL"))
 	var ce rerank.Reranker
-	if baseURL != "" {
-		ce = rerankhttp.NewCrossEncoderReranker(baseURL, os.Getenv("KNOWLEDGE_RERANK_MODEL"), os.Getenv("KNOWLEDGE_RERANK_API_KEY"))
+	if rrCfg, rErr := bizconf.Knowledge().GetCrossEncoderRerankConfig(ctx); rErr == nil && rrCfg != nil &&
+		rrCfg.Enabled && strings.TrimSpace(rrCfg.BaseURL) != "" {
+		ce = rerankhttp.NewCrossEncoderReranker(rrCfg.BaseURL, rrCfg.Model, rrCfg.APIKey)
 	} else {
 		globalConf, gErr := bizconf.Knowledge().GetKnowledgeConfig(ctx)
 		if gErr == nil && globalConf != nil && globalConf.RerankConfig != nil &&

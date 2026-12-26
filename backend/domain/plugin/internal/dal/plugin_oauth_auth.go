@@ -21,7 +21,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 
 	"gorm.io/gorm"
 
@@ -43,21 +42,18 @@ func NewPluginOAuthAuthDAO(db *gorm.DB, idGen idgen.IDGenerator) *PluginOAuthAut
 type pluginOAuthAuthPO model.PluginOauthAuth
 
 func (p pluginOAuthAuthPO) ToDO() *dto.AuthorizationCodeInfo {
-	secret := os.Getenv(encrypt.OAuthTokenSecretEnv)
-	if secret == "" {
-		secret = encrypt.DefaultOAuthTokenSecret
-	}
-
-	if p.RefreshToken != "" {
-		refreshToken, err := encrypt.DecryptByAES(p.RefreshToken, secret)
-		if err == nil {
-			p.RefreshToken = string(refreshToken)
+	if secret, sErr := encrypt.OAuthTokenSecret(); sErr == nil {
+		if p.RefreshToken != "" {
+			refreshToken, err := encrypt.DecryptByAES(p.RefreshToken, secret)
+			if err == nil {
+				p.RefreshToken = string(refreshToken)
+			}
 		}
-	}
-	if p.AccessToken != "" {
-		accessToken, err := encrypt.DecryptByAES(p.AccessToken, secret)
-		if err == nil {
-			p.AccessToken = string(accessToken)
+		if p.AccessToken != "" {
+			accessToken, err := encrypt.DecryptByAES(p.AccessToken, secret)
+			if err == nil {
+				p.AccessToken = string(accessToken)
+			}
 		}
 	}
 
@@ -109,9 +105,9 @@ func (p *PluginOAuthAuthDAO) Upsert(ctx context.Context, info *dto.Authorization
 	}
 
 	meta := info.Meta
-	secret := os.Getenv(encrypt.OAuthTokenSecretEnv)
-	if secret == "" {
-		secret = encrypt.DefaultOAuthTokenSecret
+	secret, err := encrypt.OAuthTokenSecret()
+	if err != nil {
+		return err
 	}
 
 	var accessToken, refreshToken string

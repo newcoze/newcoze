@@ -30,7 +30,6 @@ import (
 	"github.com/newcoze/newcoze/backend/infra/embedding/impl/ark"
 	"github.com/newcoze/newcoze/backend/infra/embedding/impl/http"
 	"github.com/newcoze/newcoze/backend/infra/embedding/impl/wrap"
-	"github.com/newcoze/newcoze/backend/pkg/envkey"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 )
 
@@ -53,9 +52,7 @@ func GetEmbedding(ctx context.Context, cfg *config.EmbeddingConfig) (embedding.E
 			APIVersion: openaiConnCfg.APIVersion,
 		}
 
-		if embeddingInfo.Dims > 0 && envkey.GetBoolD("OPENAI_EMBEDDING_REQUEST_DIMS", true) {
-			// Some OpenAI-compatible servers (e.g., vLLM, bge-m3, Qwen3-Embedding)
-			// reject the dimensions parameter; disable via OPENAI_EMBEDDING_REQUEST_DIMS=false.
+		if embeddingInfo.Dims > 0 {
 			openAICfg.Dimensions = ptr.Of(int(embeddingInfo.Dims))
 		}
 
@@ -93,10 +90,10 @@ func GetEmbedding(ctx context.Context, cfg *config.EmbeddingConfig) (embedding.E
 		geminiCfg := cfg.Connection.Gemini
 
 		if len(connInfo.Model) == 0 {
-			return nil, fmt.Errorf("GEMINI_EMBEDDING_MODEL environment variable is required")
+			return nil, fmt.Errorf("gemini embedding model is required")
 		}
 		if len(connInfo.APIKey) == 0 {
-			return nil, fmt.Errorf("GEMINI_EMBEDDING_API_KEY environment variable is required")
+			return nil, fmt.Errorf("gemini embedding api_key is required")
 		}
 
 		geminiCli, err1 := genai.NewClient(ctx, &genai.ClientConfig{

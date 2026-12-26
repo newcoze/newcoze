@@ -94,34 +94,29 @@ func SaveBasicConfiguration(ctx context.Context, c *app.RequestContext) {
 
 	// TODO: check newcoze api token
 
-	// Validate ServerHost: allow http/https URLs, or hostname:port
-	if req.Configuration.ServerHost == "" {
-		invalidParamRequestResponse(c, "ServerHost is empty")
-		return
+	// Validate ServerHost when provided (primary source of truth is /admin/system).
+	if host := strings.TrimSpace(req.Configuration.ServerHost); host != "" {
+		if strings.Contains(host, "://") {
+			u, parseErr := url.Parse(host)
+			if parseErr != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+				invalidParamRequestResponse(c, "ServerHost is invalid URL, require http/https")
+				return
+			}
+		} else {
+			// Expect hostname:port format
+			h, p, splitErr := net.SplitHostPort(host)
+			if splitErr != nil || h == "" {
+				invalidParamRequestResponse(c, "ServerHost must be hostname:port or http(s) URL")
+				return
+			}
+			port, portErr := strconv.Atoi(p)
+			if portErr != nil || port <= 0 || port > 65535 {
+				invalidParamRequestResponse(c, "ServerHost port is invalid")
+				return
+			}
+		}
+		logs.Infof("server host is valid %s", host)
 	}
-
-	host := req.Configuration.ServerHost
-	if strings.Contains(host, "://") {
-		u, parseErr := url.Parse(host)
-		if parseErr != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
-			invalidParamRequestResponse(c, "ServerHost is invalid URL, require http/https")
-			return
-		}
-	} else {
-		// Expect hostname:port format
-		h, p, splitErr := net.SplitHostPort(host)
-		if splitErr != nil || h == "" {
-			invalidParamRequestResponse(c, "ServerHost must be hostname:port or http(s) URL")
-			return
-		}
-		port, portErr := strconv.Atoi(p)
-		if portErr != nil || port <= 0 || port > 65535 {
-			invalidParamRequestResponse(c, "ServerHost port is invalid")
-			return
-		}
-	}
-
-	logs.Infof("server host is valid %s", req.Configuration.ServerHost)
 
 	if req.Configuration.CodeRunnerType.String() == "<UNSET>" {
 		invalidParamRequestResponse(c, "CodeRunnerType is invalid")

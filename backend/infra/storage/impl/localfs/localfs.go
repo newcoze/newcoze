@@ -50,9 +50,6 @@ import (
 )
 
 const (
-	envRoot     = "LOCALFS_ROOT"
-	envSecret   = "LOCALFS_URL_SECRET"
-	envURLBase  = "LOCALFS_URL_BASE"
 	DefaultRoot = "/data/newcoze-files"
 	DefaultBase = "/api/static"
 	DefaultTTL  = 24 * 60 * 60 // seconds
@@ -83,25 +80,26 @@ type LocalFS struct {
 	uploadHTTPScheme string
 }
 
-// NewTyped constructs a LocalFS instance with explicit configuration (no hidden env mutation).
+// NewTyped constructs a LocalFS instance jailed to DefaultRoot (/data/newcoze-files).
 func NewTyped(ctx context.Context, root, secret, urlBase, uploadHTTPScheme string) (*LocalFS, error) {
-	if root == "" {
-		root = os.Getenv(envRoot)
+	return NewTypedWithBase(ctx, root, DefaultRoot, secret, urlBase, uploadHTTPScheme)
+}
+
+// NewTypedWithBase constructs a LocalFS instance jailed to allowedBase.
+func NewTypedWithBase(ctx context.Context, root, allowedBase, secret, urlBase, uploadHTTPScheme string) (*LocalFS, error) {
+	if allowedBase == "" {
+		allowedBase = DefaultRoot
 	}
 	if root == "" {
-		root = DefaultRoot
+		root = allowedBase
 	}
 	absRoot, err := filepath.Abs(root)
 	if err != nil {
 		return nil, fmt.Errorf("[localfs] resolve root %q failed: %w", root, err)
 	}
-	baseRoot := os.Getenv(envRoot)
-	if baseRoot == "" {
-		baseRoot = DefaultRoot
-	}
-	absBase, err := filepath.Abs(baseRoot)
+	absBase, err := filepath.Abs(allowedBase)
 	if err != nil {
-		return nil, fmt.Errorf("[localfs] resolve base root %q failed: %w", baseRoot, err)
+		return nil, fmt.Errorf("[localfs] resolve base root %q failed: %w", allowedBase, err)
 	}
 	if rel, relErr := filepath.Rel(absBase, absRoot); relErr != nil ||
 		rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
@@ -111,22 +109,16 @@ func NewTyped(ctx context.Context, root, secret, urlBase, uploadHTTPScheme strin
 		return nil, fmt.Errorf("[localfs] create root %q failed: %w", absRoot, err)
 	}
 	if secret == "" {
-		secret = os.Getenv(envSecret)
-	}
-	if secret == "" {
 		buf := make([]byte, 32)
 		if _, err := rand.Read(buf); err != nil {
 			return nil, fmt.Errorf("[localfs] generate url secret failed: %w", err)
 		}
 		secret = hex.EncodeToString(buf)
-		logs.Warnf("[localfs] %s is not configured, using a random per-process secret; "+
-			"signed URLs will not work across multiple instances until a shared secret is set", envSecret)
+		logs.Warnf("[localfs] localfs_url_secret is not configured, using a random per-process secret; " +
+			"signed URLs will not work across multiple instances until configured in /admin/storage")
 	} else if secret == "change-me-to-a-long-random-string" {
-		logs.Warnf("[localfs] %s is using the example placeholder value; "+
-			"replace it with a strong random secret before deploying to shared or production environments", envSecret)
-	}
-	if urlBase == "" {
-		urlBase = os.Getenv(envURLBase)
+		logs.Warnf("[localfs] localfs_url_secret is using the example placeholder value; " +
+			"replace it with a strong random secret in /admin/storage")
 	}
 	if urlBase == "" {
 		urlBase = DefaultBase
@@ -149,6 +141,11 @@ type localFS = LocalFS
 
 func New(ctx context.Context, root, secret, urlBase string) (storage.Storage, error) {
 	return NewTyped(ctx, root, secret, urlBase, "")
+}
+
+// NewWithAllowedBase constructs a LocalFS storage jailed to allowedBase (primarily for tests).
+func NewWithAllowedBase(ctx context.Context, root, allowedBase, secret, urlBase string) (storage.Storage, error) {
+	return NewTypedWithBase(ctx, root, allowedBase, secret, urlBase, "")
 }
 
 // resolve maps an object key to a path inside the storage root. It rejects

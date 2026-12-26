@@ -19,8 +19,6 @@ package localfs
 import (
 	"context"
 	"fmt"
-	"os"
-	"strings"
 	"time"
 
 	"github.com/newcoze/newcoze/backend/infra/imagex"
@@ -55,9 +53,6 @@ func (f *LocalFS) GetServerID() string { return "" }
 
 func (f *LocalFS) GetUploadAuth(ctx context.Context, opt ...imagex.UploadAuthOpt) (*imagex.SecurityToken, error) {
 	scheme := f.uploadHTTPScheme
-	if scheme == "" {
-		scheme = strings.ToLower(os.Getenv(consts.StorageUploadHTTPScheme))
-	}
 	if scheme == "" {
 		scheme = "http"
 	}

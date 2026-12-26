@@ -29,12 +29,12 @@ import (
 type Storage = storage.Storage
 
 func New(ctx context.Context) (Storage, error) {
-	return NewDynamic(ctx, BackendConfigFromEnv())
+	return NewDynamic(ctx, DefaultBackendConfig())
 }
 
 func NewImagex(ctx context.Context) (imagex.ImageX, error) {
 	if d := DefaultDynamic(); d != nil {
 		return d, nil
 	}
-	return NewDynamic(ctx, BackendConfigFromEnv())
+	return NewDynamic(ctx, DefaultBackendConfig())
 }

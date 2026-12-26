@@ -82,18 +82,18 @@
 
    # Windows 或手动执行
    cp ./docker/.env.postgres.example ./docker/.env
-   # 建议先修改 docker/.env 中的 LOCALFS_URL_SECRET 和数据库密码，并按需配置 Embedding 模型
+   # 建议先修改 docker/.env 中的 CONFIG_ENCRYPT_KEY、INIT_ADMIN_PASSWORD 和数据库密码
    docker compose -f ./docker/docker-compose-postgres.yml up -d --build
    ```
 
 3. 登录管理后台并初始化空间：
    - 首次空库自动创建默认管理员：邮箱 `admin@newcoze.local`，固定初始密码 `newcoze`（可通过 `INIT_ADMIN_EMAIL` / `INIT_ADMIN_PASSWORD` 覆盖）；
    - 访问 `http://localhost:8888/sign` 登录（已移除用户自主注册）；
-   - 从左下角「管理后台」（仅管理员可见）进入 `/admin`，创建用户、空间、分配成员角色（编辑/只读）、生成空间 API Key 并配置模型/知识库/对象存储；
+   - 从左下角「管理后台」（仅管理员可见）进入 `/admin`，创建用户、空间、分配成员角色（编辑/只读）、生成空间 API Key 并配置模型/知识库（Embedding 与 Rerank）/对象存储/代码沙箱/系统与安全（Server Host、CORS、Cookie、SSRF）；
    - 访问 `http://localhost:8888/` 开始使用 Newcoze（未加入空间的用户会进入「未加入空间」提示页）。
 
 > [!WARNING]
-> **企业生产部署安全建议**：部署到公网或企业内网前，请务必修改 `docker/.env` 中的 `CONFIG_ENCRYPT_KEY`（32 字节随机主密钥）、`INIT_ADMIN_PASSWORD`、`LOCALFS_URL_SECRET` 与数据库默认密码，通过 `CORS_ALLOW_ORIGINS` 限制跨域白名单，在 `/admin/system` 审查 SSRF 策略，并优先使用托管的高可用 PostgreSQL + Redis 与 HTTPS 反向代理。
+> **企业生产部署安全建议**：部署到公网或企业内网前，请务必修改 `docker/.env` 中的 `CONFIG_ENCRYPT_KEY`（32 字节随机主密钥）、`INIT_ADMIN_PASSWORD` 与数据库默认密码；在 `/admin/system` 限制 CORS 白名单、配置 Cookie `SameSite`/`Secure` 与审查 SSRF 策略；在 `/admin/storage` 配置对象存储（本地存储首次启动会自动生成随机 HMAC 签名密钥并加密入库），并优先使用托管的高可用 PostgreSQL + Redis 与 HTTPS 反向代理。
 
 ## 开发指南
 

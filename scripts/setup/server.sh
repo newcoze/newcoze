@@ -35,10 +35,8 @@ fi
 
 source "$ENV_FILE"
 
-if [[ "$CODE_RUNNER_TYPE" == "sandbox" ]] && ! command -v deno &> /dev/null; then
-    echo "deno is not installed, installing now..."
-    curl -fsSL https://deno.land/install.sh | sh
-    export PATH="$HOME/.deno/bin:$PATH"
+if ! command -v deno &> /dev/null; then
+    echo "ℹ️  deno is not installed; install it if you plan to use the Deno sandbox mode in /admin/sandbox."
 fi
 
 echo "🧹 Checking for sandbox availability..."

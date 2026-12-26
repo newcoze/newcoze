@@ -19,7 +19,6 @@ package model
 import (
 	"encoding/json"
 	"net/url"
-	"os"
 	"strings"
 
 	api "github.com/newcoze/newcoze/backend/api/model/plugin_develop/common"
@@ -76,9 +75,9 @@ func (mf *PluginManifest) EncryptAuthPayload() (*PluginManifest, error) {
 		return mf_, nil
 	}
 
-	secret := os.Getenv(encrypt.AuthSecretEnv)
-	if secret == "" {
-		secret = encrypt.DefaultAuthSecret
+	secret, err := encrypt.AuthSecret()
+	if err != nil {
+		return nil, err
 	}
 
 	payload_, err := encrypt.EncryptByAES([]byte(mf_.Auth.Payload), secret)
@@ -368,14 +367,11 @@ func (au *AuthV2) UnmarshalJSON(data []byte) error {
 	}
 
 	if auth.Payload != "" {
-		secret := os.Getenv(encrypt.AuthSecretEnv)
-		if secret == "" {
-			secret = encrypt.DefaultAuthSecret
-		}
-
-		payload_, eErr := encrypt.DecryptByAES(auth.Payload, secret)
-		if eErr == nil {
-			auth.Payload = string(payload_)
+		if secret, sErr := encrypt.AuthSecret(); sErr == nil {
+			payload_, eErr := encrypt.DecryptByAES(auth.Payload, secret)
+			if eErr == nil {
+				auth.Payload = string(payload_)
+			}
 		}
 	}
 

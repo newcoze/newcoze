@@ -37,7 +37,7 @@ func TestSeedDefaultAssetsFromDir(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(srcDir, "default_icon", "connector-newcoze.png"), []byte("png-bytes"), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(iconDir, "icon-start.jpg"), []byte("jpg-bytes"), 0o644))
 
-	store, err := localfs.New(ctx, dstDir, "test-secret", "http://localhost:8888/api/static")
+	store, err := localfs.NewWithAllowedBase(ctx, dstDir, dstDir, "test-secret", "http://localhost:8888/api/static")
 	require.NoError(t, err)
 
 	require.NoError(t, SeedDefaultAssetsFromDir(ctx, store, srcDir))

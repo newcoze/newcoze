@@ -23,18 +23,12 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
 	"sync/atomic"
 	"time"
 )
 
-const (
-	envAllowPrivateNetwork = "SSRF_ALLOW_PRIVATE_NETWORK"
-	envAllowHosts          = "SSRF_ALLOW_HOSTS"
-	envAllowCIDRs          = "SSRF_ALLOW_CIDRS"
-	maxRedirects           = 10
-)
+const maxRedirects = 10
 
 var (
 	metadataIPs = parseIPs(
@@ -84,7 +78,7 @@ func normalizeIP(ip net.IP) net.IP {
 	return ip
 }
 
-// SSRFPolicy overrides env-based SSRF settings when configured in Admin UI.
+// SSRFPolicy holds outbound network access controls loaded from Admin UI (/admin/system).
 type SSRFPolicy struct {
 	AllowPrivateNetwork bool
 	AllowHosts          string
@@ -119,12 +113,7 @@ func currentHTTPPolicy() SSRFPolicy {
 	if p := dynamicPolicyProvider.Load(); p != nil && *p != nil {
 		return (*p)()
 	}
-	v := strings.ToLower(strings.TrimSpace(os.Getenv(envAllowPrivateNetwork)))
-	return SSRFPolicy{
-		AllowPrivateNetwork: v == "true" || v == "1" || v == "yes",
-		AllowHosts:          os.Getenv(envAllowHosts),
-		AllowCIDRs:          os.Getenv(envAllowCIDRs),
-	}
+	return SSRFPolicy{}
 }
 
 func currentExtDBPolicy() SSRFPolicy {

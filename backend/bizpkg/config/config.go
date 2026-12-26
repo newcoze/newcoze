@@ -62,8 +62,10 @@ var shardConfig *Config
 
 func Init(ctx context.Context, db *gorm.DB, oss storage.Storage) error {
 	sysStore := system.NewStore(db)
+	baseCfg := base.NewBaseConfig(db)
+	baseCfg.SetServerHostProvider(sysStore.GetServerHost)
 	shardConfig = &Config{
-		base:      base.NewBaseConfig(db),
+		base:      baseCfg,
 		knowledge: knowledge.NewKnowledgeConfig(db),
 		system:    sysStore,
 	}

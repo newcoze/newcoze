@@ -97,3 +97,17 @@ func TestValidateCIDRs(t *testing.T) {
 	require.Error(t, ValidateCIDRs("10.0.0.0/99"))
 	require.Error(t, ValidateCIDRs("not-an-ip"))
 }
+
+func TestHTTPPolicyIgnoresEnvAndFailsClosed(t *testing.T) {
+	t.Cleanup(func() { SetPolicyProvider(nil) })
+	SetPolicyProvider(nil)
+	t.Setenv("SSRF_ALLOW_PRIVATE_NETWORK", "true")
+	t.Setenv("SSRF_ALLOW_HOSTS", "internal.local")
+	t.Setenv("SSRF_ALLOW_CIDRS", "10.0.0.0/8")
+
+	p := currentHTTPPolicy()
+	require.False(t, p.AllowPrivateNetwork)
+	require.Empty(t, p.AllowHosts)
+	require.Empty(t, p.AllowCIDRs)
+	require.True(t, IsBlockedIP(net.ParseIP("10.0.0.5")))
+}

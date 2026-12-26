@@ -29,9 +29,11 @@ import (
 	"github.com/newcoze/newcoze/backend/api/model/passport"
 	"github.com/newcoze/newcoze/backend/application/user"
 	"github.com/newcoze/newcoze/backend/bizpkg/config"
+	"github.com/newcoze/newcoze/backend/bizpkg/config/system"
 	"github.com/newcoze/newcoze/backend/domain/user/entity"
 	"github.com/newcoze/newcoze/backend/pkg/hertzutil/domain"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
+	"github.com/newcoze/newcoze/backend/types/consts"
 )
 
 func sessionCookieMaxAge() int {
@@ -43,23 +45,32 @@ func sessionCookieMaxAge() int {
 }
 
 func sessionCookieAttrs(c *app.RequestContext) (protocol.CookieSameSite, bool) {
+	rawSameSite := system.DefaultCookieSameSite
+	rawSecure := system.DefaultCookieSecure
+	if sys := config.System(); sys != nil {
+		st := sys.GetCachedSettings()
+		rawSameSite = system.NormalizeCookieSameSite(st.CookieSameSite)
+		rawSecure = system.NormalizeCookieSecure(st.CookieSecure)
+	}
+
 	sameSite := protocol.CookieSameSiteLaxMode
-	switch strings.ToLower(strings.TrimSpace(os.Getenv("COOKIE_SAMESITE"))) {
-	case "lax":
-		sameSite = protocol.CookieSameSiteLaxMode
+	switch rawSameSite {
 	case "strict":
 		sameSite = protocol.CookieSameSiteStrictMode
 	case "none":
 		sameSite = protocol.CookieSameSiteNoneMode
 	}
 
-	secure := strings.TrimSpace(os.Getenv("USE_SSL")) == "1"
-	if v := strings.ToLower(strings.TrimSpace(os.Getenv("COOKIE_SECURE"))); v != "" {
-		secure = v == "true" || v == "1" || v == "yes"
-	} else if sameSite == protocol.CookieSameSiteNoneMode {
+	var secure bool
+	switch rawSecure {
+	case "true":
 		secure = true
-	} else if strings.EqualFold(strings.TrimSpace(c.Request.Header.Get("X-Forwarded-Proto")), "https") {
-		secure = true
+	case "false":
+		secure = sameSite == protocol.CookieSameSiteNoneMode
+	default: // "auto"
+		secure = strings.TrimSpace(os.Getenv(consts.UseSSL)) == "1" ||
+			sameSite == protocol.CookieSameSiteNoneMode ||
+			strings.EqualFold(strings.TrimSpace(c.Request.Header.Get("X-Forwarded-Proto")), "https")
 	}
 	return sameSite, secure
 }

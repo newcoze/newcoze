@@ -74,6 +74,8 @@ func Register(r *server.Hertz) {
 				cfg.POST("/basic/save", newcoze.SaveBasicConfiguration)
 				cfg.GET("/knowledge/get", newcoze.GetKnowledgeConfig)
 				cfg.POST("/knowledge/save", newcoze.UpdateKnowledgeConfig)
+				cfg.GET("/rerank", newcoze.AdminGetRerankConfig)
+				cfg.POST("/rerank", newcoze.AdminSaveRerankConfig)
 				cfg.GET("/model/list", newcoze.GetModelList)
 				cfg.POST("/model/create", newcoze.CreateModel)
 				cfg.PUT("/model/:id", newcoze.AdminUpdateModel)

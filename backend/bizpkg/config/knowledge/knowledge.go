@@ -19,30 +19,39 @@ package knowledge
 import (
 	"context"
 	"errors"
-	"fmt"
-	"os"
 	"strings"
 
 	"gorm.io/gorm"
 
 	"github.com/newcoze/newcoze/backend/api/model/admin/config"
-	"github.com/newcoze/newcoze/backend/pkg/envkey"
 	"github.com/newcoze/newcoze/backend/pkg/kvstore"
 	"github.com/newcoze/newcoze/backend/pkg/secretbox"
 	"github.com/newcoze/newcoze/backend/types/consts"
 )
 
 const (
-	knowledgeConfigKey = "knowledge_config"
+	knowledgeConfigKey    = "knowledge_config"
+	crossEncoderRerankKey = "cross_encoder_rerank"
 )
+
+// CrossEncoderRerankConfig configures the optional HTTP cross-encoder reranker
+// managed via /admin/knowledge (API key encrypted at rest via secretbox).
+type CrossEncoderRerankConfig struct {
+	Enabled bool   `json:"enabled"`
+	BaseURL string `json:"base_url"`
+	Model   string `json:"model"`
+	APIKey  string `json:"api_key"`
+}
 
 type KnowledgeConfig struct {
 	knowledge *kvstore.KVStore[config.KnowledgeConfig]
+	rerank    *kvstore.KVStore[CrossEncoderRerankConfig]
 }
 
 func NewKnowledgeConfig(db *gorm.DB) *KnowledgeConfig {
 	return &KnowledgeConfig{
 		knowledge: kvstore.New[config.KnowledgeConfig](db),
+		rerank:    kvstore.New[CrossEncoderRerankConfig](db),
 	}
 }
 
@@ -50,7 +59,7 @@ func (c *KnowledgeConfig) GetKnowledgeConfig(ctx context.Context) (*config.Knowl
 	conf, err := c.knowledge.Get(ctx, consts.KnowledgeConfigSpace, knowledgeConfigKey)
 	if err != nil {
 		if errors.Is(err, kvstore.ErrKeyNotFound) {
-			return getKnowledgeConfigurationFromOldConfig(), nil
+			return defaultKnowledgeConfig(), nil
 		}
 
 		return nil, err
@@ -58,6 +67,59 @@ func (c *KnowledgeConfig) GetKnowledgeConfig(ctx context.Context) (*config.Knowl
 
 	decryptKnowledgeSecrets(conf)
 	return conf, nil
+}
+
+// GetCrossEncoderRerankConfig loads the HTTP cross-encoder rerank config from DB
+// with APIKey decrypted.
+func (c *KnowledgeConfig) GetCrossEncoderRerankConfig(ctx context.Context) (*CrossEncoderRerankConfig, error) {
+	cfg, err := c.rerank.Get(ctx, consts.KnowledgeConfigSpace, crossEncoderRerankKey)
+	if err != nil {
+		if errors.Is(err, kvstore.ErrKeyNotFound) {
+			return &CrossEncoderRerankConfig{}, nil
+		}
+		return nil, err
+	}
+	out := *cfg
+	if out.APIKey != "" {
+		dec, dErr := secretbox.Decrypt(out.APIKey)
+		if dErr != nil {
+			return nil, dErr
+		}
+		out.APIKey = dec
+	}
+	return &out, nil
+}
+
+// SaveCrossEncoderRerankConfig persists the HTTP cross-encoder rerank config.
+// When clearAPIKey is false and in.APIKey is empty or masked, the existing stored
+// API key is preserved.
+func (c *KnowledgeConfig) SaveCrossEncoderRerankConfig(ctx context.Context, in *CrossEncoderRerankConfig, clearAPIKey bool) error {
+	if in == nil {
+		return errors.New("rerank config is nil")
+	}
+	out := CrossEncoderRerankConfig{
+		Enabled: in.Enabled,
+		BaseURL: strings.TrimSpace(in.BaseURL),
+		Model:   strings.TrimSpace(in.Model),
+	}
+	if clearAPIKey {
+		out.APIKey = ""
+	} else if secretbox.IsMaskedOrEmpty(in.APIKey) {
+		existing, err := c.rerank.Get(ctx, consts.KnowledgeConfigSpace, crossEncoderRerankKey)
+		if err != nil && !errors.Is(err, kvstore.ErrKeyNotFound) {
+			return err
+		}
+		if existing != nil {
+			out.APIKey = existing.APIKey
+		}
+	} else {
+		enc, err := secretbox.Encrypt(strings.TrimSpace(in.APIKey))
+		if err != nil {
+			return err
+		}
+		out.APIKey = enc
+	}
+	return c.rerank.Save(ctx, consts.KnowledgeConfigSpace, crossEncoderRerankKey, &out)
 }
 
 func decryptKnowledgeSecrets(conf *config.KnowledgeConfig) {
@@ -138,79 +200,39 @@ func encryptKnowledgeSecrets(conf *config.KnowledgeConfig) (*config.KnowledgeCon
 	return &cp, nil
 }
 
-func getKnowledgeConfigurationFromOldConfig() *config.KnowledgeConfig {
-	embeddingTypeStr := strings.ToUpper(os.Getenv("EMBEDDING_TYPE"))
-	baseURLKey := fmt.Sprintf("%s_EMBEDDING_BASE_URL", embeddingTypeStr)
-	apiKeyKey := fmt.Sprintf("%s_EMBEDDING_API_KEY", embeddingTypeStr)
-	modelKey := fmt.Sprintf("%s_EMBEDDING_MODEL", embeddingTypeStr)
-	dimsKey := fmt.Sprintf("%s_EMBEDDING_DIMS", embeddingTypeStr)
-
-	conf := &config.KnowledgeConfig{
+func defaultKnowledgeConfig() *config.KnowledgeConfig {
+	return &config.KnowledgeConfig{
 		EmbeddingConfig: &config.EmbeddingConfig{
-			Type:         getEmbeddingType(),
-			MaxBatchSize: envkey.GetI32D("EMBEDDING_MAX_BATCH_SIZE", 100),
+			Type:         config.EmbeddingType_Ark,
+			MaxBatchSize: 100,
 			Connection: &config.EmbeddingConnection{
-				BaseConnInfo: &config.BaseConnectionInfo{
-					BaseURL: envkey.GetString(baseURLKey),
-					APIKey:  envkey.GetString(apiKeyKey),
-					Model:   envkey.GetString(modelKey),
-				},
+				BaseConnInfo: &config.BaseConnectionInfo{},
 				EmbeddingInfo: &config.EmbeddingInfo{
-					Dims: envkey.GetI32D(dimsKey, 1024),
+					Dims: 1024,
 				},
 				Ark: &config.ArkConnInfo{
-					APIType: envkey.GetStringD("ARK_EMBEDDING_API_TYPE", "text_api"),
+					APIType: "text_api",
 				},
-				Openai: &config.OpenAIConnInfo{
-					ByAzure:    envkey.GetBoolD("OPENAI_EMBEDDING_BY_AZURE", false),
-					APIVersion: envkey.GetString("OPENAI_EMBEDDING_API_VERSION"),
-				},
-
+				Openai: &config.OpenAIConnInfo{},
+				Ollama: &config.OllamaConnInfo{},
 				Gemini: &config.GeminiConnInfo{
-					Backend:  envkey.GetI32D("GEMINI_EMBEDDING_BACKEND", 1),
-					Project:  envkey.GetString("GEMINI_EMBEDDING_PROJECT"),
-					Location: envkey.GetString("GEMINI_EMBEDDING_LOCATION"),
+					Backend: 1,
 				},
-				HTTP: &config.HttpConnection{
-					Address: envkey.GetString("HTTP_EMBEDDING_ADDR"),
-				},
+				HTTP: &config.HttpConnection{},
 			},
 		},
 		RerankConfig: &config.RerankConfig{
-			Type: getRerankType(),
-			VikingdbConfig: &config.VikingDBConfig{
-				Ak:     envkey.GetString("VIKINGDB_RERANK_AK"),
-				Sk:     envkey.GetString("VIKINGDB_RERANK_SK"),
-				Host:   envkey.GetString("VIKINGDB_RERANK_HOST"),
-				Region: envkey.GetString("VIKINGDB_RERANK_REGION"),
-				Model:  envkey.GetString("VIKINGDB_RERANK_MODEL"),
-			},
+			Type:           config.RerankType_RRF,
+			VikingdbConfig: &config.VikingDBConfig{},
 		},
 		OcrConfig: &config.OCRConfig{
-			Type:            getOCRType(),
-			VolcengineAk:    envkey.GetString("VE_OCR_AK"),
-			VolcengineSk:    envkey.GetString("VE_OCR_SK"),
-			PaddleocrAPIURL: envkey.GetString("PADDLEOCR_OCR_API_URL"),
+			Type: config.OCRType_Volcengine,
 		},
 		ParserConfig: &config.ParserConfig{
-			Type:                     getParserType(),
-			PaddleocrStructureAPIURL: envkey.GetString("PADDLEOCR_STRUCTURE_API_URL"),
+			Type: config.ParserType_builtin,
 		},
 		BuiltinModelID: 0,
 	}
-
-	if conf.EmbeddingConfig.Type == config.EmbeddingType_Ark {
-		conf.EmbeddingConfig.Connection.BaseConnInfo.APIKey = getArkEmbeddingAPIKey()
-	}
-
-	return conf
-}
-
-func getArkEmbeddingAPIKey() string {
-	if len(envkey.GetString("ARK_EMBEDDING_API_KEY")) > 0 {
-		return envkey.GetString("ARK_EMBEDDING_API_KEY")
-	}
-	return envkey.GetString("ARK_EMBEDDING_AK")
 }
 
 func cloneKnowledgeConfig(in *config.KnowledgeConfig) *config.KnowledgeConfig {
@@ -323,64 +345,4 @@ func (c *KnowledgeConfig) SaveKnowledgeConfig(ctx context.Context, v *config.Kno
 		return err
 	}
 	return c.knowledge.Save(ctx, consts.KnowledgeConfigSpace, knowledgeConfigKey, enc)
-}
-
-func getEmbeddingType() config.EmbeddingType {
-	embeddingTypeStr := strings.ToLower(strings.TrimSpace(os.Getenv("EMBEDDING_TYPE")))
-
-	switch embeddingTypeStr {
-	case "openai":
-		return config.EmbeddingType_OpenAI
-	case "ark":
-		return config.EmbeddingType_Ark
-	case "ollama":
-		return config.EmbeddingType_Ollama
-	case "gemini":
-		return config.EmbeddingType_Gemini
-	case "http":
-		return config.EmbeddingType_HTTP
-	}
-
-	// Preserve unset default as Ark only when empty; reject unknown typos explicitly.
-	if embeddingTypeStr == "" {
-		return config.EmbeddingType_Ark
-	}
-	return config.EmbeddingType(-1)
-}
-
-func getRerankType() config.RerankType {
-	embeddingTypeStr := os.Getenv("RERANK_TYPE")
-
-	switch embeddingTypeStr {
-	case "rrf":
-		return config.RerankType_RRF
-	case "vikingdb":
-		return config.RerankType_VikingDB
-	}
-
-	return config.RerankType_RRF
-}
-
-func getOCRType() config.OCRType {
-	ocrTypeStr := os.Getenv("OCR_TYPE")
-
-	switch ocrTypeStr {
-	case "ve":
-		return config.OCRType_Volcengine
-	case "paddleocr":
-		return config.OCRType_Paddleocr
-	}
-
-	return config.OCRType_Volcengine
-}
-
-func getParserType() config.ParserType {
-	parserTypeStr := os.Getenv("PARSER_TYPE")
-
-	switch parserTypeStr {
-	case "paddleocr":
-		return config.ParserType_Paddleocr
-	}
-
-	return config.ParserType_builtin
 }

@@ -19,7 +19,6 @@ package knowledge
 import (
 	"context"
 	"fmt"
-	"os"
 
 	knowledgeImpl "github.com/newcoze/newcoze/backend/domain/knowledge/service"
 	"github.com/newcoze/newcoze/backend/infra/eventbus"
@@ -31,8 +30,7 @@ type ServiceComponents = knowledgeImpl.KnowledgeSVCConfig
 func InitService(ctx context.Context, c *ServiceComponents) (*KnowledgeApplicationService, error) {
 	knowledgeDomainSVC, knowledgeEventHandler := knowledgeImpl.NewKnowledgeSVC(c)
 
-	nameServer := os.Getenv(consts.MQServer)
-	if err := eventbus.GetDefaultSVC().RegisterConsumer(nameServer, consts.RMQTopicKnowledge, consts.RMQConsumeGroupKnowledge, knowledgeEventHandler); err != nil {
+	if err := eventbus.GetDefaultSVC().RegisterConsumer("", consts.RMQTopicKnowledge, consts.RMQConsumeGroupKnowledge, knowledgeEventHandler); err != nil {
 		return nil, fmt.Errorf("register knowledge consumer failed, err=%w", err)
 	}
 

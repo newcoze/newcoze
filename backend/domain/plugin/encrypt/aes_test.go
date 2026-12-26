@@ -21,6 +21,9 @@ import (
 
 	"github.com/bytedance/mockey"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/newcoze/newcoze/backend/pkg/secretbox"
 )
 
 func TestDecryptByAES(t *testing.T) {
@@ -47,4 +50,32 @@ func TestDecryptByAES(t *testing.T) {
 		assert.NoError(t, err)
 		assert.Equal(t, plaintext, decrypted)
 	})
+}
+
+func TestDerivedSubKeysRoundTrip(t *testing.T) {
+	require.NoError(t, secretbox.SetMasterKeyString("0123456789abcdef0123456789abcdef0123456789abcdef"))
+
+	authKey, err := AuthSecret()
+	require.NoError(t, err)
+	stateKey, err := StateSecret()
+	require.NoError(t, err)
+	oauthKey, err := OAuthTokenSecret()
+	require.NoError(t, err)
+
+	require.Len(t, authKey, 32)
+	require.Len(t, stateKey, 32)
+	require.Len(t, oauthKey, 32)
+	require.NotEqual(t, authKey, stateKey)
+	require.NotEqual(t, stateKey, oauthKey)
+	require.NotEqual(t, authKey, oauthKey)
+
+	enc, err := EncryptByAES([]byte("top-secret-payload"), authKey)
+	require.NoError(t, err)
+	dec, err := DecryptByAES(enc, authKey)
+	require.NoError(t, err)
+	require.Equal(t, []byte("top-secret-payload"), dec)
+
+	// Decrypting with a different domain-separated key must fail.
+	_, err = DecryptByAES(enc, stateKey)
+	require.Error(t, err)
 }

@@ -18,7 +18,6 @@ package impl
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/newcoze/newcoze/backend/infra/eventbus"
 	eventbuspostgres "github.com/newcoze/newcoze/backend/infra/eventbus/impl/postgres"
@@ -43,33 +42,17 @@ func DefaultSVC() ConsumerService {
 	return eventbus.GetDefaultSVC()
 }
 
-// eventBusBackend validates NEWCOZE_MQ_TYPE. PostgreSQL is the only supported
-// event bus backend; an empty value defaults to postgres.
-func eventBusBackend() error {
-	tp := os.Getenv(consts.MQTypeKey)
-	if tp == "" || tp == "postgres" {
-		return nil
-	}
-	return fmt.Errorf("invalid mq type: %s , only postgres is supported", tp)
-}
-
+// PostgreSQL is the sole event bus backend.
 func (consumerServiceImpl) RegisterConsumer(nameServer, topic, group string, consumerHandler eventbus.ConsumerHandler, opts ...eventbus.ConsumerOpt) error {
-	if err := eventBusBackend(); err != nil {
-		return err
-	}
 	return eventbuspostgres.RegisterConsumer(nil, nameServer, topic, group, consumerHandler, opts...)
 }
 
 func NewProducer(nameServer, topic, group string, retries int) (eventbus.Producer, error) {
-	if err := eventBusBackend(); err != nil {
-		return nil, err
-	}
 	return eventbuspostgres.NewProducerWithRetries(nil, topic, group, retries)
 }
 
 func InitResourceEventBusProducer() (eventbus.Producer, error) {
-	nameServer := os.Getenv(consts.MQServer)
-	resourceEventBusProducer, err := NewProducer(nameServer,
+	resourceEventBusProducer, err := NewProducer("",
 		consts.RMQTopicResource, consts.RMQConsumeGroupResource, 1)
 	if err != nil {
 		return nil, fmt.Errorf("init resource producer failed, err=%w", err)
@@ -79,8 +62,7 @@ func InitResourceEventBusProducer() (eventbus.Producer, error) {
 }
 
 func InitAppEventProducer() (eventbus.Producer, error) {
-	nameServer := os.Getenv(consts.MQServer)
-	appEventProducer, err := NewProducer(nameServer, consts.RMQTopicApp, consts.RMQConsumeGroupApp, 1)
+	appEventProducer, err := NewProducer("", consts.RMQTopicApp, consts.RMQConsumeGroupApp, 1)
 	if err != nil {
 		return nil, fmt.Errorf("init app event producer failed, err=%w", err)
 	}
@@ -89,9 +71,7 @@ func InitAppEventProducer() (eventbus.Producer, error) {
 }
 
 func InitKnowledgeEventBusProducer() (eventbus.Producer, error) {
-	nameServer := os.Getenv(consts.MQServer)
-
-	knowledgeProducer, err := NewProducer(nameServer, consts.RMQTopicKnowledge, consts.RMQConsumeGroupKnowledge, 0)
+	knowledgeProducer, err := NewProducer("", consts.RMQTopicKnowledge, consts.RMQConsumeGroupKnowledge, 0)
 	if err != nil {
 		return nil, fmt.Errorf("init knowledge producer failed, err=%w", err)
 	}

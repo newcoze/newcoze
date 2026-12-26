@@ -22,10 +22,11 @@ import {
   Input,
   InputNumber,
   Select,
+  Switch,
   Toast,
 } from '@coze-arch/coze-design';
 
-import { adminFetch } from './api';
+import { adminFetch, type RerankConfig } from './api';
 import {
   AdminField,
   AdminFieldGrid,
@@ -52,6 +53,226 @@ const PROVIDER_OPTIONS = [
   { label: 'HTTP', value: 'http' },
 ];
 
+interface EmbeddingProfileListResp {
+  profiles?: EmbeddingProfileView[];
+}
+
+interface SpaceListResp {
+  bot_space_list?: Array<{ id?: string | number }>;
+  data?: {
+    bot_space_list?: Array<{ id?: string | number }>;
+  };
+}
+
+interface EmbeddingSectionProps {
+  provider: string;
+  setProvider: (v: string) => void;
+  model: string;
+  setModel: (v: string) => void;
+  baseUrl: string;
+  setBaseUrl: (v: string) => void;
+  apiKey: string;
+  setApiKey: (v: string) => void;
+  apiKeyMasked: string;
+  dims: number;
+  setDims: (v: number) => void;
+  loading: boolean;
+  saving: boolean;
+  onSave: () => void;
+}
+
+const EmbeddingConfigSection = ({
+  provider,
+  setProvider,
+  model,
+  setModel,
+  baseUrl,
+  setBaseUrl,
+  apiKey,
+  setApiKey,
+  apiKeyMasked,
+  dims,
+  setDims,
+  loading,
+  saving,
+  onSave,
+}: EmbeddingSectionProps) => (
+  <>
+    <AdminFormSection
+      title="向量模型（全局默认 Profile）"
+      description="保存后立即对后续知识库文档向量化与检索生效。"
+    >
+      <AdminFieldGrid>
+        <AdminField label="Embedding 类型">
+          <Select
+            value={provider}
+            onChange={v => setProvider(String(v))}
+            optionList={PROVIDER_OPTIONS}
+            className="w-full"
+          />
+        </AdminField>
+        <AdminField label="模型名称">
+          <Input
+            className="w-full"
+            value={model}
+            onChange={setModel}
+            placeholder="qwen3-embedding-8b"
+          />
+        </AdminField>
+        <AdminField label="Base URL">
+          <Input
+            className="w-full"
+            value={baseUrl}
+            onChange={setBaseUrl}
+            placeholder="https://qianfan.baidubce.com/v2"
+          />
+        </AdminField>
+        <AdminField
+          label="API Key"
+          hint={
+            apiKeyMasked
+              ? `当前已保存：${apiKeyMasked}，留空保留原密钥`
+              : '留空保留同配置已保存的密钥'
+          }
+        >
+          <Input
+            className="w-full"
+            mode="password"
+            value={apiKey}
+            onChange={setApiKey}
+          />
+        </AdminField>
+        <AdminField label="向量维度" hint="需与 PGVECTOR_DIM 一致">
+          <InputNumber
+            className="w-full"
+            value={dims}
+            onChange={v => setDims(Number(v) || 1024)}
+          />
+        </AdminField>
+      </AdminFieldGrid>
+    </AdminFormSection>
+
+    <AdminFormActions>
+      <Button
+        color="hgltplus"
+        className="!bg-[#2B5CFF]"
+        loading={saving || loading}
+        onClick={onSave}
+      >
+        保存并设为默认
+      </Button>
+    </AdminFormActions>
+  </>
+);
+
+const RerankConfigSection = () => {
+  const [enabled, setEnabled] = useState(false);
+  const [baseUrl, setBaseUrl] = useState('');
+  const [model, setModel] = useState('');
+  const [apiKey, setApiKey] = useState('');
+  const [apiKeyMasked, setApiKeyMasked] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const loadRerank = async () => {
+    const data = await adminFetch<RerankConfig>('/api/admin/config/rerank');
+    setEnabled(Boolean(data?.enabled));
+    setBaseUrl(data?.base_url || '');
+    setModel(data?.model || '');
+    setApiKeyMasked(data?.api_key_masked || '');
+  };
+
+  useEffect(() => {
+    setLoading(true);
+    loadRerank()
+      .catch(e => Toast.error((e as Error).message))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const handleSaveRerank = async () => {
+    setSaving(true);
+    try {
+      await adminFetch('/api/admin/config/rerank', {
+        method: 'POST',
+        body: JSON.stringify({
+          enabled,
+          base_url: baseUrl.trim(),
+          model: model.trim(),
+          ...(apiKey.trim() ? { api_key: apiKey.trim() } : {}),
+        }),
+      });
+      setApiKey('');
+      await loadRerank();
+      Toast.success('Cross-Encoder 重排配置已保存并热重载');
+    } catch (e) {
+      Toast.error((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <>
+      <AdminFormSection
+        title="重排模型（Cross-Encoder Rerank）"
+        description="兼容 TEI / vLLM / Xinference 的 HTTP /rerank 接口；未启用或留空时回退至全局 VikingDB 重排配置（若已配置）。API Key 加密存储。"
+        divided={false}
+      >
+        <AdminFieldGrid>
+          <AdminField label="启用 Cross-Encoder 重排">
+            <Switch checked={enabled} onChange={setEnabled} />
+          </AdminField>
+          <AdminField
+            label="Base URL"
+            hint="例如 https://rerank.example.com/v1（自动补全 /rerank）"
+          >
+            <Input
+              className="w-full"
+              value={baseUrl}
+              onChange={setBaseUrl}
+              placeholder="https://api.example.com/v1"
+            />
+          </AdminField>
+          <AdminField label="模型名称" hint="留空默认 bge-reranker-v2-m3">
+            <Input
+              className="w-full"
+              value={model}
+              onChange={setModel}
+              placeholder="bge-reranker-v2-m3"
+            />
+          </AdminField>
+          <AdminField
+            label="API Key"
+            hint={
+              apiKeyMasked
+                ? `当前已保存：${apiKeyMasked}，留空保留原密钥`
+                : '可选；留空保留已保存的密钥'
+            }
+          >
+            <Input
+              className="w-full"
+              mode="password"
+              value={apiKey}
+              onChange={setApiKey}
+            />
+          </AdminField>
+        </AdminFieldGrid>
+      </AdminFormSection>
+
+      <AdminFormActions>
+        <Button
+          color="hgltplus"
+          className="!bg-[#2B5CFF]"
+          loading={saving || loading}
+          onClick={handleSaveRerank}
+        >
+          保存重排配置
+        </Button>
+      </AdminFormActions>
+    </>
+  );
+};
+
 export const AdminKnowledgePage = () => {
   const [spaceId, setSpaceId] = useState('');
   const [provider, setProvider] = useState('openai');
@@ -60,28 +281,31 @@ export const AdminKnowledgePage = () => {
   const [apiKey, setApiKey] = useState('');
   const [apiKeyMasked, setApiKeyMasked] = useState('');
   const [dims, setDims] = useState(1024);
-  const [configObj, setConfigObj] = useState<Record<string, any>>({});
+  const [configObj, setConfigObj] = useState<Record<string, unknown>>({});
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const loadProfiles = async (sid: string) => {
-    const resp = await adminFetch<any>('/api/knowledge/embedding_profile/list', {
-      method: 'POST',
-      body: JSON.stringify({ space_id: sid }),
-    });
+    const resp = await adminFetch<EmbeddingProfileListResp>(
+      '/api/knowledge/embedding_profile/list',
+      {
+        method: 'POST',
+        body: JSON.stringify({ space_id: sid }),
+      },
+    );
     const profiles: EmbeddingProfileView[] = resp?.profiles || [];
     const def = profiles.find(p => p.is_default) || profiles[0];
     if (!def) {
       return;
     }
-    let cfg: Record<string, any> = {};
+    let cfg: Record<string, unknown> = {};
     try {
-      cfg = JSON.parse(def.config_json || '{}');
+      cfg = JSON.parse(def.config_json || '{}') as Record<string, unknown>;
     } catch {
       cfg = {};
     }
     setProvider(def.provider || 'openai');
-    setBaseUrl(cfg.base_url || '');
+    setBaseUrl(typeof cfg.base_url === 'string' ? cfg.base_url : '');
     setModel(def.model || '');
     setDims(Number(def.dim) || 1024);
     setConfigObj(cfg);
@@ -92,10 +316,13 @@ export const AdminKnowledgePage = () => {
     let active = true;
     setLoading(true);
     (async () => {
-      const spaceResp = await adminFetch<any>('/api/playground_api/space/list', {
-        method: 'POST',
-        body: '{}',
-      });
+      const spaceResp = await adminFetch<SpaceListResp>(
+        '/api/playground_api/space/list',
+        {
+          method: 'POST',
+          body: '{}',
+        },
+      );
       // adminFetch already unwraps the `data` envelope for /api/playground_api/*.
       const sid = String(
         spaceResp?.bot_space_list?.[0]?.id ||
@@ -153,77 +380,31 @@ export const AdminKnowledgePage = () => {
   return (
     <AdminPageShell
       title="知识库"
-      description="配置知识库默认 Embedding Profile（向量模型），供新建知识库与文档向量化使用。"
+      description="配置知识库默认 Embedding Profile（向量模型）与可选的 Cross-Encoder 重排模型。"
     >
       <Banner
         type="info"
         description="向量维度必须与 PGVECTOR_DIM 一致（当前 1024）。相同模型配置下 API Key 留空保留原密钥；若修改模型、Base URL 或维度，需重新填写 API Key。"
       />
 
-      <AdminFormSection
-        title="向量模型（全局默认 Profile）"
-        description="保存后立即对后续知识库文档向量化与检索生效。"
-      >
-        <AdminFieldGrid>
-          <AdminField label="Embedding 类型">
-            <Select
-              value={provider}
-              onChange={v => setProvider(String(v))}
-              optionList={PROVIDER_OPTIONS}
-              className="w-full"
-            />
-          </AdminField>
-          <AdminField label="模型名称">
-            <Input
-              className="w-full"
-              value={model}
-              onChange={setModel}
-              placeholder="qwen3-embedding-8b"
-            />
-          </AdminField>
-          <AdminField label="Base URL">
-            <Input
-              className="w-full"
-              value={baseUrl}
-              onChange={setBaseUrl}
-              placeholder="https://qianfan.baidubce.com/v2"
-            />
-          </AdminField>
-          <AdminField
-            label="API Key"
-            hint={
-              apiKeyMasked
-                ? `当前已保存：${apiKeyMasked}，留空保留原密钥`
-                : '留空保留同配置已保存的密钥'
-            }
-          >
-            <Input
-              className="w-full"
-              mode="password"
-              value={apiKey}
-              onChange={setApiKey}
-            />
-          </AdminField>
-          <AdminField label="向量维度" hint="需与 PGVECTOR_DIM 一致">
-            <InputNumber
-              className="w-full"
-              value={dims}
-              onChange={v => setDims(Number(v) || 1024)}
-            />
-          </AdminField>
-        </AdminFieldGrid>
-      </AdminFormSection>
+      <EmbeddingConfigSection
+        provider={provider}
+        setProvider={setProvider}
+        model={model}
+        setModel={setModel}
+        baseUrl={baseUrl}
+        setBaseUrl={setBaseUrl}
+        apiKey={apiKey}
+        setApiKey={setApiKey}
+        apiKeyMasked={apiKeyMasked}
+        dims={dims}
+        setDims={setDims}
+        loading={loading}
+        saving={saving}
+        onSave={handleSave}
+      />
 
-      <AdminFormActions>
-        <Button
-          color="hgltplus"
-          className="!bg-[#2B5CFF]"
-          loading={saving || loading}
-          onClick={handleSave}
-        >
-          保存并设为默认
-        </Button>
-      </AdminFormActions>
+      <RerankConfigSection />
     </AdminPageShell>
   );
 };

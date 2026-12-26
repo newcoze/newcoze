@@ -19,53 +19,12 @@ package consts
 import "time"
 
 const (
-	RunMode            = "RUN_MODE"
-	MySQLDsn           = "MYSQL_DSN"
-	RedisAddr          = "REDIS_ADDR"
-	VeImageXAK         = "VE_IMAGEX_AK"
-	VeImageXSK         = "VE_IMAGEX_SK"
-	VeImageXServerID   = "VE_IMAGEX_SERVER_ID"
-	VeImageXDomain     = "VE_IMAGEX_DOMAIN"
-	VeImageXTemplate   = "VE_IMAGEX_TEMPLATE"
-	VeImageXUploadHost = "VE_IMAGEX_UPLOAD_HOST"
-
-	FileUploadComponentType        = "FILE_UPLOAD_COMPONENT_TYPE"
 	FileUploadComponentTypeImagex  = "imagex"
 	FileUploadComponentTypeStorage = "storage"
-	StorageUploadHTTPScheme        = "STORAGE_UPLOAD_HTTP_SCHEME"
-
-	StorageType        = "STORAGE_TYPE"
-	MinIOAK            = "MINIO_AK"
-	MinIOSK            = "MINIO_SK"
-	MinIOEndpoint      = "MINIO_ENDPOINT"
-	MinIOProxyEndpoint = "MINIO_PROXY_ENDPOINT"
-	MinIOAPIHost       = "MINIO_API_HOST"
-	StorageBucket      = "STORAGE_BUCKET"
-	TOSAccessKey       = "TOS_ACCESS_KEY"
-	TOSSecretKey       = "TOS_SECRET_KEY"
-	TOSRegion          = "TOS_REGION"
-	TOSEndpoint        = "TOS_ENDPOINT"
-	S3AccessKey        = "S3_ACCESS_KEY"
-	S3SecretKey        = "S3_SECRET_KEY"
-	S3Region           = "S3_REGION"
-	S3Endpoint         = "S3_ENDPOINT"
-	S3BucketEndpoint   = "S3_BUCKET_ENDPOINT"
 
 	HostKeyInCtx          = "HOST_KEY_IN_CTX"
 	RequestSchemeKeyInCtx = "REQUEST_SCHEME_IN_CTX"
 
-	MQTypeKey                = "NEWCOZE_MQ_TYPE"
-	MQServer                 = "MQ_NAME_SERVER"
-	RMQSecretKey             = "RMQ_SECRET_KEY"
-	RMQAccessKey             = "RMQ_ACCESS_KEY"
-	PulsarServiceURL         = "PULSAR_SERVICE_URL"
-	PulsarJWTToken           = "PULSAR_JWT_TOKEN"
-	NATSJWTToken             = "NATS_JWT_TOKEN"
-	NATSNKeySeed             = "NATS_NKEY_SEED"
-	NATSUsername             = "NATS_USERNAME"
-	NATSPassword             = "NATS_PASSWORD"
-	NATSToken                = "NATS_TOKEN"
-	NATSUseJetStream         = "NATS_USE_JETSTREAM"
 	RMQTopicApp              = "newcoze_search_app"
 	RMQTopicResource         = "newcoze_search_resource"
 	RMQTopicKnowledge        = "newcoze_knowledge"
@@ -79,17 +38,6 @@ const (
 
 	SessionDataKeyInCtx = "session_data_key_in_ctx"
 	OpenapiAuthKeyInCtx = "openapi_auth_key_in_ctx"
-
-	CodeRunnerType           = "CODE_RUNNER_TYPE"
-	CodeRunnerAllowEnv       = "CODE_RUNNER_ALLOW_ENV"
-	CodeRunnerAllowRead      = "CODE_RUNNER_ALLOW_READ"
-	CodeRunnerAllowWrite     = "CODE_RUNNER_ALLOW_WRITE"
-	CodeRunnerAllowNet       = "CODE_RUNNER_ALLOW_NET"
-	CodeRunnerAllowRun       = "CODE_RUNNER_ALLOW_RUN"
-	CodeRunnerAllowFFI       = "CODE_RUNNER_ALLOW_FFI"
-	CodeRunnerNodeModulesDir = "CODE_RUNNER_NODE_MODULES_DIR"
-	CodeRunnerTimeoutSeconds = "CODE_RUNNER_TIMEOUT_SECONDS"
-	CodeRunnerMemoryLimitMB  = "CODE_RUNNER_MEMORY_LIMIT_MB"
 
 	UseSSL      = "USE_SSL"
 	SSLCertFile = "SSL_CERT_FILE"
@@ -123,11 +71,6 @@ const (
 const (
 	ApplyUploadActionURI = "/api/common/upload/apply_upload_action"
 	UploadURI            = "/api/common/upload"
-)
-
-const (
-	DisableUserRegistration = "DISABLE_USER_REGISTRATION"
-	AllowRegistrationEmail  = "ALLOW_REGISTRATION_EMAIL"
 )
 
 const (

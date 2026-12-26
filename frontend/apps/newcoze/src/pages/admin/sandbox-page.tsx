@@ -16,13 +16,7 @@
 
 import { useEffect, useState } from 'react';
 
-import {
-  Button,
-  Input,
-  InputNumber,
-  Select,
-  Toast,
-} from '@coze-arch/coze-design';
+import { Button, InputNumber, Select, Toast } from '@coze-arch/coze-design';
 
 import { adminFetch } from './api';
 import {
@@ -33,15 +27,29 @@ import {
   AdminPageShell,
 } from './admin-form-ui';
 
+interface SandboxBasicConfiguration {
+  code_runner_type?: number;
+  sandbox_config?: {
+    timeout_seconds?: number;
+    memory_limit_mb?: number;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
+interface BasicConfigResponse {
+  configuration?: SandboxBasicConfiguration;
+}
+
 export const AdminSandboxPage = () => {
-  const [rawCfg, setRawCfg] = useState<any>({});
+  const [rawCfg, setRawCfg] = useState<SandboxBasicConfiguration>({});
   const [runnerType, setRunnerType] = useState<number>(1);
   const [timeoutSec, setTimeoutSec] = useState<number>(30);
   const [memMB, setMemMB] = useState<number>(128);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    adminFetch<any>('/api/admin/config/basic/get')
+    adminFetch<BasicConfigResponse>('/api/admin/config/basic/get')
       .then(data => {
         const cfg = data.configuration || {};
         setRawCfg(cfg);
@@ -57,7 +65,6 @@ export const AdminSandboxPage = () => {
     try {
       const next = {
         ...rawCfg,
-        server_host: rawCfg.server_host || window.location.origin,
         code_runner_type: runnerType,
         sandbox_config: {
           ...(rawCfg.sandbox_config || {}),
@@ -96,13 +103,6 @@ export const AdminSandboxPage = () => {
                 { label: 'Deno 沙箱 (推荐)', value: 1 },
               ]}
               className="w-full"
-            />
-          </AdminField>
-          <AdminField label="Server Host" hint="只读回显">
-            <Input
-              className="w-full"
-              value={rawCfg.server_host || window.location.origin}
-              readOnly
             />
           </AdminField>
         </AdminFieldGrid>

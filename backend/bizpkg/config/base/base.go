@@ -19,26 +19,23 @@ package base
 import (
 	"context"
 	"errors"
-	"os"
-	"strings"
 
 	"gorm.io/gorm"
 
 	"github.com/newcoze/newcoze/backend/api/model/admin/config"
-	"github.com/newcoze/newcoze/backend/pkg/envkey"
 	"github.com/newcoze/newcoze/backend/pkg/kvstore"
-	"github.com/newcoze/newcoze/backend/pkg/lang/conv"
-	"github.com/newcoze/newcoze/backend/pkg/lang/ternary"
 	"github.com/newcoze/newcoze/backend/pkg/secretbox"
 	"github.com/newcoze/newcoze/backend/types/consts"
 )
 
 const (
-	baseConfigKey = "basic_config"
+	baseConfigKey     = "basic_config"
+	defaultServerHost = "http://127.0.0.1:8888"
 )
 
 type BaseConfig struct {
-	base *kvstore.KVStore[config.BasicConfiguration]
+	base               *kvstore.KVStore[config.BasicConfiguration]
+	serverHostProvider func(context.Context) (string, error)
 }
 
 func NewBaseConfig(db *gorm.DB) *BaseConfig {
@@ -47,11 +44,17 @@ func NewBaseConfig(db *gorm.DB) *BaseConfig {
 	}
 }
 
+// SetServerHostProvider wires ServerHost resolution to system settings (/admin/system),
+// eliminating the split-brain between basic_config and system_settings.
+func (c *BaseConfig) SetServerHostProvider(fn func(context.Context) (string, error)) {
+	c.serverHostProvider = fn
+}
+
 func (c *BaseConfig) GetBaseConfig(ctx context.Context) (*config.BasicConfiguration, error) {
 	conf, err := c.base.Get(ctx, consts.BaseConfigNameSpace, baseConfigKey)
 	if err != nil {
 		if errors.Is(err, kvstore.ErrKeyNotFound) {
-			return getBasicConfigurationFromOldConfig(), nil
+			return defaultBasicConfiguration(), nil
 		}
 
 		return nil, err
@@ -86,54 +89,24 @@ func (c *BaseConfig) SaveBaseConfig(ctx context.Context, v *config.BasicConfigur
 	return c.base.Save(ctx, consts.BaseConfigNameSpace, baseConfigKey, &cp)
 }
 
-func getBasicConfigurationFromOldConfig() *config.BasicConfiguration {
-	disableUserRegistration := ternary.IFElse(os.Getenv(consts.DisableUserRegistration) == "true", true, false)
-	runnerTypeStr := os.Getenv(consts.CodeRunnerType)
-	codeRunnerType := ternary.IFElse(runnerTypeStr == "sandbox" || runnerTypeStr == "", config.CodeRunnerType_Sandbox, config.CodeRunnerType_Local)
-	timeoutSecondsStr := os.Getenv(consts.CodeRunnerTimeoutSeconds)
-	timeoutSeconds := conv.StrToFloat64D(timeoutSecondsStr, 60)
-	memoryLimitMbStr := os.Getenv(consts.CodeRunnerMemoryLimitMB)
-	memoryLimitMB := conv.StrToInt64D(memoryLimitMbStr, 100)
-
-	const ServerHost = "SERVER_HOST"
+func defaultBasicConfiguration() *config.BasicConfiguration {
 	return &config.BasicConfiguration{
 		AdminEmails:             "",
-		DisableUserRegistration: disableUserRegistration,
-		AllowRegistrationEmail:  os.Getenv(consts.AllowRegistrationEmail),
-		PluginConfiguration: &config.PluginConfiguration{
-			NewcozeAPIToken:          envkey.GetString("NEWCOZE_SAAS_API_KEY"),
-			NewcozeSaasAPIBaseURL:    envkey.GetStringD("NEWCOZE_SAAS_API_BASE_URL", "https://api.newcoze.com"),
-		},
-		CodeRunnerType: codeRunnerType,
-		ServerHost:     os.Getenv(ServerHost),
+		DisableUserRegistration: true,
+		AllowRegistrationEmail:  "",
+		PluginConfiguration:     &config.PluginConfiguration{},
+		CodeRunnerType:          config.CodeRunnerType_Sandbox,
+		ServerHost:              "",
 		SandboxConfig: &config.SandboxConfig{
-			AllowEnv:       os.Getenv(consts.CodeRunnerAllowEnv),
-			AllowRead:      os.Getenv(consts.CodeRunnerAllowRead),
-			AllowWrite:     os.Getenv(consts.CodeRunnerAllowWrite),
-			AllowNet:       os.Getenv(consts.CodeRunnerAllowNet),
-			AllowRun:       os.Getenv(consts.CodeRunnerAllowRun),
-			AllowFfi:       os.Getenv(consts.CodeRunnerAllowFFI),
-			NodeModulesDir: os.Getenv(consts.CodeRunnerNodeModulesDir),
-			TimeoutSeconds: timeoutSeconds,
-			MemoryLimitMb:  memoryLimitMB,
+			TimeoutSeconds: 60,
+			MemoryLimitMb:  100,
 		},
 	}
 }
 
 func (c *BaseConfig) GetServerHost(ctx context.Context) (string, error) {
-	cfg, err := c.GetBaseConfig(ctx)
-	if err != nil {
-		return "", err
+	if c.serverHostProvider != nil {
+		return c.serverHostProvider(ctx)
 	}
-
-	host := cfg.ServerHost
-	if host == "" {
-		return "http://127.0.0.1:8888", nil
-	}
-
-	if strings.HasPrefix(host, "http://") || strings.HasPrefix(host, "https://") {
-		return host, nil
-	}
-
-	return "https://" + host, nil
+	return defaultServerHost, nil
 }

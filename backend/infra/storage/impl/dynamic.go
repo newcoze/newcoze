@@ -21,7 +21,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -32,9 +31,7 @@ import (
 	"github.com/newcoze/newcoze/backend/infra/storage"
 	"github.com/newcoze/newcoze/backend/infra/storage/impl/localfs"
 	"github.com/newcoze/newcoze/backend/infra/storage/impl/s3"
-	"github.com/newcoze/newcoze/backend/pkg/envkey"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
-	"github.com/newcoze/newcoze/backend/types/consts"
 )
 
 const (
@@ -63,32 +60,14 @@ type BackendConfig struct {
 	S3SkipBucketCheck bool   `json:"s3_skip_bucket_check"`
 }
 
-// BackendConfigFromEnv loads the bootstrap fallback storage config from env vars.
-func BackendConfigFromEnv() BackendConfig {
-	t := strings.ToLower(strings.TrimSpace(os.Getenv(consts.StorageType)))
-	if t == "" || t == "local" {
-		t = StorageTypeLocalFS
-	}
-	if t == "oss" || t == "minio" || t == "tos" {
-		t = StorageTypeS3
-	}
-	scheme := strings.ToLower(strings.TrimSpace(os.Getenv(consts.StorageUploadHTTPScheme)))
-	if scheme == "" {
-		scheme = "http"
-	}
+// DefaultBackendConfig returns the initial localfs storage configuration used
+// on first boot before settings are saved in /admin/storage.
+func DefaultBackendConfig() BackendConfig {
 	return BackendConfig{
-		Type:              t,
-		UploadHTTPScheme:  scheme,
-		LocalFSRoot:       strings.TrimSpace(os.Getenv("LOCALFS_ROOT")),
-		LocalFSURLBase:    strings.TrimSpace(os.Getenv("LOCALFS_URL_BASE")),
-		LocalFSURLSecret:  strings.TrimSpace(os.Getenv("LOCALFS_URL_SECRET")),
-		S3Endpoint:        strings.TrimSpace(os.Getenv(consts.S3Endpoint)),
-		S3Region:          strings.TrimSpace(os.Getenv(consts.S3Region)),
-		S3Bucket:          strings.TrimSpace(os.Getenv(consts.StorageBucket)),
-		S3AccessKey:       strings.TrimSpace(os.Getenv(consts.S3AccessKey)),
-		S3SecretKey:       strings.TrimSpace(os.Getenv(consts.S3SecretKey)),
-		S3ForcePathStyle:  envkey.GetBoolD("S3_FORCE_PATH_STYLE", false),
-		S3SkipBucketCheck: envkey.GetBoolD("S3_SKIP_BUCKET_CHECK", false),
+		Type:             StorageTypeLocalFS,
+		UploadHTTPScheme: "http",
+		LocalFSRoot:      localfs.DefaultRoot,
+		LocalFSURLBase:   localfs.DefaultBase,
 	}
 }
 

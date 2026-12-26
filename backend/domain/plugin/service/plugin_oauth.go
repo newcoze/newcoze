@@ -21,7 +21,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
-	"os"
 	"strings"
 	"sync"
 	"time"
@@ -371,9 +370,9 @@ func (p *pluginServiceImpl) PluginOauthCallback(ctx context.Context, code, state
 		return "", errorx.WrapByCode(err, errno.ErrPluginOAuthFailed, errorx.KV(errno.PluginMsgKey, "invalid state"))
 	}
 
-	secret := os.Getenv(encrypt.StateSecretEnv)
-	if secret == "" {
-		secret = encrypt.DefaultStateSecret
+	secret, err := encrypt.StateSecret()
+	if err != nil {
+		return "", errorx.WrapByCode(err, errno.ErrPluginOAuthFailed, errorx.KV(errno.PluginMsgKey, "encryption key unavailable"))
 	}
 
 	stateBytes, err := encrypt.DecryptByAES(stateDecoded, secret)
@@ -618,9 +617,9 @@ func genAuthURL(ctx context.Context, info *dto.AuthorizationCodeInfo, nonce, use
 		return "", fmt.Errorf("marshal state failed, err=%v", err)
 	}
 
-	secret := os.Getenv(encrypt.StateSecretEnv)
-	if secret == "" {
-		secret = encrypt.DefaultStateSecret
+	secret, err := encrypt.StateSecret()
+	if err != nil {
+		return "", fmt.Errorf("derive state secret failed, err=%v", err)
 	}
 
 	encryptState, err := encrypt.EncryptByAES(stateStr, secret)

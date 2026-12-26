@@ -33,7 +33,6 @@ import (
 	"github.com/newcoze/newcoze/backend/api/model/app/developer_api"
 	"github.com/newcoze/newcoze/backend/infra/storage"
 	"github.com/newcoze/newcoze/backend/pkg/ctxcache"
-	"github.com/newcoze/newcoze/backend/pkg/envkey"
 	"github.com/newcoze/newcoze/backend/pkg/kvstore"
 	"github.com/newcoze/newcoze/backend/pkg/lang/conv"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
@@ -57,15 +56,6 @@ func initOldModelConf(ctx context.Context, oss storage.Storage, c *ModelConfig) 
 	}
 
 	oldModels = mo
-
-	envModel, err := initModelByEnv()
-	if err != nil {
-		return err
-	}
-
-	if envModel != nil {
-		oldModels = append(oldModels, envModel)
-	}
 
 	for _, q := range oldModels {
 		if q.Provider.IconURI != "" {
@@ -105,65 +95,6 @@ func initOldModelConf(ctx context.Context, oss storage.Storage, c *ModelConfig) 
 	}
 
 	return nil
-}
-
-func initModelByEnv() (*Model, error) {
-	if os.Getenv("MODEL_PROTOCOL_0") == "" || os.Getenv("MODEL_NEWCOZE_ID_0") == "" {
-		return nil, nil
-	}
-	protocol := os.Getenv("MODEL_PROTOCOL_0")
-	newcozeID, err := envkey.GetI64("MODEL_NEWCOZE_ID_0")
-	if err != nil {
-		return nil, err
-	}
-	name := os.Getenv("MODEL_NAME_0")
-	modelID := os.Getenv("MODEL_ID_0")
-	apiKey := os.Getenv("MODEL_API_KEY_0")
-	baseURL := os.Getenv("MODEL_BASE_URL_0")
-
-	modelClass := strProtocolToModelClass(Protocol(protocol))
-	provider, _ := GetModelProvider(modelClass)
-
-	modelMeta, err := modelMetaConf.GetModelMeta(modelClass, modelID)
-	if err != nil {
-		return nil, fmt.Errorf("get model meta failed, err: %w", err)
-	}
-
-	m := &Model{
-		Model: &config.Model{
-			ID:          newcozeID,
-			DisplayInfo: modelMeta.DisplayInfo,
-			Provider:    provider,
-			Connection: &config.Connection{
-				BaseConnInfo: &config.BaseConnectionInfo{
-					BaseURL: baseURL,
-					APIKey:  apiKey,
-					Model:   modelID,
-				},
-			},
-			Capability:      modelMeta.Capability,
-			Parameters:      modelMeta.Parameters,
-			Status:          config.ModelStatus_StatusInUse,
-			EnableBase64URL: modelMeta.EnableBase64URL,
-			Type:            config.ModelType_LLM,
-		},
-	}
-
-	if m.DisplayInfo.Name == "" {
-		m.DisplayInfo.Name = name
-	}
-
-	if modelMeta.Connection != nil {
-		m.Connection.Ark = modelMeta.Connection.Ark
-		m.Connection.Openai = modelMeta.Connection.Openai
-		m.Connection.Deepseek = modelMeta.Connection.Deepseek
-		m.Connection.Gemini = modelMeta.Connection.Gemini
-		m.Connection.Qwen = modelMeta.Connection.Qwen
-		m.Connection.Ollama = modelMeta.Connection.Ollama
-		m.Connection.Claude = modelMeta.Connection.Claude
-	}
-
-	return m, nil
 }
 
 func initModelByTemplate(wd, configPath string) ([]*Model, error) {

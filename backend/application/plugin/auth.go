@@ -20,7 +20,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/url"
-	"os"
 
 	developerAPI "github.com/newcoze/newcoze/backend/api/model/app/developer_api"
 	pluginAPI "github.com/newcoze/newcoze/backend/api/model/plugin_develop"
@@ -79,9 +78,9 @@ func (p *PluginApplicationService) OauthAuthorizationCode(ctx context.Context, r
 		return nil, errorx.WrapByCode(err, errno.ErrPluginOAuthFailed, errorx.KV(errno.PluginMsgKey, "invalid state"))
 	}
 
-	secret := os.Getenv(encrypt.StateSecretEnv)
-	if secret == "" {
-		secret = encrypt.DefaultStateSecret
+	secret, err := encrypt.StateSecret()
+	if err != nil {
+		return nil, errorx.WrapByCode(err, errno.ErrPluginOAuthFailed, errorx.KV(errno.PluginMsgKey, "encryption key unavailable"))
 	}
 
 	stateBytes, err := encrypt.DecryptByAES(stateStr, secret)

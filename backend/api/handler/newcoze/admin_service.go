@@ -20,6 +20,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -31,11 +32,13 @@ import (
 	"github.com/newcoze/newcoze/backend/application/openauth"
 	"github.com/newcoze/newcoze/backend/application/user"
 	"github.com/newcoze/newcoze/backend/bizpkg/config"
+	"github.com/newcoze/newcoze/backend/bizpkg/config/knowledge"
 	"github.com/newcoze/newcoze/backend/bizpkg/config/system"
 	"github.com/newcoze/newcoze/backend/domain/openauth/openapiauth/entity"
 	userentity "github.com/newcoze/newcoze/backend/domain/user/entity"
 	usersvc "github.com/newcoze/newcoze/backend/domain/user/service"
 	storageimpl "github.com/newcoze/newcoze/backend/infra/storage/impl"
+	"github.com/newcoze/newcoze/backend/pkg/secretbox"
 	"github.com/newcoze/newcoze/backend/pkg/ssrf"
 )
 
@@ -619,6 +622,9 @@ func AdminGetSystemSettings(ctx context.Context, c *app.RequestContext) {
 		"docs_url":                     st.DocsURL,
 		"default_locale":               st.DefaultLocale,
 		"session_ttl_days":             st.SessionTTLDays,
+		"cors_allow_origins":           st.CORSAllowOrigins,
+		"cookie_samesite":              st.CookieSameSite,
+		"cookie_secure":                st.CookieSecure,
 		"ssrf_allow_private_network":   st.SSRFAllowPrivateNetwork,
 		"ssrf_allow_hosts":             st.SSRFAllowHosts,
 		"ssrf_allow_cidrs":             st.SSRFAllowCIDRs,
@@ -634,6 +640,9 @@ func AdminSaveSystemSettings(ctx context.Context, c *app.RequestContext) {
 		DocsURL                  string `json:"docs_url"`
 		DefaultLocale            string `json:"default_locale"`
 		SessionTTLDays           int    `json:"session_ttl_days"`
+		CORSAllowOrigins         string `json:"cors_allow_origins"`
+		CookieSameSite           string `json:"cookie_samesite"`
+		CookieSecure             string `json:"cookie_secure"`
 		SSRFAllowPrivateNetwork  bool   `json:"ssrf_allow_private_network"`
 		SSRFAllowHosts           string `json:"ssrf_allow_hosts"`
 		SSRFAllowCIDRs           string `json:"ssrf_allow_cidrs"`
@@ -643,6 +652,16 @@ func AdminSaveSystemSettings(ctx context.Context, c *app.RequestContext) {
 	}
 	if err := c.BindJSON(&req); err != nil {
 		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := system.ValidateCORSOrigins(req.CORSAllowOrigins); err != nil {
+		errJSON(c, http.StatusBadRequest, "cors_allow_origins: "+err.Error())
+		return
+	}
+	sameSite := system.NormalizeCookieSameSite(req.CookieSameSite)
+	cookieSecure := system.NormalizeCookieSecure(req.CookieSecure)
+	if sameSite == "none" && cookieSecure == "false" {
+		errJSON(c, http.StatusBadRequest, "cookie_secure cannot be false when cookie_samesite is none")
 		return
 	}
 	if err := ssrf.ValidateCIDRs(req.SSRFAllowCIDRs); err != nil {
@@ -658,6 +677,9 @@ func AdminSaveSystemSettings(ctx context.Context, c *app.RequestContext) {
 		DocsURL:                  strings.TrimSpace(req.DocsURL),
 		DefaultLocale:            system.NormalizeLocale(req.DefaultLocale),
 		SessionTTLDays:           req.SessionTTLDays,
+		CORSAllowOrigins:         strings.TrimSpace(req.CORSAllowOrigins),
+		CookieSameSite:           sameSite,
+		CookieSecure:             cookieSecure,
 		SSRFAllowPrivateNetwork:  req.SSRFAllowPrivateNetwork,
 		SSRFAllowHosts:           strings.TrimSpace(req.SSRFAllowHosts),
 		SSRFAllowCIDRs:           strings.TrimSpace(req.SSRFAllowCIDRs),
@@ -672,5 +694,58 @@ func AdminSaveSystemSettings(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 	appinfra.NotifyConfigReload(ctx)
+	okJSON(c, map[string]any{"reloaded": true})
+}
+
+// ---------------- Cross-Encoder Rerank Config (Admin Only) ----------------
+
+func AdminGetRerankConfig(ctx context.Context, c *app.RequestContext) {
+	cfg, err := config.Knowledge().GetCrossEncoderRerankConfig(ctx)
+	if err != nil {
+		errJSON(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	okJSON(c, map[string]any{
+		"enabled":        cfg.Enabled,
+		"base_url":       cfg.BaseURL,
+		"model":          cfg.Model,
+		"has_api_key":    cfg.APIKey != "",
+		"api_key_masked": secretbox.MaskSecret(cfg.APIKey),
+	})
+}
+
+func AdminSaveRerankConfig(ctx context.Context, c *app.RequestContext) {
+	var req struct {
+		Enabled     bool   `json:"enabled"`
+		BaseURL     string `json:"base_url"`
+		Model       string `json:"model"`
+		APIKey      string `json:"api_key"`
+		ClearAPIKey bool   `json:"clear_api_key"`
+	}
+	if err := c.BindJSON(&req); err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	baseURL := strings.TrimSpace(req.BaseURL)
+	if req.Enabled {
+		u, err := url.Parse(baseURL)
+		if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+			errJSON(c, http.StatusBadRequest, "base_url must be a valid http(s) URL when rerank is enabled")
+			return
+		}
+	}
+	in := &knowledge.CrossEncoderRerankConfig{
+		Enabled: req.Enabled,
+		BaseURL: baseURL,
+		Model:   strings.TrimSpace(req.Model),
+		APIKey:  strings.TrimSpace(req.APIKey),
+	}
+	if err := config.Knowledge().SaveCrossEncoderRerankConfig(ctx, in, req.ClearAPIKey); err != nil {
+		errJSON(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if _, err := config.System().BumpVersion(ctx); err == nil {
+		appinfra.NotifyConfigReload(ctx)
+	}
 	okJSON(c, map[string]any{"reloaded": true})
 }

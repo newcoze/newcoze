@@ -51,14 +51,4 @@ func TestApplyExtraMaxTokens(t *testing.T) {
 	assert.Equal(t, maxTokens, m2.Parameters[0].Name)
 	assert.Equal(t, "2048", m2.Parameters[0].DefaultVal.DefaultVal)
 	assert.Equal(t, "2048", m2.Parameters[0].Max)
-
-	// Builtin env config picks up MAX_TOKENS and SKIP_TLS_VERIFY.
-	t.Setenv("TEST_BUILTIN_CM_TYPE", "openai")
-	t.Setenv("TEST_BUILTIN_CM_OPENAI_MODEL", "gpt-test")
-	t.Setenv("TEST_BUILTIN_CM_MAX_TOKENS", "16384")
-	t.Setenv("TEST_BUILTIN_CM_SKIP_TLS_VERIFY", "true")
-	bm := getBuiltinChatModelConfigByPrefix("TEST_")
-	require.NotNil(t, bm)
-	assert.Equal(t, int64(16384), bm.MaxTokens)
-	assert.True(t, bm.SkipTLSVerify)
 }

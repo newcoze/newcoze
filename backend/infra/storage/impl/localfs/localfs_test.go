@@ -35,7 +35,7 @@ import (
 
 func TestLocalFSStorageLifecycle(t *testing.T) {
 	root := t.TempDir()
-	s, err := New(context.Background(), root, "test-secret", "")
+	s, err := NewWithAllowedBase(context.Background(), root, root, "test-secret", "")
 	if err != nil {
 		t.Fatalf("new localfs: %v", err)
 	}
@@ -143,7 +143,7 @@ func TestLocalFSStorageLifecycle(t *testing.T) {
 
 func TestLocalFSSignedURLHTTP(t *testing.T) {
 	root := t.TempDir()
-	s, err := New(context.Background(), root, "http-secret", "")
+	s, err := NewWithAllowedBase(context.Background(), root, root, "http-secret", "")
 	if err != nil {
 		t.Fatalf("new localfs: %v", err)
 	}
@@ -227,5 +227,12 @@ func TestLocalFSSignedURLHTTP(t *testing.T) {
 		if gotDisp := w.Header().Get("Content-Disposition"); !strings.HasPrefix(gotDisp, "attachment;") {
 			t.Fatalf("expected attachment disposition for %s, got %q", activeKey, gotDisp)
 		}
+	}
+}
+
+func TestLocalFSRejectsRootOutsideDefaultBase(t *testing.T) {
+	outside := t.TempDir()
+	if _, err := NewTyped(context.Background(), outside, "secret", "", "http"); err == nil {
+		t.Fatalf("expected NewTyped to reject root %q outside %q", outside, DefaultRoot)
 	}
 }

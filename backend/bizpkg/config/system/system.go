@@ -23,6 +23,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"sync/atomic"
 
@@ -34,14 +35,17 @@ import (
 )
 
 const (
-	Namespace          = "kv_system_ns"
-	settingsKey        = "system_settings"
-	storageConfigKey   = "storage_config"
-	configVersionKey   = "config_version"
-	DefaultDocsURL     = "https://www.newcoze.com/open/docs/guides"
-	DefaultLocaleZH    = "zh-CN"
-	DefaultLocaleEN    = "en-US"
-	DefaultSessionDays = 30
+	Namespace            = "kv_system_ns"
+	settingsKey          = "system_settings"
+	storageConfigKey     = "storage_config"
+	configVersionKey     = "config_version"
+	DefaultDocsURL       = "https://www.newcoze.com/open/docs/guides"
+	DefaultLocaleZH      = "zh-CN"
+	DefaultLocaleEN      = "en-US"
+	DefaultSessionDays   = 30
+	DefaultCookieSameSite = "lax"
+	DefaultCookieSecure   = "auto"
+	DefaultServerHost     = "http://127.0.0.1:8888"
 )
 
 type Settings struct {
@@ -49,6 +53,9 @@ type Settings struct {
 	DocsURL                  string `json:"docs_url"`
 	DefaultLocale            string `json:"default_locale"` // "zh-CN" | "en-US"
 	SessionTTLDays           int    `json:"session_ttl_days"`
+	CORSAllowOrigins         string `json:"cors_allow_origins"`
+	CookieSameSite           string `json:"cookie_samesite"` // "lax" | "strict" | "none"
+	CookieSecure             string `json:"cookie_secure"`   // "auto" | "true" | "false"
 	SSRFAllowPrivateNetwork  bool   `json:"ssrf_allow_private_network"`
 	SSRFAllowHosts           string `json:"ssrf_allow_hosts"`
 	SSRFAllowCIDRs           string `json:"ssrf_allow_cidrs"`
@@ -78,10 +85,72 @@ func NewStore(db *gorm.DB) *Store {
 
 func DefaultSettings() *Settings {
 	return &Settings{
-		DocsURL:              DefaultDocsURL,
-		DefaultLocale:        DefaultLocaleZH,
-		SessionTTLDays:       DefaultSessionDays,
+		DocsURL:        DefaultDocsURL,
+		DefaultLocale:  DefaultLocaleZH,
+		SessionTTLDays: DefaultSessionDays,
+		CookieSameSite: DefaultCookieSameSite,
+		CookieSecure:   DefaultCookieSecure,
 	}
+}
+
+func NormalizeCookieSameSite(v string) string {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "strict":
+		return "strict"
+	case "none":
+		return "none"
+	default:
+		return DefaultCookieSameSite
+	}
+}
+
+func NormalizeCookieSecure(v string) string {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "true", "1", "yes":
+		return "true"
+	case "false", "0", "no":
+		return "false"
+	default:
+		return DefaultCookieSecure
+	}
+}
+
+// SplitCORSOrigins splits a comma/semicolon/newline-separated CORS origin list,
+// trimming whitespace and trailing slashes.
+func SplitCORSOrigins(raw string) []string {
+	raw = strings.ReplaceAll(raw, "\r\n", ",")
+	raw = strings.ReplaceAll(raw, "\n", ",")
+	raw = strings.ReplaceAll(raw, ";", ",")
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		trimmed := strings.TrimRight(strings.TrimSpace(p), "/")
+		if trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	return out
+}
+
+// ValidateCORSOrigins checks that each entry is "*" or a valid http(s) origin
+// with a non-empty host and no query or fragment.
+func ValidateCORSOrigins(raw string) error {
+	for _, origin := range SplitCORSOrigins(raw) {
+		if origin == "*" {
+			continue
+		}
+		u, err := url.Parse(origin)
+		if err != nil {
+			return fmt.Errorf("invalid origin %q: %w", origin, err)
+		}
+		if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return fmt.Errorf("invalid origin %q: must be \"*\" or an http(s) URL", origin)
+		}
+		if u.RawQuery != "" || u.Fragment != "" {
+			return fmt.Errorf("invalid origin %q: query and fragment are not allowed", origin)
+		}
+	}
+	return nil
 }
 
 func NormalizeLocale(loc string) string {
@@ -121,8 +190,26 @@ func (s *Store) GetSettings(ctx context.Context) (*Settings, error) {
 	if cfg.SessionTTLDays <= 0 {
 		cfg.SessionTTLDays = DefaultSessionDays
 	}
+	cfg.CookieSameSite = NormalizeCookieSameSite(cfg.CookieSameSite)
+	cfg.CookieSecure = NormalizeCookieSecure(cfg.CookieSecure)
 	s.cached.Store(cfg)
 	return cfg, nil
+}
+
+// GetServerHost returns the normalized ServerHost configured in system settings.
+func (s *Store) GetServerHost(ctx context.Context) (string, error) {
+	st, err := s.GetSettings(ctx)
+	if err != nil {
+		return "", err
+	}
+	host := strings.TrimSpace(st.ServerHost)
+	if host == "" {
+		return DefaultServerHost, nil
+	}
+	if strings.HasPrefix(host, "http://") || strings.HasPrefix(host, "https://") {
+		return strings.TrimRight(host, "/"), nil
+	}
+	return "https://" + strings.TrimRight(host, "/"), nil
 }
 
 // GetCachedSettings returns the last loaded settings without a DB round-trip.
@@ -143,6 +230,8 @@ func (s *Store) SaveSettings(ctx context.Context, in *Settings) error {
 	if out.SessionTTLDays <= 0 {
 		out.SessionTTLDays = DefaultSessionDays
 	}
+	out.CookieSameSite = NormalizeCookieSameSite(out.CookieSameSite)
+	out.CookieSecure = NormalizeCookieSecure(out.CookieSecure)
 	if err := s.settingsKV.Save(ctx, Namespace, settingsKey, &out); err != nil {
 		return err
 	}
@@ -151,20 +240,25 @@ func (s *Store) SaveSettings(ctx context.Context, in *Settings) error {
 	return err
 }
 
-// GetStorageConfig loads object storage config from DB (decrypting secrets), falling back
-// to env vars and auto-generating a persisted localfs URL secret on first boot.
+// GetStorageConfig loads object storage config from DB (decrypting secrets).
+// On first boot when no config exists yet, it persists default localfs settings
+// with a freshly generated 32-byte HMAC URL signing secret.
 func (s *Store) GetStorageConfig(ctx context.Context) (storageimpl.BackendConfig, error) {
 	cfg, err := s.storageKV.Get(ctx, Namespace, storageConfigKey)
 	if err != nil {
 		if !errors.Is(err, kvstore.ErrKeyNotFound) {
 			return storageimpl.BackendConfig{}, err
 		}
-		boot := storageimpl.BackendConfigFromEnv()
+		boot := storageimpl.DefaultBackendConfig()
 		if boot.Type == storageimpl.StorageTypeLocalFS && boot.LocalFSURLSecret == "" {
-			if rnd, rErr := secretbox.RandomHex(32); rErr == nil {
-				boot.LocalFSURLSecret = rnd
-				// Persist generated secret so restarts/multi-node share the same HMAC key.
-				_ = s.SaveStorageConfig(ctx, boot, nil, nil)
+			rnd, rErr := secretbox.RandomHex(32)
+			if rErr != nil {
+				return storageimpl.BackendConfig{}, fmt.Errorf("generate localfs_url_secret: %w", rErr)
+			}
+			boot.LocalFSURLSecret = rnd
+			// Persist generated secret so restarts/multi-node share the same HMAC key.
+			if sErr := s.SaveStorageConfig(ctx, boot, nil, nil); sErr != nil {
+				return storageimpl.BackendConfig{}, fmt.Errorf("persist initial storage config: %w", sErr)
 			}
 		}
 		return boot, nil

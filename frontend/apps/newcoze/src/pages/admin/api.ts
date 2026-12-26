@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-export async function adminFetch<T = any>(
+export async function adminFetch<T = unknown>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
@@ -27,22 +27,26 @@ export async function adminFetch<T = any>(
     ...options,
   });
   const text = await res.text();
-  let json: any = {};
+  let json: Record<string, unknown> = {};
   try {
-    json = text ? JSON.parse(text) : {};
+    json = text ? (JSON.parse(text) as Record<string, unknown>) : {};
   } catch {
     if (!res.ok) {
       throw new Error(text || `HTTP ${res.status}`);
     }
     throw new Error('响应格式异常');
   }
+  const errMsg =
+    (typeof json.msg === 'string' && json.msg) ||
+    (typeof json.message === 'string' && json.message) ||
+    '';
   if (!res.ok) {
-    throw new Error(json?.msg || json?.message || `HTTP ${res.status}`);
+    throw new Error(errMsg || `HTTP ${res.status}`);
   }
-  if (typeof json?.code === 'number' && json.code !== 0) {
-    throw new Error(json?.msg || json?.message || `请求失败 (${json.code})`);
+  if (typeof json.code === 'number' && json.code !== 0) {
+    throw new Error(errMsg || `请求失败 (${json.code})`);
   }
-  return (json?.data !== undefined ? json.data : json) as T;
+  return (json.data !== undefined ? json.data : json) as T;
 }
 
 export interface AdminUserSpace {
@@ -122,12 +126,25 @@ export interface SystemSettings {
   docs_url: string;
   default_locale: string;
   session_ttl_days: number;
+  cors_allow_origins: string;
+  cookie_samesite: 'lax' | 'strict' | 'none';
+  cookie_secure: 'auto' | 'true' | 'false';
   ssrf_allow_private_network: boolean;
   ssrf_allow_hosts: string;
   ssrf_allow_cidrs: string;
   ext_db_allow_private_network: boolean;
   ext_db_allow_hosts: string;
   ext_db_allow_cidrs: string;
+}
+
+export interface RerankConfig {
+  enabled: boolean;
+  base_url: string;
+  model: string;
+  has_api_key?: boolean;
+  api_key_masked?: string;
+  api_key?: string;
+  clear_api_key?: boolean;
 }
 
 export const formatTimestamp = (ts?: number, isMs = true) => {

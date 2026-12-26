@@ -32,7 +32,6 @@ import (
 
 	"github.com/cloudwego/hertz/pkg/app/server"
 	"github.com/cloudwego/hertz/pkg/common/config"
-	"github.com/hertz-contrib/cors"
 	"github.com/joho/godotenv"
 
 	"github.com/newcoze/newcoze/backend/api/middleware"
@@ -87,38 +86,12 @@ func startHttpServer() {
 
 	s := server.Default(opts...)
 
-	// cors option: restrict via CORS_ALLOW_ORIGINS in production (comma-separated)
-	corsCfg := cors.DefaultConfig()
-	if rawOrigins := strings.TrimSpace(os.Getenv("CORS_ALLOW_ORIGINS")); rawOrigins != "" {
-		origins := make([]string, 0)
-		for _, o := range strings.Split(rawOrigins, ",") {
-			if trimmed := strings.TrimSpace(o); trimmed != "" {
-				origins = append(origins, trimmed)
-			}
-		}
-		corsCfg.AllowOrigins = origins
-	} else {
-		corsCfg.AllowAllOrigins = true
-	}
-	corsCfg.AllowHeaders = []string{
-		"Authorization",
-		"Origin",
-		"Content-Length",
-		"Content-Type",
-		"Accept",
-		"Accept-Language",
-		"X-Requested-With",
-		"Cache-Control",
-		"*",
-	}
-	corsHandler := cors.New(corsCfg)
-
 	// Middleware order matters: auth middlewares are attached directly on route groups
 	// inside api/router/newcoze/api.go (fail-closed, zero path allowlists).
 	s.Use(middleware.ContextCacheMW()) // must be first
 	s.Use(middleware.SetHostMW())
 	s.Use(middleware.SetLogIDMW())
-	s.Use(corsHandler)
+	s.Use(middleware.DynamicCORSMW())
 	s.Use(middleware.AccessLogMW())
 	s.Use(middleware.I18nMW())
 
