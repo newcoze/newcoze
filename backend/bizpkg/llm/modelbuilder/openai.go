@@ -78,6 +78,14 @@ func (o *openaiModelBuilder) applyParamsToOpenaiConfig(conf *openai.ChatModelCon
 			Type: openai.ChatCompletionResponseFormatTypeText,
 		}
 	}
+
+	if params.EnableThinking != nil {
+		if *params.EnableThinking {
+			conf.ReasoningEffort = openai.ReasoningEffortLevelMedium
+		} else {
+			conf.ReasoningEffort = ""
+		}
+	}
 }
 
 func (o *openaiModelBuilder) Build(ctx context.Context, params *LLMParams) (ToolCallingChatModel, error) {
@@ -89,6 +97,10 @@ func (o *openaiModelBuilder) Build(ctx context.Context, params *LLMParams) (Tool
 
 	if base.BaseURL != "" {
 		conf.BaseURL = base.BaseURL
+	}
+
+	if base.ThinkingType == config.ThinkingType_Enable {
+		conf.ReasoningEffort = openai.ReasoningEffortLevelMedium
 	}
 
 	if o.cfg.Connection.Openai != nil {

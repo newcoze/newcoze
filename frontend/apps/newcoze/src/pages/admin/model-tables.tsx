@@ -129,7 +129,7 @@ export const UnderlyingModelsTable = ({
         columns: [
           { title: '名称', dataIndex: 'name' },
           {
-            title: '提供方',
+            title: '接口协议',
             render: (_: unknown, r: ModelRecord) => (
               <Tag color="blue" size="small">
                 {r.display_name || `Class ${r.model_class}`}

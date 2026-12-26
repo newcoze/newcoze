@@ -21,6 +21,15 @@ export interface ModelConnectionInfo {
     api_key?: string;
     thinking_type?: number;
   };
+  openai?: {
+    by_azure?: boolean;
+    api_version?: string;
+  };
+  gemini?: {
+    backend?: number;
+    project?: string;
+    location?: string;
+  };
 }
 
 export interface ModelRecord {
@@ -79,6 +88,12 @@ export interface EditingModelState {
   base_url: string;
   model: string;
   api_key: string;
+  thinking_type: number;
+  by_azure: boolean;
+  api_version: string;
+  gemini_backend: number;
+  gemini_project: string;
+  gemini_location: string;
   max_tokens: number;
   enable_base64_url: boolean;
   skip_tls_verify: boolean;
@@ -91,12 +106,45 @@ export interface EditingGroupState {
   model_ids: string[];
 }
 
+export const MODEL_CLASS_OPENAI = 1;
+export const MODEL_CLASS_CLAUDE = 3;
+export const MODEL_CLASS_GEMINI = 11;
+
 export const MODEL_CLASS_OPTIONS = [
-  { label: 'OpenAI 兼容 (OpenAI / vLLM / OneAPI)', value: 1 },
-  { label: '豆包 / 火山方舟 (ARK)', value: 2 },
-  { label: 'Claude', value: 3 },
-  { label: 'Gemini', value: 11 },
-  { label: 'DeepSeek', value: 19 },
-  { label: 'Qwen', value: 15 },
-  { label: 'Ollama / Llama', value: 20 },
+  { label: 'OpenAI 兼容协议', value: MODEL_CLASS_OPENAI },
+  { label: 'Anthropic (Claude) 协议', value: MODEL_CLASS_CLAUDE },
+  { label: 'Google Gemini 协议', value: MODEL_CLASS_GEMINI },
 ];
+
+export const THINKING_TYPE_OPTIONS = [
+  { label: '默认（由模型决定）', value: 0 },
+  { label: '开启思考', value: 1 },
+  { label: '关闭思考', value: 2 },
+  { label: '自适应思考', value: 3 },
+];
+
+export const GEMINI_BACKEND_API = 1;
+export const GEMINI_BACKEND_VERTEX_AI = 2;
+
+export const GEMINI_BACKEND_OPTIONS = [
+  { label: 'Google AI Studio (Gemini API)', value: GEMINI_BACKEND_API },
+  { label: 'Google Cloud Vertex AI', value: GEMINI_BACKEND_VERTEX_AI },
+];
+
+export const MODEL_PROTOCOL_HINTS: Record<
+  number,
+  { baseUrl: string; modelId: string }
+> = {
+  [MODEL_CLASS_OPENAI]: {
+    baseUrl: 'https://api.openai.com/v1',
+    modelId: 'gpt-4o-mini',
+  },
+  [MODEL_CLASS_CLAUDE]: {
+    baseUrl: 'https://api.anthropic.com',
+    modelId: 'claude-sonnet-4-5',
+  },
+  [MODEL_CLASS_GEMINI]: {
+    baseUrl: 'https://generativelanguage.googleapis.com',
+    modelId: 'gemini-2.5-pro',
+  },
+};

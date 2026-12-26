@@ -21,10 +21,17 @@ package modelbuilder
 import (
 	"context"
 
+	"github.com/anthropics/anthropic-sdk-go"
 	"github.com/cloudwego/eino-ext/components/model/claude"
 
 	"github.com/newcoze/newcoze/backend/api/model/admin/config"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
+)
+
+const (
+	defaultClaudeMaxTokens       = 4096
+	minClaudeThinkingBudget      = 1024
+	maxDefaultClaudeThinkBudget  = 16384
 )
 
 type claudeModelBuilder struct {
@@ -38,7 +45,30 @@ func newClaudeModelBuilder(cfg *config.Model) Service {
 }
 
 func (c *claudeModelBuilder) getDefaultClaudeConfig() *claude.Config {
-	return &claude.Config{}
+	return &claude.Config{
+		MaxTokens: defaultClaudeMaxTokens,
+	}
+}
+
+func claudeEnabledThinkingConfig(conf *claude.Config) *anthropic.ThinkingConfigParamUnion {
+	if conf.MaxTokens <= minClaudeThinkingBudget {
+		conf.MaxTokens = defaultClaudeMaxTokens
+	}
+	budget := conf.MaxTokens / 2
+	if budget < minClaudeThinkingBudget {
+		budget = minClaudeThinkingBudget
+	}
+	if budget > maxDefaultClaudeThinkBudget {
+		budget = maxDefaultClaudeThinkBudget
+	}
+	if budget >= conf.MaxTokens {
+		budget = conf.MaxTokens - 1
+	}
+	// Anthropic API rejects custom temperature/top_k when extended thinking is enabled.
+	conf.Temperature = nil
+	conf.TopK = nil
+	tc := anthropic.ThinkingConfigParamOfEnabled(int64(budget))
+	return &tc
 }
 
 func (c *claudeModelBuilder) applyParamsToChatModelConfig(conf *claude.Config, params *LLMParams) {
@@ -58,8 +88,10 @@ func (c *claudeModelBuilder) applyParamsToChatModelConfig(conf *claude.Config, p
 	}
 
 	if params.EnableThinking != nil {
-		conf.Thinking = &claude.Thinking{
-			Enable: *params.EnableThinking,
+		if *params.EnableThinking {
+			conf.ThinkingConfig = claudeEnabledThinkingConfig(conf)
+		} else {
+			conf.ThinkingConfig = nil
 		}
 	}
 }
@@ -74,19 +106,26 @@ func (c *claudeModelBuilder) Build(ctx context.Context, params *LLMParams) (Tool
 		conf.BaseURL = &base.BaseURL
 	}
 
-	switch base.ThinkingType {
-	case config.ThinkingType_Enable:
-		conf.Thinking = &claude.Thinking{
-			Enable: true,
-		}
-	case config.ThinkingType_Disable:
-		conf.Thinking = &claude.Thinking{
-			Enable: false,
-		}
-	}
-
 	conf.HTTPClient = newModelHTTPClient(c.cfg)
 	c.applyParamsToChatModelConfig(conf, applyModelDefaultMaxTokens(c.cfg, params))
+
+	// Apply model-level thinking policy only when request params did not explicitly override it.
+	if params == nil || params.EnableThinking == nil {
+		switch base.ThinkingType {
+		case config.ThinkingType_Enable:
+			conf.ThinkingConfig = claudeEnabledThinkingConfig(conf)
+		case config.ThinkingType_Disable:
+			disabled := anthropic.NewThinkingConfigDisabledParam()
+			conf.ThinkingConfig = &anthropic.ThinkingConfigParamUnion{
+				OfDisabled: &disabled,
+			}
+		case config.ThinkingType_Auto:
+			adaptive := anthropic.ThinkingConfigAdaptiveParam{}
+			conf.ThinkingConfig = &anthropic.ThinkingConfigParamUnion{
+				OfAdaptive: &adaptive,
+			}
+		}
+	}
 
 	return claude.NewChatModel(ctx, conf)
 }

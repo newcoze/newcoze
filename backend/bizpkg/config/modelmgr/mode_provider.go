@@ -25,87 +25,39 @@ func getModelProviderList() []*config.ModelProvider {
 	return []*config.ModelProvider{
 		{
 			Name: &config.I18nText{
-				ZhCn: "豆包模型",
-				EnUs: "Doubao Model",
-			},
-			IconURI: "default_icon/doubao_v2.png",
-			Description: &config.I18nText{
-				ZhCn: "豆包模型家族",
-				EnUs: "doubao model family",
-			},
-			ModelClass: developer_api.ModelClass_SEED,
-		},
-		{
-			Name: &config.I18nText{
-				ZhCn: "Claude 模型",
-				EnUs: "Claude Model",
-			},
-			IconURI: "default_icon/claude_v2.png",
-			Description: &config.I18nText{
-				ZhCn: "Claude 模型家族",
-				EnUs: "claude model family",
-			},
-			ModelClass: developer_api.ModelClass_Claude,
-		},
-		{
-			Name: &config.I18nText{
-				ZhCn: "Deepseek 模型",
-				EnUs: "Deepseek Model",
-			},
-			IconURI: "default_icon/deepseek_v2.png",
-			Description: &config.I18nText{
-				ZhCn: "Deepseek 模型家族",
-				EnUs: "deepseek model family",
-			},
-			ModelClass: developer_api.ModelClass_DeekSeek,
-		},
-		{
-			Name: &config.I18nText{
-				ZhCn: "Gemini 模型",
-				EnUs: "Gemini Model",
-			},
-			IconURI: "default_icon/gemini_v2.png",
-			Description: &config.I18nText{
-				ZhCn: "Gemini 模型家族",
-				EnUs: "gemini model family",
-			},
-			ModelClass: developer_api.ModelClass_Gemini,
-		},
-		{
-			Name: &config.I18nText{
-				ZhCn: "Ollama 模型",
-				EnUs: "Ollama Model",
-			},
-			IconURI: "default_icon/ollama.png",
-			Description: &config.I18nText{
-				ZhCn: "Ollama 模型家族",
-				EnUs: "ollama model family",
-			},
-			ModelClass: developer_api.ModelClass_Llama,
-		},
-		{
-			Name: &config.I18nText{
-				ZhCn: "OpenAI 模型",
-				EnUs: "OpenAI Model",
+				ZhCn: "OpenAI 兼容",
+				EnUs: "OpenAI Compatible",
 			},
 			IconURI: "default_icon/openai_v2.png",
 			Description: &config.I18nText{
-				ZhCn: "OpenAI 模型家族",
-				EnUs: "openai model family",
+				ZhCn: "OpenAI Chat Completions 兼容协议（支持 OpenAI、Azure、DeepSeek、通义千问、火山方舟、OpenRouter、vLLM 等）",
+				EnUs: "OpenAI Chat Completions compatible protocol",
 			},
 			ModelClass: developer_api.ModelClass_GPT,
 		},
 		{
 			Name: &config.I18nText{
-				ZhCn: "Qwen 模型",
-				EnUs: "Qwen Model",
+				ZhCn: "Anthropic (Claude)",
+				EnUs: "Anthropic (Claude)",
 			},
-			IconURI: "default_icon/qwen_v2.png",
+			IconURI: "default_icon/claude_v2.png",
 			Description: &config.I18nText{
-				ZhCn: "Qwen 模型家族",
-				EnUs: "qwen model family",
+				ZhCn: "Anthropic Messages 协议（Claude 系列及兼容中转服务）",
+				EnUs: "Anthropic Messages protocol",
 			},
-			ModelClass: developer_api.ModelClass_QWen,
+			ModelClass: developer_api.ModelClass_Claude,
+		},
+		{
+			Name: &config.I18nText{
+				ZhCn: "Google Gemini",
+				EnUs: "Google Gemini",
+			},
+			IconURI: "default_icon/gemini_v2.png",
+			Description: &config.I18nText{
+				ZhCn: "Google Gemini 原生协议（支持 Google AI Studio 与 Vertex AI）",
+				EnUs: "Google Gemini native protocol",
+			},
+			ModelClass: developer_api.ModelClass_Gemini,
 		},
 	}
 }

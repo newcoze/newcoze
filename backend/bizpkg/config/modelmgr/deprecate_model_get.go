@@ -25,7 +25,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cloudwego/eino-ext/components/model/deepseek"
 	"github.com/cloudwego/eino-ext/components/model/openai"
 	"gorm.io/gorm"
 
@@ -118,28 +117,14 @@ func initModelByTemplate(wd, configPath string) ([]*Model, error) {
 }
 
 func strProtocolToModelClass(protocol Protocol) developer_api.ModelClass {
-	modelClass := developer_api.ModelClass_SEED
-
 	switch protocol {
-	case ProtocolOpenAI:
-		modelClass = developer_api.ModelClass_GPT
 	case ProtocolClaude:
-		modelClass = developer_api.ModelClass_Claude
-	case ProtocolDeepseek:
-		modelClass = developer_api.ModelClass_DeekSeek
+		return developer_api.ModelClass_Claude
 	case ProtocolGemini:
-		modelClass = developer_api.ModelClass_Gemini
-	case ProtocolArk:
-		modelClass = developer_api.ModelClass_SEED
-	case ProtocolOllama:
-		modelClass = developer_api.ModelClass_Llama
-	case ProtocolQwen:
-		modelClass = developer_api.ModelClass_QWen
+		return developer_api.ModelClass_Gemini
 	default:
-		modelClass = developer_api.ModelClass_SEED
+		return developer_api.ModelClass_GPT
 	}
-
-	return modelClass
 }
 
 func (c *ModelConfig) UseOldModelConf(ctx context.Context) (bool, error) {
@@ -209,12 +194,8 @@ func toNewModel(old *OldModel) (*Model, error) {
 	m.DisplayInfo.Name = old.Name
 
 	if modelMeta.Connection != nil {
-		m.Connection.Ark = modelMeta.Connection.Ark
 		m.Connection.Openai = modelMeta.Connection.Openai
-		m.Connection.Deepseek = modelMeta.Connection.Deepseek
 		m.Connection.Gemini = modelMeta.Connection.Gemini
-		m.Connection.Qwen = modelMeta.Connection.Qwen
-		m.Connection.Ollama = modelMeta.Connection.Ollama
 		m.Connection.Claude = modelMeta.Connection.Claude
 	}
 
@@ -272,13 +253,9 @@ type ModelOldMeta struct {
 type Protocol string
 
 const (
-	ProtocolOpenAI   Protocol = "openai"
-	ProtocolClaude   Protocol = "claude"
-	ProtocolDeepseek Protocol = "deepseek"
-	ProtocolGemini   Protocol = "gemini"
-	ProtocolArk      Protocol = "ark"
-	ProtocolOllama   Protocol = "ollama"
-	ProtocolQwen     Protocol = "qwen"
+	ProtocolOpenAI Protocol = "openai"
+	ProtocolClaude Protocol = "claude"
+	ProtocolGemini Protocol = "gemini"
 )
 
 type MultilingualText struct {
@@ -302,12 +279,9 @@ type OldConfig struct {
 	EnableThinking   *bool    `json:"enable_thinking,omitempty" yaml:"enable_thinking,omitempty"`
 	EnableBase64Url  *bool    `json:"enable_base64_url,omitempty" yaml:"enable_base64_url,omitempty"`
 
-	OpenAI   *OpenAIConfig   `json:"open_ai,omitempty" yaml:"openai"`
-	Claude   *ClaudeConfig   `json:"claude,omitempty" yaml:"claude"`
-	Ark      *ArkConfig      `json:"ark,omitempty" yaml:"ark"`
-	Deepseek *DeepseekConfig `json:"deepseek,omitempty" yaml:"deepseek"`
-	Qwen     *QwenConfig     `json:"qwen,omitempty" yaml:"qwen"`
-	Gemini   *GeminiConfig   `json:"gemini,omitempty" yaml:"gemini"`
+	OpenAI *OpenAIConfig `json:"open_ai,omitempty" yaml:"openai"`
+	Claude *ClaudeConfig `json:"claude,omitempty" yaml:"claude"`
+	Gemini *GeminiConfig `json:"gemini,omitempty" yaml:"gemini"`
 
 	Custom map[string]string `json:"custom,omitempty" yaml:"custom"`
 }
@@ -327,22 +301,6 @@ type ClaudeConfig struct {
 	SessionToken    string `json:"session_token,omitempty" yaml:"session_token"`
 	Region          string `json:"region,omitempty" yaml:"region"`
 	BudgetTokens    *int   `json:"budget_tokens,omitempty" yaml:"budget_tokens"`
-}
-
-type ArkConfig struct {
-	Region       string            `json:"region" yaml:"region"`
-	AccessKey    string            `json:"access_key,omitempty" yaml:"access_key"`
-	SecretKey    string            `json:"secret_key,omitempty" yaml:"secret_key"`
-	RetryTimes   *int              `json:"retry_times,omitempty" yaml:"retry_times"`
-	CustomHeader map[string]string `json:"custom_header,omitempty" yaml:"custom_header"`
-}
-
-type DeepseekConfig struct {
-	ResponseFormatType deepseek.ResponseFormatType `json:"response_format_type" yaml:"response_format_type"`
-}
-
-type QwenConfig struct {
-	ResponseFormat *openai.ChatCompletionResponseFormat `json:"response_format,omitempty" yaml:"response_format"`
 }
 
 type GeminiConfig struct {

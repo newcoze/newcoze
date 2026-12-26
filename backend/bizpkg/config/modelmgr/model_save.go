@@ -70,13 +70,15 @@ func (c *ModelConfig) createModel(ctx context.Context, id *int64, modelClass dev
 	}
 
 	if modelMeta.Connection != nil {
-		conn.Ark = modelMeta.Connection.Ark
-		conn.Openai = modelMeta.Connection.Openai
-		conn.Deepseek = modelMeta.Connection.Deepseek
-		conn.Gemini = modelMeta.Connection.Gemini
-		conn.Qwen = modelMeta.Connection.Qwen
-		conn.Ollama = modelMeta.Connection.Ollama
-		conn.Claude = modelMeta.Connection.Claude
+		if conn.Openai == nil {
+			conn.Openai = modelMeta.Connection.Openai
+		}
+		if conn.Gemini == nil {
+			conn.Gemini = modelMeta.Connection.Gemini
+		}
+		if conn.Claude == nil {
+			conn.Claude = modelMeta.Connection.Claude
+		}
 	}
 
 	extraStr := "{}"
@@ -177,25 +179,13 @@ func (c *ModelConfig) UpdateModel(ctx context.Context, modelID int64, modelClass
 				modelName = oldConn.BaseConnInfo.Model
 			}
 			if modelMeta, mErr := modelMetaConf.GetModelMeta(modelClass, modelName); mErr == nil && modelMeta != nil && modelMeta.Connection != nil {
-				if modelMeta.Connection.Openai != nil {
+				if conn.Openai == nil && modelMeta.Connection.Openai != nil {
 					conn.Openai = modelMeta.Connection.Openai
 				}
-				if modelMeta.Connection.Ark != nil {
-					conn.Ark = modelMeta.Connection.Ark
-				}
-				if modelMeta.Connection.Deepseek != nil {
-					conn.Deepseek = modelMeta.Connection.Deepseek
-				}
-				if modelMeta.Connection.Gemini != nil {
+				if conn.Gemini == nil && modelMeta.Connection.Gemini != nil {
 					conn.Gemini = modelMeta.Connection.Gemini
 				}
-				if modelMeta.Connection.Qwen != nil {
-					conn.Qwen = modelMeta.Connection.Qwen
-				}
-				if modelMeta.Connection.Ollama != nil {
-					conn.Ollama = modelMeta.Connection.Ollama
-				}
-				if modelMeta.Connection.Claude != nil {
+				if conn.Claude == nil && modelMeta.Connection.Claude != nil {
 					conn.Claude = modelMeta.Connection.Claude
 				}
 			}

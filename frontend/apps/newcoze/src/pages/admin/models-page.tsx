@@ -19,6 +19,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Banner, Button, Modal, Toast } from '@coze-arch/coze-design';
 
 import {
+  MODEL_CLASS_GEMINI,
+  MODEL_CLASS_OPENAI,
   type EditingGroupState,
   type EditingModelState,
   type ModelGroupRecord,
@@ -62,17 +64,37 @@ const flattenProviderModels = (
   return list;
 };
 
+const buildConnectionPayload = (editing: EditingModelState) => ({
+  base_conn_info: {
+    base_url: editing.base_url.trim(),
+    model: editing.model.trim(),
+    thinking_type: editing.thinking_type,
+    ...(editing.api_key ? { api_key: editing.api_key } : {}),
+  },
+  ...(editing.model_class === MODEL_CLASS_OPENAI && editing.by_azure
+    ? {
+        openai: {
+          by_azure: true,
+          api_version: editing.api_version.trim(),
+        },
+      }
+    : {}),
+  ...(editing.model_class === MODEL_CLASS_GEMINI
+    ? {
+        gemini: {
+          backend: editing.gemini_backend,
+          project: editing.gemini_project.trim(),
+          location: editing.gemini_location.trim(),
+        },
+      }
+    : {}),
+});
+
 const saveModelRequest = async (editing: EditingModelState) => {
   const payload = {
     model_class: editing.model_class,
     model_name: editing.model_name.trim(),
-    connection: {
-      base_conn_info: {
-        base_url: editing.base_url.trim(),
-        model: editing.model.trim(),
-        ...(editing.api_key ? { api_key: editing.api_key } : {}),
-      },
-    },
+    connection: buildConnectionPayload(editing),
     max_tokens: editing.max_tokens,
     enable_base64_url: editing.enable_base64_url,
     skip_tls_verify: editing.skip_tls_verify,
@@ -283,11 +305,17 @@ const useAdminModelsEditors = (loadGroups: () => void, loadAll: () => void) => {
 };
 
 const DEFAULT_NEW_MODEL: EditingModelState = {
-  model_class: 1,
+  model_class: MODEL_CLASS_OPENAI,
   model_name: '',
   base_url: '',
   model: '',
   api_key: '',
+  thinking_type: 0,
+  by_azure: false,
+  api_version: '',
+  gemini_backend: 1,
+  gemini_project: '',
+  gemini_location: '',
   max_tokens: 4096,
   enable_base64_url: false,
   skip_tls_verify: false,
@@ -300,6 +328,12 @@ const toEditingModel = (r: ModelRecord): EditingModelState => ({
   base_url: r.connection?.base_conn_info?.base_url || '',
   model: r.connection?.base_conn_info?.model || '',
   api_key: '',
+  thinking_type: r.connection?.base_conn_info?.thinking_type || 0,
+  by_azure: Boolean(r.connection?.openai?.by_azure),
+  api_version: r.connection?.openai?.api_version || '',
+  gemini_backend: r.connection?.gemini?.backend || 1,
+  gemini_project: r.connection?.gemini?.project || '',
+  gemini_location: r.connection?.gemini?.location || '',
   max_tokens: r.max_tokens || 0,
   enable_base64_url: Boolean(r.enable_base64_url),
   skip_tls_verify: Boolean(r.skip_tls_verify),

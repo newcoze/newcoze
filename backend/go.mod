@@ -5,6 +5,7 @@ go 1.27.3
 replace github.com/apache/thrift => github.com/apache/thrift v0.13.0
 
 require (
+	github.com/anthropics/anthropic-sdk-go v1.84.0
 	github.com/apache/thrift v0.25.0
 	github.com/aws/aws-sdk-go-v2 v1.51.0
 	github.com/aws/aws-sdk-go-v2/config v1.34.1
@@ -18,16 +19,11 @@ require (
 	github.com/cloudwego/eino-ext/components/embedding/gemini v0.0.0-20261130133737-03db0f5c5bdf
 	github.com/cloudwego/eino-ext/components/embedding/ollama v0.0.0-20261130133737-03db0f5c5bdf
 	github.com/cloudwego/eino-ext/components/embedding/openai v0.0.0-20261130133737-03db0f5c5bdf
-	github.com/cloudwego/eino-ext/components/model/ark v0.1.73
 	github.com/cloudwego/eino-ext/components/model/claude v0.1.26
-	github.com/cloudwego/eino-ext/components/model/deepseek v0.1.7
 	github.com/cloudwego/eino-ext/components/model/gemini v0.1.37
-	github.com/cloudwego/eino-ext/components/model/ollama v0.1.9
 	github.com/cloudwego/eino-ext/components/model/openai v0.1.13
-	github.com/cloudwego/eino-ext/components/model/qwen v0.1.9
 	github.com/cloudwego/hertz v0.10.6
 	github.com/dimchansky/utfbom v1.2.0
-	github.com/eino-contrib/ollama v0.1.0
 	github.com/getkin/kin-openapi v0.154.0
 	github.com/go-resty/resty/v2 v2.17.2
 	github.com/go-sql-driver/mysql v1.11.0
@@ -78,7 +74,6 @@ require (
 	cloud.google.com/go/auth/oauth2adapt v0.3.1 // indirect
 	cloud.google.com/go/compute/metadata v0.10.0 // indirect
 	filippo.io/edwards25519 v1.2.0 // indirect
-	github.com/anthropics/anthropic-sdk-go v1.84.0 // indirect
 	github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.8.0 // indirect
 	github.com/aws/aws-sdk-go-v2/feature/ec2/imds v1.20.15 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.18 // indirect
@@ -102,7 +97,7 @@ require (
 	github.com/cloudwego/eino-ext/libs/acl/openai v0.1.17 // indirect
 	github.com/cloudwego/gopkg v0.2.1 // indirect
 	github.com/cloudwego/netpoll v0.7.5 // indirect
-	github.com/cohesion-org/deepseek-go v1.4.0 // indirect
+	github.com/dlclark/regexp2 v1.11.4 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/eino-contrib/jsonschema v1.0.3 // indirect
 	github.com/evanphx/json-patch v5.9.11+incompatible // indirect

@@ -41,11 +41,7 @@ func (g *geminiModelBuilder) getDefaultGeminiConfig() *gemini.Config {
 }
 
 func (g *geminiModelBuilder) getDefaultGenaiConfig() *genai.ClientConfig {
-	return &genai.ClientConfig{
-		HTTPOptions: genai.HTTPOptions{
-			BaseURL: "https://generativelanguage.googleapis.com/",
-		},
-	}
+	return &genai.ClientConfig{}
 }
 
 func (g *geminiModelBuilder) applyParamsToGeminiConfig(conf *gemini.Config, params *LLMParams) {
@@ -65,8 +61,12 @@ func (g *geminiModelBuilder) applyParamsToGeminiConfig(conf *gemini.Config, para
 	}
 
 	if params.EnableThinking != nil {
-		conf.ThinkingConfig = &genai.ThinkingConfig{
-			IncludeThoughts: *params.EnableThinking,
+		if *params.EnableThinking {
+			conf.ThinkingConfig = &genai.ThinkingConfig{
+				IncludeThoughts: true,
+			}
+		} else {
+			conf.ThinkingConfig = nil
 		}
 	}
 }
@@ -75,17 +75,19 @@ func (g *geminiModelBuilder) Build(ctx context.Context, params *LLMParams) (Tool
 	base := g.cfg.Connection.BaseConnInfo
 
 	clientCfg := g.getDefaultGenaiConfig()
-	if base.BaseURL != "" {
-		clientCfg.HTTPOptions.BaseURL = base.BaseURL
-	}
-
-	clientCfg.APIKey = base.APIKey
-	clientCfg.HTTPClient = newModelHTTPClient(g.cfg)
 	if g.cfg.Connection.Gemini != nil {
 		clientCfg.Backend = genai.Backend(g.cfg.Connection.Gemini.Backend)
 		clientCfg.Project = g.cfg.Connection.Gemini.Project
 		clientCfg.Location = g.cfg.Connection.Gemini.Location
 	}
+	if base.BaseURL != "" {
+		clientCfg.HTTPOptions.BaseURL = base.BaseURL
+	} else if clientCfg.Backend != genai.BackendVertexAI {
+		clientCfg.HTTPOptions.BaseURL = "https://generativelanguage.googleapis.com/"
+	}
+
+	clientCfg.APIKey = base.APIKey
+	clientCfg.HTTPClient = newModelHTTPClient(g.cfg)
 
 	client, err := genai.NewClient(ctx, clientCfg)
 	if err != nil {
@@ -104,6 +106,12 @@ func (g *geminiModelBuilder) Build(ctx context.Context, params *LLMParams) (Tool
 	case config.ThinkingType_Disable:
 		conf.ThinkingConfig = &genai.ThinkingConfig{
 			IncludeThoughts: false,
+			ThinkingBudget:  ptr.Of(int32(0)),
+		}
+	case config.ThinkingType_Auto:
+		conf.ThinkingConfig = &genai.ThinkingConfig{
+			IncludeThoughts: true,
+			ThinkingBudget:  ptr.Of(int32(-1)),
 		}
 	}
 

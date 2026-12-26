@@ -101,8 +101,8 @@ func TestModelGroup_CRUDOrderingAndDeleteProtection(t *testing.T) {
 	c, _ := setupModelGroupTestConfig(t)
 
 	idA := seedTestModel(t, "GPT-4o", developer_api.ModelClass_GPT)
-	idB := seedTestModel(t, "DeepSeek-V3", developer_api.ModelClass_DeekSeek)
-	idC := seedTestModel(t, "Qwen-Max", developer_api.ModelClass_QWen)
+	idB := seedTestModel(t, "Claude-Sonnet", developer_api.ModelClass_Claude)
+	idC := seedTestModel(t, "Gemini-Pro", developer_api.ModelClass_Gemini)
 
 	// Create group with duplicate ID -> deduplicates while preserving order.
 	groupID, err := c.CreateModelGroup(ctx, "通用对话", "主备容灾", []int64{idA, idB, idA, idC})
@@ -116,8 +116,8 @@ func TestModelGroup_CRUDOrderingAndDeleteProtection(t *testing.T) {
 	assert.Equal(t, []int64{idA, idB, idC}, g.ModelIDs)
 	require.Len(t, g.Models, 3)
 	assert.Equal(t, "GPT-4o", g.Models[0].DisplayInfo.Name)
-	assert.Equal(t, "DeepSeek-V3", g.Models[1].DisplayInfo.Name)
-	assert.Equal(t, "Qwen-Max", g.Models[2].DisplayInfo.Name)
+	assert.Equal(t, "Claude-Sonnet", g.Models[1].DisplayInfo.Name)
+	assert.Equal(t, "Gemini-Pro", g.Models[2].DisplayInfo.Name)
 
 	// Virtual model inherits primary model capabilities and describes failover chain.
 	vm := g.ToVirtualModel()
@@ -125,7 +125,7 @@ func TestModelGroup_CRUDOrderingAndDeleteProtection(t *testing.T) {
 	assert.Equal(t, groupID, vm.ID)
 	assert.Equal(t, "通用对话", vm.DisplayInfo.Name)
 	assert.True(t, ptr.From(vm.Capability.FunctionCall))
-	assert.Contains(t, vm.DisplayInfo.Description.ZhCn, "GPT-4o → DeepSeek-V3 → Qwen-Max")
+	assert.Contains(t, vm.DisplayInfo.Description.ZhCn, "GPT-4o → Claude-Sonnet → Gemini-Pro")
 
 	// Deleting a model referenced by an active group must fail.
 	err = c.DeleteModel(ctx, idA)
@@ -137,8 +137,8 @@ func TestModelGroup_CRUDOrderingAndDeleteProtection(t *testing.T) {
 	g, err = c.GetModelGroupByID(ctx, groupID)
 	require.NoError(t, err)
 	assert.Equal(t, []int64{idC, idB}, g.ModelIDs)
-	assert.Equal(t, "Qwen-Max", g.Models[0].DisplayInfo.Name)
-	assert.Equal(t, "DeepSeek-V3", g.Models[1].DisplayInfo.Name)
+	assert.Equal(t, "Gemini-Pro", g.Models[0].DisplayInfo.Name)
+	assert.Equal(t, "Claude-Sonnet", g.Models[1].DisplayInfo.Name)
 
 	// Now idA is unreferenced, so DeleteModel succeeds.
 	require.NoError(t, c.DeleteModel(ctx, idA))
