@@ -14,365 +14,428 @@
  * limitations under the License.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+
+import { Banner, Button, Modal, Toast } from '@coze-arch/coze-design';
 
 import {
-  Button,
-  Input,
-  InputNumber,
-  Modal,
-  Select,
-  Switch,
-  Table,
-  Tag,
-  Toast,
-} from '@coze-arch/coze-design';
-
+  type EditingGroupState,
+  type EditingModelState,
+  type ModelGroupRecord,
+  type ModelRecord,
+  type ProviderModelGroupResp,
+  type RawProviderModel,
+} from './model-types';
+import { ModelGroupsTable, UnderlyingModelsTable } from './model-tables';
+import { ModelGroupModal } from './model-group-modal';
+import { ModelEditModal } from './model-edit-modal';
 import { adminFetch } from './api';
 import { AdminPageShell } from './admin-form-ui';
 
-interface ModelRecord {
-  id: string;
-  model_class: number;
-  name: string;
-  display_name?: string;
-  max_tokens?: number;
-  enable_base64_url?: boolean;
-  skip_tls_verify?: boolean;
-  connection?: {
-    base_conn_info?: {
-      base_url?: string;
-      model?: string;
-      api_key?: string;
-      thinking_type?: number;
-    };
+const toModelRecord = (
+  m: RawProviderModel,
+  providerClass: number,
+  providerName: string,
+): ModelRecord => ({
+  id: String(m.id),
+  model_class: m.model_class ?? providerClass,
+  name: m.display_info?.name || m.name || m.model_name || String(m.id),
+  display_name: providerName,
+  max_tokens: m.max_tokens,
+  enable_base64_url: m.enable_base64_url,
+  skip_tls_verify: m.skip_tls_verify,
+  connection: m.connection,
+});
+
+const flattenProviderModels = (
+  groups: ProviderModelGroupResp[],
+): ModelRecord[] => {
+  const list: ModelRecord[] = [];
+  for (const g of groups) {
+    const providerClass = g.provider?.model_class ?? 1;
+    const providerName =
+      g.provider?.name?.zh_cn || g.provider?.name?.en_us || '';
+    for (const m of g.model_list || []) {
+      list.push(toModelRecord(m, providerClass, providerName));
+    }
+  }
+  return list;
+};
+
+const saveModelRequest = async (editing: EditingModelState) => {
+  const payload = {
+    model_class: editing.model_class,
+    model_name: editing.model_name.trim(),
+    connection: {
+      base_conn_info: {
+        base_url: editing.base_url.trim(),
+        model: editing.model.trim(),
+        ...(editing.api_key ? { api_key: editing.api_key } : {}),
+      },
+    },
+    max_tokens: editing.max_tokens,
+    enable_base64_url: editing.enable_base64_url,
+    skip_tls_verify: editing.skip_tls_verify,
   };
-}
+  if (editing.id) {
+    await adminFetch(`/api/admin/config/model/${editing.id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    Toast.success('模型配置已更新');
+    return;
+  }
+  await adminFetch('/api/admin/config/model/create', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  Toast.success('模型已创建并通过连通性测试');
+};
 
-const MODEL_CLASS_OPTIONS = [
-  { label: 'OpenAI 兼容 (OpenAI / vLLM / OneAPI)', value: 1 },
-  { label: '豆包 / 火山方舟 (ARK)', value: 2 },
-  { label: 'Claude', value: 3 },
-  { label: 'Gemini', value: 11 },
-  { label: 'DeepSeek', value: 19 },
-  { label: 'Qwen', value: 15 },
-  { label: 'Ollama / Llama', value: 20 },
-];
+const saveGroupRequest = async (editing: EditingGroupState) => {
+  const payload = {
+    name: editing.name.trim(),
+    description: editing.description.trim(),
+    model_ids: editing.model_ids,
+  };
+  if (editing.id) {
+    await adminFetch(`/api/admin/config/model_group/${editing.id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    Toast.success('模型分组已更新');
+    return;
+  }
+  await adminFetch('/api/admin/config/model_group/create', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  Toast.success('模型分组已创建');
+};
 
-export const AdminModelsPage = () => {
-  const [groups, setGroups] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [editing, setEditing] = useState<{
-    id?: string;
-    model_class: number;
-    model_name: string;
-    base_url: string;
-    model: string;
-    api_key: string;
-    max_tokens: number;
-    enable_base64_url: boolean;
-    skip_tls_verify: boolean;
-  } | null>(null);
-  const [saving, setSaving] = useState(false);
+const useAdminModelsData = () => {
+  const [providerGroups, setProviderGroups] = useState<
+    ProviderModelGroupResp[]
+  >([]);
+  const [modelGroups, setModelGroups] = useState<ModelGroupRecord[]>([]);
+  const [loadingModels, setLoadingModels] = useState(false);
+  const [loadingGroups, setLoadingGroups] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const loadModels = useCallback(async () => {
+    setLoadingModels(true);
     try {
-      const data = await adminFetch<any>('/api/admin/config/model/list');
-      setGroups(data.provider_model_list || []);
+      const data = await adminFetch<{
+        provider_model_list?: ProviderModelGroupResp[];
+      }>('/api/admin/config/model/list');
+      setProviderGroups(data.provider_model_list || []);
     } catch (e) {
       Toast.error((e as Error).message);
     } finally {
-      setLoading(false);
+      setLoadingModels(false);
     }
   }, []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const rows: ModelRecord[] = [];
-  for (const g of groups) {
-    for (const m of g.model_list || []) {
-      rows.push({
-        id: String(m.id),
-        model_class: g.provider?.model_class ?? m.model_class ?? 1,
-        name:
-          m.display_info?.name || m.name || m.model_name || String(m.id),
-        display_name: g.provider?.name?.zh_cn || g.provider?.name?.en_us || '',
-        max_tokens: m.max_tokens,
-        enable_base64_url: m.enable_base64_url,
-        skip_tls_verify: m.skip_tls_verify,
-        connection: m.connection,
-      });
-    }
-  }
-
-  const handleSave = async () => {
-    if (!editing) {
-      return;
-    }
-    if (!editing.model_name.trim()) {
-      Toast.warning('请填写模型显示名称');
-      return;
-    }
-    setSaving(true);
+  const loadGroups = useCallback(async () => {
+    setLoadingGroups(true);
     try {
-      const connection = {
-        base_conn_info: {
-          base_url: editing.base_url.trim(),
-          model: editing.model.trim(),
-          ...(editing.api_key ? { api_key: editing.api_key } : {}),
-        },
-      };
-      if (editing.id) {
-        await adminFetch(`/api/admin/config/model/${editing.id}`, {
-          method: 'PUT',
-          body: JSON.stringify({
-            model_class: editing.model_class,
-            model_name: editing.model_name.trim(),
-            connection,
-            max_tokens: editing.max_tokens,
-            enable_base64_url: editing.enable_base64_url,
-            skip_tls_verify: editing.skip_tls_verify,
-          }),
-        });
-        Toast.success('模型配置已更新');
-      } else {
-        await adminFetch('/api/admin/config/model/create', {
-          method: 'POST',
-          body: JSON.stringify({
-            model_class: editing.model_class,
-            model_name: editing.model_name.trim(),
-            connection,
-            max_tokens: editing.max_tokens,
-            enable_base64_url: editing.enable_base64_url,
-            skip_tls_verify: editing.skip_tls_verify,
-          }),
-        });
-        Toast.success('模型已创建并通过连通性测试');
-      }
-      setEditing(null);
-      load();
+      const data = await adminFetch<{ groups?: ModelGroupRecord[] }>(
+        '/api/admin/config/model_group/list',
+      );
+      setModelGroups(data.groups || []);
     } catch (e) {
       Toast.error((e as Error).message);
     } finally {
-      setSaving(false);
+      setLoadingGroups(false);
+    }
+  }, []);
+
+  const loadAll = useCallback(async () => {
+    await Promise.all([loadModels(), loadGroups()]);
+  }, [loadModels, loadGroups]);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  const modelRows = useMemo(
+    () => flattenProviderModels(providerGroups),
+    [providerGroups],
+  );
+  const modelById = useMemo(
+    () => new Map(modelRows.map(m => [m.id, m])),
+    [modelRows],
+  );
+  const groupsByModelId = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const g of modelGroups) {
+      for (const mid of g.model_ids || []) {
+        const list = map.get(mid) || [];
+        list.push(g.name);
+        map.set(mid, list);
+      }
+    }
+    return map;
+  }, [modelGroups]);
+
+  return {
+    modelRows,
+    modelById,
+    modelGroups,
+    groupsByModelId,
+    loadingModels,
+    loadingGroups,
+    loadGroups,
+    loadAll,
+  };
+};
+
+const confirmDelete = (opts: {
+  title: string;
+  content: string;
+  url: string;
+  id: string;
+  reload: () => void;
+}) => {
+  Modal.confirm({
+    title: opts.title,
+    content: opts.content,
+    okText: '删除',
+    okButtonProps: { type: 'danger' },
+    onOk: async () => {
+      try {
+        await adminFetch(opts.url, {
+          method: 'POST',
+          body: JSON.stringify({ id: opts.id }),
+        });
+        Toast.success('已删除');
+        opts.reload();
+      } catch (e) {
+        Toast.error((e as Error).message);
+      }
+    },
+  });
+};
+
+const useAdminModelsEditors = (loadGroups: () => void, loadAll: () => void) => {
+  const [editingModel, setEditingModel] = useState<EditingModelState | null>(
+    null,
+  );
+  const [savingModel, setSavingModel] = useState(false);
+  const [editingGroup, setEditingGroup] = useState<EditingGroupState | null>(
+    null,
+  );
+  const [savingGroup, setSavingGroup] = useState(false);
+
+  const handleSaveModel = async () => {
+    if (!editingModel) {
+      return;
+    }
+    if (!editingModel.model_name.trim()) {
+      Toast.warning('请填写模型显示名称');
+      return;
+    }
+    setSavingModel(true);
+    try {
+      await saveModelRequest(editingModel);
+      setEditingModel(null);
+      loadAll();
+    } catch (e) {
+      Toast.error((e as Error).message);
+    } finally {
+      setSavingModel(false);
     }
   };
 
-  const handleDelete = (m: ModelRecord) => {
-    Modal.confirm({
-      title: `删除模型「${m.name}」？`,
-      content: '已引用该模型的工作流节点将需要重新选择模型。',
-      okText: '删除',
-      okButtonProps: { type: 'danger' },
-      onOk: async () => {
-        try {
-          await adminFetch('/api/admin/config/model/delete', {
-            method: 'POST',
-            body: JSON.stringify({ id: m.id }),
-          });
-          Toast.success('已删除');
-          load();
-        } catch (e) {
-          Toast.error((e as Error).message);
-        }
-      },
-    });
+  const handleSaveGroup = async () => {
+    if (!editingGroup) {
+      return;
+    }
+    if (!editingGroup.name.trim()) {
+      Toast.warning('请填写分组名称');
+      return;
+    }
+    if (editingGroup.model_ids.length === 0) {
+      Toast.warning('请至少添加一个底层模型');
+      return;
+    }
+    setSavingGroup(true);
+    try {
+      await saveGroupRequest(editingGroup);
+      setEditingGroup(null);
+      loadGroups();
+    } catch (e) {
+      Toast.error((e as Error).message);
+    } finally {
+      setSavingGroup(false);
+    }
+  };
+
+  return {
+    editingModel,
+    setEditingModel,
+    savingModel,
+    editingGroup,
+    setEditingGroup,
+    savingGroup,
+    handleSaveModel,
+    handleSaveGroup,
+  };
+};
+
+const DEFAULT_NEW_MODEL: EditingModelState = {
+  model_class: 1,
+  model_name: '',
+  base_url: '',
+  model: '',
+  api_key: '',
+  max_tokens: 4096,
+  enable_base64_url: false,
+  skip_tls_verify: false,
+};
+
+const toEditingModel = (r: ModelRecord): EditingModelState => ({
+  id: r.id,
+  model_class: r.model_class,
+  model_name: r.name,
+  base_url: r.connection?.base_conn_info?.base_url || '',
+  model: r.connection?.base_conn_info?.model || '',
+  api_key: '',
+  max_tokens: r.max_tokens || 0,
+  enable_base64_url: Boolean(r.enable_base64_url),
+  skip_tls_verify: Boolean(r.skip_tls_verify),
+});
+
+export const AdminModelsPage = () => {
+  const [activeTab, setActiveTab] = useState<'groups' | 'models'>('groups');
+  const {
+    modelRows,
+    modelById,
+    modelGroups,
+    groupsByModelId,
+    loadingModels,
+    loadingGroups,
+    loadGroups,
+    loadAll,
+  } = useAdminModelsData();
+  const editors = useAdminModelsEditors(loadGroups, loadAll);
+
+  const openPrimaryAction = () => {
+    if (activeTab === 'groups') {
+      if (modelRows.length === 0) {
+        Toast.warning('请先在「底层模型」中添加至少一个具体模型');
+        setActiveTab('models');
+        return;
+      }
+      editors.setEditingGroup({ name: '', description: '', model_ids: [] });
+      return;
+    }
+    editors.setEditingModel({ ...DEFAULT_NEW_MODEL });
   };
 
   return (
     <AdminPageShell
       title="模型"
-      description="统一管理 LLM 模型配置，API Key 使用主密钥加密落库，编辑时留空保留原密钥。"
+      description="先在「底层模型」配置具体的 LLM 接口，再通过「模型分组」编排主备顺序。工作流节点直接选择模型分组，实现自动灾备与无感切换模型。"
       extra={
         <Button
           color="hgltplus"
           className="!bg-[#2B5CFF]"
-          onClick={() =>
-            setEditing({
-              model_class: 1,
-              model_name: '',
-              base_url: '',
-              model: '',
-              api_key: '',
-              max_tokens: 4096,
-              enable_base64_url: false,
-              skip_tls_verify: false,
-            })
-          }
+          onClick={openPrimaryAction}
         >
-          新增模型
+          {activeTab === 'groups' ? '新增模型分组' : '新增模型'}
         </Button>
       }
     >
-      <div className="coz-bg-max rounded-[12px] border border-solid coz-stroke-primary p-[12px]">
-        <Table
-          tableProps={{
-            loading,
-            dataSource: rows,
-            rowKey: 'id',
-            pagination: false,
-            columns: [
-              { title: '名称', dataIndex: 'name' },
-              {
-                title: '提供方',
-                render: (_: any, r: ModelRecord) => (
-                  <Tag color="blue" size="small">
-                    {r.display_name || `Class ${r.model_class}`}
-                  </Tag>
-                ),
-              },
-              {
-                title: '模型 ID',
-                render: (_: any, r: ModelRecord) =>
-                  r.connection?.base_conn_info?.model || '-',
-              },
-              {
-                title: 'Base URL',
-                render: (_: any, r: ModelRecord) =>
-                  r.connection?.base_conn_info?.base_url || '-',
-              },
-              {
-                title: '操作',
-                width: 150,
-                render: (_: any, r: ModelRecord) => (
-                  <div className="flex items-center gap-[8px]">
-                    <Button
-                      size="small"
-                      onClick={() =>
-                        setEditing({
-                          id: r.id,
-                          model_class: r.model_class,
-                          model_name: r.name,
-                          base_url:
-                            r.connection?.base_conn_info?.base_url || '',
-                          model: r.connection?.base_conn_info?.model || '',
-                          api_key: '',
-                          max_tokens: r.max_tokens || 0,
-                          enable_base64_url: Boolean(r.enable_base64_url),
-                          skip_tls_verify: Boolean(r.skip_tls_verify),
-                        })
-                      }
-                    >
-                      编辑
-                    </Button>
-                    <Button
-                      size="small"
-                      theme="borderless"
-                      type="danger"
-                      onClick={() => handleDelete(r)}
-                    >
-                      删除
-                    </Button>
-                  </div>
-                ),
-              },
-            ],
-          }}
-        />
+      <div className="flex items-center gap-[8px]">
+        <Button
+          color={activeTab === 'groups' ? 'hgltplus' : 'primary'}
+          theme={activeTab === 'groups' ? 'solid' : 'light'}
+          className={activeTab === 'groups' ? '!bg-[#2B5CFF]' : ''}
+          onClick={() => setActiveTab('groups')}
+        >
+          模型分组 ({modelGroups.length})
+        </Button>
+        <Button
+          color={activeTab === 'models' ? 'hgltplus' : 'primary'}
+          theme={activeTab === 'models' ? 'solid' : 'light'}
+          className={activeTab === 'models' ? '!bg-[#2B5CFF]' : ''}
+          onClick={() => setActiveTab('models')}
+        >
+          底层模型 ({modelRows.length})
+        </Button>
       </div>
 
-      <Modal
-        title={editing?.id ? '编辑模型' : '新增模型（保存前自动连通性测试）'}
-        visible={Boolean(editing)}
-        confirmLoading={saving}
-        onCancel={() => setEditing(null)}
-        onOk={handleSave}
-        okText="保存"
-        width={560}
-      >
-        {editing ? (
-          <div className="flex flex-col gap-[12px]">
-            {editing.id ? (
-              <div className="text-[13px] coz-fg-secondary">
-                当前提供方：{MODEL_CLASS_OPTIONS.find(o => o.value === editing.model_class)?.label || `Class ${editing.model_class}`}
-              </div>
-            ) : null}
-            <div>
-              <div className="text-[13px] mb-[4px]">模型提供方 / 类型</div>
-              <Select
-                value={editing.model_class}
-                onChange={v =>
-                  setEditing(p => (p ? { ...p, model_class: Number(v) } : p))
-                }
-                optionList={MODEL_CLASS_OPTIONS}
-                className="w-full"
-              />
-            </div>
-            <div>
-              <div className="text-[13px] mb-[4px]">显示名称 *</div>
-              <Input
-                value={editing.model_name}
-                onChange={v =>
-                  setEditing(p => (p ? { ...p, model_name: v } : p))
-                }
-              />
-            </div>
-            <div>
-              <div className="text-[13px] mb-[4px]">Base URL</div>
-              <Input
-                value={editing.base_url}
-                onChange={v => setEditing(p => (p ? { ...p, base_url: v } : p))}
-                placeholder="https://api.openai.com/v1"
-              />
-            </div>
-            <div>
-              <div className="text-[13px] mb-[4px]">Model ID</div>
-              <Input
-                value={editing.model}
-                onChange={v => setEditing(p => (p ? { ...p, model: v } : p))}
-                placeholder="gpt-4o-mini"
-              />
-            </div>
-            <div>
-              <div className="text-[13px] mb-[4px]">
-                API Key {editing.id ? '（留空保留原密钥）' : ''}
-              </div>
-              <Input
-                mode="password"
-                value={editing.api_key}
-                onChange={v => setEditing(p => (p ? { ...p, api_key: v } : p))}
-              />
-            </div>
-            <div className="flex items-center gap-[16px]">
-              <div>
-                <div className="text-[13px] mb-[4px]">Max Tokens</div>
-                <InputNumber
-                  min={0}
-                  value={editing.max_tokens}
-                  onChange={v =>
-                    setEditing(p =>
-                      p ? { ...p, max_tokens: Number(v) || 0 } : p,
-                    )
-                  }
-                />
-              </div>
-              <div className="flex items-center gap-[8px] pt-[18px]">
-                <Switch
-                  checked={editing.enable_base64_url}
-                  onChange={v =>
-                    setEditing(p =>
-                      p ? { ...p, enable_base64_url: v } : p,
-                    )
-                  }
-                />
-                <span className="text-[13px]">Base64 图片</span>
-              </div>
-              <div className="flex items-center gap-[8px] pt-[18px]">
-                <Switch
-                  checked={editing.skip_tls_verify}
-                  onChange={v =>
-                    setEditing(p => (p ? { ...p, skip_tls_verify: v } : p))
-                  }
-                />
-                <span className="text-[13px]">跳过 TLS 校验</span>
-              </div>
-            </div>
-          </div>
-        ) : null}
-      </Modal>
+      {activeTab === 'groups' ? (
+        <>
+          {!loadingModels && !loadingGroups && modelGroups.length === 0 ? (
+            <Banner
+              type="info"
+              fullMode={false}
+              closeIcon={null}
+              description={
+                modelRows.length === 0
+                  ? '尚未配置底层模型。请先切换到「底层模型」添加具体的大模型，再创建模型分组供工作流调用。'
+                  : '尚未创建模型分组。工作流节点将直接选择模型分组，请点击右上角「新增模型分组」绑定底层模型并设置主备顺序。'
+              }
+            />
+          ) : null}
+          <ModelGroupsTable
+            loading={loadingGroups}
+            groups={modelGroups}
+            onEdit={g =>
+              editors.setEditingGroup({
+                id: g.id,
+                name: g.name,
+                description: g.description || '',
+                model_ids: [...(g.model_ids || [])],
+              })
+            }
+            onDelete={g =>
+              confirmDelete({
+                title: `删除模型分组「${g.name}」？`,
+                content: '已引用该分组的工作流节点将需要重新选择模型分组。',
+                url: '/api/admin/config/model_group/delete',
+                id: g.id,
+                reload: loadGroups,
+              })
+            }
+          />
+        </>
+      ) : (
+        <UnderlyingModelsTable
+          loading={loadingModels}
+          rows={modelRows}
+          groupsByModelId={groupsByModelId}
+          onEdit={r => editors.setEditingModel(toEditingModel(r))}
+          onDelete={r =>
+            confirmDelete({
+              title: `删除模型「${r.name}」？`,
+              content: '如果该模型仍被模型分组引用，需先从对应分组中移除。',
+              url: '/api/admin/config/model/delete',
+              id: r.id,
+              reload: loadAll,
+            })
+          }
+        />
+      )}
+
+      <ModelGroupModal
+        editing={editors.editingGroup}
+        saving={editors.savingGroup}
+        modelRows={modelRows}
+        modelById={modelById}
+        onChange={editors.setEditingGroup}
+        onCancel={() => editors.setEditingGroup(null)}
+        onSave={editors.handleSaveGroup}
+      />
+
+      <ModelEditModal
+        editing={editors.editingModel}
+        saving={editors.savingModel}
+        onChange={editors.setEditingModel}
+        onCancel={() => editors.setEditingModel(null)}
+        onSave={editors.handleSaveModel}
+      />
     </AdminPageShell>
   );
 };

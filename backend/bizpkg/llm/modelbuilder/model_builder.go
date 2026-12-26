@@ -82,6 +82,14 @@ func BuildModelWithConf(ctx context.Context, m *modelmgr.Model) (bcm ToolCalling
 }
 
 func BuildModelByID(ctx context.Context, modelID int64, params *LLMParams) (bcm ToolCallingChatModel, info *modelmgr.Model, err error) {
+	group, isGroup, err := bizConf.ModelConf().FindModelGroupByID(ctx, modelID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("find model group by id failed: %w", err)
+	}
+	if isGroup {
+		return buildModelGroup(ctx, group, params)
+	}
+
 	m, err := bizConf.ModelConf().GetModelByID(ctx, modelID)
 	if err != nil {
 		return nil, nil, fmt.Errorf("get model by id failed: %w", err)
@@ -93,6 +101,47 @@ func BuildModelByID(ctx context.Context, modelID int64, params *LLMParams) (bcm 
 	}
 
 	return bcm, m, nil
+}
+
+func buildModelGroup(ctx context.Context, group *modelmgr.ModelGroup, params *LLMParams) (ToolCallingChatModel, *modelmgr.Model, error) {
+	models := group.ActiveModels()
+	if len(models) == 0 {
+		models = group.Models
+	}
+	if len(models) == 0 {
+		return nil, nil, fmt.Errorf("model group %s (%d) has no available models", group.Name, group.ID)
+	}
+
+	candidates := make([]FailoverCandidate, 0, len(models))
+	var lastErr error
+	for _, m := range models {
+		name := ""
+		if m.DisplayInfo != nil {
+			name = m.DisplayInfo.Name
+		}
+		cm, buildErr := buildModelWithConfParams(ctx, m, params)
+		if buildErr != nil {
+			lastErr = buildErr
+			logs.CtxWarnf(ctx, "model group %s (%d): failed to build candidate model %s (%d), skipping: %v",
+				group.Name, group.ID, name, m.ID, buildErr)
+			continue
+		}
+		candidates = append(candidates, FailoverCandidate{
+			ModelID:   m.ID,
+			ModelName: name,
+			ChatModel: cm,
+		})
+	}
+	if len(candidates) == 0 {
+		return nil, nil, fmt.Errorf("model group %s (%d): failed to build all candidate models; last error: %w",
+			group.Name, group.ID, lastErr)
+	}
+
+	failoverModel, err := NewFailoverChatModel(group.ID, group.Name, candidates)
+	if err != nil {
+		return nil, nil, err
+	}
+	return failoverModel, group.ToVirtualModel(), nil
 }
 
 func BuildModelBySettings(ctx context.Context, appSettings *bot_common.ModelInfo) (bcm ToolCallingChatModel, info *modelmgr.Model, err error) {

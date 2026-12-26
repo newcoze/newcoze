@@ -20,6 +20,7 @@ package newcoze
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/url"
@@ -376,7 +377,7 @@ func DeleteModel(ctx context.Context, c *app.RequestContext) {
 
 	err = bizConf.ModelConf().DeleteModel(ctx, req.ID)
 	if err != nil {
-		internalServerErrorResponse(ctx, c, fmt.Errorf("delete model failed: %w", err))
+		errJSON(c, consts.StatusBadRequest, err.Error())
 		return
 	}
 
@@ -415,6 +416,190 @@ func AdminUpdateModel(ctx context.Context, c *app.RequestContext) {
 		SkipTLSVerify:   req.SkipTLSVerify,
 	})
 	if err != nil {
+		errJSON(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	okJSON(c, map[string]any{})
+}
+
+type modelGroupModelItemResp struct {
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	ProviderName string `json:"provider_name"`
+	Model        string `json:"model"`
+	Deleted      bool   `json:"deleted"`
+}
+
+type modelGroupItemResp struct {
+	ID          string                    `json:"id"`
+	Name        string                    `json:"name"`
+	Description string                    `json:"description"`
+	ModelIDs    []string                  `json:"model_ids"`
+	Models      []modelGroupModelItemResp `json:"models"`
+	CreatedAt   int64                     `json:"created_at"`
+	UpdatedAt   int64                     `json:"updated_at"`
+}
+
+func parseFlexInt64(raw json.RawMessage) (int64, error) {
+	s := strings.TrimSpace(string(raw))
+	if s == "" || s == "null" {
+		return 0, fmt.Errorf("empty id")
+	}
+	s = strings.Trim(s, `"`)
+	return strconv.ParseInt(s, 10, 64)
+}
+
+func parseFlexInt64Slice(raws []json.RawMessage) ([]int64, error) {
+	ids := make([]int64, 0, len(raws))
+	for _, r := range raws {
+		id, err := parseFlexInt64(r)
+		if err != nil {
+			return nil, fmt.Errorf("invalid model id %s: %w", string(r), err)
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
+// AdminListModelGroups returns all active model groups and their ordered concrete models.
+// @router /api/admin/config/model_group/list [GET]
+func AdminListModelGroups(ctx context.Context, c *app.RequestContext) {
+	groups, err := bizConf.ModelConf().GetModelGroupList(ctx, false)
+	if err != nil {
+		errJSON(c, consts.StatusInternalServerError, fmt.Sprintf("获取模型分组列表失败: %v", err))
+		return
+	}
+
+	items := make([]modelGroupItemResp, 0, len(groups))
+	for _, g := range groups {
+		modelIDStrs := make([]string, 0, len(g.ModelIDs))
+		for _, id := range g.ModelIDs {
+			modelIDStrs = append(modelIDStrs, strconv.FormatInt(id, 10))
+		}
+		modelMap := make(map[int64]*modelmgr.Model, len(g.Models))
+		for _, m := range g.Models {
+			if m != nil {
+				modelMap[m.ID] = m
+			}
+		}
+		modelItems := make([]modelGroupModelItemResp, 0, len(g.ModelIDs))
+		for _, id := range g.ModelIDs {
+			m := modelMap[id]
+			if m == nil {
+				modelItems = append(modelItems, modelGroupModelItemResp{
+					ID:      strconv.FormatInt(id, 10),
+					Name:    fmt.Sprintf("已删除模型 (%d)", id),
+					Deleted: true,
+				})
+				continue
+			}
+			name := strconv.FormatInt(m.ID, 10)
+			if m.DisplayInfo != nil && m.DisplayInfo.Name != "" {
+				name = m.DisplayInfo.Name
+			}
+			providerName := ""
+			if m.Provider != nil && m.Provider.Name != nil {
+				providerName = m.Provider.Name.ZhCn
+				if providerName == "" {
+					providerName = m.Provider.Name.EnUs
+				}
+			}
+			modelCode := ""
+			if m.Connection != nil && m.Connection.BaseConnInfo != nil {
+				modelCode = m.Connection.BaseConnInfo.Model
+			}
+			modelItems = append(modelItems, modelGroupModelItemResp{
+				ID:           strconv.FormatInt(m.ID, 10),
+				Name:         name,
+				ProviderName: providerName,
+				Model:        modelCode,
+				Deleted:      m.Status == config.ModelStatus_StatusDeleted,
+			})
+		}
+		items = append(items, modelGroupItemResp{
+			ID:          strconv.FormatInt(g.ID, 10),
+			Name:        g.Name,
+			Description: g.Description,
+			ModelIDs:    modelIDStrs,
+			Models:      modelItems,
+			CreatedAt:   g.CreatedAt,
+			UpdatedAt:   g.UpdatedAt,
+		})
+	}
+
+	okJSON(c, map[string]any{"groups": items})
+}
+
+// AdminCreateModelGroup creates a new model group with ordered failover concrete models.
+// @router /api/admin/config/model_group/create [POST]
+func AdminCreateModelGroup(ctx context.Context, c *app.RequestContext) {
+	var req struct {
+		Name        string            `json:"name"`
+		Description string            `json:"description"`
+		ModelIDs    []json.RawMessage `json:"model_ids"`
+	}
+	if err := c.BindJSON(&req); err != nil {
+		errJSON(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	modelIDs, err := parseFlexInt64Slice(req.ModelIDs)
+	if err != nil {
+		errJSON(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	id, err := bizConf.ModelConf().CreateModelGroup(ctx, req.Name, req.Description, modelIDs)
+	if err != nil {
+		errJSON(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	okJSON(c, map[string]any{"id": strconv.FormatInt(id, 10)})
+}
+
+// AdminUpdateModelGroup updates an existing model group's name, description, or ordered models.
+// @router /api/admin/config/model_group/:id [PUT]
+func AdminUpdateModelGroup(ctx context.Context, c *app.RequestContext) {
+	groupID, err := parseIDParam(c.Param("id"))
+	if err != nil {
+		errJSON(c, consts.StatusBadRequest, "invalid model group id")
+		return
+	}
+	var req struct {
+		Name        string            `json:"name"`
+		Description string            `json:"description"`
+		ModelIDs    []json.RawMessage `json:"model_ids"`
+	}
+	if err := c.BindJSON(&req); err != nil {
+		errJSON(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	modelIDs, err := parseFlexInt64Slice(req.ModelIDs)
+	if err != nil {
+		errJSON(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	if err := bizConf.ModelConf().UpdateModelGroup(ctx, groupID, req.Name, req.Description, modelIDs); err != nil {
+		errJSON(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	okJSON(c, map[string]any{})
+}
+
+// AdminDeleteModelGroup soft-deletes a model group.
+// @router /api/admin/config/model_group/delete [POST]
+func AdminDeleteModelGroup(ctx context.Context, c *app.RequestContext) {
+	var req struct {
+		ID json.RawMessage `json:"id"`
+	}
+	if err := c.BindJSON(&req); err != nil {
+		errJSON(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	groupID, err := parseFlexInt64(req.ID)
+	if err != nil || groupID <= 0 {
+		errJSON(c, consts.StatusBadRequest, "invalid model group id")
+		return
+	}
+	if err := bizConf.ModelConf().DeleteModelGroup(ctx, groupID); err != nil {
 		errJSON(c, consts.StatusBadRequest, err.Error())
 		return
 	}

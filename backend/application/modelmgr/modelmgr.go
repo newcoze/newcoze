@@ -18,6 +18,7 @@ package modelmgr
 
 import (
 	"context"
+	"strconv"
 	"time"
 
 	"github.com/newcoze/newcoze/backend/api/model/app/developer_api"
@@ -41,26 +42,53 @@ const (
 	deprecatedModelTimeAfterDelete = 7 * 24 * time.Hour
 )
 
-func (m *ModelmgrApplicationService) GetModelList(ctx context.Context, _ *developer_api.GetTypeListRequest) (
+func (m *ModelmgrApplicationService) GetModelList(ctx context.Context, req *developer_api.GetTypeListRequest) (
 	resp *developer_api.GetTypeListResponse, err error,
 ) {
-
-	mList, err := config.ModelConf().GetAllModelList(ctx)
+	groups, err := config.ModelConf().GetModelGroupList(ctx, true)
 	if err != nil {
 		return nil, err
 	}
 
-	filteredModels := make([]*modelmgr.Model, 0, len(mList))
-	for _, mm := range mList {
-		if mm.Status == config.ModelStatus_StatusDeleted {
-			deleteAt := time.Unix(mm.DeleteAtMs/1000, 0)
+	filteredModels := make([]*modelmgr.Model, 0, len(groups))
+	presentIDs := make(map[int64]struct{}, len(groups))
+	for _, g := range groups {
+		if g.Status == config.ModelStatus_StatusDeleted {
+			deleteAt := time.Unix(g.DeleteAtMs/1000, 0)
 			if time.Since(deleteAt) > deprecatedModelTimeAfterDelete {
-				logs.CtxDebugf(ctx, "ignore deprecated model, mm: %v", conv.DebugJsonToStr(mm))
+				logs.CtxDebugf(ctx, "ignore deprecated model group, group: %v", conv.DebugJsonToStr(g))
 				continue
 			}
 		}
+		vm := g.ToVirtualModel()
+		if vm != nil {
+			filteredModels = append(filteredModels, vm)
+			presentIDs[vm.ID] = struct{}{}
+		}
+	}
 
-		filteredModels = append(filteredModels, mm)
+	// Preserve backward compatibility for existing workflow nodes that still reference
+	// a concrete model_instance ID directly in cur_model_ids.
+	if req != nil && len(req.CurModelIds) > 0 {
+		legacyIDs := make([]int64, 0)
+		for _, rawID := range req.CurModelIds {
+			id, pErr := strconv.ParseInt(rawID, 10, 64)
+			if pErr != nil || id <= 0 {
+				continue
+			}
+			if _, ok := presentIDs[id]; !ok {
+				legacyIDs = append(legacyIDs, id)
+				presentIDs[id] = struct{}{}
+			}
+		}
+		if len(legacyIDs) > 0 {
+			legacyModels, mErr := config.ModelConf().MGetModelByID(ctx, legacyIDs)
+			if mErr != nil {
+				logs.CtxWarnf(ctx, "mget legacy concrete models failed, err: %v", mErr)
+			} else {
+				filteredModels = append(filteredModels, legacyModels...)
+			}
+		}
 	}
 
 	locale := i18n.GetLocale(ctx)
@@ -130,8 +158,8 @@ func modelDo2To(m *modelmgr.Model, locale i18n.Locale) (*developer_api.Model, er
 		ModelTagList:   nil,
 		IsUpRequired:   nil,
 		ModelBriefDesc: desc,
-		ModelSeries: &developer_api.ModelSeriesInfo{ // TODO: Replace with real configuration
-			SeriesName: "热门模型",
+		ModelSeries: &developer_api.ModelSeriesInfo{
+			SeriesName: "模型分组",
 		},
 		ModelStatusDetails: modelStatusDetails,
 		ModelAbility:       model.Capability,

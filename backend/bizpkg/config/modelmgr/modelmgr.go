@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS `model_instance` (
 */
 
 type ModelConfig struct {
+	db            *gorm.DB
 	oss           storage.Storage
 	kv            *kvstore.KVStore[struct{}]
 	ModelMetaConf *ModelMetaConf
@@ -66,9 +67,14 @@ func Init(ctx context.Context, db *gorm.DB, oss storage.Storage) (*ModelConfig, 
 	}
 
 	c := &ModelConfig{
+		db:            db,
 		oss:           oss,
 		kv:            kvstore.New[struct{}](db),
 		ModelMetaConf: mMetaConf,
+	}
+
+	if err := c.ensureModelGroupTable(ctx); err != nil {
+		return nil, err
 	}
 
 	// logs.CtxDebugf(ctx, "init model config, oss: %v, kv: %v, model_meta_conf: %v", oss, c.kv, c.ModelMetaConf)

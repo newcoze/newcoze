@@ -21,6 +21,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/newcoze/newcoze/backend/api/model/admin/config"
 	"github.com/newcoze/newcoze/backend/api/model/app/developer_api"
@@ -227,8 +228,19 @@ func (c *ModelConfig) UpdateModel(ctx context.Context, modelID int64, modelClass
 }
 
 func (c *ModelConfig) DeleteModel(ctx context.Context, modelID int64) error {
+	refs, err := c.FindGroupsReferencingModel(ctx, modelID)
+	if err != nil {
+		return fmt.Errorf("检查模型分组引用失败: %w", err)
+	}
+	if len(refs) > 0 {
+		names := make([]string, 0, len(refs))
+		for _, g := range refs {
+			names = append(names, g.Name)
+		}
+		return fmt.Errorf("该模型正被模型分组「%s」引用，请先从分组中移除后再删除", strings.Join(names, "、"))
+	}
 	q := query.ModelInstance.WithContext(ctx)
-	_, err := q.Where(query.ModelInstance.ID.Eq(modelID)).Delete()
+	_, err = q.Where(query.ModelInstance.ID.Eq(modelID)).Delete()
 	return err
 }
 
