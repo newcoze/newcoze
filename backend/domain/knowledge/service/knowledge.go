@@ -43,11 +43,13 @@ import (
 	"github.com/newcoze/newcoze/backend/infra/document/rerank"
 	"github.com/newcoze/newcoze/backend/infra/document/searchstore"
 	"github.com/newcoze/newcoze/backend/infra/eventbus"
+	"github.com/newcoze/newcoze/backend/infra/extknowledge"
 	"github.com/newcoze/newcoze/backend/infra/idgen"
 	"github.com/newcoze/newcoze/backend/infra/storage"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
+	"github.com/newcoze/newcoze/backend/pkg/secretbox"
 	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
@@ -90,6 +92,7 @@ type knowledgeSVC struct {
 
 	builder      *ReleaseBuilder
 	embCache     *embedderLRU
+	extClient    *extknowledge.Client
 	hitCh        chan hitStatItem
 	hitDropCount int64
 }
@@ -123,14 +126,32 @@ func NewKnowledgeSVC(config *KnowledgeSVCConfig) (Knowledge, eventbus.ConsumerHa
 		cacheCli:            config.CacheCli,
 		enableCompactTable:  ptr.FromOrDefault(config.EnableCompactTable, true),
 		embCache:            newEmbedderLRU(64),
+		extClient:           extknowledge.NewClient(),
 		hitCh:               make(chan hitStatItem, 10000),
 	}
 	svc.builder = NewReleaseBuilder(svc)
 	if config.DB != nil {
+		ensureExternalKnowledgeSchema(config.DB)
 		go svc.builder.StartScanner(context.Background())
 		go svc.runHitStatLoop(context.Background())
 	}
 	return svc, svc
+}
+
+func ensureExternalKnowledgeSchema(db *gorm.DB) {
+	if db == nil {
+		return
+	}
+	stmts := []string{
+		`ALTER TABLE "knowledge" ADD COLUMN IF NOT EXISTS "source_type" SMALLINT DEFAULT 0 NOT NULL`,
+		`ALTER TABLE "knowledge" ADD COLUMN IF NOT EXISTS "external_config" JSONB DEFAULT '{}'::jsonb NOT NULL`,
+		`ALTER TABLE "knowledge" ADD COLUMN IF NOT EXISTS "external_api_key_ciphertext" TEXT DEFAULT '' NOT NULL`,
+	}
+	for _, s := range stmts {
+		if err := db.Exec(s).Error; err != nil {
+			logs.Warnf("[knowledge] ensure external schema failed (%s): %v", s, err)
+		}
+	}
 }
 
 func isUniqueViolationErr(err error) bool {
@@ -147,48 +168,83 @@ func (k *knowledgeSVC) CreateKnowledge(ctx context.Context, request *CreateKnowl
 	if request.SpaceID <= 0 {
 		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "space_id is required"))
 	}
-	chunkStrategy := strings.TrimSpace(request.ChunkStrategy)
-	if chunkStrategy == "" {
-		chunkStrategy = "{}"
-	}
-	var rawCS map[string]any
-	if err := sonic.UnmarshalString(chunkStrategy, &rawCS); err != nil {
-		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "chunk_strategy must be a JSON object"))
-	}
-	embProfileID := request.EmbeddingProfileID
-	if embProfileID == 0 {
-		if err := k.db.WithContext(ctx).Raw("SELECT id FROM knowledge_embedding_profile WHERE is_default = true ORDER BY id ASC LIMIT 1").Scan(&embProfileID).Error; err != nil {
+	isExternal := request.SourceType == knowledgeModel.KnowledgeSourceTypeExternal
+	chunkStrategy := "{}"
+	var embProfileID int64
+	externalConfigJSON := "{}"
+	externalAPIKeyCiphertext := ""
+
+	if isExternal {
+		if request.ExternalConfig == nil {
+			return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "external_config is required for external knowledge"))
+		}
+		cfgCopy := *request.ExternalConfig
+		if err := extknowledge.NormalizeAndValidate(&cfgCopy, true); err != nil {
+			return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", err.Error()))
+		}
+		cfgStr, mErr := sonic.MarshalString(cfgCopy)
+		if mErr != nil {
+			return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", mErr.Error()))
+		}
+		externalConfigJSON = cfgStr
+		if trimmedKey := strings.TrimSpace(request.ExternalAPIKey); trimmedKey != "" {
+			enc, encErr := secretbox.Encrypt(trimmedKey)
+			if encErr != nil {
+				return nil, errorx.New(errno.ErrKnowledgeSystemCode, errorx.KV("msg", "encrypt external api key failed: "+encErr.Error()))
+			}
+			externalAPIKeyCiphertext = enc
+		}
+	} else {
+		chunkStrategy = strings.TrimSpace(request.ChunkStrategy)
+		if chunkStrategy == "" {
+			chunkStrategy = "{}"
+		}
+		var rawCS map[string]any
+		if err := sonic.UnmarshalString(chunkStrategy, &rawCS); err != nil {
+			return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "chunk_strategy must be a JSON object"))
+		}
+		embProfileID = request.EmbeddingProfileID
+		if embProfileID == 0 {
+			if err := k.db.WithContext(ctx).Raw("SELECT id FROM knowledge_embedding_profile WHERE is_default = true ORDER BY id ASC LIMIT 1").Scan(&embProfileID).Error; err != nil {
+				return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+			}
+		}
+		if embProfileID == 0 {
+			return nil, errorx.New(errno.ErrKnowledgeEmbeddingProfileNotFoundCode, errorx.KV("msg", "no default embedding profile configured; save one via embedding_profile/save first"))
+		}
+		var profExists int64
+		if err := k.db.WithContext(ctx).Raw("SELECT COUNT(*) FROM knowledge_embedding_profile WHERE id = ?", embProfileID).Scan(&profExists).Error; err != nil {
 			return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
 		}
-	}
-	if embProfileID == 0 {
-		return nil, errorx.New(errno.ErrKnowledgeEmbeddingProfileNotFoundCode, errorx.KV("msg", "no default embedding profile configured; save one via embedding_profile/save first"))
-	}
-	var profExists int64
-	if err := k.db.WithContext(ctx).Raw("SELECT COUNT(*) FROM knowledge_embedding_profile WHERE id = ?", embProfileID).Scan(&profExists).Error; err != nil {
-		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-	}
-	if profExists == 0 {
-		return nil, errorx.New(errno.ErrKnowledgeEmbeddingProfileNotFoundCode, errorx.KV("msg", "embedding profile not found"))
+		if profExists == 0 {
+			return nil, errorx.New(errno.ErrKnowledgeEmbeddingProfileNotFoundCode, errorx.KV("msg", "embedding profile not found"))
+		}
 	}
 	id, err := k.idgen.GenID(ctx)
 	if err != nil {
 		return nil, errorx.New(errno.ErrKnowledgeIDGenCode, errorx.KV("msg", err.Error()))
 	}
 	now := time.Now().UnixMilli()
+	sourceType := knowledgeModel.KnowledgeSourceTypeInternal
+	if isExternal {
+		sourceType = knowledgeModel.KnowledgeSourceTypeExternal
+	}
 	if err := k.db.WithContext(ctx).Create(&model.Knowledge{
-		ID:                 id,
-		Name:               strings.TrimSpace(request.Name),
-		CreatorID:          request.CreatorID,
-		SpaceID:            request.SpaceID,
-		CreatedAt:          now,
-		UpdatedAt:          now,
-		Status:             KnowledgeStatusEnabled,
-		Description:        request.Description,
-		IconURI:            request.IconUri,
-		EmbeddingProfileID: embProfileID,
-		ChunkStrategy:      chunkStrategy,
-		GateConfig:         defaultGateConfigJSON,
+		ID:                       id,
+		Name:                     strings.TrimSpace(request.Name),
+		CreatorID:                request.CreatorID,
+		SpaceID:                  request.SpaceID,
+		CreatedAt:                now,
+		UpdatedAt:                now,
+		Status:                   KnowledgeStatusEnabled,
+		Description:              request.Description,
+		IconURI:                  request.IconUri,
+		EmbeddingProfileID:       embProfileID,
+		ChunkStrategy:            chunkStrategy,
+		GateConfig:               defaultGateConfigJSON,
+		SourceType:               sourceType,
+		ExternalConfig:           externalConfigJSON,
+		ExternalAPIKeyCiphertext: externalAPIKeyCiphertext,
 	}).Error; err != nil {
 		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
 	}
@@ -240,6 +296,24 @@ func (k *knowledgeSVC) UpdateKnowledge(ctx context.Context, request *UpdateKnowl
 				return errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "gate_config must be JSON object"))
 			}
 			updates["gate_config"] = gorm.Expr("CAST(? AS jsonb)", gc)
+		}
+		if request.ExternalConfig != nil {
+			cfgCopy := *request.ExternalConfig
+			if err := extknowledge.NormalizeAndValidate(&cfgCopy, true); err != nil {
+				return errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", err.Error()))
+			}
+			cfgStr, mErr := sonic.MarshalString(cfgCopy)
+			if mErr != nil {
+				return errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", mErr.Error()))
+			}
+			updates["external_config"] = gorm.Expr("CAST(? AS jsonb)", cfgStr)
+		}
+		if request.ExternalAPIKey != nil && !secretbox.IsMaskedOrEmpty(*request.ExternalAPIKey) {
+			enc, encErr := secretbox.Encrypt(strings.TrimSpace(*request.ExternalAPIKey))
+			if encErr != nil {
+				return errorx.New(errno.ErrKnowledgeSystemCode, errorx.KV("msg", "encrypt external api key failed: "+encErr.Error()))
+			}
+			updates["external_api_key_ciphertext"] = enc
 		}
 		return tx.Model(&model.Knowledge{}).Where("id = ?", request.KnowledgeID).Updates(updates).Error
 	})
@@ -432,6 +506,16 @@ func (k *knowledgeSVC) fromModelKnowledge(ctx context.Context, kn *model.Knowled
 		DraftRev:           kn.DraftRev,
 		LatestReleaseID:    kn.LatestReleaseID,
 		GateConfig:         kn.GateConfig,
+		SourceType:         kn.SourceType,
+		ExternalConfig:     kn.ExternalConfig,
+	}
+	if kn.ExternalAPIKeyCiphertext != "" {
+		out.HasExternalAPIKey = true
+		if dec, decErr := secretbox.Decrypt(kn.ExternalAPIKeyCiphertext); decErr == nil {
+			out.ExternalAPIKeyMasked = secretbox.MaskSecret(dec)
+		} else {
+			out.ExternalAPIKeyMasked = "********"
+		}
 	}
 	if kn.IconURI != "" {
 		objURL, err := k.storage.GetObjectUrl(ctx, kn.IconURI)

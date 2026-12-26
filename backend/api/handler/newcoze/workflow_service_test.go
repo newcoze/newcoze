@@ -55,7 +55,7 @@ func newOpenAPIV1TestServer(opts ...config.Option) *server.Hertz {
 
 	ds := v1.Group("/datasets")
 	ds.GET("", ListDatasetOpenAPI)
-	ds.POST("/retrieve", RetrieveDatasetOpenAPI)
+	ds.POST("/retrieval", RetrieveDatasetOpenAPI)
 	ds.GET("/:dataset_id/versions", ListDatasetVersionsOpenAPI)
 	return h
 }
@@ -297,24 +297,40 @@ func TestOpenAPIV1DatasetHandlers(t *testing.T) {
 		assert.True(t, called)
 	})
 
-	mockey.PatchConvey("POST /v1/datasets/retrieve binds JSON and returns chunks", t, func() {
+	mockey.PatchConvey("POST /v1/datasets/retrieval binds Dify-compatible JSON with version and returns records", t, func() {
 		mockey.Mock((*appknowledge.KnowledgeApplicationService).RetrieveDatasetOpenAPIV1).To(
 			func(_ *appknowledge.KnowledgeApplicationService, _ context.Context, req *appknowledge.OpenAPIRetrieveDatasetRequest) (*appknowledge.OpenAPIRetrieveDatasetResponse, error) {
-				assert.Equal(t, "1001", req.Datasets[0].DatasetID)
+				assert.Equal(t, "1001", req.KnowledgeID)
+				assert.Equal(t, "v1.0.0", req.Version)
+				assert.Equal(t, "pricing", req.Query)
+				require.NotNil(t, req.RetrievalSetting)
+				require.NotNil(t, req.RetrievalSetting.TopK)
+				assert.EqualValues(t, 5, *req.RetrievalSetting.TopK)
 				return &appknowledge.OpenAPIRetrieveDatasetResponse{
-					Code: 0,
-					Data: &appknowledge.OpenAPIRetrieveDatasetData{
-						Chunks: []*appknowledge.OpenAPIRetrieveChunk{
-							{SliceID: "s-1", DatasetID: "1001", Content: "chunk text", Score: 0.92, Version: "v1.0.0"},
+					KnowledgeID: "1001",
+					Version:     "v1.0.0",
+					ReleaseID:   "9001",
+					Records: []*appknowledge.OpenAPIRetrieveRecord{
+						{
+							Content: "chunk text",
+							Score:   0.92,
+							Title:   "pricing.md",
+							Metadata: map[string]any{
+								"slice_id":     "s-1",
+								"knowledge_id": "1001",
+								"version":      "v1.0.0",
+							},
 						},
 					},
 				}, nil
 			}).Build()
 
-		body := bytes.NewBufferString(`{"datasets":[{"dataset_id":"1001","version":"latest"}],"query":"pricing","search_type":"hybrid","top_k":5}`)
-		w := ut.PerformRequest(h.Engine, http.MethodPost, "/v1/datasets/retrieve", &ut.Body{Body: body, Len: body.Len()})
+		body := bytes.NewBufferString(`{"knowledge_id":"1001","version":"v1.0.0","query":"pricing","retrieval_setting":{"top_k":5,"score_threshold":0.5}}`)
+		w := ut.PerformRequest(h.Engine, http.MethodPost, "/v1/datasets/retrieval", &ut.Body{Body: body, Len: body.Len()})
 		require.Equal(t, http.StatusOK, w.Code)
-		assert.Contains(t, w.Body.String(), "chunk text")
+		assert.Contains(t, w.Body.String(), `"records"`)
+		assert.Contains(t, w.Body.String(), `"chunk text"`)
+		assert.Contains(t, w.Body.String(), `"version":"v1.0.0"`)
 	})
 
 	mockey.PatchConvey("GET /v1/datasets/:dataset_id/versions returns active versions", t, func() {

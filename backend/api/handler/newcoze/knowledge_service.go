@@ -20,6 +20,7 @@ package newcoze
 
 import (
 	"context"
+	"errors"
 	"strconv"
 
 	"github.com/cloudwego/hertz/pkg/app"
@@ -28,6 +29,8 @@ import (
 	dataset "github.com/newcoze/newcoze/backend/api/model/data/knowledge"
 	application "github.com/newcoze/newcoze/backend/application/knowledge"
 	"github.com/newcoze/newcoze/backend/application/upload"
+	"github.com/newcoze/newcoze/backend/pkg/errorx"
+	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
 // CreateDataset .
@@ -438,20 +441,59 @@ func ListDatasetOpenAPI(ctx context.Context, c *app.RequestContext) {
 	c.JSON(consts.StatusOK, resp)
 }
 
-// RetrieveDatasetOpenAPI .
-// @router /v1/datasets/retrieve [POST]
+// RetrieveDatasetOpenAPI exposes Dify External Knowledge API compatible retrieval
+// with Newcoze steady-state release version pinning.
+// @router /v1/datasets/retrieval [POST]
 func RetrieveDatasetOpenAPI(ctx context.Context, c *app.RequestContext) {
 	var req application.OpenAPIRetrieveDatasetRequest
 	if err := c.BindJSON(&req); err != nil {
-		invalidParamRequestResponse(c, err.Error())
+		c.JSON(consts.StatusBadRequest, map[string]any{
+			"error_code": 1001,
+			"error_msg":  err.Error(),
+			"code":       errno.ErrKnowledgeInvalidParamCode,
+			"msg":        err.Error(),
+		})
 		return
 	}
 	resp, err := application.KnowledgeSVC.RetrieveDatasetOpenAPIV1(ctx, &req)
 	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
+		writeExternalRetrievalError(c, err)
 		return
 	}
 	c.JSON(consts.StatusOK, resp)
+}
+
+func writeExternalRetrievalError(c *app.RequestContext, err error) {
+	httpStatus := consts.StatusInternalServerError
+	difyErrCode := 2000
+	bizCode := int32(errno.ErrKnowledgeSystemCode)
+	msg := err.Error()
+
+	var statusErr errorx.StatusError
+	if errors.As(err, &statusErr) {
+		bizCode = statusErr.Code()
+		msg = statusErr.Msg()
+		switch bizCode {
+		case errno.ErrKnowledgeInvalidParamCode, errno.ErrKnowledgeInvalidSelectorCode:
+			httpStatus = consts.StatusBadRequest
+			difyErrCode = 1001
+		case errno.ErrKnowledgePermissionCode:
+			httpStatus = consts.StatusForbidden
+			difyErrCode = 1002
+		case errno.ErrKnowledgeNotExistCode, errno.ErrKnowledgeNotReleasedCode:
+			httpStatus = consts.StatusNotFound
+			difyErrCode = 2001
+		case errno.ErrKnowledgeDisabledCode, errno.ErrKnowledgeReleaseRevokedCode:
+			httpStatus = consts.StatusForbidden
+			difyErrCode = 2002
+		}
+	}
+	c.JSON(httpStatus, map[string]any{
+		"error_code": difyErrCode,
+		"error_msg":  msg,
+		"code":       bizCode,
+		"msg":        msg,
+	})
 }
 
 // ListDatasetVersionsOpenAPI .

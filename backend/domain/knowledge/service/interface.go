@@ -25,6 +25,7 @@ import (
 	knowledge "github.com/newcoze/newcoze/backend/crossdomain/knowledge/model"
 	"github.com/newcoze/newcoze/backend/domain/knowledge/entity"
 	"github.com/newcoze/newcoze/backend/domain/knowledge/internal/dal/model"
+	"github.com/newcoze/newcoze/backend/infra/extknowledge"
 	"github.com/newcoze/newcoze/backend/pkg/lang/sets"
 )
 
@@ -75,6 +76,24 @@ type Knowledge interface {
 	CreateEvalCase(ctx context.Context, req *EvalCaseDomainInput) (int64, error)
 	UpdateEvalCase(ctx context.Context, caseID int64, req *UpdateEvalCaseDomainInput) error
 	DeleteEvalCase(ctx context.Context, caseID int64) error
+	TestExternalKnowledge(ctx context.Context, req *TestExternalKnowledgeRequest) (*TestExternalKnowledgeResponse, error)
+}
+
+type TestExternalKnowledgeRequest struct {
+	KnowledgeID    int64
+	ExternalConfig *extknowledge.ExternalConfig
+	ExternalAPIKey string
+	Query          string
+	TopK           int
+	ScoreThreshold *float64
+}
+
+type TestExternalKnowledgeResponse struct {
+	OK          bool                          `json:"ok"`
+	LatencyMs   int64                         `json:"latency_ms"`
+	RecordCount int                           `json:"record_count"`
+	Records     []extknowledge.RetrieveRecord `json:"records"`
+	Error       string                        `json:"error,omitempty"`
 }
 
 type CreateKnowledgeRequest struct {
@@ -86,6 +105,9 @@ type CreateKnowledgeRequest struct {
 	AppID              int64
 	EmbeddingProfileID int64
 	ChunkStrategy      string
+	SourceType         int32
+	ExternalConfig     *extknowledge.ExternalConfig
+	ExternalAPIKey     string
 }
 
 type CreateKnowledgeResponse struct {
@@ -94,12 +116,14 @@ type CreateKnowledgeResponse struct {
 }
 
 type UpdateKnowledgeRequest struct {
-	KnowledgeID int64
-	Name        *string
-	IconUri     *string
-	Description *string
-	Status      *knowledge.KnowledgeStatus
-	GateConfig  *string
+	KnowledgeID    int64
+	Name           *string
+	IconUri        *string
+	Description    *string
+	Status         *knowledge.KnowledgeStatus
+	GateConfig     *string
+	ExternalConfig *extknowledge.ExternalConfig
+	ExternalAPIKey *string
 }
 
 type CreateDocumentRequest struct {

@@ -272,18 +272,18 @@ func ListSpaceResources(ctx context.Context, c *app.RequestContext) {
 		resType = star.ResTypeKnowledge
 		updatedCol = "t.updated_at"
 		fromClause = fmt.Sprintf(`knowledge t LEFT JOIN space_resource_star s ON s.space_id = t.space_id AND s.res_type = %d AND s.res_id = t.id`, resType)
-		// Unified knowledge schema no longer has format_type; all knowledge bases are
-		// text vector datasets (sub_type=0). Latest release presence drives publish_status.
-		selCols = `t.id, t.name, COALESCE(t.description, '') AS description, COALESCE(t.icon_uri, '') AS icon_uri, 0 AS sub_type, CASE WHEN COALESCE(t.latest_release_id, 0) > 0 THEN 2 ELSE 1 END AS publish_status, t.status AS biz_status, t.creator_id, t.created_at, t.updated_at, (s.res_id IS NOT NULL) AS is_starred, COALESCE(s.starred_at_ms, 0) AS starred_at_ms, COALESCE(s.starred_by, 0) AS starred_by`
+		// sub_type: 0 = built-in (internal), 1 = external knowledge base.
+		// External knowledge bases are always ready (publish_status=2).
+		selCols = `t.id, t.name, COALESCE(t.description, '') AS description, COALESCE(t.icon_uri, '') AS icon_uri, COALESCE(t.source_type, 0) AS sub_type, CASE WHEN COALESCE(t.source_type, 0) = 1 OR COALESCE(t.latest_release_id, 0) > 0 THEN 2 ELSE 1 END AS publish_status, t.status AS biz_status, t.creator_id, t.created_at, t.updated_at, (s.res_id IS NOT NULL) AS is_starred, COALESCE(s.starred_at_ms, 0) AS starred_at_ms, COALESCE(s.starred_by, 0) AS starred_by`
 		where = append(where, "t.space_id = ?", "t.deleted_at IS NULL")
 		args = append(args, spaceID)
 		if kw != "" {
 			where = append(where, "t.name ILIKE ?")
 			args = append(args, "%"+kw+"%")
 		}
-		if req.SubType != nil && *req.SubType > 0 {
-			// Only sub_type=0 exists; ignore non-text filters instead of querying a dropped column.
-			where = append(where, "1 = 0")
+		if req.SubType != nil {
+			where = append(where, "COALESCE(t.source_type, 0) = ?")
+			args = append(args, *req.SubType)
 		}
 		if creatorFilter > 0 {
 			where = append(where, "t.creator_id = ?")

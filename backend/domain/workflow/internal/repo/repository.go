@@ -1826,10 +1826,11 @@ func (r *RepositoryImpl) QueryKnowledgeForLock(ctx context.Context, spaceID, kbI
 		ID              int64 `gorm:"column:id"`
 		SpaceID         int64 `gorm:"column:space_id"`
 		Status          int32 `gorm:"column:status"`
+		SourceType      int32 `gorm:"column:source_type"`
 		LatestReleaseID int64 `gorm:"column:latest_release_id"`
 	}
 	if err := r.db.WithContext(ctx).Raw(
-		`SELECT id, space_id, status, COALESCE(latest_release_id, 0) AS latest_release_id
+		`SELECT id, space_id, status, COALESCE(source_type, 0) AS source_type, COALESCE(latest_release_id, 0) AS latest_release_id
 		 FROM knowledge WHERE id = ? AND space_id = ? AND deleted_at IS NULL LIMIT 1`,
 		kbID, spaceID,
 	).Scan(&kbRows).Error; err != nil {
@@ -1841,7 +1842,11 @@ func (r *RepositoryImpl) QueryKnowledgeForLock(ctx context.Context, spaceID, kbI
 	out.KBFound = true
 	out.KBSpaceID = kbRows[0].SpaceID
 	out.KBStatus = kbRows[0].Status
+	out.KBSourceType = kbRows[0].SourceType
 	out.LatestReleaseID = kbRows[0].LatestReleaseID
+	if out.KBSourceType == 1 {
+		return out, nil
+	}
 
 	targetReleaseID := kbRows[0].LatestReleaseID
 	relRows := make([]struct {

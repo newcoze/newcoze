@@ -77,8 +77,9 @@ Content-Type: application/json
 | | 7 | `GET` | `/v1/workflows/:workflow_id/run_histories/:execute_id` | 查询异步工作流执行结果 |
 | **对话流** | 8 | `POST` | `/v1/workflows/chat` | 流式执行对话流（SSE），自动建会话或复用会话 |
 | | 9 | `POST` | `/v1/workflows/chat/clear` | 清除指定会话上下文（重置 `section_id`） |
-| **知识库** | 10 | `GET` | `/v1/datasets` | 发现空间内已启用的知识库列表 |
-| | 11 | `POST` | `/v1/datasets/retrieve` | 知识库 RAG 检索召回 |
+| **知识库** | 10 | `GET` | `/v1/datasets` | 发现空间内已启用的知识库列表（含自建已发布库与外部库） |
+| | 11 | `POST` | `/v1/datasets/retrieval` | 知识库 RAG 检索召回（兼容 Dify External Knowledge API + 版本号） |
+| | 12 | `GET` | `/v1/datasets/:dataset_id/versions` | 查询知识库可用发布版本列表（`vX.Y.Z`） |
 
 ---
 
@@ -375,37 +376,53 @@ Content-Type: application/json
 
 ---
 
-### 11. 知识库检索召回（RAG Retrieve）
-`POST /v1/datasets/retrieve`
+### 11. 知识库检索召回（兼容 Dify External Knowledge API + 稳态版本号）
+`POST /v1/datasets/retrieval`
 
-支持跨单库或多库执行语义检索、全文检索或混合检索（含可选重排），返回按相关度排序的分片列表。
+兼容 **Dify External Knowledge API** 协议（标准客户端可直接配置 Endpoint 为 `https://<host>/v1/datasets`，自动请求 `/v1/datasets/retrieval`），并在请求与响应中增加了 Newcoze 稳态发布版本号字段。
 
 **Request Body**
 | 参数 | 类型 | 必选 | 默认值 | 说明 |
 |---|---|---|---|---|
-| `dataset_ids` | string[] | 是 | - | 待检索的知识库 ID 列表（1 个或多个，须均归属当前 API Key 所在空间且处于启用状态） |
+| `knowledge_id` | string | 是 | - | 知识库 ID（也支持 `<id>@<version>` 简写，便于无独立版本框的第三方 Dify 客户端锁定版本） |
+| `version` | string | 否 | `"latest"` | 稳态发布版本选择器：`vX.Y.Z` / `"latest"` / `"external"`（外部知识库） |
 | `query` | string | 是 | - | 检索查询语句 |
-| `search_type` | string | 否 | `"hybrid"` | `semantic`（语义） \| `full_text`（全文） \| `hybrid`（混合） |
-| `top_k` | integer | 否 | `5` | 最多返回分片数（1 ~ 50） |
-| `min_score` | number | 否 | `0.5` | 最低相似度阈值（0.0 ~ 1.0） |
-| `enable_rerank` | boolean | 否 | `false` | 是否启用重排模型 |
+| `retrieval_setting` | object | 否 | - | 检索参数：`{ "top_k": 5, "score_threshold": 0.5 }`（`top_k` 范围 1~50，`score_threshold` 范围 0~1） |
+| `search_type` | string | 否 | 自动 | Newcoze 扩展：`semantic` \| `full_text` \| `hybrid`（未传且 `score_threshold > 0` 时默认 `semantic`，否则 `hybrid`） |
+| `enable_rerank` | boolean | 否 | `false` | Newcoze 扩展：是否启用重排模型 |
 
-> 不支持按文档 ID 限定检索范围（`document_ids` 已移除；调用方无法稳定获得内部文档 ID 集合），检索范围为 `dataset_ids` 指定知识库的全部分片。若 `dataset_ids` 中包含未启用/禁用知识库，返回业务错误 `dataset <id> is disabled`；包含非本空间知识库返回权限错误。
-
-**响应 `data`**
+**响应**
 ```json
 {
-  "chunks": [
+  "records": [
     {
-      "slice_id": "7500000000000000101",
-      "document_id": "7500000000000000010",
-      "document_name": "快速入门.md",
-      "dataset_id": "7446689358658300001",
       "content": "通过空间 API Key 即可调用 /v1/workflows/chat 发起对话……",
       "score": 0.892,
-      "extra": {}
+      "title": "快速入门.md",
+      "metadata": {
+        "slice_id": "7500000000000000101",
+        "document_id": "7500000000000000010",
+        "knowledge_id": "7446689358658300001",
+        "version": "v1.0.0",
+        "release_id": "9001",
+        "manifest_hash": "a1b2c3..."
+      }
     }
-  ]
+  ],
+  "knowledge_id": "7446689358658300001",
+  "version": "v1.0.0",
+  "release_id": "9001",
+  "manifest_hash": "a1b2c3..."
+}
+```
+
+**错误响应（兼容 Dify `error_code`/`error_msg` 与 Newcoze `code`/`msg`）**
+```json
+{
+  "error_code": 1001,
+  "error_msg": "invalid knowledge version selector: draft",
+  "code": 105000045,
+  "msg": "invalid knowledge version selector: draft"
 }
 ```
 
@@ -427,4 +444,4 @@ Content-Type: application/json
 | `POST /v1/workflows/chat` | `Workflows.Chat.Stream` | `workflows.chat.stream` | `workflows.chat.stream` | `workflows().chat().stream` | `coze_workflows_chat_stream` | `chat_with_workflow` |
 | `POST /v1/workflows/chat/clear` | `Workflows.Chat.Clear` | `workflows.chat.clear` | `workflows.chat.clear` | `workflows().chat().clear` | `coze_workflows_chat_clear` | `clear_chat_context` |
 | `GET /v1/datasets` | `Datasets.List` | `datasets.list` | `datasets.list` | `datasets().list` | `coze_datasets_list` | `list_datasets` |
-| `POST /v1/datasets/retrieve` | `Datasets.Retrieve` | `datasets.retrieve` | `datasets.retrieve` | `datasets().retrieve` | `coze_datasets_retrieve` | `retrieve_dataset` |
+| `POST /v1/datasets/retrieval` | `Datasets.Retrieve` | `datasets.retrieve` | `datasets.retrieve` | `datasets().retrieve` | `coze_datasets_retrieve` | `retrieve_dataset` |

@@ -38,7 +38,7 @@ import {
   PluginLayout,
   PluginToolPage,
   PluginPage,
-  KnowledgePreview,
+  KnowledgeDetail,
   KnowledgeUpload,
   DatabaseDetail,
   OAuthConsentConfirmPage,
@@ -186,7 +186,7 @@ export const router: ReturnType<typeof createBrowserRouter> =
                     },
                     {
                       path: ':dataset_id',
-                      element: <KnowledgePreview />,
+                      element: <KnowledgeDetail />,
                       // The detail page takes over the whole window, exactly
                       // like the workflow editor does.
                       loader: () => ({

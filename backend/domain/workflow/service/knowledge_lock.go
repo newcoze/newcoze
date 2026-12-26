@@ -88,7 +88,12 @@ func (i *impl) lockKnowledgeRefs(ctx context.Context, spaceID int64, draftCanvas
 	for _, kbID := range kbIDs {
 		selMap := kbSelectors[kbID]
 		nonLatest := map[string][]string{}
+		hasExternalSelector := false
 		for sel, nids := range selMap {
+			if sel == "external" {
+				hasExternalSelector = true
+				continue
+			}
 			if sel != "latest" {
 				nonLatest[sel] = nids
 			}
@@ -120,6 +125,21 @@ func (i *impl) lockKnowledgeRefs(ctx context.Context, spaceID int64, draftCanvas
 		}
 		if lk.KBStatus != 1 {
 			return "", nil, errorx.New(errno.ErrKnowledgeDisabledCode)
+		}
+		if lk.KBSourceType == 1 {
+			lockedVersions[kbID] = "external"
+			deps = append(deps, &entity.KnowledgeVersionDependency{
+				ResourceType:    1,
+				ResourceID:      kbID,
+				ResourceVersion: "external",
+				ReleaseID:       0,
+				ManifestHash:    "",
+			})
+			continue
+		}
+		if hasExternalSelector {
+			return "", nil, errorx.New(errno.ErrKnowledgeInvalidSelectorCode, errorx.KV("msg",
+				fmt.Sprintf("knowledge %d is a built-in knowledge base and cannot use selector \"external\"", kbID)))
 		}
 		selDesc := "latest"
 		if concrete != "" {

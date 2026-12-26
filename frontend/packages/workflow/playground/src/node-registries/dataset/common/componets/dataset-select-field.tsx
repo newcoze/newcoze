@@ -16,8 +16,9 @@
 
 import React from 'react';
 
-import { DatasetSelect as BaseDatasetSelect } from '@/form-extensions/components/dataset-select';
+import { useDataSetInfos } from '@/hooks';
 import { KnowledgeVersionSelect } from '@/form-extensions/components/dataset-select/knowledge-version-select';
+import { DatasetSelect as BaseDatasetSelect } from '@/form-extensions/components/dataset-select';
 import { useField, withField } from '@/form';
 
 interface DatasetRefItem {
@@ -29,6 +30,17 @@ const DatasetSelect = () => {
   const { value, onChange, readonly, onBlur } = useField<DatasetRefItem[]>();
   const items: DatasetRefItem[] = Array.isArray(value) ? value : [];
   const idList = items.map(d => d.id).filter(Boolean);
+  const { dataSets } = useDataSetInfos({ ids: idList });
+  const infoMap = new Map(
+    (dataSets ?? []).map(d => [
+      String(d.dataset_id),
+      {
+        name: d.name,
+        isExternal:
+          (d as unknown as { source_type?: number }).source_type === 1,
+      },
+    ]),
+  );
 
   return (
     <div className="flex flex-col gap-2">
@@ -36,23 +48,36 @@ const DatasetSelect = () => {
         value={idList}
         onChange={ids => {
           const prev = new Map(items.map(d => [d.id, d.version]));
-          onChange(ids.map(id => ({ id, version: prev.get(id) ?? 'latest' })));
+          onChange(
+            ids.map(id => {
+              const isExt = infoMap.get(id)?.isExternal;
+              const fallbackVer = isExt ? 'external' : 'latest';
+              return { id, version: prev.get(id) ?? fallbackVer };
+            }),
+          );
           onBlur?.();
         }}
         readonly={!!readonly}
       />
-      {items.map(item => (
-        <KnowledgeVersionSelect
-          key={item.id}
-          datasetId={item.id}
-          value={item.version || 'latest'}
-          disabled={!!readonly}
-          onChange={v => {
-            onChange(items.map(d => (d.id === item.id ? { ...d, version: v } : d)));
-            onBlur?.();
-          }}
-        />
-      ))}
+      {items.map(item => {
+        const info = infoMap.get(item.id);
+        return (
+          <KnowledgeVersionSelect
+            key={item.id}
+            datasetId={item.id}
+            datasetName={info?.name}
+            isExternal={info?.isExternal || item.version === 'external'}
+            value={item.version || (info?.isExternal ? 'external' : 'latest')}
+            disabled={!!readonly}
+            onChange={v => {
+              onChange(
+                items.map(d => (d.id === item.id ? { ...d, version: v } : d)),
+              );
+              onBlur?.();
+            }}
+          />
+        );
+      })}
     </div>
   );
 };

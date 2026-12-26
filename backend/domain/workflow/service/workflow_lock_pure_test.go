@@ -166,4 +166,21 @@ func TestLockKnowledgeRefsSelectorRules(t *testing.T) {
 		assert.Equal(t, "v1.0.5", deps[0].ResourceVersion)
 		assert.Contains(t, out, `"version":"v1.0.5"`)
 	})
+
+	t.Run("external KB locked to external without release", func(t *testing.T) {
+		out, deps, err := runWith(t, `[{"id":"1001","version":"latest"}]`, &entity.KnowledgeReleaseLookup{KBFound: true, KBSpaceID: 77, KBStatus: 1, KBSourceType: 1})
+		require.NoError(t, err)
+		require.Len(t, deps, 1)
+		assert.Equal(t, "external", deps[0].ResourceVersion)
+		assert.EqualValues(t, 0, deps[0].ReleaseID)
+		assert.Contains(t, out, `"version":"external"`)
+	})
+
+	t.Run("built-in KB rejects external selector", func(t *testing.T) {
+		_, _, err := runWith(t, `[{"id":"1001","version":"external"}]`, &entity.KnowledgeReleaseLookup{KBFound: true, KBSpaceID: 77, KBStatus: 1, KBSourceType: 0, ReleaseFound: true, ReleaseID: 6, ReleaseVersion: "v1.0.5", ReleaseStatus: 2})
+		require.Error(t, err)
+		var se errorx.StatusError
+		require.ErrorAs(t, err, &se)
+		assert.EqualValues(t, errno.ErrKnowledgeInvalidSelectorCode, se.Code())
+	})
 }

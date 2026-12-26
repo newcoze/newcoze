@@ -40,9 +40,11 @@ import (
 	rerankhttp "github.com/newcoze/newcoze/backend/infra/document/rerank/impl/http"
 	"github.com/newcoze/newcoze/backend/infra/document/rerank/impl/rrf"
 	"github.com/newcoze/newcoze/backend/infra/document/rerank/impl/vikingdb"
+	"github.com/newcoze/newcoze/backend/infra/extknowledge"
 	"github.com/newcoze/newcoze/backend/infra/storage"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
+	"github.com/newcoze/newcoze/backend/pkg/secretbox"
 	semv "github.com/newcoze/newcoze/backend/pkg/semver"
 	"github.com/newcoze/newcoze/backend/pkg/sonic"
 	"github.com/newcoze/newcoze/backend/types/errno"
@@ -141,7 +143,7 @@ func normalizeRetrieveRequest(req *RetrieveRequest, draftMode bool) (*normalized
 			if ver == "draft" {
 				return nil, errorx.New(errno.ErrKnowledgeInvalidSelectorCode, errorx.KV("msg", "draft is not allowed in release retrieve"))
 			}
-			if ver != "latest" {
+			if ver != "latest" && ver != "external" {
 				if _, _, _, err := semv.Parse(ver); err != nil {
 					return nil, errorx.New(errno.ErrKnowledgeInvalidSelectorCode, errorx.KV("msg", "invalid version: "+ver))
 				}
@@ -296,15 +298,24 @@ func (k *knowledgeSVC) retrieveInternal(ctx context.Context, req *RetrieveReques
 
 func (k *knowledgeSVC) queryOneTarget(ctx context.Context, target knowledgeModel.RetrieveTarget, n *normalizedRetrieve, finalQuery string, candidateK int64, memo *queryVecMemo) (*targetRetrieveResult, error) {
 	out := &targetRetrieveResult{}
+	var extCfgJSON string
+	var extKeyCipher string
+	isExternal := false
 	runInTx := func(tx *gorm.DB) error {
 		var kb struct {
-			ID                 int64 `gorm:"column:id"`
-			SpaceID            int64 `gorm:"column:space_id"`
-			Status             int32 `gorm:"column:status"`
-			EmbeddingProfileID int64 `gorm:"column:embedding_profile_id"`
-			LatestReleaseID    int64 `gorm:"column:latest_release_id"`
+			ID                       int64  `gorm:"column:id"`
+			SpaceID                  int64  `gorm:"column:space_id"`
+			Status                   int32  `gorm:"column:status"`
+			EmbeddingProfileID       int64  `gorm:"column:embedding_profile_id"`
+			LatestReleaseID          int64  `gorm:"column:latest_release_id"`
+			SourceType               int32  `gorm:"column:source_type"`
+			ExternalConfig           string `gorm:"column:external_config"`
+			ExternalAPIKeyCiphertext string `gorm:"column:external_api_key_ciphertext"`
 		}
-		rk := tx.Raw(`SELECT id, space_id, status, embedding_profile_id, latest_release_id
+		rk := tx.Raw(`SELECT id, space_id, status, embedding_profile_id, latest_release_id,
+			COALESCE(source_type, 0) AS source_type,
+			COALESCE(external_config, '{}'::jsonb)::text AS external_config,
+			COALESCE(external_api_key_ciphertext, '') AS external_api_key_ciphertext
 			FROM knowledge WHERE id = ? AND deleted_at IS NULL FOR SHARE`, target.KnowledgeID).Scan(&kb)
 		if rk.Error != nil {
 			return rk.Error
@@ -314,6 +325,12 @@ func (k *knowledgeSVC) queryOneTarget(ctx context.Context, target knowledgeModel
 		}
 		if kb.Status != KnowledgeStatusEnabled {
 			return errorx.New(errno.ErrKnowledgeDisabledCode)
+		}
+		if kb.SourceType == knowledgeModel.KnowledgeSourceTypeExternal {
+			isExternal = true
+			extCfgJSON = kb.ExternalConfig
+			extKeyCipher = kb.ExternalAPIKeyCiphertext
+			return nil
 		}
 		needVec := n.SearchType == knowledgeModel.SearchTypeSemantic || n.SearchType == knowledgeModel.SearchTypeHybrid
 		needBM := n.SearchType == knowledgeModel.SearchTypeFullText || n.SearchType == knowledgeModel.SearchTypeHybrid
@@ -420,7 +437,101 @@ func (k *knowledgeSVC) queryOneTarget(ctx context.Context, target knowledgeModel
 	if err := k.db.WithContext(ctx).Transaction(runInTx); err != nil {
 		return nil, err
 	}
+	if isExternal {
+		return k.queryExternalTarget(ctx, target.KnowledgeID, extCfgJSON, extKeyCipher, n, finalQuery, candidateK)
+	}
 	return out, nil
+}
+
+func (k *knowledgeSVC) queryExternalTarget(
+	ctx context.Context,
+	knowledgeID int64,
+	extCfgJSON string,
+	extKeyCipher string,
+	n *normalizedRetrieve,
+	finalQuery string,
+	candidateK int64,
+) (*targetRetrieveResult, error) {
+	var cfg extknowledge.ExternalConfig
+	if err := sonic.UnmarshalString(extCfgJSON, &cfg); err != nil {
+		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "invalid external_config: "+err.Error()))
+	}
+	apiKey := ""
+	if extKeyCipher != "" {
+		dec, err := secretbox.Decrypt(extKeyCipher)
+		if err != nil {
+			return nil, errorx.New(errno.ErrKnowledgeRetrieveExecFailCode, errorx.KV("msg", "decrypt external api key failed"))
+		}
+		apiKey = dec
+	}
+	client := k.extClient
+	if client == nil {
+		client = extknowledge.NewClient()
+	}
+	topK := int(candidateK)
+	if topK > 50 {
+		topK = 50
+	}
+	var scoreThreshold *float64
+	if n.MinScore > 0 {
+		ms := n.MinScore
+		scoreThreshold = &ms
+	}
+	records, _, err := client.Retrieve(ctx, &cfg, apiKey, extknowledge.RetrieveParams{
+		Query:          finalQuery,
+		TopK:           topK,
+		ScoreThreshold: scoreThreshold,
+	})
+	if err != nil {
+		return nil, errorx.New(errno.ErrKnowledgeRetrieveExecFailCode, errorx.KV("msg", err.Error()))
+	}
+	resolved := knowledgeModel.ResolvedTarget{
+		KnowledgeID:  knowledgeID,
+		Version:      "external",
+		ReleaseID:    0,
+		ManifestHash: "",
+	}
+	items := externalRecordsToRerankData(knowledgeID, records, resolved)
+	out := &targetRetrieveResult{
+		resolved: resolved,
+		vecList:  items,
+	}
+	if n.SearchType == knowledgeModel.SearchTypeFullText {
+		out.bm25List = items
+	}
+	return out, nil
+}
+
+func externalRecordsToRerankData(knowledgeID int64, records []extknowledge.RetrieveRecord, resolved knowledgeModel.ResolvedTarget) []*rerank.Data {
+	out := make([]*rerank.Data, 0, len(records))
+	for idx, rec := range records {
+		content := strings.TrimSpace(rec.Content)
+		if content == "" {
+			continue
+		}
+		idStr := fmt.Sprintf("ext:%d:%d", knowledgeID, idx)
+		m := map[string]any{
+			"slice_id":        int64(0),
+			"knowledge_id":    knowledgeID,
+			"document_id":     int64(0),
+			"document_name":   rec.Title,
+			"content":         content,
+			"context_content": content,
+			"index_text":      content,
+			"content_hash":    "",
+			"char_count":      int64(utf8.RuneCountInString(content)),
+			"sequence":        int64(idx + 1),
+			"block_type":      "external",
+			"release_id":      int64(0),
+			"version":         resolved.Version,
+			"manifest_hash":   "",
+		}
+		out = append(out, &rerank.Data{
+			Document: &schema.Document{ID: idStr, Content: content, MetaData: m},
+			Score:    rec.Score,
+		})
+	}
+	return out
 }
 
 func queryReleaseBM25(tx *gorm.DB, part, query string, limit int64) ([]retrieveCandidateRow, error) {
@@ -899,7 +1010,7 @@ func (k *knowledgeSVC) recordHitsAsync(slices []*knowledgeModel.RetrieveSlice) {
 		return
 	}
 	for _, rs := range slices {
-		if rs == nil || rs.Slice == nil {
+		if rs == nil || rs.Slice == nil || rs.Slice.ID <= 0 {
 			continue
 		}
 		it := hitStatItem{ReleaseID: rs.Slice.ReleaseID, KnowledgeID: rs.Slice.KnowledgeID, SliceID: rs.Slice.ID}

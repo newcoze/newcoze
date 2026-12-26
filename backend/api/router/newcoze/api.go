@@ -132,6 +132,13 @@ func Register(r *server.Hertz) {
 			knowledge.POST("/detail", newcoze.DatasetDetail)
 			knowledge.POST("/list", newcoze.ListDataset)
 			knowledge.POST("/update", newcoze.UpdateDataset)
+			ext := knowledge.Group("/external")
+			{
+				ext.POST("/create", newcoze.CreateExternalKnowledge)
+				ext.POST("/detail", newcoze.GetExternalKnowledgeDetail)
+				ext.POST("/update", newcoze.UpdateExternalKnowledge)
+				ext.POST("/test", newcoze.TestExternalKnowledge)
+			}
 			doc := knowledge.Group("/document")
 			{
 				doc.POST("/create", newcoze.CreateDocument)
@@ -302,7 +309,7 @@ func Register(r *server.Hertz) {
 
 		// Knowledge Datasets (2 endpoints)
 		v1.GET("/datasets", newcoze.ListDatasetOpenAPI)
-		v1.POST("/datasets/retrieve", newcoze.RetrieveDatasetOpenAPI)
+		v1.POST("/datasets/retrieval", newcoze.RetrieveDatasetOpenAPI)
 		v1.GET("/datasets/:dataset_id/versions", newcoze.ListDatasetVersionsOpenAPI)
 	}
 }

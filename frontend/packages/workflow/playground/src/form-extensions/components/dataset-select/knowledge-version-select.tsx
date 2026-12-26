@@ -16,11 +16,13 @@
 
 import React, { useEffect, useState } from 'react';
 
-import { Select } from '@newcoze-arch/bot-semi';
+import { Select, Tag } from '@newcoze-arch/bot-semi';
 import { KnowledgeApi } from '@newcoze-arch/bot-api';
 
 export interface KnowledgeVersionSelectProps {
   datasetId: string;
+  datasetName?: string;
+  isExternal?: boolean;
   value: string;
   onChange: (v: string) => void;
   disabled?: boolean;
@@ -28,6 +30,8 @@ export interface KnowledgeVersionSelectProps {
 
 export const KnowledgeVersionSelect = ({
   datasetId,
+  datasetName,
+  isExternal,
   value,
   onChange,
   disabled,
@@ -36,11 +40,16 @@ export const KnowledgeVersionSelect = ({
 
   useEffect(() => {
     let cancelled = false;
-    if (!datasetId) {
+    if (!datasetId || isExternal) {
       setVersions([]);
       return;
     }
-    KnowledgeApi.ListRelease({ dataset_id: datasetId, status: 2, page: 1, size: 100 })
+    KnowledgeApi.ListRelease({
+      dataset_id: datasetId,
+      status: 2,
+      page: 1,
+      size: 100,
+    })
       .then(res => {
         if (!cancelled) {
           const list = (res?.releases ?? [])
@@ -52,12 +61,30 @@ export const KnowledgeVersionSelect = ({
       .catch(err => {
         // 版本列表拉取失败只降级显示 latest/draft，不阻塞节点编辑
         console.warn('[KnowledgeVersionSelect] ListRelease failed', err);
-        if (!cancelled) setVersions([]);
+        if (!cancelled) {
+          setVersions([]);
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [datasetId]);
+  }, [datasetId, isExternal]);
+
+  if (isExternal) {
+    return (
+      <div className="flex items-center gap-2 text-xs">
+        <span
+          className="max-w-[140px] truncate"
+          title={datasetName || datasetId}
+        >
+          {datasetName || datasetId}
+        </span>
+        <Tag size="small" color="purple">
+          外部知识库（实时检索）
+        </Tag>
+      </div>
+    );
+  }
 
   const options = [
     { label: '最新发布版 (发布时锁定)', value: 'latest' },
@@ -71,7 +98,9 @@ export const KnowledgeVersionSelect = ({
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-2 text-xs">
-        <span className="max-w-[120px] truncate" title={datasetId}>{datasetId}</span>
+        <span className="max-w-[120px] truncate" title={datasetId}>
+          {datasetId}
+        </span>
         <Select
           style={{ width: 220 }}
           size="small"
@@ -81,9 +110,13 @@ export const KnowledgeVersionSelect = ({
           onChange={v => onChange(String(v))}
         />
       </div>
-      {value && value !== 'latest' && value !== 'draft' && !versions.includes(value) ? (
+      {value &&
+      value !== 'latest' &&
+      value !== 'draft' &&
+      !versions.includes(value) ? (
         <span className="text-xs text-red-500">
-          该锁定版本未出现在 active 列表中（可能已下架或版本列表拉取失败），发布前请确认
+          该锁定版本未出现在 active
+          列表中（可能已下架或版本列表拉取失败），发布前请确认
         </span>
       ) : null}
     </div>

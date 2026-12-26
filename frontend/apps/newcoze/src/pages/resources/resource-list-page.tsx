@@ -14,17 +14,10 @@
  * limitations under the License.
  */
 
+/* eslint-disable @newcoze-arch/max-line-per-function, max-lines, @typescript-eslint/require-await, @typescript-eslint/consistent-type-assertions */
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import {
-  ConnectionFormModal,
-  datasourceApi,
-  DatasourceInUseError,
-  ResourceInUseModal,
-  type DatasourceConnection,
-  type ReferencingWorkflow,
-} from '@newcoze/workspace-base';
 import {
   assignGroup,
   GroupNameModal,
@@ -34,6 +27,14 @@ import {
 } from '@newcoze-foundation/space-ui-adapter';
 import { useSpaceStore } from '@newcoze-foundation/space-store';
 import { useUserInfo } from '@newcoze-arch/foundation-sdk';
+import {
+  ConnectionFormModal,
+  datasourceApi,
+  DatasourceInUseError,
+  ResourceInUseModal,
+  type DatasourceConnection,
+  type ReferencingWorkflow,
+} from '@newcoze/workspace-base';
 import { IconCozIllusAdd } from '@coze-arch/coze-design/illustrations';
 import { IconCozPlus } from '@coze-arch/coze-design/icons';
 import {
@@ -41,9 +42,12 @@ import {
   Empty,
   Input,
   Modal,
+  Radio,
+  RadioGroup,
   Toast,
 } from '@coze-arch/coze-design';
 
+import { CreateKnowledgeModal } from '../knowledge/external-knowledge-modal';
 import {
   ResourceTable,
   StarToggleButton,
@@ -113,10 +117,12 @@ const KIND_META: Record<
   },
   knowledge: {
     title: '知识库',
-    subtitle: '管理文本向量知识库，供工作流与对话流检索。',
+    subtitle:
+      '管理自建向量知识库与外部知识库（Dify 协议），供工作流与对话流统一检索。',
     createLabel: '新建知识库',
     hasPublishFilter: false,
-    detailPath: (sid, it) => `/space/${sid}/knowledge/${it.res_id}`,
+    detailPath: (sid, it) =>
+      `/space/${sid}/knowledge/${it.res_id}${it.res_sub_type === 1 ? '?source=external' : ''}`,
   },
   plugins: {
     title: '插件',
@@ -127,7 +133,8 @@ const KIND_META: Record<
   },
   databases: {
     title: '数据库',
-    subtitle: '管理外部关系型数据库连接（PostgreSQL / MySQL / SQL Server / Oracle）与工作流可用表。',
+    subtitle:
+      '管理外部关系型数据库连接（PostgreSQL / MySQL / SQL Server / Oracle）与工作流可用表。',
     createLabel: '新建连接',
     hasPublishFilter: false,
     detailPath: (sid, it) => `/space/${sid}/database/${it.res_id}`,
@@ -195,6 +202,10 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
   const [loading, setLoading] = useState(false);
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [knowledgeCreateOpen, setKnowledgeCreateOpen] = useState(false);
+  const [knowledgeSourceFilter, setKnowledgeSourceFilter] = useState<
+    'all' | '0' | '1'
+  >('all');
   const [createName, setCreateName] = useState('');
   const [createDesc, setCreateDesc] = useState('');
   const [creating, setCreating] = useState(false);
@@ -210,6 +221,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
   // and the pagination.
   useEffect(() => {
     setKeyword('');
+    setKnowledgeSourceFilter('all');
     setPage(1);
   }, [uid, space_id, kind]);
 
@@ -219,20 +231,24 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
     }
     setLoading(true);
     try {
+      const reqBody: Record<string, unknown> = {
+        space_id,
+        kind,
+        keyword: keyword.trim(),
+        publish_status: meta.hasPublishFilter ? publishStatus : 0,
+        starred_only: starredOnly,
+        group_id: groupFilter,
+        page,
+        page_size: pageSize,
+      };
+      if (kind === 'knowledge' && knowledgeSourceFilter !== 'all') {
+        reqBody.sub_type = Number(knowledgeSourceFilter);
+      }
       const res = await fetch('/api/resources/list', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          space_id,
-          kind,
-          keyword: keyword.trim(),
-          publish_status: meta.hasPublishFilter ? publishStatus : 0,
-          starred_only: starredOnly,
-          group_id: groupFilter,
-          page,
-          page_size: pageSize,
-        }),
+        body: JSON.stringify(reqBody),
       });
       const json = await res.json();
       if (!res.ok || json.code !== 0) {
@@ -252,6 +268,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
     publishStatus,
     starredOnly,
     groupFilter,
+    knowledgeSourceFilter,
     page,
     uid,
     meta.hasPublishFilter,
@@ -503,6 +520,10 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
               setDbConnModalOpen(true);
               return;
             }
+            if (kind === 'knowledge') {
+              setKnowledgeCreateOpen(true);
+              return;
+            }
             setCreateName('');
             setCreateDesc('');
             setCreateOpen(true);
@@ -528,6 +549,21 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
             showClear
           />
         </div>
+        {kind === 'knowledge' ? (
+          <RadioGroup
+            type="button"
+            buttonSize="middle"
+            value={knowledgeSourceFilter}
+            onChange={e => {
+              setKnowledgeSourceFilter(e.target.value as 'all' | '0' | '1');
+              setPage(1);
+            }}
+          >
+            <Radio value="all">全部</Radio>
+            <Radio value="0">自建</Radio>
+            <Radio value="1">外部</Radio>
+          </RadioGroup>
+        ) : null}
         <Button
           theme="borderless"
           onClick={loadList}
@@ -636,6 +672,24 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           return ok;
         }}
       />
+
+      {kind === 'knowledge' ? (
+        <CreateKnowledgeModal
+          visible={knowledgeCreateOpen}
+          spaceId={space_id}
+          onCancel={() => setKnowledgeCreateOpen(false)}
+          onCreated={(datasetId, isExternal) => {
+            setKnowledgeCreateOpen(false);
+            if (datasetId) {
+              navigate(
+                `/space/${space_id}/knowledge/${datasetId}${isExternal ? '?source=external' : ''}`,
+              );
+              return;
+            }
+            loadList();
+          }}
+        />
+      ) : null}
 
       {kind === 'databases' ? (
         <>

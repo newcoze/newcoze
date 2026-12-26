@@ -44,7 +44,7 @@ func TestOpenAPIv1RoutesContract(t *testing.T) {
 		"POST /v1/workflows/chat",
 		"POST /v1/workflows/chat/clear",
 		"GET /v1/datasets",
-		"POST /v1/datasets/retrieve",
+		"POST /v1/datasets/retrieval",
 		"GET /v1/datasets/:dataset_id/versions",
 	}
 	for _, route := range expectedV1 {

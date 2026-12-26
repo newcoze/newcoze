@@ -26,8 +26,11 @@ type Knowledge struct {
 	DraftRev           int64          `gorm:"column:draft_rev;not null;default:0"`
 	LatestReleaseID    int64          `gorm:"column:latest_release_id;not null;default:0"`
 	LastReleaseVersion string         `gorm:"column:last_release_version;size:32;not null;default:''"`
-	ChunkStrategy      string         `gorm:"column:chunk_strategy;type:jsonb;not null;default:'{}'"`
-	GateConfig         string         `gorm:"column:gate_config;type:jsonb;not null"`
+	ChunkStrategy            string         `gorm:"column:chunk_strategy;type:jsonb;not null;default:'{}'"`
+	GateConfig               string         `gorm:"column:gate_config;type:jsonb;not null"`
+	SourceType               int32          `gorm:"column:source_type;not null;default:0"`
+	ExternalConfig           string         `gorm:"column:external_config;type:jsonb;not null;default:'{}'"`
+	ExternalAPIKeyCiphertext string         `gorm:"column:external_api_key_ciphertext;not null;default:''"`
 }
 
 // TableName Knowledge's table name

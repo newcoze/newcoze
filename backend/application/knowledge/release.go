@@ -115,9 +115,12 @@ func convertProfileView2Model(p *service.EmbeddingProfileView) *dataset.Embeddin
 }
 
 func (k *KnowledgeApplicationService) CreateRelease(ctx context.Context, req *dataset.CreateReleaseRequest) (*dataset.CreateReleaseResponse, error) {
-	_, uid, err := k.checkKnowledgeAccess(ctx, req.GetDatasetID(), false, permission.ActionWrite)
+	kn, uid, err := k.checkKnowledgeAccess(ctx, req.GetDatasetID(), false, permission.ActionWrite)
 	if err != nil {
 		return &dataset.CreateReleaseResponse{}, err
+	}
+	if kn.SourceType == knowledgeModel.KnowledgeSourceTypeExternal {
+		return &dataset.CreateReleaseResponse{}, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "external knowledge base does not support local releases"))
 	}
 	d, err := k.DomainSVC.CreateRelease(ctx, &service.CreateReleaseDomainRequest{
 		KnowledgeID: req.GetDatasetID(),

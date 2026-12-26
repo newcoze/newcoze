@@ -61,13 +61,22 @@ type ListKnowledgeResponse struct {
 
 type Knowledge struct {
 	Info
-	SliceHit           int64
-	Status             KnowledgeStatus
-	EmbeddingProfileID int64
-	DraftRev           int64
-	LatestReleaseID    int64
-	GateConfig         string
+	SliceHit             int64
+	Status               KnowledgeStatus
+	EmbeddingProfileID   int64
+	DraftRev             int64
+	LatestReleaseID      int64
+	GateConfig           string
+	SourceType           int32
+	ExternalConfig       string
+	ExternalAPIKeyMasked string
+	HasExternalAPIKey    bool
 }
+
+const (
+	KnowledgeSourceTypeInternal int32 = 0
+	KnowledgeSourceTypeExternal int32 = 1
+)
 
 type Info struct {
 	ID          int64

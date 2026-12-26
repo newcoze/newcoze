@@ -55,6 +55,7 @@ type OpenAPIDatasetItem struct {
 	Name            string `json:"name"`
 	Description     string `json:"description"`
 	IconURI         string `json:"icon_uri"`
+	SourceType      int32  `json:"source_type"`
 	LatestVersion   string `json:"latest_version"`
 	LatestReleaseID string `json:"latest_release_id"`
 	DocCount        int32  `json:"doc_count"`
@@ -95,6 +96,7 @@ func (k *KnowledgeApplicationService) ListDatasetOpenAPIV1(ctx context.Context, 
 		Name            string `gorm:"column:name"`
 		Description     string `gorm:"column:description"`
 		IconURI         string `gorm:"column:icon_uri"`
+		SourceType      int32  `gorm:"column:source_type"`
 		LatestVersion   string `gorm:"column:latest_version"`
 		LatestReleaseID int64  `gorm:"column:latest_release_id"`
 		DocCount        int32  `gorm:"column:doc_count"`
@@ -103,11 +105,15 @@ func (k *KnowledgeApplicationService) ListDatasetOpenAPIV1(ctx context.Context, 
 	}, 0)
 	err = appinfra.ActiveDeps().DB.WithContext(ctx).Raw(
 		`SELECT k.id, k.name, COALESCE(k.description, '') AS description, COALESCE(k.icon_uri, '') AS icon_uri,
-		        r.version AS latest_version, r.id AS latest_release_id,
-		        r.doc_count, r.slice_count, COUNT(*) OVER() AS total_count
+		        COALESCE(k.source_type, 0) AS source_type,
+		        CASE WHEN COALESCE(k.source_type, 0) = 1 THEN 'external' ELSE COALESCE(r.version, '') END AS latest_version,
+		        COALESCE(r.id, 0) AS latest_release_id,
+		        COALESCE(r.doc_count, 0) AS doc_count, COALESCE(r.slice_count, 0) AS slice_count,
+		        COUNT(*) OVER() AS total_count
 		 FROM knowledge k
-		 JOIN knowledge_release r ON r.id = k.latest_release_id AND r.status = 2
+		 LEFT JOIN knowledge_release r ON r.id = k.latest_release_id AND r.status = 2
 		 WHERE k.space_id = ? AND k.deleted_at IS NULL AND k.status = 1
+		   AND (COALESCE(k.source_type, 0) = 1 OR r.id IS NOT NULL)
 		   AND (? = '' OR position(lower(?) in lower(k.name)) > 0)
 		 ORDER BY k.updated_at DESC, k.id DESC
 		 LIMIT ? OFFSET ?`,
@@ -125,6 +131,7 @@ func (k *KnowledgeApplicationService) ListDatasetOpenAPIV1(ctx context.Context, 
 			Name:            r.Name,
 			Description:     r.Description,
 			IconURI:         r.IconURI,
+			SourceType:      r.SourceType,
 			LatestVersion:   r.LatestVersion,
 			LatestReleaseID: strconv.FormatInt(r.LatestReleaseID, 10),
 			DocCount:        r.DocCount,
@@ -138,53 +145,69 @@ func (k *KnowledgeApplicationService) ListDatasetOpenAPIV1(ctx context.Context, 
 	}, nil
 }
 
-// ---------------- POST /v1/datasets/retrieve ----------------
+// ---------------- POST /v1/datasets/retrieval (Dify External Knowledge API + Version) ----------------
 
-type OpenAPIDatasetRef struct {
-	DatasetID string `json:"dataset_id"`
-	Version   string `json:"version,omitempty"`
+type OpenAPIRetrievalSetting struct {
+	TopK           *int64   `json:"top_k,omitempty"`
+	ScoreThreshold *float64 `json:"score_threshold,omitempty"`
 }
 
 type OpenAPIRetrieveDatasetRequest struct {
-	Datasets     []*OpenAPIDatasetRef `json:"datasets"`
-	Query        string               `json:"query"`
-	SearchType   string               `json:"search_type,omitempty"`
-	TopK         *int64               `json:"top_k,omitempty"`
-	MinScore     *float64             `json:"min_score,omitempty"`
-	EnableRerank bool                 `json:"enable_rerank,omitempty"`
+	// KnowledgeID is the target knowledge base ID (Dify External Knowledge API standard).
+	// Also supports "<id>@<version>" shorthand when Version is omitted.
+	KnowledgeID string `json:"knowledge_id"`
+	// Version is Newcoze's steady-state release version selector: "vX.Y.Z", "latest" (default), or "external".
+	Version string `json:"version,omitempty"`
+	// Query is the user's retrieval query text.
+	Query string `json:"query"`
+	// RetrievalSetting follows the Dify External Knowledge API retrieval_setting object.
+	RetrievalSetting *OpenAPIRetrievalSetting `json:"retrieval_setting,omitempty"`
+	// SearchType is an optional Newcoze extension: "hybrid" (default), "semantic", or "full_text".
+	SearchType string `json:"search_type,omitempty"`
+	// EnableRerank is an optional Newcoze extension to enable cross-encoder reranking.
+	EnableRerank bool `json:"enable_rerank,omitempty"`
 }
 
-type OpenAPIRetrieveChunk struct {
-	SliceID        string            `json:"slice_id"`
-	DocumentID     string            `json:"document_id"`
-	DocumentName   string            `json:"document_name"`
-	DatasetID      string            `json:"dataset_id"`
-	Content        string            `json:"content"`
-	ContextContent string            `json:"context_content"`
-	Score          float64           `json:"score"`
-	Version        string            `json:"version"`
-	ReleaseID      string            `json:"release_id"`
-	ManifestHash   string            `json:"manifest_hash"`
-	Extra          map[string]string `json:"extra"`
-}
-
-type OpenAPIResolvedDataset struct {
-	DatasetID    string `json:"dataset_id"`
-	Version      string `json:"version"`
-	ReleaseID    string `json:"release_id"`
-	ManifestHash string `json:"manifest_hash"`
-}
-
-type OpenAPIRetrieveDatasetData struct {
-	Chunks   []*OpenAPIRetrieveChunk   `json:"chunks"`
-	Resolved []*OpenAPIResolvedDataset `json:"resolved"`
+type OpenAPIRetrieveRecord struct {
+	Content  string         `json:"content"`
+	Score    float64        `json:"score"`
+	Title    string         `json:"title"`
+	Metadata map[string]any `json:"metadata"`
 }
 
 type OpenAPIRetrieveDatasetResponse struct {
-	Code   int64                       `json:"code"`
-	Msg    string                      `json:"msg"`
-	Data   *OpenAPIRetrieveDatasetData `json:"data"`
-	Detail *OpenAPIDetail              `json:"detail,omitempty"`
+	Records      []*OpenAPIRetrieveRecord `json:"records"`
+	KnowledgeID  string                   `json:"knowledge_id"`
+	Version      string                   `json:"version"`
+	ReleaseID    string                   `json:"release_id,omitempty"`
+	ManifestHash string                   `json:"manifest_hash,omitempty"`
+}
+
+// ParseKnowledgeIDAndVersion splits an optional "<id>@<version>" knowledge_id shorthand
+// when explicitVersion is empty, and validates both knowledge_id and version selector.
+func ParseKnowledgeIDAndVersion(rawKnowledgeID, explicitVersion string) (int64, string, error) {
+	kidStr := strings.TrimSpace(rawKnowledgeID)
+	ver := strings.TrimSpace(explicitVersion)
+	if ver == "" {
+		if idx := strings.Index(kidStr, "@"); idx > 0 {
+			ver = strings.TrimSpace(kidStr[idx+1:])
+			kidStr = strings.TrimSpace(kidStr[:idx])
+		}
+	}
+	kbID, err := strconv.ParseInt(kidStr, 10, 64)
+	if err != nil || kbID <= 0 {
+		return 0, "", errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "invalid knowledge_id: "+rawKnowledgeID))
+	}
+	if ver == "" {
+		ver = "latest"
+	}
+	if ver != "latest" && ver != "external" {
+		// draft 或非严格 vX.Y.Z 一律报 105000045。
+		if _, _, _, serr := semv.Parse(ver); serr != nil {
+			return 0, "", errorx.New(errno.ErrKnowledgeInvalidSelectorCode, errorx.KV("msg", "invalid knowledge version selector: "+ver))
+		}
+	}
+	return kbID, ver, nil
 }
 
 func (k *KnowledgeApplicationService) RetrieveDatasetOpenAPIV1(ctx context.Context, req *OpenAPIRetrieveDatasetRequest) (*OpenAPIRetrieveDatasetResponse, error) {
@@ -192,43 +215,47 @@ func (k *KnowledgeApplicationService) RetrieveDatasetOpenAPIV1(ctx context.Conte
 	if err != nil {
 		return nil, err
 	}
-	if req == nil || len(req.Datasets) == 0 || len(req.Datasets) > 20 {
-		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "datasets count must be in 1..20"))
+	if req == nil {
+		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "request body is required"))
 	}
-	seen := make(map[string]bool, len(req.Datasets))
-	targets := make([]knowledgeModel.RetrieveTarget, 0, len(req.Datasets))
-	for _, ref := range req.Datasets {
-		if ref == nil {
-			return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "datasets item must not be null"))
-		}
-		kbID, perr := strconv.ParseInt(strings.TrimSpace(ref.DatasetID), 10, 64)
-		if perr != nil || kbID <= 0 {
-			return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "invalid dataset_id: "+ref.DatasetID))
-		}
-		ver := strings.TrimSpace(ref.Version)
-		if ver == "" {
-			ver = "latest"
-		}
-		if ver != "latest" {
-			// draft 或非严格 vX.Y.Z 一律报 105000045。
-			if _, _, _, serr := semv.Parse(ver); serr != nil {
-				return nil, errorx.New(errno.ErrKnowledgeInvalidSelectorCode, errorx.KV("msg", "invalid knowledge version selector: "+ver))
-			}
-		}
-		key := strconv.FormatInt(kbID, 10) + "\n" + ver
-		if seen[key] {
-			continue
-		}
-		seen[key] = true
-		targets = append(targets, knowledgeModel.RetrieveTarget{KnowledgeID: kbID, Version: ver})
+	kbID, ver, err := ParseKnowledgeIDAndVersion(req.KnowledgeID, req.Version)
+	if err != nil {
+		return nil, err
 	}
-	if len(targets) == 0 || len(targets) > 20 {
-		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "datasets after dedup count must be in 1..20"))
+	query := strings.TrimSpace(req.Query)
+	if query == "" {
+		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "query is required"))
 	}
-	st := knowledgeModel.SearchTypeHybrid
+
+	topK := int64(5)
+	minScore := float64(0)
+	if req.RetrievalSetting != nil {
+		if req.RetrievalSetting.TopK != nil {
+			topK = *req.RetrievalSetting.TopK
+		}
+		if req.RetrievalSetting.ScoreThreshold != nil {
+			minScore = *req.RetrievalSetting.ScoreThreshold
+		}
+	}
+	if topK < 1 || topK > 50 {
+		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "retrieval_setting.top_k must be in 1..50"))
+	}
+	if minScore < 0 || minScore > 1 {
+		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "retrieval_setting.score_threshold must be in 0..1"))
+	}
+
 	stStr := strings.ToLower(strings.TrimSpace(req.SearchType))
+	var st knowledgeModel.SearchType
 	switch stStr {
-	case "", "hybrid":
+	case "":
+		// Standard Dify clients commonly send score_threshold > 0 without search_type.
+		// Route to semantic search so score_threshold filtering works out of the box.
+		if minScore > 0 && !req.EnableRerank {
+			st = knowledgeModel.SearchTypeSemantic
+		} else {
+			st = knowledgeModel.SearchTypeHybrid
+		}
+	case "hybrid":
 		st = knowledgeModel.SearchTypeHybrid
 	case "semantic":
 		st = knowledgeModel.SearchTypeSemantic
@@ -237,27 +264,14 @@ func (k *KnowledgeApplicationService) RetrieveDatasetOpenAPIV1(ctx context.Conte
 	default:
 		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "search_type must be hybrid/semantic/full_text"))
 	}
-	topK := int64(5)
-	if req.TopK != nil {
-		topK = *req.TopK
-	}
-	if topK < 1 || topK > 50 {
-		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "top_k must be in 1..50"))
-	}
-	minScore := float64(0)
-	if req.MinScore != nil {
-		minScore = *req.MinScore
-	}
-	if minScore < 0 || minScore > 1 {
-		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "min_score must be in 0..1"))
-	}
 	if minScore != 0 && st != knowledgeModel.SearchTypeSemantic && !req.EnableRerank {
-		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "min_score can only be non-zero for semantic search or when enable_rerank is true"))
+		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "score_threshold can only be non-zero for semantic search or when enable_rerank is true"))
 	}
+
 	resp, err := crossknowledge.DefaultSVC().Retrieve(ctx, &knowledgeModel.RetrieveRequest{
 		SpaceID: spaceID,
-		Targets: targets,
-		Query:   strings.TrimSpace(req.Query),
+		Targets: []knowledgeModel.RetrieveTarget{{KnowledgeID: kbID, Version: ver}},
+		Query:   query,
 		Strategy: &knowledgeModel.RetrievalStrategy{
 			TopK:         ptr.Of(topK),
 			SearchType:   st,
@@ -268,13 +282,20 @@ func (k *KnowledgeApplicationService) RetrieveDatasetOpenAPIV1(ctx context.Conte
 	if err != nil {
 		return nil, err
 	}
+
 	out := &OpenAPIRetrieveDatasetResponse{
-		Code: 0, Msg: "",
-		Data: &OpenAPIRetrieveDatasetData{
-			Chunks:   make([]*OpenAPIRetrieveChunk, 0),
-			Resolved: make([]*OpenAPIResolvedDataset, 0, len(resp.Resolved)),
-		},
-		Detail: openAPIDetailFromCtx(ctx),
+		Records:     make([]*OpenAPIRetrieveRecord, 0, len(resp.RetrieveSlices)),
+		KnowledgeID: strconv.FormatInt(kbID, 10),
+		Version:     ver,
+	}
+	if len(resp.Resolved) > 0 {
+		r := resp.Resolved[0]
+		out.KnowledgeID = strconv.FormatInt(r.KnowledgeID, 10)
+		out.Version = r.Version
+		if r.ReleaseID > 0 {
+			out.ReleaseID = strconv.FormatInt(r.ReleaseID, 10)
+		}
+		out.ManifestHash = r.ManifestHash
 	}
 	for _, rs := range resp.RetrieveSlices {
 		if rs == nil || rs.Slice == nil {
@@ -284,30 +305,35 @@ func (k *KnowledgeApplicationService) RetrieveDatasetOpenAPIV1(ctx context.Conte
 		if ctxText == "" {
 			ctxText = rs.Content
 		}
-		extra := rs.Slice.Extra
-		if extra == nil {
-			extra = map[string]string{"block_type": "text"}
+		meta := map[string]any{
+			"knowledge_id": strconv.FormatInt(rs.Slice.KnowledgeID, 10),
+			"version":      rs.Slice.ReleaseVersion,
 		}
-		out.Data.Chunks = append(out.Data.Chunks, &OpenAPIRetrieveChunk{
-			SliceID:        strconv.FormatInt(rs.Slice.ID, 10),
-			DocumentID:     strconv.FormatInt(rs.Slice.DocumentID, 10),
-			DocumentName:   rs.Slice.DocumentName,
-			DatasetID:      strconv.FormatInt(rs.Slice.KnowledgeID, 10),
-			Content:        rs.Content,
-			ContextContent: ctxText,
-			Score:          rs.Score,
-			Version:        rs.Slice.ReleaseVersion,
-			ReleaseID:      strconv.FormatInt(rs.Slice.ReleaseID, 10),
-			ManifestHash:   rs.Slice.ManifestHash,
-			Extra:          extra,
-		})
-	}
-	for _, r := range resp.Resolved {
-		out.Data.Resolved = append(out.Data.Resolved, &OpenAPIResolvedDataset{
-			DatasetID:    strconv.FormatInt(r.KnowledgeID, 10),
-			Version:      r.Version,
-			ReleaseID:    strconv.FormatInt(r.ReleaseID, 10),
-			ManifestHash: r.ManifestHash,
+		if rs.Slice.ID > 0 {
+			meta["slice_id"] = strconv.FormatInt(rs.Slice.ID, 10)
+		}
+		if rs.Slice.DocumentID > 0 {
+			meta["document_id"] = strconv.FormatInt(rs.Slice.DocumentID, 10)
+		}
+		if rs.Slice.ReleaseID > 0 {
+			meta["release_id"] = strconv.FormatInt(rs.Slice.ReleaseID, 10)
+		}
+		if rs.Slice.ManifestHash != "" {
+			meta["manifest_hash"] = rs.Slice.ManifestHash
+		}
+		if ctxText != rs.Content {
+			meta["context_content"] = ctxText
+		}
+		for ek, ev := range rs.Slice.Extra {
+			if _, exists := meta[ek]; !exists {
+				meta[ek] = ev
+			}
+		}
+		out.Records = append(out.Records, &OpenAPIRetrieveRecord{
+			Content:  rs.Content,
+			Score:    rs.Score,
+			Title:    rs.Slice.DocumentName,
+			Metadata: meta,
 		})
 	}
 	return out, nil

@@ -195,6 +195,33 @@ func batchConvertKnowledgeEntity2Model(ctx context.Context, knowledgeEntity []*m
 		if k == nil {
 			continue
 		}
+		datasetStatus := dataset.DatasetStatus_DatasetReady
+		if k.Status == model.KnowledgeStatusDisable {
+			datasetStatus = dataset.DatasetStatus_DatasetForbid
+		}
+		if k.SourceType == model.KnowledgeSourceTypeExternal {
+			knowledgeMap[k.ID] = &dataset.Dataset{
+				DatasetID:          k.ID,
+				Name:               k.Name,
+				Status:             datasetStatus,
+				UpdateTime:         int32(k.UpdatedAtMs / 1000),
+				IconURI:            k.IconURI,
+				IconURL:            k.IconURL,
+				Description:        k.Description,
+				CanEdit:            canEdit,
+				CreateTime:         int32(k.CreatedAtMs / 1000),
+				CreatorID:          k.CreatorID,
+				SpaceID:            k.SpaceID,
+				HitCount:           int32(k.SliceHit),
+				LatestVersion:      "external",
+				LatestReleaseID:    0,
+				DraftRev:           0,
+				EmbeddingProfileID: 0,
+				GateConfig:         k.GateConfig,
+				SourceType:         k.SourceType,
+			}
+			continue
+		}
 		documentEntity, err := KnowledgeSVC.DomainSVC.ListDocument(ctx, &service.ListDocumentRequest{
 			KnowledgeID: k.ID,
 			SelectAll:   true,
@@ -202,10 +229,6 @@ func batchConvertKnowledgeEntity2Model(ctx context.Context, knowledgeEntity []*m
 		if err != nil {
 			logs.CtxErrorf(ctx, "list document failed, err: %v", err)
 			return nil, err
-		}
-		datasetStatus := dataset.DatasetStatus_DatasetReady
-		if k.Status == model.KnowledgeStatusDisable {
-			datasetStatus = dataset.DatasetStatus_DatasetForbid
 		}
 		var (
 			rule                 *entity.ChunkingStrategy
@@ -252,6 +275,7 @@ func batchConvertKnowledgeEntity2Model(ctx context.Context, knowledgeEntity []*m
 			DraftRev:             k.DraftRev,
 			EmbeddingProfileID:   k.EmbeddingProfileID,
 			GateConfig:           k.GateConfig,
+			SourceType:           k.SourceType,
 		}
 	}
 	items := make([]*dataset.Dataset, 0, len(knowledgeMap))

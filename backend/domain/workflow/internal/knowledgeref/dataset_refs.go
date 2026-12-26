@@ -41,17 +41,17 @@ func invalidSelectorErr(msg string) error {
 	return errorx.New(errno.ErrKnowledgeInvalidSelectorCode, errorx.KV("msg", msg))
 }
 
-// ParseVersionSelector 规范化并校验 version 字符串："" -> "latest"；合法值 latest/draft/vX.Y.Z。
+// ParseVersionSelector 规范化并校验 version 字符串："" -> "latest"；合法值 latest/draft/external/vX.Y.Z。
 func ParseVersionSelector(raw string) (string, error) {
 	v := strings.TrimSpace(raw)
 	if v == "" || v == "latest" {
 		return "latest", nil
 	}
-	if v == "draft" {
+	if v == "draft" || v == "external" {
 		return v, nil
 	}
 	if _, _, _, err := semver.Parse(v); err != nil { // 严格正则 ^vX.Y.Z$，无 v 前缀或前导 0 均拒绝
-		return "", invalidSelectorErr(fmt.Sprintf("invalid knowledge version selector %q: must be latest, draft or vX.Y.Z", raw))
+		return "", invalidSelectorErr(fmt.Sprintf("invalid knowledge version selector %q: must be latest, draft, external or vX.Y.Z", raw))
 	}
 	return v, nil
 }

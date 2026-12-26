@@ -449,6 +449,9 @@ CREATE TABLE IF NOT EXISTS "knowledge" (
     "last_release_version" VARCHAR(32) DEFAULT '' NOT NULL, -- 已分配过的最大版本号 vX.Y.Z（含已 revoke/purge）
     "chunk_strategy" JSONB DEFAULT '{}'::jsonb NOT NULL,
     "gate_config" JSONB DEFAULT '{"mode":"block","top_k":10,"max_hit_rate_drop":0.05,"max_mrr_drop":0.05}'::jsonb NOT NULL,
+    "source_type" SMALLINT DEFAULT 0 NOT NULL,              -- 0: 自建(internal), 1: 外部(external)
+    "external_config" JSONB DEFAULT '{}'::jsonb NOT NULL,   -- 外部知识库非密配置(protocol/endpoint/external_knowledge_id/timeout_ms/score_threshold)
+    "external_api_key_ciphertext" TEXT DEFAULT '' NOT NULL, -- 外部知识库 API Key 密文(secretbox)
     PRIMARY KEY ("id")
 );
 CREATE INDEX IF NOT EXISTS "idx_knowledge_space_updated"

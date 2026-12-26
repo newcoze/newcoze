@@ -74,6 +74,13 @@ export const KnowledgePreview = lazy(() =>
   })),
 );
 
+// Knowledge Detail Router (dispatches built-in vs external knowledge base)
+export const KnowledgeDetail = lazy(() =>
+  import('../pages/knowledge/knowledge-detail-router').then(m => ({
+    default: m.KnowledgeDetailRouter,
+  })),
+);
+
 // Knowledge base upload page
 export const KnowledgeUpload = lazy(() =>
   import('@newcoze/workspace-base/knowledge-upload').then(exps => ({
@@ -94,7 +101,6 @@ export const WorkflowPage = lazy(() =>
     default: res.WorkflowPage,
   })),
 );
-
 
 // plugin resource page layout component
 export const PluginLayout = lazy(() => import('../pages/plugin/layout'));

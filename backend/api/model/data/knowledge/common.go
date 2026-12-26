@@ -1788,6 +1788,7 @@ type Dataset struct {
 	EmbeddingProfileID   int64          `thrift:"embedding_profile_id,29" json:"embedding_profile_id,string" form:"embedding_profile_id" query:"embedding_profile_id"`
 	GateConfig           string         `thrift:"gate_config,30" json:"gate_config"`
 	LatestPublishedAt    int64          `thrift:"latest_published_at,31" json:"latest_published_at,string" form:"latest_published_at" query:"latest_published_at"`
+	SourceType           int32          `thrift:"source_type,32" json:"source_type"`
 }
 
 func NewDataset() *Dataset {

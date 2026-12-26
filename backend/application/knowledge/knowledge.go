@@ -401,6 +401,9 @@ func (k *KnowledgeApplicationService) CreateDocument(ctx context.Context, req *d
 	if err != nil {
 		return dataset.NewCreateDocumentResponse(), err
 	}
+	if knowledgeInfo.SourceType == model.KnowledgeSourceTypeExternal {
+		return dataset.NewCreateDocumentResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "external knowledge base is read-only"))
+	}
 	if len(req.DocumentBases) == 0 || len(req.DocumentBases) > 50 {
 		return dataset.NewCreateDocumentResponse(), errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "document_bases count must be in 1..50"))
 	}

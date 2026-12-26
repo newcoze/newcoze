@@ -40,6 +40,7 @@ type KnowledgeReleaseLookup struct {
 	KBFound         bool
 	KBSpaceID       int64
 	KBStatus        int32
+	KBSourceType    int32 // 0: internal, 1: external
 	LatestReleaseID int64
 	ReleaseFound    bool
 	ReleaseID       int64
