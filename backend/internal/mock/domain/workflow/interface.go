@@ -92,21 +92,6 @@ func (mr *MockRepositoryMockRecorder) CopyWorkflow(ctx, workflowID, policy any) 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CopyWorkflow", reflect.TypeOf((*MockRepository)(nil).CopyWorkflow), ctx, workflowID, policy)
 }
 
-// CreateChatFlowRoleConfig mocks base method.
-func (m *MockRepository) CreateChatFlowRoleConfig(ctx context.Context, chatFlowRole *entity.ChatFlowRole) (int64, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CreateChatFlowRoleConfig", ctx, chatFlowRole)
-	ret0, _ := ret[0].(int64)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// CreateChatFlowRoleConfig indicates an expected call of CreateChatFlowRoleConfig.
-func (mr *MockRepositoryMockRecorder) CreateChatFlowRoleConfig(ctx, chatFlowRole any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateChatFlowRoleConfig", reflect.TypeOf((*MockRepository)(nil).CreateChatFlowRoleConfig), ctx, chatFlowRole)
-}
-
 // CreateMeta mocks base method.
 func (m *MockRepository) CreateMeta(ctx context.Context, meta *vo.Meta) (int64, error) {
 	m.ctrl.T.Helper()
@@ -165,17 +150,17 @@ func (mr *MockRepositoryMockRecorder) CreateSnapshotIfNeeded(ctx, id, commitID a
 }
 
 // CreateVersion mocks base method.
-func (m *MockRepository) CreateVersion(ctx context.Context, id int64, info *vo.VersionInfo, newRefs map[entity.WorkflowReferenceKey]struct{}, knowledgeDeps []*entity.KnowledgeVersionDependency, roleSnapshot *entity.ChatFlowRole) error {
+func (m *MockRepository) CreateVersion(ctx context.Context, id int64, info *vo.VersionInfo, newRefs map[entity.WorkflowReferenceKey]struct{}, knowledgeDeps []*entity.KnowledgeVersionDependency) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CreateVersion", ctx, id, info, newRefs, knowledgeDeps, roleSnapshot)
+	ret := m.ctrl.Call(m, "CreateVersion", ctx, id, info, newRefs, knowledgeDeps)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // CreateVersion indicates an expected call of CreateVersion.
-func (mr *MockRepositoryMockRecorder) CreateVersion(ctx, id, info, newRefs, knowledgeDeps, roleSnapshot any) *gomock.Call {
+func (mr *MockRepositoryMockRecorder) CreateVersion(ctx, id, info, newRefs, knowledgeDeps any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateVersion", reflect.TypeOf((*MockRepository)(nil).CreateVersion), ctx, id, info, newRefs, knowledgeDeps, roleSnapshot)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateVersion", reflect.TypeOf((*MockRepository)(nil).CreateVersion), ctx, id, info, newRefs, knowledgeDeps)
 }
 
 // CreateWorkflowExecution mocks base method.
@@ -204,20 +189,6 @@ func (m *MockRepository) Delete(ctx context.Context, id int64) error {
 func (mr *MockRepositoryMockRecorder) Delete(ctx, id any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Delete", reflect.TypeOf((*MockRepository)(nil).Delete), ctx, id)
-}
-
-// DeleteChatFlowRoleConfig mocks base method.
-func (m *MockRepository) DeleteChatFlowRoleConfig(ctx context.Context, id, workflowID int64) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeleteChatFlowRoleConfig", ctx, id, workflowID)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// DeleteChatFlowRoleConfig indicates an expected call of DeleteChatFlowRoleConfig.
-func (mr *MockRepositoryMockRecorder) DeleteChatFlowRoleConfig(ctx, id, workflowID any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteChatFlowRoleConfig", reflect.TypeOf((*MockRepository)(nil).DeleteChatFlowRoleConfig), ctx, id, workflowID)
 }
 
 // DraftV2 mocks base method.
@@ -279,22 +250,6 @@ func (m *MockRepository) Get(ctx context.Context, checkPointID string) ([]byte, 
 func (mr *MockRepositoryMockRecorder) Get(ctx, checkPointID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockRepository)(nil).Get), ctx, checkPointID)
-}
-
-// GetChatFlowRoleConfig mocks base method.
-func (m *MockRepository) GetChatFlowRoleConfig(ctx context.Context, workflowID int64, version string) (*entity.ChatFlowRole, error, bool) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetChatFlowRoleConfig", ctx, workflowID, version)
-	ret0, _ := ret[0].(*entity.ChatFlowRole)
-	ret1, _ := ret[1].(error)
-	ret2, _ := ret[2].(bool)
-	return ret0, ret1, ret2
-}
-
-// GetChatFlowRoleConfig indicates an expected call of GetChatFlowRoleConfig.
-func (mr *MockRepositoryMockRecorder) GetChatFlowRoleConfig(ctx, workflowID, version any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetChatFlowRoleConfig", reflect.TypeOf((*MockRepository)(nil).GetChatFlowRoleConfig), ctx, workflowID, version)
 }
 
 // GetConvRelatedInfo mocks base method.
@@ -786,20 +741,6 @@ func (mr *MockRepositoryMockRecorder) TryLockWorkflowExecution(ctx, wfExeID, res
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "TryLockWorkflowExecution", reflect.TypeOf((*MockRepository)(nil).TryLockWorkflowExecution), ctx, wfExeID, resumingEventID)
 }
 
-// UpdateChatFlowRoleConfig mocks base method.
-func (m *MockRepository) UpdateChatFlowRoleConfig(ctx context.Context, workflowID int64, chatFlowRole *vo.ChatFlowRoleUpdate) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UpdateChatFlowRoleConfig", ctx, workflowID, chatFlowRole)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// UpdateChatFlowRoleConfig indicates an expected call of UpdateChatFlowRoleConfig.
-func (mr *MockRepositoryMockRecorder) UpdateChatFlowRoleConfig(ctx, workflowID, chatFlowRole any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateChatFlowRoleConfig", reflect.TypeOf((*MockRepository)(nil).UpdateChatFlowRoleConfig), ctx, workflowID, chatFlowRole)
-}
-
 // UpdateFirstInterruptEvent mocks base method.
 func (m *MockRepository) UpdateFirstInterruptEvent(ctx context.Context, wfExeID int64, event *entity.InterruptEvent) error {
 	m.ctrl.T.Helper()
@@ -1027,21 +968,6 @@ func (mr *MockServiceMockRecorder) Create(ctx, meta any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockService)(nil).Create), ctx, meta)
 }
 
-// CreateChatFlowRole mocks base method.
-func (m *MockService) CreateChatFlowRole(ctx context.Context, role *vo.ChatFlowRoleCreate) (int64, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CreateChatFlowRole", ctx, role)
-	ret0, _ := ret[0].(int64)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// CreateChatFlowRole indicates an expected call of CreateChatFlowRole.
-func (mr *MockServiceMockRecorder) CreateChatFlowRole(ctx, role any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateChatFlowRole", reflect.TypeOf((*MockService)(nil).CreateChatFlowRole), ctx, role)
-}
-
 // Delete mocks base method.
 func (m *MockService) Delete(ctx context.Context, policy *vo.DeletePolicy) ([]int64, error) {
 	m.ctrl.T.Helper()
@@ -1057,20 +983,6 @@ func (mr *MockServiceMockRecorder) Delete(ctx, policy any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Delete", reflect.TypeOf((*MockService)(nil).Delete), ctx, policy)
 }
 
-// DeleteChatFlowRole mocks base method.
-func (m *MockService) DeleteChatFlowRole(ctx context.Context, id, workflowID int64) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeleteChatFlowRole", ctx, id, workflowID)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// DeleteChatFlowRole indicates an expected call of DeleteChatFlowRole.
-func (mr *MockServiceMockRecorder) DeleteChatFlowRole(ctx, id, workflowID any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteChatFlowRole", reflect.TypeOf((*MockService)(nil).DeleteChatFlowRole), ctx, id, workflowID)
-}
-
 // Get mocks base method.
 func (m *MockService) Get(ctx context.Context, policy *vo.GetPolicy) (*entity.Workflow, error) {
 	m.ctrl.T.Helper()
@@ -1084,21 +996,6 @@ func (m *MockService) Get(ctx context.Context, policy *vo.GetPolicy) (*entity.Wo
 func (mr *MockServiceMockRecorder) Get(ctx, policy any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockService)(nil).Get), ctx, policy)
-}
-
-// GetChatFlowRole mocks base method.
-func (m *MockService) GetChatFlowRole(ctx context.Context, workflowID int64, version string) (*entity.ChatFlowRole, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetChatFlowRole", ctx, workflowID, version)
-	ret0, _ := ret[0].(*entity.ChatFlowRole)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GetChatFlowRole indicates an expected call of GetChatFlowRole.
-func (mr *MockServiceMockRecorder) GetChatFlowRole(ctx, workflowID, version any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetChatFlowRole", reflect.TypeOf((*MockService)(nil).GetChatFlowRole), ctx, workflowID, version)
 }
 
 // GetConvRelatedInfo mocks base method.
@@ -1288,20 +1185,6 @@ func (mr *MockServiceMockRecorder) Publish(ctx, policy any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Publish", reflect.TypeOf((*MockService)(nil).Publish), ctx, policy)
 }
 
-// PublishChatFlowRole mocks base method.
-func (m *MockService) PublishChatFlowRole(ctx context.Context, policy *vo.PublishRolePolicy) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "PublishChatFlowRole", ctx, policy)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// PublishChatFlowRole indicates an expected call of PublishChatFlowRole.
-func (mr *MockServiceMockRecorder) PublishChatFlowRole(ctx, policy any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PublishChatFlowRole", reflect.TypeOf((*MockService)(nil).PublishChatFlowRole), ctx, policy)
-}
-
 // QueryNodeProperties mocks base method.
 func (m *MockService) QueryNodeProperties(ctx context.Context, id int64) (map[string]*vo.NodeProperty, error) {
 	m.ctrl.T.Helper()
@@ -1406,20 +1289,6 @@ func (m *MockService) SyncResume(ctx context.Context, req *entity.ResumeRequest,
 func (mr *MockServiceMockRecorder) SyncResume(ctx, req, arg2 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SyncResume", reflect.TypeOf((*MockService)(nil).SyncResume), ctx, req, arg2)
-}
-
-// UpdateChatFlowRole mocks base method.
-func (m *MockService) UpdateChatFlowRole(ctx context.Context, workflowID int64, role *vo.ChatFlowRoleUpdate) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UpdateChatFlowRole", ctx, workflowID, role)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// UpdateChatFlowRole indicates an expected call of UpdateChatFlowRole.
-func (mr *MockServiceMockRecorder) UpdateChatFlowRole(ctx, workflowID, role any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateChatFlowRole", reflect.TypeOf((*MockService)(nil).UpdateChatFlowRole), ctx, workflowID, role)
 }
 
 // UpdateMeta mocks base method.

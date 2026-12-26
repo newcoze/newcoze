@@ -25,8 +25,6 @@ import { useTemplateService } from '@/hooks/use-template-service';
 import type { ITool } from '../type';
 import { StartTestRunButton } from '../../test-run/test-run-button/start-test-run-button';
 import { OpenTraceButton } from '../../test-run/test-run-button/open-trace-button';
-import { RoleButton } from '../../flow-role';
-import { useGlobalState } from '../../../hooks';
 import { Zoom } from './zoom';
 import { MinimapSwitch } from './minimap-switch';
 import { Interactive } from './interactive';
@@ -40,7 +38,6 @@ export const Tools = (props: ITool) => {
   const templateState = useTemplateService();
 
   const playground = usePlayground();
-  const { isChatflow } = useGlobalState();
   const enableAddNode = !playground.config.readonly;
   const toolbarRef = useRef<HTMLDivElement>();
   return (
@@ -65,19 +62,11 @@ export const Tools = (props: ITool) => {
         ) : null}
       </div>
       <div className={cls(css['tools-section'], css['test-run'])}>
-        {isChatflow ? <RoleButton /> : null}
         {/* The operation and maintenance platform does not need debugging and practice running, just need to view the information to troubleshoot problems */}
         {IS_BOT_OP ? (
           <OpenTraceButton />
         ) : (
           <>
-            {isChatflow ? (
-              <Divider
-                layout="vertical"
-                style={{ height: '16px' }}
-                margin={3}
-              />
-            ) : null}
             {/* will support soon */}
             {!IS_OPEN_SOURCE && <OpenTraceButton />}
             <StartTestRunButton />

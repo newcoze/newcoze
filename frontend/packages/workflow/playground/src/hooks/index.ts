@@ -33,7 +33,6 @@ export { useRedoUndo } from './use-redo-undo';
 export { useInputVariables } from './use-input-variables';
 export { useGetWorkflowMode } from './use-get-workflow-mode';
 
-export { useRoleService, useRoleServiceStore } from './use-role-service';
 export { useUpload } from './use-upload';
 export { useVariableService } from './use-variable-service';
 export { useNodeRenderScene } from './use-node-render-scene';

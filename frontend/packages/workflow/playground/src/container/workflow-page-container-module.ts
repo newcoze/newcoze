@@ -16,6 +16,15 @@
 
 import { ContainerModule } from 'inversify';
 import {
+  TestRunService,
+  TestRunReporterService,
+} from '@newcoze-workflow/test-run/plugins';
+import {
+  FlowRendererContribution,
+  WorkflowShortcutsContribution,
+} from '@newcoze-workflow/render';
+import { ValidationService } from '@newcoze-workflow/base/services';
+import {
   FormContribution,
   NodeContribution,
 } from '@flowgram-adapter/free-layout-editor';
@@ -27,15 +36,6 @@ import {
   WorkflowDragService,
 } from '@flowgram-adapter/free-layout-editor';
 import { bindContributions } from '@flowgram-adapter/common';
-import {
-  TestRunService,
-  TestRunReporterService,
-} from '@newcoze-workflow/test-run/plugins';
-import {
-  FlowRendererContribution,
-  WorkflowShortcutsContribution,
-} from '@newcoze-workflow/render';
-import { ValidationService } from '@newcoze-workflow/base/services';
 
 import {
   bindShortcuts,
@@ -67,7 +67,6 @@ import {
   WorkflowFloatLayoutService,
   ChatflowService,
   NodeVersionService,
-  RoleService,
   RelatedCaseDataService,
   TestRunReporterService as WorkflowTestRunReporterService,
   ValueExpressionService,
@@ -112,7 +111,6 @@ export const WorkflowPageContainerModule = new ContainerModule(
     bind(WorkflowOperationService).toSelf().inSingletonScope();
     bind(WorkflowFloatLayoutService).toSelf().inSingletonScope();
     bind(NodeVersionService).toSelf().inSingletonScope();
-    bind(RoleService).toSelf().inSingletonScope();
     bind(PluginNodeService).toSelf().inSingletonScope();
     bind(SubWorkflowNodeService).toSelf().inSingletonScope();
     bind(RelatedCaseDataService).toSelf().inSingletonScope();

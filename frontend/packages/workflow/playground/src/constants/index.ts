@@ -39,8 +39,6 @@ export enum LayoutPanelKey {
   TraceList = 'trace-list',
   /** log details */
   TraceDetail = 'trace-detail',
-  /** role configuration */
-  RoleConfig = 'role-config',
 }
 
 /**

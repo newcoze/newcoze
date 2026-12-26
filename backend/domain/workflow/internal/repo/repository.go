@@ -286,7 +286,6 @@ func (r *RepositoryImpl) CreateVersion(
 	info *vo.VersionInfo,
 	newRefs map[entity.WorkflowReferenceKey]struct{},
 	knowledgeDeps []*entity.KnowledgeVersionDependency,
-	roleSnapshot *entity.ChatFlowRole,
 ) (err error) {
 	defer func() {
 		if err != nil {
@@ -397,25 +396,7 @@ func (r *RepositoryImpl) CreateVersion(
 			}
 		}
 
-		// 7. 写 ChatFlow role config 快照（并入同一事务；列映射与 CreateChatFlowRoleConfig 第 633-650 行完全一致）
-		if roleSnapshot != nil {
-			roleID, gErr := r.GenID(ctx)
-			if gErr != nil {
-				return vo.WrapError(errno.ErrIDGenError, gErr)
-			}
-			if err := tx.Create(&model.ChatFlowRoleConfig{
-				ID: roleID, SpaceID: roleSnapshot.SpaceID, WorkflowID: roleSnapshot.WorkflowID,
-				Name: roleSnapshot.Name, Description: roleSnapshot.Description, Avatar: roleSnapshot.AvatarUri,
-				AudioConfig: roleSnapshot.AudioConfig, BackgroundImageInfo: roleSnapshot.BackgroundImageInfo,
-				OnboardingInfo: roleSnapshot.OnboardingInfo, SuggestReplyInfo: roleSnapshot.SuggestReplyInfo,
-				UserInputConfig: roleSnapshot.UserInputConfig, CreatorID: roleSnapshot.CreatorID,
-				Version: roleSnapshot.Version,
-			}).Error; err != nil {
-				return vo.WrapError(errno.ErrDatabaseError, fmt.Errorf("create chat flow role: %w", err))
-			}
-		}
-
-		// 8. 同步已发布版本的通用反向引用索引 workflow_resource_ref
+		// 7. 同步已发布版本的通用反向引用索引 workflow_resource_ref
 		if err := syncWorkflowResourceRefs(ctx, tx, r.IDGenerator, id, vo.ResourceRefStagePublished, ExtractWorkflowResourceRefs(info.Canvas)); err != nil {
 			return fmt.Errorf("sync published resource refs: %w", err)
 		}
@@ -735,120 +716,6 @@ func (r *RepositoryImpl) GetEntity(ctx context.Context, policy *vo.GetPolicy) (_
 		DraftMeta:   draftMeta,
 		VersionMeta: versionMeta,
 	}, nil
-}
-
-func (r *RepositoryImpl) CreateChatFlowRoleConfig(ctx context.Context, chatFlowRole *entity.ChatFlowRole) (int64, error) {
-	id, err := r.GenID(ctx)
-	if err != nil {
-		return 0, vo.WrapError(errno.ErrIDGenError, err)
-	}
-	chatFlowRoleConfig := &model.ChatFlowRoleConfig{
-		ID:                  id,
-		SpaceID:             chatFlowRole.SpaceID,
-		WorkflowID:          chatFlowRole.WorkflowID,
-		Name:                chatFlowRole.Name,
-		Description:         chatFlowRole.Description,
-		Avatar:              chatFlowRole.AvatarUri,
-		AudioConfig:         chatFlowRole.AudioConfig,
-		BackgroundImageInfo: chatFlowRole.BackgroundImageInfo,
-		OnboardingInfo:      chatFlowRole.OnboardingInfo,
-		SuggestReplyInfo:    chatFlowRole.SuggestReplyInfo,
-		UserInputConfig:     chatFlowRole.UserInputConfig,
-		CreatorID:           chatFlowRole.CreatorID,
-		Version:             chatFlowRole.Version,
-	}
-
-	if err := r.query.ChatFlowRoleConfig.WithContext(ctx).Create(chatFlowRoleConfig); err != nil {
-		return 0, vo.WrapError(errno.ErrDatabaseError, fmt.Errorf("create chat flow role: %w", err))
-	}
-
-	return id, nil
-}
-
-func (r *RepositoryImpl) UpdateChatFlowRoleConfig(ctx context.Context, workflowID int64, chatFlowRole *vo.ChatFlowRoleUpdate) error {
-	var expressions []field.AssignExpr
-	if chatFlowRole.Name != nil {
-		expressions = append(expressions, r.query.ChatFlowRoleConfig.Name.Value(*chatFlowRole.Name))
-	}
-	if chatFlowRole.Description != nil {
-		expressions = append(expressions, r.query.ChatFlowRoleConfig.Description.Value(*chatFlowRole.Description))
-	}
-	if chatFlowRole.AvatarUri != nil {
-		expressions = append(expressions, r.query.ChatFlowRoleConfig.Avatar.Value(*chatFlowRole.AvatarUri))
-	}
-	if chatFlowRole.AudioConfig != nil {
-		expressions = append(expressions, r.query.ChatFlowRoleConfig.AudioConfig.Value(*chatFlowRole.AudioConfig))
-	}
-	if chatFlowRole.BackgroundImageInfo != nil {
-		expressions = append(expressions, r.query.ChatFlowRoleConfig.BackgroundImageInfo.Value(*chatFlowRole.BackgroundImageInfo))
-	}
-	if chatFlowRole.OnboardingInfo != nil {
-		expressions = append(expressions, r.query.ChatFlowRoleConfig.OnboardingInfo.Value(*chatFlowRole.OnboardingInfo))
-	}
-	if chatFlowRole.SuggestReplyInfo != nil {
-		expressions = append(expressions, r.query.ChatFlowRoleConfig.SuggestReplyInfo.Value(*chatFlowRole.SuggestReplyInfo))
-	}
-	if chatFlowRole.UserInputConfig != nil {
-		expressions = append(expressions, r.query.ChatFlowRoleConfig.UserInputConfig.Value(*chatFlowRole.UserInputConfig))
-	}
-
-	if len(expressions) == 0 {
-		return nil
-	}
-
-	_, err := r.query.ChatFlowRoleConfig.WithContext(ctx).
-		Where(r.query.ChatFlowRoleConfig.WorkflowID.Eq(workflowID), r.query.ChatFlowRoleConfig.Version.Eq("")).
-		UpdateColumnSimple(expressions...)
-	if err != nil {
-		return vo.WrapError(errno.ErrDatabaseError, fmt.Errorf("update chat flow role: %w", err))
-	}
-
-	return nil
-}
-
-func (r *RepositoryImpl) GetChatFlowRoleConfig(ctx context.Context, workflowID int64, version string) (_ *entity.ChatFlowRole, err error, isExist bool) {
-	defer func() {
-		if err != nil {
-			err = vo.WrapIfNeeded(errno.ErrDatabaseError, err)
-		}
-	}()
-	role := &model.ChatFlowRoleConfig{}
-	if version != "" {
-		role, err = r.query.ChatFlowRoleConfig.WithContext(ctx).Where(r.query.ChatFlowRoleConfig.WorkflowID.Eq(workflowID), r.query.ChatFlowRoleConfig.Version.Eq(version)).First()
-	} else {
-		role, err = r.query.ChatFlowRoleConfig.WithContext(ctx).Where(r.query.ChatFlowRoleConfig.WorkflowID.Eq(workflowID), r.query.ChatFlowRoleConfig.Version.Eq("")).First()
-	}
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, err, false
-		}
-		return nil, fmt.Errorf("failed to get chat flow role for chatflowID %d: %w", workflowID, err), true
-	}
-	res := &entity.ChatFlowRole{
-		ID:                  role.ID,
-		SpaceID:             role.SpaceID,
-		WorkflowID:          role.WorkflowID,
-		Name:                role.Name,
-		Description:         role.Description,
-		Version:             role.Version,
-		AvatarUri:           role.Avatar,
-		AudioConfig:         role.AudioConfig,
-		BackgroundImageInfo: role.BackgroundImageInfo,
-		OnboardingInfo:      role.OnboardingInfo,
-		SuggestReplyInfo:    role.SuggestReplyInfo,
-		UserInputConfig:     role.UserInputConfig,
-		CreatorID:           role.CreatorID,
-		CreatedAt:           time.UnixMilli(role.CreatedAt),
-	}
-	if role.UpdatedAt > 0 {
-		res.UpdatedAt = time.UnixMilli(role.UpdatedAt)
-	}
-	return res, err, true
-}
-
-func (r *RepositoryImpl) DeleteChatFlowRoleConfig(ctx context.Context, id int64, workflowID int64) error {
-	_, err := r.query.ChatFlowRoleConfig.WithContext(ctx).Where(r.query.ChatFlowRoleConfig.ID.Eq(id), r.query.ChatFlowRoleConfig.WorkflowID.Eq(workflowID)).Delete()
-	return err
 }
 
 func (r *RepositoryImpl) GetVersion(ctx context.Context, id int64, version string) (_ *vo.VersionInfo, existed bool, err error) {

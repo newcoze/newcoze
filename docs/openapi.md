@@ -188,11 +188,10 @@ Content-Type: application/json
       "reply": { "type": "string" }
     },
     "content": ""
-  },
-  "chat_flow_role": {}
+  }
 }
 ```
-> `input` 与 `output` 仅在 `include_input_output=true` 时返回；`chat_flow_role` 仅在对话流配置了角色/开场白时返回（且不包含内部 `connector_id` 字段）。详情响应不再返回 `icon_url`、`created_at`、`updated_at`。
+> `input` 与 `output` 仅在 `include_input_output=true` 时返回。详情响应不再返回 `icon_url`、`created_at`、`updated_at`。
 
 ---
 

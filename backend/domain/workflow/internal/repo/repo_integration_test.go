@@ -119,25 +119,6 @@ func openITDB(t *testing.T) *gorm.DB {
     "deleted_at" TIMESTAMPTZ,
     PRIMARY KEY ("id")
 );`,
-		`CREATE TABLE IF NOT EXISTS "chat_flow_role_config" (
-    "id" BIGINT NOT NULL,
-    "space_id" BIGINT NOT NULL,
-    "workflow_id" BIGINT NOT NULL,
-    "name" VARCHAR(256) NOT NULL,
-    "description" TEXT,
-    "version" VARCHAR(256) DEFAULT '' NOT NULL, -- '' = draft
-    "avatar" VARCHAR(256) NOT NULL,
-    "background_image_info" TEXT,
-    "onboarding_info" TEXT,
-    "suggest_reply_info" TEXT,
-    "audio_config" TEXT,
-    "user_input_config" VARCHAR(256) NOT NULL,
-    "creator_id" BIGINT DEFAULT 0 NOT NULL,
-    "created_at" BIGINT NOT NULL,
-    "updated_at" BIGINT,
-    "deleted_at" TIMESTAMPTZ,
-    PRIMARY KEY ("id")
-);`,
 		`CREATE TABLE IF NOT EXISTS "knowledge_release" (
     "id" BIGINT NOT NULL,
     "knowledge_id" BIGINT NOT NULL,
@@ -213,7 +194,6 @@ func TestCreateVersionKnowledgeLockAtomicityWithPG(t *testing.T) {
 
 	cleanup := func() {
 		db.Exec("DELETE FROM workflow_version_dependency WHERE workflow_id >= ? AND workflow_id < ?", wfID, wfID+10)
-		db.Exec("DELETE FROM chat_flow_role_config WHERE workflow_id >= ? AND workflow_id < ?", wfID, wfID+10)
 		db.Exec("DELETE FROM workflow_reference WHERE referring_id >= ? AND referring_id < ?", wfID, wfID+10)
 		db.Exec("DELETE FROM workflow_version WHERE workflow_id >= ? AND workflow_id < ?", wfID, wfID+10)
 		db.Exec("DELETE FROM workflow_draft WHERE id >= ? AND id < ?", wfID, wfID+10)
@@ -237,28 +217,22 @@ func TestCreateVersionKnowledgeLockAtomicityWithPG(t *testing.T) {
 			CommitID:    commitID,
 		}
 	}
-	roleSnap := &entity.ChatFlowRole{
-		SpaceID: 77, WorkflowID: wfID, Name: "role-snap", Version: "0.0.1", CreatorID: 9001,
-	}
-
-	// 1. 正常提交：version、meta 指针、dependency、roleSnapshot 同事务全部落库
+	// 1. 正常提交：version、meta 指针、dependency 同事务全部落库
 	err = r.CreateVersion(ctx, wfID, mkInfo("0.0.1", "commit-c1"), nil, []*entity.KnowledgeVersionDependency{
 		{ResourceType: 1, ResourceID: kbID, ResourceVersion: "v1.0.0", ReleaseID: rel1ID, ManifestHash: relHash},
-	}, roleSnap)
+	})
 	require.NoError(t, err)
 	var latestVer string
 	require.NoError(t, db.Raw("SELECT latest_version FROM workflow_meta WHERE id = ?", wfID).Scan(&latestVer).Error)
 	assert.Equal(t, "0.0.1", latestVer)
-	var depCnt, roleCnt int64
+	var depCnt int64
 	require.NoError(t, db.Raw("SELECT COUNT(*) FROM workflow_version_dependency WHERE workflow_id = ? AND version = '0.0.1' AND deleted_at IS NULL", wfID).Scan(&depCnt).Error)
 	assert.Equal(t, int64(1), depCnt)
-	require.NoError(t, db.Raw("SELECT COUNT(*) FROM chat_flow_role_config WHERE workflow_id = ? AND version = '0.0.1'", wfID).Scan(&roleCnt).Error)
-	assert.Equal(t, int64(1), roleCnt)
 
-	// 2. TOCTOU：Release 已 revoked（status=3）-> 报 105000044，且 version/meta/dep/role 全部回滚
+	// 2. TOCTOU：Release 已 revoked（status=3）-> 报 105000044，且 version/meta/dep 全部回滚
 	err = r.CreateVersion(ctx, wfID, mkInfo("0.0.2", "commit-c1"), nil, []*entity.KnowledgeVersionDependency{
 		{ResourceType: 1, ResourceID: kbID, ResourceVersion: "v1.0.1", ReleaseID: rel2ID, ManifestHash: relHash},
-	}, &entity.ChatFlowRole{SpaceID: 77, WorkflowID: wfID, Name: "should-rollback", Version: "0.0.2"})
+	})
 	require.Error(t, err)
 	var se errorx.StatusError
 	require.ErrorAs(t, err, &se)
@@ -269,14 +243,12 @@ func TestCreateVersionKnowledgeLockAtomicityWithPG(t *testing.T) {
 	assert.Equal(t, int64(0), depCnt)
 	require.NoError(t, db.Raw("SELECT COUNT(*) FROM workflow_version_dependency WHERE workflow_id = ? AND version = '0.0.2'", wfID).Scan(&depCnt).Error)
 	assert.Equal(t, int64(0), depCnt)
-	require.NoError(t, db.Raw("SELECT COUNT(*) FROM chat_flow_role_config WHERE workflow_id = ? AND version = '0.0.2'", wfID).Scan(&roleCnt).Error)
-	assert.Equal(t, int64(0), roleCnt)
 
 	// 3. TOCTOU：KB 被 Disable（status=3）-> 报 105000011 并整事务回滚
 	require.NoError(t, db.Exec("UPDATE knowledge SET status = 3 WHERE id = ?", kbID).Error)
 	err = r.CreateVersion(ctx, wfID, mkInfo("0.0.3", "commit-c1"), nil, []*entity.KnowledgeVersionDependency{
 		{ResourceType: 1, ResourceID: kbID, ResourceVersion: "v1.0.0", ReleaseID: rel1ID, ManifestHash: relHash},
-	}, nil)
+	})
 	require.Error(t, err)
 	require.ErrorAs(t, err, &se)
 	assert.EqualValues(t, 105000011, se.Code())
@@ -285,7 +257,7 @@ func TestCreateVersionKnowledgeLockAtomicityWithPG(t *testing.T) {
 	require.NoError(t, db.Exec("UPDATE knowledge SET status = 1 WHERE id = ?", kbID).Error)
 
 	// 4. 草稿 CommitID 在发布期间变化 -> 报 105000000 并回滚 version 插入
-	err = r.CreateVersion(ctx, wfID, mkInfo("0.0.4", "stale-commit"), nil, nil, nil)
+	err = r.CreateVersion(ctx, wfID, mkInfo("0.0.4", "stale-commit"), nil, nil)
 	require.Error(t, err)
 	require.ErrorAs(t, err, &se)
 	assert.EqualValues(t, 105000000, se.Code())

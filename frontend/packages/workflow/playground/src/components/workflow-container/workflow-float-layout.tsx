@@ -43,7 +43,6 @@ import {
   type ChatFlowTestFormPanelProps,
 } from '../test-run/chat-flow-test-form-panel';
 import { NodeFormPanel, type NodeFormPanelProps } from '../node-side-sheet';
-import { RoleConfigPanel } from '../flow-role';
 import { FloatLayout, type FloatLayoutProps } from '../float-layout';
 
 const useCloseNodeFormWhenBlur = () => {
@@ -115,7 +114,6 @@ export const WorkflowFloatLayout: React.FC<
       [LayoutPanelKey.TestChatFlowForm]: (p: ChatFlowTestFormPanelProps) => (
         <ChatFlowTestFormPanel {...p} />
       ),
-      [LayoutPanelKey.RoleConfig]: () => <RoleConfigPanel />,
       traceDetail: (p: TraceDetailPanelProps) => <TraceDetailPanel {...p} />,
     }),
     [components],

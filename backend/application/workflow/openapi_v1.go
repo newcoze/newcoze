@@ -309,46 +309,10 @@ type OpenAPIWorkflowOutputSchema struct {
 	Content       string                             `json:"content,omitempty"`
 }
 
-// OpenAPIChatFlowRole is the public OpenAPI representation of a chatflow role
-// without internal fields such as connector_id.
-type OpenAPIChatFlowRole struct {
-	ID                  string                        `json:"id"`
-	WorkflowID          string                        `json:"workflow_id"`
-	Avatar              *workflow.AvatarConfig        `json:"avatar,omitempty"`
-	Description         *string                       `json:"description,omitempty"`
-	OnboardingInfo      *workflow.OnboardingInfo      `json:"onboarding_info,omitempty"`
-	Name                *string                       `json:"name,omitempty"`
-	SuggestReplyInfo    *workflow.SuggestReplyInfo    `json:"suggest_reply_info,omitempty"`
-	BackgroundImageInfo *workflow.BackgroundImageInfo `json:"background_image_info,omitempty"`
-	AudioConfig         *workflow.AudioConfig         `json:"audio_config,omitempty"`
-	UserInputConfig     *workflow.UserInputConfig     `json:"user_input_config,omitempty"`
-	ProjectVersion      *string                       `json:"project_version,omitempty"`
-}
-
-func toOpenAPIChatFlowRole(r *workflow.ChatFlowRole) *OpenAPIChatFlowRole {
-	if r == nil {
-		return nil
-	}
-	return &OpenAPIChatFlowRole{
-		ID:                  r.ID,
-		WorkflowID:          r.WorkflowID,
-		Avatar:              r.Avatar,
-		Description:         r.Description,
-		OnboardingInfo:      r.OnboardingInfo,
-		Name:                r.Name,
-		SuggestReplyInfo:    r.SuggestReplyInfo,
-		BackgroundImageInfo: r.BackgroundImageInfo,
-		AudioConfig:         r.AudioConfig,
-		UserInputConfig:     r.UserInputConfig,
-		ProjectVersion:      r.ProjectVersion,
-	}
-}
-
 type OpenAPIGetWorkflowInfoData struct {
 	WorkflowDetail *OpenAPIWorkflowSummary      `json:"workflow_detail"`
 	Input          *OpenAPIWorkflowInputSchema  `json:"input,omitempty"`
 	Output         *OpenAPIWorkflowOutputSchema `json:"output,omitempty"`
-	ChatFlowRole   *OpenAPIChatFlowRole         `json:"chat_flow_role,omitempty"`
 }
 
 type OpenAPIGetWorkflowInfoV1Response struct {
@@ -499,30 +463,6 @@ func (w *ApplicationService) OpenAPIGetWorkflowInfoV1(ctx context.Context, req *
 
 	if req.IncludeInputOutput {
 		data.Input, data.Output = extractCanvasIOSchema(wf)
-	}
-
-	if IsChatFlow(wf) {
-		roleVersion := ""
-		if !req.IsDebug && wf.LatestPublishedVersion != nil {
-			roleVersion = *wf.LatestPublishedVersion
-		}
-		role, rErr := GetWorkflowDomainSVC().GetChatFlowRole(ctx, wf.ID, roleVersion)
-		if rErr != nil {
-			return nil, rErr
-		}
-		if role == nil && roleVersion != "" {
-			role, rErr = GetWorkflowDomainSVC().GetChatFlowRole(ctx, wf.ID, "")
-			if rErr != nil {
-				return nil, rErr
-			}
-		}
-		if role != nil {
-			wfRole, cErr := w.convertChatFlowRole(ctx, role)
-			if cErr != nil {
-				return nil, cErr
-			}
-			data.ChatFlowRole = toOpenAPIChatFlowRole(wfRole)
-		}
 	}
 
 	return &OpenAPIGetWorkflowInfoV1Response{

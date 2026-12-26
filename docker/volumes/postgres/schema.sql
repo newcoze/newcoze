@@ -317,30 +317,6 @@ CREATE TABLE IF NOT EXISTS "node_execution" (
 CREATE INDEX IF NOT EXISTS "idx_execute_id_node_id" ON "node_execution" ("execute_id", "node_id");
 CREATE INDEX IF NOT EXISTS "idx_execute_id_parent_node_id" ON "node_execution" ("execute_id", "parent_node_id");
 
-CREATE TABLE IF NOT EXISTS "chat_flow_role_config" (
-    "id" BIGINT NOT NULL,
-    "space_id" BIGINT NOT NULL,
-    "workflow_id" BIGINT NOT NULL,
-    "name" VARCHAR(256) DEFAULT '' NOT NULL,
-    "description" TEXT DEFAULT '' NOT NULL,
-    "version" VARCHAR(256) DEFAULT '' NOT NULL, -- '' = draft
-    "avatar" VARCHAR(256) DEFAULT '' NOT NULL,
-    "background_image_info" TEXT DEFAULT '' NOT NULL,
-    "onboarding_info" TEXT DEFAULT '' NOT NULL,
-    "suggest_reply_info" TEXT DEFAULT '' NOT NULL,
-    "audio_config" TEXT DEFAULT '' NOT NULL,
-    "user_input_config" TEXT DEFAULT '' NOT NULL,
-    "creator_id" BIGINT DEFAULT 0 NOT NULL,
-    "created_at" BIGINT NOT NULL,
-    "updated_at" BIGINT,
-    "deleted_at" TIMESTAMPTZ,
-    PRIMARY KEY ("id")
-);
-CREATE INDEX IF NOT EXISTS "idx_chat_flow_role_space_wf_ver"
-    ON "chat_flow_role_config" ("space_id", "workflow_id", "version");
-CREATE UNIQUE INDEX IF NOT EXISTS "uniq_chat_flow_role_wf_ver"
-    ON "chat_flow_role_config" ("workflow_id", "version") WHERE "deleted_at" IS NULL;
-
 CREATE TABLE IF NOT EXISTS "conversation" (
     "id" BIGINT NOT NULL,
     "space_id" BIGINT NOT NULL,

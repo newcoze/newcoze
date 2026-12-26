@@ -22,12 +22,10 @@ import { EInputMode } from '@/types/props';
 import ChatFlowUserIcon from '@/assets/chatflow-logo.png';
 
 import { type IBuilderChatProps } from '../type';
-import { getConnectorId } from '../helper/get-connector-id';
 import {
   type ProjectInfoResp,
   type WorkflowInfoResp,
   type InitData,
-  type NewcozeApiFullFilledRes,
 } from '../data-type';
 const getFormatAppData = (
   appData?: ProjectInfoResp['data'],
@@ -139,8 +137,7 @@ export const getBotInfo = async (
         ?.get<
           unknown,
           {
-            data: WorkflowInfoResp & {
-              chat_flow_role?: WorkflowInfoResp['role'];
+            data: {
               workflow_detail?: {
                 workflow_name?: string;
                 icon_url?: string;
@@ -155,8 +152,6 @@ export const getBotInfo = async (
         .catch(() => null)
     : null;
 
-  const workflowData =
-    workflowRes?.data?.chat_flow_role || workflowRes?.data?.role;
   const detail = workflowRes?.data?.workflow_detail;
   const appInfo = getFormatAppData(
     detail
@@ -165,7 +160,7 @@ export const getBotInfo = async (
           icon_url: detail.icon_url,
         }
       : undefined,
-    workflowData,
+    undefined,
     props,
   );
   if (props?.workflow?.id && !appInfo.botInfo.url) {

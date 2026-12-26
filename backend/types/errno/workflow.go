@@ -49,7 +49,6 @@ const (
 const (
 	ErrConversationNodeOperationFail    = 777777782
 	ErrMessageNodeOperationFail         = 777777781
-	ErrChatFlowRoleOperationFail        = 777777780
 	ErrConversationOfAppOperationFail   = 777777779
 	ErrWorkflowSpecifiedVersionNotFound = 777777778
 	ErrWorkflowCanceledByUser           = 777777777
@@ -136,12 +135,6 @@ func init() {
 	code.Register(
 		ErrWorkflowOperationFail,
 		"Workflow operation failure: {cause}",
-		code.WithAffectStability(false),
-	)
-
-	code.Register(
-		ErrChatFlowRoleOperationFail,
-		"ChatFlowRole operation failure: {cause}",
 		code.WithAffectStability(false),
 	)
 

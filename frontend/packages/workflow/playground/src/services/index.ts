@@ -19,7 +19,6 @@ export { TestRunReporterService } from './test-run-reporter-service';
 export { WorkflowEditService } from './workflow-edit-service';
 
 export { WorkflowSaveService } from './workflow-save-service';
-export { RoleService } from './role-service';
 export { RelatedCaseDataService } from './related-case-data-service';
 
 export { ChatflowService } from './chatflow-service';

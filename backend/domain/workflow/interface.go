@@ -53,8 +53,6 @@ type Service interface {
 
 	GetWorkflowDependenceResource(ctx context.Context, workflowID int64) (*vo.DependenceResource, error)
 
-	ChatFlowRole
-
 	BindConvRelatedInfo(ctx context.Context, convID int64, info entity.ConvRelatedInfo) error
 	GetConvRelatedInfo(ctx context.Context, convID int64) (*entity.ConvRelatedInfo, bool, func() error, error)
 	Suggest(ctx context.Context, input *vo.SuggestInfo) ([]string, error)
@@ -63,12 +61,8 @@ type Service interface {
 type Repository interface {
 	CreateMeta(ctx context.Context, meta *vo.Meta) (int64, error)
 	QueryKnowledgeForLock(ctx context.Context, spaceID, kbID int64, concreteVersion string) (*entity.KnowledgeReleaseLookup, error)
-	CreateVersion(ctx context.Context, id int64, info *vo.VersionInfo, newRefs map[entity.WorkflowReferenceKey]struct{}, knowledgeDeps []*entity.KnowledgeVersionDependency, roleSnapshot *entity.ChatFlowRole) (err error)
+	CreateVersion(ctx context.Context, id int64, info *vo.VersionInfo, newRefs map[entity.WorkflowReferenceKey]struct{}, knowledgeDeps []*entity.KnowledgeVersionDependency) (err error)
 	CreateOrUpdateDraft(ctx context.Context, id int64, draft *vo.DraftInfo) error
-	CreateChatFlowRoleConfig(ctx context.Context, chatFlowRole *entity.ChatFlowRole) (int64, error)
-	UpdateChatFlowRoleConfig(ctx context.Context, workflowID int64, chatFlowRole *vo.ChatFlowRoleUpdate) error
-	GetChatFlowRoleConfig(ctx context.Context, workflowID int64, version string) (*entity.ChatFlowRole, error, bool)
-	DeleteChatFlowRoleConfig(ctx context.Context, id int64, workflowID int64) error
 	Delete(ctx context.Context, id int64) error
 	MDelete(ctx context.Context, ids []int64) error
 	GetMeta(ctx context.Context, id int64) (*vo.Meta, error)

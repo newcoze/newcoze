@@ -14,9 +14,8 @@ import (
 )
 
 var (
-	Q                  = new(Query)
-	ChatFlowRoleConfig *chatFlowRoleConfig
-	NodeExecution      *nodeExecution
+	Q                 = new(Query)
+	NodeExecution     *nodeExecution
 	WorkflowDraft      *workflowDraft
 	WorkflowExecution  *workflowExecution
 	WorkflowMeta       *workflowMeta
@@ -27,7 +26,6 @@ var (
 
 func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	*Q = *Use(db, opts...)
-	ChatFlowRoleConfig = &Q.ChatFlowRoleConfig
 	NodeExecution = &Q.NodeExecution
 	WorkflowDraft = &Q.WorkflowDraft
 	WorkflowExecution = &Q.WorkflowExecution
@@ -40,7 +38,6 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 	return &Query{
 		db:                 db,
-		ChatFlowRoleConfig: newChatFlowRoleConfig(db, opts...),
 		NodeExecution:      newNodeExecution(db, opts...),
 		WorkflowDraft:      newWorkflowDraft(db, opts...),
 		WorkflowExecution:  newWorkflowExecution(db, opts...),
@@ -54,7 +51,6 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 type Query struct {
 	db *gorm.DB
 
-	ChatFlowRoleConfig chatFlowRoleConfig
 	NodeExecution      nodeExecution
 	WorkflowDraft      workflowDraft
 	WorkflowExecution  workflowExecution
@@ -69,7 +65,6 @@ func (q *Query) Available() bool { return q.db != nil }
 func (q *Query) clone(db *gorm.DB) *Query {
 	return &Query{
 		db:                 db,
-		ChatFlowRoleConfig: q.ChatFlowRoleConfig.clone(db),
 		NodeExecution:      q.NodeExecution.clone(db),
 		WorkflowDraft:      q.WorkflowDraft.clone(db),
 		WorkflowExecution:  q.WorkflowExecution.clone(db),
@@ -91,7 +86,6 @@ func (q *Query) WriteDB() *Query {
 func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 	return &Query{
 		db:                 db,
-		ChatFlowRoleConfig: q.ChatFlowRoleConfig.replaceDB(db),
 		NodeExecution:      q.NodeExecution.replaceDB(db),
 		WorkflowDraft:      q.WorkflowDraft.replaceDB(db),
 		WorkflowExecution:  q.WorkflowExecution.replaceDB(db),
@@ -103,7 +97,6 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 }
 
 type queryCtx struct {
-	ChatFlowRoleConfig IChatFlowRoleConfigDo
 	NodeExecution      INodeExecutionDo
 	WorkflowDraft      IWorkflowDraftDo
 	WorkflowExecution  IWorkflowExecutionDo
@@ -115,7 +108,6 @@ type queryCtx struct {
 
 func (q *Query) WithContext(ctx context.Context) *queryCtx {
 	return &queryCtx{
-		ChatFlowRoleConfig: q.ChatFlowRoleConfig.WithContext(ctx),
 		NodeExecution:      q.NodeExecution.WithContext(ctx),
 		WorkflowDraft:      q.WorkflowDraft.WithContext(ctx),
 		WorkflowExecution:  q.WorkflowExecution.WithContext(ctx),

@@ -465,9 +465,6 @@ paths:
                               $ref: '#/components/schemas/ParameterSchema'
                           content:
                             type: string
-                      chat_flow_role:
-                        type: object
-                        additionalProperties: true
                   detail:
                     $ref: '#/components/schemas/OpenAPIDetail'
         '403':

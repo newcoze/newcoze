@@ -94,7 +94,6 @@ var path2Table2Columns2Model = map[string]map[string]map[string]any{
 		"workflow_execution":    {},
 		"node_execution":        {},
 		"workflow_snapshot":     {},
-		"chat_flow_role_config": {},
 	},
 
 	"domain/openauth/openapiauth/internal/dal/query": {

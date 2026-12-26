@@ -40,7 +40,6 @@ const workflowOperationApiNameMap = {
   GetWorkflowDetailInfo: 'OPGetWorkflowDetailInfo',
   GetNodeExecuteHistory: 'OPGetNodeExecuteHistory',
   VersionHistoryList: 'OPVersionHistoryList',
-  GetChatFlowRole: 'OPGetChatFlowRole',
   ListRootSpans: 'OPListRootSpans',
   GetTraceSDK: 'OPGetTraceSDK',
 };

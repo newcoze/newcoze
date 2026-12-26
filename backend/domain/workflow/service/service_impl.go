@@ -561,103 +561,8 @@ func isRefGlobalVariable(s *schema.NodeSchema) bool {
 	return false
 }
 
-func (i *impl) CreateChatFlowRole(ctx context.Context, role *vo.ChatFlowRoleCreate) (int64, error) {
-	id, err := i.repo.CreateChatFlowRoleConfig(ctx, &entity.ChatFlowRole{
-		SpaceID:             role.SpaceID,
-		Name:                role.Name,
-		Description:         role.Description,
-		WorkflowID:          role.WorkflowID,
-		CreatorID:           role.CreatorID,
-		AudioConfig:         role.AudioConfig,
-		UserInputConfig:     role.UserInputConfig,
-		AvatarUri:           role.AvatarUri,
-		BackgroundImageInfo: role.BackgroundImageInfo,
-		OnboardingInfo:      role.OnboardingInfo,
-		SuggestReplyInfo:    role.SuggestReplyInfo,
-	})
-
-	if err != nil {
-		return 0, err
-	}
-
-	return id, nil
-}
-
-func (i *impl) UpdateChatFlowRole(ctx context.Context, workflowID int64, role *vo.ChatFlowRoleUpdate) error {
-	err := i.repo.UpdateChatFlowRoleConfig(ctx, workflowID, role)
-
-	if err != nil {
-		return err
-	}
-
-	return nil
-}
-
-func (i *impl) GetChatFlowRole(ctx context.Context, workflowID int64, version string) (*entity.ChatFlowRole, error) {
-	role, err, isExist := i.repo.GetChatFlowRoleConfig(ctx, workflowID, version)
-	if !isExist {
-		logs.CtxWarnf(ctx, "chat flow role not exist, workflow id %v, version %v", workflowID, version)
-		// Return (nil, nil) on 'NotExist' to align with the production behavior,
-		// where the GET API may be called before the CREATE API during chatflow creation.
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return role, nil
-}
-
-func (i *impl) DeleteChatFlowRole(ctx context.Context, id int64, workflowID int64) error {
-	return i.repo.DeleteChatFlowRoleConfig(ctx, id, workflowID)
-}
-
 func (i *impl) Suggest(ctx context.Context, input *vo.SuggestInfo) ([]string, error) {
 	return i.repo.Suggest(ctx, input)
-}
-
-func (i *impl) PublishChatFlowRole(ctx context.Context, policy *vo.PublishRolePolicy) error {
-	if policy.WorkflowID == 0 || policy.CreatorID == 0 || policy.Version == "" {
-		logs.CtxErrorf(ctx, "invalid publish role policy, workflow id %v, creator id %v should not be zero, version %v should not be empty", policy.WorkflowID, policy.CreatorID, policy.Version)
-		return vo.WrapError(errno.ErrInvalidParameter, fmt.Errorf("invalid publish role policy, workflow id %v, creator id %v should not be zero, version %v should not be empty", policy.WorkflowID, policy.CreatorID, policy.Version))
-	}
-	wf, err := i.repo.GetEntity(ctx, &vo.GetPolicy{
-		ID:       policy.WorkflowID,
-		MetaOnly: true,
-	})
-	if err != nil {
-		return err
-	}
-	if wf.Mode != cloudworkflow.WorkflowMode_ChatFlow {
-		return vo.WrapError(errno.ErrChatFlowRoleOperationFail, fmt.Errorf("workflow id %v, mode %v is not a chatflow", policy.WorkflowID, wf.Mode))
-	}
-	role, err, isExist := i.repo.GetChatFlowRoleConfig(ctx, policy.WorkflowID, "")
-	if !isExist {
-		logs.CtxErrorf(ctx, "get draft chat flow role nil, workflow id %v", policy.WorkflowID)
-		return vo.WrapError(errno.ErrChatFlowRoleOperationFail, fmt.Errorf("get draft chat flow role nil, workflow id %v", policy.WorkflowID))
-	}
-	if err != nil {
-		return vo.WrapIfNeeded(errno.ErrChatFlowRoleOperationFail, err)
-	}
-
-	_, err = i.repo.CreateChatFlowRoleConfig(ctx, &entity.ChatFlowRole{
-		SpaceID:             wf.SpaceID,
-		Name:                role.Name,
-		Description:         role.Description,
-		WorkflowID:          policy.WorkflowID,
-		CreatorID:           policy.CreatorID,
-		AudioConfig:         role.AudioConfig,
-		UserInputConfig:     role.UserInputConfig,
-		AvatarUri:           role.AvatarUri,
-		BackgroundImageInfo: role.BackgroundImageInfo,
-		OnboardingInfo:      role.OnboardingInfo,
-		SuggestReplyInfo:    role.SuggestReplyInfo,
-		Version:             policy.Version,
-	})
-
-	if err != nil {
-		return err
-	}
-	return nil
 }
 
 func canvasToRefs(referringID int64, canvasStr string) (map[entity.WorkflowReferenceKey]struct{}, error) {
@@ -784,28 +689,9 @@ func (i *impl) Publish(ctx context.Context, policy *vo.PublishPolicy) (err error
 		CommitID: draft.CommitID,
 	}
 
-	roleSnapshot := (*entity.ChatFlowRole)(nil)
-	if meta.Mode == cloudworkflow.WorkflowMode_ChatFlow {
-		role, rErr, isExist := i.repo.GetChatFlowRoleConfig(ctx, policy.ID, "")
-		if rErr != nil {
-			return rErr
-		}
-		if isExist && role != nil {
-			roleSnapshot = &entity.ChatFlowRole{
-				SpaceID: meta.SpaceID, Name: role.Name, Description: role.Description,
-				WorkflowID: policy.ID, CreatorID: policy.CreatorID,
-				AudioConfig: role.AudioConfig, UserInputConfig: role.UserInputConfig,
-				AvatarUri: role.AvatarUri, BackgroundImageInfo: role.BackgroundImageInfo,
-				OnboardingInfo: role.OnboardingInfo, SuggestReplyInfo: role.SuggestReplyInfo,
-				Version: policy.Version,
-			}
-		}
-	}
-	if err = i.repo.CreateVersion(ctx, policy.ID, versionInfo, wfRefs, kbDeps, roleSnapshot); err != nil {
+	if err = i.repo.CreateVersion(ctx, policy.ID, versionInfo, wfRefs, kbDeps); err != nil {
 		return err
 	}
-
-	// Standalone Chatflow publishing also snapshots chat_flow_role_config.
 
 	return nil
 }
@@ -864,39 +750,8 @@ func (i *impl) CopyWorkflow(ctx context.Context, workflowID int64, policy vo.Cop
 	if err != nil {
 		return nil, err
 	}
-	// chat flow should copy role config
-	if wf.Mode == cloudworkflow.WorkflowMode_ChatFlow {
-		role, err, isExist := i.repo.GetChatFlowRoleConfig(ctx, workflowID, "")
-		if !isExist {
-			logs.CtxErrorf(ctx, "get draft chat flow role nil, workflow id %v", workflowID)
-			return nil, vo.WrapError(errno.ErrChatFlowRoleOperationFail, fmt.Errorf("get draft chat flow role nil, workflow id %v", workflowID))
-		}
-
-		if err != nil {
-			return nil, vo.WrapIfNeeded(errno.ErrChatFlowRoleOperationFail, err)
-		}
-		_, err = i.repo.CreateChatFlowRoleConfig(ctx, &entity.ChatFlowRole{
-			SpaceID:             wf.SpaceID,
-			Name:                role.Name,
-			Description:         role.Description,
-			WorkflowID:          wf.ID,
-			CreatorID:           wf.CreatorID,
-			AudioConfig:         role.AudioConfig,
-			UserInputConfig:     role.UserInputConfig,
-			AvatarUri:           role.AvatarUri,
-			BackgroundImageInfo: role.BackgroundImageInfo,
-			OnboardingInfo:      role.OnboardingInfo,
-			SuggestReplyInfo:    role.SuggestReplyInfo,
-		})
-
-		if err != nil {
-			return nil, err
-		}
-
-	}
 
 	return wf, nil
-
 }
 
 func (i *impl) GetWorkflowDependenceResource(ctx context.Context, workflowID int64) (*vo.DependenceResource, error) {

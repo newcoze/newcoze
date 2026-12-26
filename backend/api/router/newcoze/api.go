@@ -286,9 +286,6 @@ func Register(r *server.Hertz) {
 			wf.POST("/workflow_detail_info", newcoze.GetWorkflowDetailInfo)
 			wf.POST("/workflow_list", newcoze.GetWorkFlowList)
 			wf.POST("/workflow_references", newcoze.GetWorkflowReferences)
-			wf.POST("/chat_flow_role/create", newcoze.CreateChatFlowRole)
-			wf.POST("/chat_flow_role/delete", newcoze.DeleteChatFlowRole)
-			wf.GET("/chat_flow_role/get", newcoze.GetChatFlowRole)
 			wf.POST("/upload/auth_token", newcoze.GetWorkflowUploadAuthToken)
 		}
 	}

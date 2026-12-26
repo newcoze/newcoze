@@ -648,65 +648,6 @@ func ValidateTree(ctx context.Context, c *app.RequestContext) {
 	c.JSON(consts.StatusOK, resp)
 }
 
-// GetChatFlowRole .
-// @router /api/workflow_api/chat_flow_role/get [GET]
-func GetChatFlowRole(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req workflow.GetChatFlowRoleRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-
-	resp, err := appworkflow.SVC.GetChatFlowRole(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-
-	c.JSON(consts.StatusOK, resp)
-}
-
-// CreateChatFlowRole .
-// @router /api/workflow_api/chat_flow_role/create [POST]
-func CreateChatFlowRole(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req workflow.CreateChatFlowRoleRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-	resp, err := appworkflow.SVC.CreateChatFlowRole(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-
-	c.JSON(consts.StatusOK, resp)
-}
-
-// DeleteChatFlowRole .
-// @router /api/workflow_api/chat_flow_role/delete [POST]
-func DeleteChatFlowRole(ctx context.Context, c *app.RequestContext) {
-	var err error
-	var req workflow.DeleteChatFlowRoleRequest
-	err = c.BindAndValidate(&req)
-	if err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-
-	resp, err := appworkflow.SVC.DeleteChatFlowRole(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-
-	c.JSON(consts.StatusOK, resp)
-}
-
 // ListPublishWorkflow .
 // @router /api/workflow_api/list_publish_workflow [POST]
 func ListPublishWorkflow(ctx context.Context, c *app.RequestContext) {
