@@ -39,6 +39,8 @@ import { IconCozIllusAdd } from '@coze-arch/coze-design/illustrations';
 import { IconCozPlus } from '@coze-arch/coze-design/icons';
 import { Button, Empty, Input, Modal, Toast } from '@coze-arch/coze-design';
 
+import { CreateSkillModal } from '../skill/skill-create-modal';
+import { skillApi, SkillInUseError } from '../skill/skill-api';
 import { CreateMCPServerModal } from '../mcp/mcp-server-modal';
 import { mcpApi, MCPInUseError } from '../mcp/mcp-api';
 import { CreateKnowledgeModal } from '../knowledge/external-knowledge-modal';
@@ -52,7 +54,7 @@ export type { ResourceListItem };
 export { StarToggleButton };
 
 export type ResourceKind =
-  'workflows' | 'chatflows' | 'knowledge' | 'mcp' | 'databases';
+  'workflows' | 'chatflows' | 'knowledge' | 'mcp' | 'skills' | 'databases';
 
 type ResourceView = 'all' | 'starred' | 'published' | 'unpublished';
 
@@ -138,6 +140,14 @@ const KIND_META: Record<
     createLabel: '接入 MCP',
     hasPublishFilter: false,
     detailPath: (sid, it) => `/space/${sid}/mcp/${it.res_id}`,
+  },
+  skills: {
+    title: 'Skills',
+    subtitle:
+      '管理符合 Agent Skills 开放规范的知识与任务指引资产（SKILL.md / scripts / references / assets），供 Agent 节点按需渐进式加载。',
+    createLabel: '新建 / 导入 Skill',
+    hasPublishFilter: true,
+    detailPath: (sid, it) => `/space/${sid}/skills/${it.res_id}`,
   },
   databases: {
     title: '数据库',
@@ -226,6 +236,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
   const [createOpen, setCreateOpen] = useState(false);
   const [knowledgeCreateOpen, setKnowledgeCreateOpen] = useState(false);
   const [mcpCreateOpen, setMcpCreateOpen] = useState(false);
+  const [skillCreateOpen, setSkillCreateOpen] = useState(false);
   const [createName, setCreateName] = useState('');
   const [createDesc, setCreateDesc] = useState('');
   const [creating, setCreating] = useState(false);
@@ -403,7 +414,9 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           ? '删除连接将同时移除已勾选表配置（不影响外部数据库），若仍被工作流引用将被拦截。'
           : kind === 'mcp'
             ? '删除 MCP 服务将同时移除已同步的工具快照，若仍被工作流引用将被拦截。'
-            : '删除后不可恢复，请确认无其他工作流依赖此资源。',
+            : kind === 'skills'
+              ? '删除 Skill 将移除其草稿及版本配置，若仍被工作流中的 Agent 节点引用将被拦截。'
+              : '删除后不可恢复，请确认无其他工作流依赖此资源。',
       okText: '删除',
       okButtonProps: { type: 'danger' },
       onOk: async () => {
@@ -416,6 +429,12 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           }
           if (kind === 'mcp') {
             await mcpApi.deleteServer(item.res_id);
+            Toast.success('已删除');
+            loadList();
+            return;
+          }
+          if (kind === 'skills') {
+            await skillApi.deleteSkill(space_id, item.res_id);
             Toast.success('已删除');
             loadList();
             return;
@@ -442,7 +461,11 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           Toast.success('已删除');
           loadList();
         } catch (e) {
-          if (e instanceof DatasourceInUseError || e instanceof MCPInUseError) {
+          if (
+            e instanceof DatasourceInUseError ||
+            e instanceof MCPInUseError ||
+            e instanceof SkillInUseError
+          ) {
             setBlockedRefs(e.referencingWorkflows);
             setBlockedModalOpen(true);
             return;
@@ -559,6 +582,10 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
             }
             if (kind === 'mcp') {
               setMcpCreateOpen(true);
+              return;
+            }
+            if (kind === 'skills') {
+              setSkillCreateOpen(true);
               return;
             }
             setCreateName('');
@@ -729,6 +756,22 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
         />
       ) : null}
 
+      {kind === 'skills' ? (
+        <CreateSkillModal
+          visible={skillCreateOpen}
+          spaceId={space_id}
+          onCancel={() => setSkillCreateOpen(false)}
+          onCreated={skillId => {
+            setSkillCreateOpen(false);
+            if (skillId) {
+              navigate(`/space/${space_id}/skills/${skillId}`);
+              return;
+            }
+            loadList();
+          }}
+        />
+      ) : null}
+
       {kind === 'databases' ? (
         <ConnectionFormModal
           visible={dbConnModalOpen}
@@ -751,13 +794,15 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
         />
       ) : null}
 
-      {kind === 'databases' || kind === 'mcp' ? (
+      {kind === 'databases' || kind === 'mcp' || kind === 'skills' ? (
         <ResourceInUseModal
           visible={blockedModalOpen}
           title={
             kind === 'mcp'
               ? '无法删除：MCP 服务仍被工作流引用'
-              : '无法删除：连接仍被工作流引用'
+              : kind === 'skills'
+                ? '无法删除：Skill 仍被工作流引用'
+                : '无法删除：连接仍被工作流引用'
           }
           workflows={blockedRefs}
           onClose={() => setBlockedModalOpen(false)}

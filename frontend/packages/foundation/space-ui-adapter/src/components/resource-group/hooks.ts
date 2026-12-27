@@ -20,7 +20,12 @@ import { Toast } from '@coze-arch/coze-design';
 
 /** Resource kinds that can own custom groups. Mirrors SpaceSubModuleEnum. */
 export type GroupableKind =
-  'workflows' | 'chatflows' | 'knowledge' | 'mcp' | 'databases';
+  | 'workflows'
+  | 'chatflows'
+  | 'knowledge'
+  | 'mcp'
+  | 'skills'
+  | 'databases';
 
 /**
  * res_type values used by the backend. Workflow and chatflow intentionally
@@ -32,6 +37,7 @@ export const KIND_RES_TYPE: Record<GroupableKind, number> = {
   chatflows: 2,
   knowledge: 4,
   databases: 6,
+  skills: 7,
 };
 
 export interface IResourceGroup {

@@ -30,12 +30,14 @@ import {
   ChatflowsPage,
   KnowledgePage,
   MCPPage,
+  SkillsPage,
   DatabasesPage,
   Redirect,
   spaceSubMenu,
   adminSubMenu,
   WorkflowPage,
   MCPDetailPage,
+  SkillDetailPage,
   KnowledgeDetail,
   KnowledgeUpload,
   DatabaseDetail,
@@ -205,6 +207,21 @@ export const router: ReturnType<typeof createBrowserRouter> =
                   element: <MCPDetailPage />,
                   loader: () => ({
                     subMenuKey: SpaceSubModuleEnum.MCP,
+                    hasSider: false,
+                  }),
+                },
+                {
+                  path: 'skills',
+                  Component: SkillsPage,
+                  loader: () => ({
+                    subMenuKey: SpaceSubModuleEnum.SKILLS,
+                  }),
+                },
+                {
+                  path: 'skills/:skill_id',
+                  element: <SkillDetailPage />,
+                  loader: () => ({
+                    subMenuKey: SpaceSubModuleEnum.SKILLS,
                     hasSider: false,
                   }),
                 },

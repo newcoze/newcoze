@@ -42,6 +42,7 @@ const (
 	ResourceRefMCPTool         ResourceRefType = 5
 	ResourceRefModel           ResourceRefType = 6
 	ResourceRefSubWorkflow     ResourceRefType = 7
+	ResourceRefSkill           ResourceRefType = 8
 )
 
 // ReferencingWorkflow describes a workflow referencing a given resource across draft/published stages.

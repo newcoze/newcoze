@@ -17,13 +17,13 @@
 /* eslint-disable complexity */
 
 import { isFunction, isString, isObject } from 'lodash-es';
-import { type FlowNodeEntity } from '@flowgram-adapter/free-layout-editor';
 import { WorkflowNodeData } from '@newcoze-workflow/nodes';
 import type { NodeResult } from '@newcoze-workflow/base/api';
 import { type StandardNodeType } from '@newcoze-workflow/base';
 import { LogObjSpecialKey } from '@newcoze-common/json-viewer';
 import { I18n } from '@newcoze-arch/i18n';
 import { MockHitStatus } from '@newcoze-arch/bot-api/debugger_api';
+import { type FlowNodeEntity } from '@flowgram-adapter/free-layout-editor';
 
 import { type Log, type LogValueType, type OutputLog } from '../types';
 import {
@@ -159,7 +159,8 @@ const generateOutput = (
   /** Code, Llm nodes need to display raw */
   const textHasRawout = type === 'Text' && hasStringOutput(rawData);
   const hasRawOutput =
-    (type && ['Code', 'LLM', 'Question'].includes(type)) || textHasRawout;
+    (type && ['Code', 'LLM', 'Agent', 'Question'].includes(type)) ||
+    textHasRawout;
 
   /** Step 2.2: Handling errorInfo */
   if (errorInfo) {
@@ -198,8 +199,17 @@ const generateOutput = (
     type: LogType.Output,
   };
 
-  if (type === 'LLM') {
+  if (type === 'LLM' || type === 'Agent') {
     generateLLMOutput(logs, responseExtra, node);
+  }
+
+  if (type === 'Agent' && responseExtra.agent_trace) {
+    logs.push({
+      type: LogType.Reasoning,
+      label: 'Agent 执行轨迹',
+      data: responseExtra.agent_trace,
+      copyTooltip: I18n.t('workflow_detail_title_testrun_copyoutput'),
+    });
   }
 
   if (type === 'End') {

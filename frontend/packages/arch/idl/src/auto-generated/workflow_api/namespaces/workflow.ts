@@ -244,6 +244,7 @@ export enum EventType {
   InputNode = 5,
   WorkflowLocalPlugin = 6,
   WorkflowOauthPlugin = 7,
+  AgentApproval = 8,
 }
 
 export enum ExeternalRunMode {
@@ -413,6 +414,7 @@ export enum NodeTemplateType {
   VideoGeneration = 65,
   LTMWrite = 66,
   LTMRead = 67,
+  Agent = 68,
 }
 
 /** 节点结构 */
@@ -466,6 +468,7 @@ export enum NodeType {
   VideoGeneration = 65,
   LTMWrite = 66,
   LTMRead = 67,
+  Agent = 68,
 }
 
 export enum OAuthStatus {

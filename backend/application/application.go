@@ -31,6 +31,7 @@ import (
 	"github.com/newcoze/newcoze/backend/application/modelmgr"
 	"github.com/newcoze/newcoze/backend/application/openauth"
 	"github.com/newcoze/newcoze/backend/application/permission"
+	"github.com/newcoze/newcoze/backend/application/skill"
 	"github.com/newcoze/newcoze/backend/application/template"
 	"github.com/newcoze/newcoze/backend/application/upload"
 	"github.com/newcoze/newcoze/backend/application/user"
@@ -51,6 +52,8 @@ import (
 	messageImpl "github.com/newcoze/newcoze/backend/crossdomain/message/impl"
 	crosspermission "github.com/newcoze/newcoze/backend/crossdomain/permission"
 	permissionImpl "github.com/newcoze/newcoze/backend/crossdomain/permission/impl"
+	crossskill "github.com/newcoze/newcoze/backend/crossdomain/skill"
+	skillImpl "github.com/newcoze/newcoze/backend/crossdomain/skill/impl"
 	crossupload "github.com/newcoze/newcoze/backend/crossdomain/upload"
 	uploadImpl "github.com/newcoze/newcoze/backend/crossdomain/upload/impl"
 	crossuser "github.com/newcoze/newcoze/backend/crossdomain/user"
@@ -121,6 +124,12 @@ func Init(ctx context.Context) error {
 		Client: mcpclient.NewClient(),
 	})
 
+	skillSVC := skill.InitService(&skill.ServiceComponents{
+		IDGen:   infra.IDGenSVC,
+		DB:      infra.DB,
+		Storage: infra.OSS,
+	})
+
 	memorySVC := memory.InitService(&memory.ServiceComponents{
 		IDGen: infra.IDGenSVC,
 		DB:    infra.DB,
@@ -177,6 +186,7 @@ func Init(ctx context.Context) error {
 	crossdatasource.SetDefaultSVC(datasourceImpl.InitDomainService(datasourceSVC.DomainSVC))
 	crossknowledge.SetDefaultSVC(knowledgeImpl.InitDomainService(knowledgeSVC.DomainSVC))
 	crossmcp.SetDefaultSVC(mcpImpl.InitDomainService(mcpSVC.DomainSVC))
+	crossskill.SetDefaultSVC(skillImpl.InitDomainService(skillSVC.DomainSVC))
 	crossvariables.SetDefaultSVC(variablesImpl.InitDomainService(memorySVC.VariablesDomainSVC))
 	crossworkflow.SetDefaultSVC(workflowImpl.InitDomainService(workflowSVC.DomainSVC))
 	crossconversation.SetDefaultSVC(conversationImpl.InitDomainService(conversationSVC.ConversationDomainSVC))

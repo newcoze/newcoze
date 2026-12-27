@@ -103,6 +103,7 @@ export enum StandardNodeType {
 
   JsonStringify = '58',
   JsonParser = '59',
+  Agent = '68',
 }
 
 /**
@@ -121,7 +122,8 @@ export const NODE_ORDER = {
   [StandardNodeType.End]: 2,
   [StandardNodeType.Api]: 3,
   [StandardNodeType.LLM]: 4,
-  [StandardNodeType.Code]: 5,
+  [StandardNodeType.Agent]: 5,
+  [StandardNodeType.Code]: 6,
   [StandardNodeType.Dataset]: 6,
   [StandardNodeType.SubWorkflow]: 7,
   [StandardNodeType.Imageflow]: 8,

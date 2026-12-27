@@ -60,8 +60,11 @@ export const ChatflowsPage = lazy(() =>
 export const KnowledgePage = lazy(() =>
   import('../pages/resources').then(m => ({ default: m.KnowledgePage })),
 );
-export const PluginsPage = lazy(() =>
-  import('../pages/resources').then(m => ({ default: m.PluginsPage })),
+export const MCPPage = lazy(() =>
+  import('../pages/resources').then(m => ({ default: m.MCPPage })),
+);
+export const SkillsPage = lazy(() =>
+  import('../pages/resources').then(m => ({ default: m.SkillsPage })),
 );
 export const DatabasesPage = lazy(() =>
   import('../pages/resources').then(m => ({ default: m.DatabasesPage })),
@@ -106,6 +109,13 @@ export const WorkflowPage = lazy(() =>
 export const MCPDetailPage = lazy(() =>
   import('../pages/mcp/mcp-detail-page').then(m => ({
     default: m.MCPDetailPage,
+  })),
+);
+
+// Agent Skill detail page
+export const SkillDetailPage = lazy(() =>
+  import('../pages/skill/skill-detail-page').then(m => ({
+    default: m.SkillDetailPage,
   })),
 );
 

@@ -16,6 +16,7 @@
 
 import { StandardNodeType, useWorkflowNode } from '@newcoze-workflow/base';
 
+import { AgentContent } from '@/nodes-v2/agent';
 import { VariableContent } from '@/node-registries/variable';
 import { TriggerUpsertContent } from '@/node-registries/trigger-upsert';
 import { TriggerReadContent } from '@/node-registries/trigger-read';
@@ -65,6 +66,7 @@ const ContentMap = {
   [StandardNodeType.Question]: QuestionContent,
   [StandardNodeType.Output]: OutputContent,
   [StandardNodeType.LLM]: LLMContent,
+  [StandardNodeType.Agent]: AgentContent,
   [StandardNodeType.Loop]: LoopContent,
   [StandardNodeType.Break]: BreakContent,
   [StandardNodeType.Continue]: ContinueContent,

@@ -125,6 +125,15 @@ export const GlobalLayoutComposed: FC<PropsWithChildren> = ({ children }) => {
       ...noSpaceNavProps,
     },
     {
+      title: 'Skills',
+      icon: <IconCozDocument />,
+      activeIcon: <IconCozDocument className="text-[#2B5CFF]" />,
+      path: spaceTarget('skills'),
+      activeMatch: spaceMatch('skills'),
+      dataTestId: 'layout_skills-button',
+      ...noSpaceNavProps,
+    },
+    {
       title: '数据库',
       icon: <IconCozDatabase />,
       activeIcon: <IconCozDatabase className="text-[#2B5CFF]" />,

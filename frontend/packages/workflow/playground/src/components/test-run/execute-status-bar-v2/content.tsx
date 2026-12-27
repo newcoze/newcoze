@@ -17,8 +17,6 @@
 import React, { useMemo } from 'react';
 
 import classNames from 'classnames';
-import type { FlowNodeEntity } from '@flowgram-adapter/free-layout-editor';
-import { useNodeRender } from '@flowgram-adapter/free-layout-editor';
 import { NodeStatusBar } from '@newcoze-workflow/test-run/log';
 import { NodeExeStatus } from '@newcoze-workflow/base/api';
 import { CONVERSATION_NODES, StandardNodeType } from '@newcoze-workflow/base';
@@ -28,6 +26,8 @@ import {
   IconWorkflowRunning,
   IconWorkflowRunSuccess,
 } from '@newcoze-arch/bot-icons';
+import { useNodeRender } from '@flowgram-adapter/free-layout-editor';
+import type { FlowNodeEntity } from '@flowgram-adapter/free-layout-editor';
 import {
   IconCozWarningCircleFill,
   IconCozInfoCircle,
@@ -58,7 +58,8 @@ export const ExecuteStatusBarContent: React.FC<ExecuteStatusBarProps> = ({
   const { playgroundProps, projectId, spaceId, getProjectApi } =
     useGlobalState();
 
-  const isLLM = nodeType === StandardNodeType.LLM;
+  const isLLM =
+    nodeType === StandardNodeType.LLM || nodeType === StandardNodeType.Agent;
 
   const {
     hasExecuteResult,

@@ -200,6 +200,27 @@ func ExtractCanvasRefs(c *vo.Canvas) (map[string][]DatasetRef, error) {
 				if len(refs) > 0 {
 					out[n.ID] = refs
 				}
+			case entity.NodeTypeAgent:
+				if n.Data != nil && n.Data.Inputs != nil && n.Data.Inputs.Agent != nil && n.Data.Inputs.AgentParam != nil {
+					var refs []DatasetRef
+					for _, kb := range n.Data.Inputs.AgentParam.KnowledgeList {
+						if kb == nil || strings.TrimSpace(kb.KnowledgeID) == "" {
+							continue
+						}
+						kid, err := strconv.ParseInt(strings.TrimSpace(kb.KnowledgeID), 10, 64)
+						if err != nil || kid <= 0 {
+							return fmt.Errorf("node %s: invalid knowledge_id %q", n.ID, kb.KnowledgeID)
+						}
+						ver := strings.TrimSpace(kb.Version)
+						if ver == "" {
+							ver = "latest"
+						}
+						refs = append(refs, DatasetRef{ID: kid, IDStr: strconv.FormatInt(kid, 10), Version: ver})
+					}
+					if len(refs) > 0 {
+						out[n.ID] = refs
+					}
+				}
 			}
 			if len(n.Blocks) > 0 {
 				if err := walk(n.Blocks); err != nil {

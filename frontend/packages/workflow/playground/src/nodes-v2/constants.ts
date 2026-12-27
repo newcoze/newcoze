@@ -17,6 +17,7 @@
 import { VARIABLE_MERGE_NODE_REGISTRY } from '@/nodes-v2/variable-merge';
 import { VARIABLE_ASSIGN_NODE_REGISTRY } from '@/nodes-v2/variable-assign';
 import { LLM_NODE_REGISTRY } from '@/nodes-v2/llm';
+import { AGENT_NODE_REGISTRY } from '@/nodes-v2/agent';
 import {
   CODE_NODE_REGISTRY,
   COMMENT_NODE_REGISTRY,
@@ -85,6 +86,7 @@ export const NODES_V2 = [
   TRIGGER_UPSERT_NODE_REGISTRY,
   PLUGIN_NODE_REGISTRY,
   LLM_NODE_REGISTRY,
+  AGENT_NODE_REGISTRY,
   HTTP_NODE_REGISTRY,
   LOOP_NODE_REGISTRY,
   SET_VARIABLE_NODE_REGISTRY,

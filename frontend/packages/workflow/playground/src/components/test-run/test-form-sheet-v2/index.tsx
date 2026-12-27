@@ -22,7 +22,6 @@
 import { useRef } from 'react';
 
 import cls from 'classnames';
-import { useService } from '@flowgram-adapter/free-layout-editor';
 import { TestFormFieldName } from '@newcoze-workflow/test-run-next';
 import {
   FormItemSchemaType,
@@ -31,13 +30,14 @@ import {
   TestsetManageProvider,
 } from '@newcoze-workflow/test-run';
 import { NodeExeStatus } from '@newcoze-workflow/base/api';
+import { IntelligenceType } from '@newcoze-arch/idl/intelligence_api';
+import { I18n } from '@newcoze-arch/i18n';
 import { userStoreService } from '@newcoze/user-store';
 import {
   PremiumPaywallBanner,
   PremiumPaywallBannerScene,
 } from '@newcoze/premium-components-adapter';
-import { IntelligenceType } from '@newcoze-arch/idl/intelligence_api';
-import { I18n } from '@newcoze-arch/i18n';
+import { useService } from '@flowgram-adapter/free-layout-editor';
 import { Toast } from '@coze-arch/coze-design';
 
 import { type WorkflowNodeEntity } from '@/test-run-kit';
@@ -63,6 +63,7 @@ import useLogView from '../hooks/use-log-view';
 import { useGetStartNode } from '../hooks/use-get-start-node';
 import { START_NODE_ID } from '../constants';
 import { TestsetBotProjectSelect } from '../chat-flow-test-form-panel/testset-bot-project-select';
+import { ApprovalForm } from '../approval-form';
 import { PanelWrap } from '../../float-layout';
 import { WorkflowRunService } from '../../../services';
 import RunningPanel from './running-panel';
@@ -210,6 +211,7 @@ const TestFormSheetV2: React.FC<TestWorkflowFormPanelProps> = ({ node }) => {
         <TestsetEditPanel />
         <QuestionForm />
         <InputForm />
+        <ApprovalForm />
       </TestsetManageProvider>
     </div>
   );

@@ -23,19 +23,19 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 
 import cls from 'classnames';
-import { type FlowNodeEntity } from '@flowgram-adapter/free-layout-editor';
-import { useService } from '@flowgram-adapter/free-layout-editor';
 import { TestFormFieldName } from '@newcoze-workflow/test-run-next';
 import { ResizablePanel } from '@newcoze-workflow/test-run';
 import { useValidationService } from '@newcoze-workflow/base/services';
 import { NodeExeStatus } from '@newcoze-workflow/base/api';
 import { CONVERSATION_ID } from '@newcoze-workflow/base';
+import { IntelligenceType } from '@newcoze-arch/idl/intelligence_api';
+import { I18n } from '@newcoze-arch/i18n';
 import {
   PremiumPaywallBanner,
   PremiumPaywallBannerScene,
 } from '@newcoze/premium-components-adapter';
-import { IntelligenceType } from '@newcoze-arch/idl/intelligence_api';
-import { I18n } from '@newcoze-arch/i18n';
+import { useService } from '@flowgram-adapter/free-layout-editor';
+import { type FlowNodeEntity } from '@flowgram-adapter/free-layout-editor';
 import { IconCozCross } from '@coze-arch/coze-design/icons';
 import { IconButton, Toast, Typography } from '@coze-arch/coze-design';
 
@@ -54,6 +54,7 @@ import { InputForm } from '../input-form';
 import { useTestRunStatus } from '../hooks/use-test-run-status';
 import { ExecuteState } from '../execute-result/execute-result-side-sheet/components/execute-state';
 import { FieldName } from '../constants';
+import { ApprovalForm } from '../approval-form';
 import { TestRunState } from '../../../services/workflow-run-service';
 import { WorkflowRunService } from '../../../services';
 import RunningPanel from './running-panel';
@@ -263,6 +264,7 @@ const TestNodeFormCore: React.FC<TestNodeFormBaseProps> = ({
       </div>
       <QuestionForm />
       <InputForm />
+      <ApprovalForm />
     </ResizablePanel>
   );
 };

@@ -90,6 +90,7 @@ export const RESOURCE_PICKER_RES_TYPE = {
   chatflows: 2,
   knowledge: 4,
   databases: 6,
+  skills: 7,
 } as const;
 
 export type ResourcePickerKind = keyof typeof RESOURCE_PICKER_RES_TYPE;
@@ -100,6 +101,7 @@ export const RESOURCE_PICKER_KIND_TITLES: Record<ResourcePickerKind, string> = {
   chatflows: '对话流',
   knowledge: '知识库',
   mcp: 'MCP',
+  skills: 'Skills',
   databases: '数据库',
 };
 
@@ -111,6 +113,7 @@ const KIND_HAS_PUBLISH_FILTER: ResourcePickerKind[] = [
   'workflows',
   'chatflows',
   'knowledge',
+  'skills',
 ];
 
 /**

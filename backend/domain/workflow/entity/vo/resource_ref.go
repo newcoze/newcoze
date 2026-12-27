@@ -25,6 +25,7 @@ const (
 	ResourceRefMCPTool         int16 = 5
 	ResourceRefModel           int16 = 6
 	ResourceRefSubWorkflow     int16 = 7
+	ResourceRefSkill           int16 = 8
 )
 
 const (

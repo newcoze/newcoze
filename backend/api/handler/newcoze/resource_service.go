@@ -59,6 +59,9 @@ type ResourceListItemDTO struct {
 	Endpoint      string `json:"endpoint,omitempty"`
 	Transport     string `json:"transport,omitempty"`
 	ToolCount     int64  `json:"tool_count,omitempty"`
+	Slug          string `json:"slug,omitempty"`
+	LatestVersion string `json:"latest_version,omitempty"`
+	FileCount     int    `json:"file_count,omitempty"`
 	CreatedAt     int64  `json:"created_at"`
 	UpdatedAt     int64  `json:"updated_at"`
 }
@@ -178,7 +181,7 @@ func StarResource(ctx context.Context, c *app.RequestContext) {
 func ListSpaceResources(ctx context.Context, c *app.RequestContext) {
 	var req struct {
 		SpaceID       string `json:"space_id"`
-		Kind          string `json:"kind"` // workflows | chatflows | knowledge | mcp | databases
+		Kind          string `json:"kind"` // workflows | chatflows | knowledge | mcp | databases | skills
 		Keyword       string `json:"keyword"`
 		PublishStatus int32  `json:"publish_status"` // 0=all, 1=unpublished, 2=published
 		SubType       *int32 `json:"sub_type"`       // knowledge sub_type: 0=built-in (internal), 1=external
@@ -245,6 +248,9 @@ func ListSpaceResources(ctx context.Context, c *app.RequestContext) {
 		Endpoint      string `gorm:"column:endpoint"`
 		Transport     string `gorm:"column:transport"`
 		ToolCount     int64  `gorm:"column:tool_count"`
+		Slug          string `gorm:"column:slug"`
+		LatestVersion string `gorm:"column:latest_version"`
+		FileCount     int    `gorm:"column:file_count"`
 	}
 
 	var (
@@ -337,8 +343,28 @@ func ListSpaceResources(ctx context.Context, c *app.RequestContext) {
 			where = append(where, "t.creator_id = ?")
 			args = append(args, creatorFilter)
 		}
+	case "skills":
+		resType = star.ResTypeSkill
+		updatedCol = "t.updated_at"
+		fromClause = fmt.Sprintf(`skill t LEFT JOIN space_resource_star s ON s.space_id = t.space_id AND s.res_type = %d AND s.res_id = t.id`, resType)
+		selCols = `t.id, t.name, COALESCE(t.description, '') AS description, COALESCE(t.icon_uri, '') AS icon_uri, 0 AS sub_type, CASE WHEN t.status = 2 AND COALESCE(t.latest_version, '') <> '' THEN 2 ELSE 1 END AS publish_status, t.status AS biz_status, t.creator_id, t.created_at, t.updated_at, (s.res_id IS NOT NULL) AS is_starred, COALESCE(s.starred_at_ms, 0) AS starred_at_ms, COALESCE(s.starred_by, 0) AS starred_by, t.slug, t.latest_version, t.file_count`
+		where = append(where, "t.space_id = ?", "t.deleted_at IS NULL")
+		args = append(args, spaceID)
+		if kw != "" {
+			where = append(where, "(t.name ILIKE ? OR t.slug ILIKE ?)")
+			args = append(args, "%"+kw+"%", "%"+kw+"%")
+		}
+		if req.PublishStatus == 2 {
+			where = append(where, "t.status = 2 AND COALESCE(t.latest_version, '') <> ''")
+		} else if req.PublishStatus == 1 {
+			where = append(where, "(t.status <> 2 OR COALESCE(t.latest_version, '') = '')")
+		}
+		if creatorFilter > 0 {
+			where = append(where, "t.creator_id = ?")
+			args = append(args, creatorFilter)
+		}
 	default:
-		errJSON(c, http.StatusBadRequest, "invalid kind (expected workflows|chatflows|knowledge|mcp|databases)")
+		errJSON(c, http.StatusBadRequest, "invalid kind (expected workflows|chatflows|knowledge|mcp|databases|skills)")
 		return
 	}
 
@@ -421,6 +447,9 @@ func ListSpaceResources(ctx context.Context, c *app.RequestContext) {
 			Endpoint:      r.Endpoint,
 			Transport:     r.Transport,
 			ToolCount:     r.ToolCount,
+			Slug:          r.Slug,
+			LatestVersion: r.LatestVersion,
+			FileCount:     r.FileCount,
 			CreatedAt:     r.CreatedAt,
 			UpdatedAt:     r.UpdatedAt,
 		})

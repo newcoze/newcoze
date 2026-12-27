@@ -32,6 +32,7 @@ import (
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/canvas/convert"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/nodes"
+	"github.com/newcoze/newcoze/backend/domain/workflow/internal/nodes/agent"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/nodes/batch"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/nodes/code"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/nodes/conversation"
@@ -707,6 +708,9 @@ func RegisterAllNodeAdaptors() {
 	})
 	nodes.RegisterNodeAdaptor(entity.NodeTypeDeleteMessage, func() nodes.NodeAdaptor {
 		return &conversation.DeleteMessageConfig{}
+	})
+	nodes.RegisterNodeAdaptor(entity.NodeTypeAgent, func() nodes.NodeAdaptor {
+		return &agent.Config{}
 	})
 
 	// register branch adaptors

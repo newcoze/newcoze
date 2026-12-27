@@ -47,9 +47,10 @@ type InterruptEvent struct {
 type InterruptEventType = workflow.EventType
 
 const (
-	InterruptEventQuestion = workflow.EventType_Question
-	InterruptEventInput    = workflow.EventType_InputNode
-	InterruptEventLLM      = 100 // interrupt events emitted by LLM node, which are emitted by nodes within workflow tools
+	InterruptEventQuestion      = workflow.EventType_Question
+	InterruptEventInput         = workflow.EventType_InputNode
+	InterruptEventAgentApproval = workflow.EventType_AgentApproval
+	InterruptEventLLM           = 100 // interrupt events emitted by LLM node, which are emitted by nodes within workflow tools
 )
 
 func (i *InterruptEvent) String() string {

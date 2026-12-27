@@ -814,6 +814,20 @@ func collectCanvasWorkflowRefs(nodes []*vo.Node) []subWorkflowRef {
 							})
 						}
 					}
+				} else if n.Type == entity.NodeTypeAgent.IDStr() && n.Data.Inputs.Agent != nil && n.Data.Inputs.AgentParam != nil {
+					for _, w := range n.Data.Inputs.AgentParam.Workflows {
+						if w == nil || w.WorkflowID == "" {
+							continue
+						}
+						if id, err := strconv.ParseInt(w.WorkflowID, 10, 64); err == nil && id > 0 {
+							refs = append(refs, subWorkflowRef{
+								nodeID:     n.ID,
+								nodeName:   nodeName,
+								workflowID: id,
+								version:    w.WorkflowVersion,
+							})
+						}
+					}
 				}
 			}
 			if len(n.Blocks) > 0 {

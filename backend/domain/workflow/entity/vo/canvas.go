@@ -125,6 +125,7 @@ type Inputs struct {
 	*OutputEmitter      // exclusive configurations for NodeTypeEmitter and NodeTypeExit in Answer mode
 	*Exit               // exclusive configurations for NodeTypeExit
 	*LLM                // exclusive configurations for NodeTypeLLM
+	*Agent              // exclusive configurations for NodeTypeAgent
 	*Loop               // exclusive configurations for NodeTypeLoop
 	*Selector           // exclusive configurations for NodeTypeSelector
 	*TextProcessor      // exclusive configurations for NodeTypeTextProcessor
@@ -154,6 +155,80 @@ type Exit struct {
 
 type LLM struct {
 	FCParam *FCParam `json:"fcParam,omitempty"`
+}
+
+type Agent struct {
+	AgentParam *AgentParam `json:"agentParam,omitempty"`
+}
+
+type AgentParam struct {
+	SystemPrompt     string                  `json:"system_prompt,omitempty"`
+	TaskPrompt       string                  `json:"task_prompt,omitempty"`
+	OutputFormat     string                  `json:"output_format,omitempty"` // text | markdown | json
+	Skills           []*AgentSkillRef        `json:"skills,omitempty"`
+	MCPTools         []*AgentMCPToolRef      `json:"mcp_tools,omitempty"`
+	Workflows        []*AgentWorkflowToolRef `json:"workflows,omitempty"`
+	HTTPTools        []*AgentHTTPToolRef     `json:"http_tools,omitempty"`
+	KnowledgeList    []*AgentKnowledgeRef    `json:"knowledge_list,omitempty"`
+	KnowledgeSetting *AgentKnowledgeStrategy `json:"knowledge_setting,omitempty"`
+	Control          *AgentExecutionControl  `json:"control,omitempty"`
+}
+
+type AgentSkillRef struct {
+	SkillID      string `json:"skill_id"`
+	Version      string `json:"version,omitempty"`       // "" = latest published, "draft" = draft, or explicit version
+	AllowScripts bool   `json:"allow_scripts,omitempty"` // whether scripts/* in this skill can be executed
+}
+
+type AgentMCPToolRef struct {
+	ServerID        string `json:"server_id"`
+	ToolID          string `json:"tool_id"`
+	ServerName      string `json:"server_name,omitempty"`
+	ToolName        string `json:"tool_name,omitempty"`
+	RequireApproval bool   `json:"require_approval,omitempty"`
+}
+
+type AgentWorkflowToolRef struct {
+	WorkflowID      string `json:"workflow_id"`
+	WorkflowVersion string `json:"workflow_version,omitempty"`
+	WorkflowName    string `json:"workflow_name,omitempty"`
+	RequireApproval bool   `json:"require_approval,omitempty"`
+}
+
+type AgentHTTPToolRef struct {
+	Name            string            `json:"name"`
+	Description     string            `json:"description"`
+	Method          string            `json:"method"` // GET | POST | PUT | PATCH | DELETE
+	URL             string            `json:"url"`
+	Headers         map[string]string `json:"headers,omitempty"`
+	InputSchema     map[string]any    `json:"input_schema,omitempty"`
+	TimeoutMs       int               `json:"timeout_ms,omitempty"`
+	RequireApproval bool              `json:"require_approval,omitempty"`
+}
+
+type AgentKnowledgeRef struct {
+	KnowledgeID string `json:"knowledge_id"`
+	Version     string `json:"version,omitempty"`
+	Name        string `json:"name,omitempty"`
+	Description string `json:"description,omitempty"`
+}
+
+type AgentKnowledgeStrategy struct {
+	TopK           int64   `json:"top_k,omitempty"`
+	MinScore       float64 `json:"min_score,omitempty"`
+	SearchStrategy int64   `json:"search_strategy,omitempty"` // 0: semantic, 1: hybrid, 20: full-text
+	EnableRerank   bool    `json:"enable_rerank,omitempty"`
+}
+
+type AgentExecutionControl struct {
+	MaxIterations      int      `json:"max_iterations,omitempty"`       // default 10, max 50
+	TimeoutMs          int64    `json:"timeout_ms,omitempty"`           // default 120000
+	MaxTotalTokens     int64    `json:"max_total_tokens,omitempty"`     // 0 = unlimited
+	ToolPermissionMode string   `json:"tool_permission_mode,omitempty"` // allow_all | allow_list | deny_all
+	AllowedTools       []string `json:"allowed_tools,omitempty"`
+	ApprovalPolicy     string   `json:"approval_policy,omitempty"`   // never | sensitive_only | always
+	ApprovalTools      []string `json:"approval_tools,omitempty"`    // explicit tool names requiring approval
+	OnMaxIterations    string   `json:"on_max_iterations,omitempty"` // force_summary | fail
 }
 
 type Loop struct {

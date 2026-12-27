@@ -44,6 +44,9 @@ export interface ResourceListItem {
   endpoint?: string;
   transport?: string;
   tool_count?: number;
+  slug?: string;
+  latest_version?: string;
+  file_count?: number;
   created_at: number;
   updated_at: number;
 }
@@ -132,6 +135,7 @@ export const ResourceTable = ({
   const isDatabase = kind === 'databases';
   const isKnowledge = kind === 'knowledge';
   const isMCP = kind === 'mcp';
+  const isSkill = kind === 'skills';
   const dbLabel = (t?: string) => {
     switch (t) {
       case 'postgres':
@@ -199,6 +203,16 @@ export const ResourceTable = ({
                           {r.transport === 'sse' ? 'SSE' : 'Streamable HTTP'}
                         </Tag>
                       ) : null}
+                      {isSkill && r.slug ? (
+                        <Tag size="small" color="purple" className="ml-[6px]">
+                          {r.slug}
+                        </Tag>
+                      ) : null}
+                      {isSkill && r.latest_version ? (
+                        <Tag size="small" color="cyan" className="ml-[4px]">
+                          v{r.latest_version.replace(/^v/i, '')}
+                        </Tag>
+                      ) : null}
                     </Typography.Text>
                     <div className="text-[12px] coz-fg-dim truncate">
                       {isDatabase && r.host
@@ -238,8 +252,14 @@ export const ResourceTable = ({
               ),
             },
             {
-              title: isDatabase ? '已选表' : isMCP ? '工具 / 状态' : '状态',
-              width: isMCP ? 130 : 90,
+              title: isDatabase
+                ? '已选表'
+                : isMCP
+                  ? '工具 / 状态'
+                  : isSkill
+                    ? '文件 / 状态'
+                    : '状态',
+              width: isMCP || isSkill ? 140 : 90,
               render: (_: unknown, r: ResourceListItem) =>
                 isDatabase ? (
                   <span className="text-[13px] coz-fg-secondary">
@@ -255,6 +275,28 @@ export const ResourceTable = ({
                       size="small"
                     >
                       {r.biz_status === 1 ? '已启用' : '已停用'}
+                    </Tag>
+                  </div>
+                ) : isSkill ? (
+                  <div className="flex items-center gap-[6px]">
+                    <span className="text-[13px] coz-fg-secondary">
+                      {r.file_count ?? 1} 文件
+                    </span>
+                    <Tag
+                      color={
+                        r.biz_status === 2
+                          ? 'green'
+                          : r.biz_status === 3
+                            ? 'orange'
+                            : 'grey'
+                      }
+                      size="small"
+                    >
+                      {r.biz_status === 2
+                        ? '已发布'
+                        : r.biz_status === 3
+                          ? '已下架'
+                          : '草稿'}
                     </Tag>
                   </div>
                 ) : hasPublishFilter ? (

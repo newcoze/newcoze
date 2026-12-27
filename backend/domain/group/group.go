@@ -47,6 +47,8 @@ const (
 	ResTypeKnowledge int16 = 4
 	// ResTypeDatabase  matches star.ResTypeDatabase.
 	ResTypeDatabase int16 = 6
+	// ResTypeSkill     matches star.ResTypeSkill.
+	ResTypeSkill int16 = 7
 )
 
 // MaxGroupsPerScope caps the number of custom groups a single
@@ -96,7 +98,7 @@ func Default() *Repo     { return defaultRepo }
 
 func IsValidResType(rt int16) bool {
 	switch rt {
-	case ResTypeMCP, ResTypeWorkflow, ResTypeKnowledge, ResTypeDatabase:
+	case ResTypeMCP, ResTypeWorkflow, ResTypeKnowledge, ResTypeDatabase, ResTypeSkill:
 		return true
 	default:
 		return false
@@ -302,6 +304,8 @@ func (r *Repo) assertResourceExistsInSpace(ctx context.Context, spaceID int64, r
 		err = r.db.WithContext(ctx).Raw("SELECT COUNT(*) FROM knowledge WHERE id = ? AND space_id = ? AND deleted_at IS NULL", resID, spaceID).Scan(&count).Error
 	case ResTypeDatabase:
 		err = r.db.WithContext(ctx).Raw("SELECT COUNT(*) FROM datasource_connection WHERE id = ? AND space_id = ? AND deleted_at IS NULL", resID, spaceID).Scan(&count).Error
+	case ResTypeSkill:
+		err = r.db.WithContext(ctx).Raw("SELECT COUNT(*) FROM skill WHERE id = ? AND space_id = ? AND deleted_at IS NULL", resID, spaceID).Scan(&count).Error
 	default:
 		return fmt.Errorf("unsupported res_type: %d", resType)
 	}

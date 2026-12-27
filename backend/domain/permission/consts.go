@@ -49,6 +49,7 @@ const (
 	ResourceTypeFinetuneTask                     = 25
 	ResourceTypeKnowledgeDocument                = 26
 	ResourceTypeKnowledgeSlice                   = 27
+	ResourceTypeSkill                            = 28
 )
 
 const (

@@ -53,6 +53,7 @@ const ALLOWED_SUB_MENUS = new Set([
   'chatflows',
   'knowledge',
   'mcp',
+  'skills',
   'databases',
 ]);
 

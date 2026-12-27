@@ -176,6 +176,7 @@ const (
 	NodeTypeDeleteMessage              NodeType = "DeleteMessage"
 	NodeTypeLambda                     NodeType = "Lambda"
 	NodeTypeLLM                        NodeType = "LLM"
+	NodeTypeAgent                      NodeType = "Agent"
 	NodeTypeSelector                   NodeType = "Selector"
 	NodeTypeBatch                      NodeType = "Batch"
 	NodeTypeSubWorkflow                NodeType = "SubWorkflow"
@@ -307,6 +308,27 @@ var NodeTypeMetas = map[NodeType]*NodeTypeMeta{
 		},
 		EnUSName:        "LLM",
 		EnUSDescription: "Invoke the large language model, generate responses using variables and prompt words.",
+	},
+	NodeTypeAgent: {
+		ID:           68,
+		Key:          NodeTypeAgent,
+		DisplayKey:   "Agent",
+		Name:         "Agent",
+		Category:     "",
+		Desc:         "自主规划与多轮执行的智能体节点，可按需调用 Skills、Tools 与知识库完成复杂任务",
+		Color:        "#7C3AED",
+		IconURI:      "default_icon/workflow_icon/icon-llm.jpg",
+		SupportBatch: false,
+		ExecutableMeta: ExecutableMeta{
+			PreFillZero:             true,
+			PostFillNil:             true,
+			InputSourceAware:        true,
+			MayUseChatModel:         true,
+			UseCtxCache:             true,
+			PersistInputOnInterrupt: true,
+		},
+		EnUSName:        "Agent",
+		EnUSDescription: "Autonomous multi-turn agent node that dynamically plans and invokes Skills, Tools, and Knowledge Bases.",
 	},
 	NodeTypePlugin: {
 		ID:           4,

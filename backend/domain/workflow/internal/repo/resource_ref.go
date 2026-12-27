@@ -153,6 +153,11 @@ func ExtractWorkflowResourceRefs(canvasJSON string) []ResourceRefItem {
 				if fcParam, ok := inputs["fcParam"].(map[string]any); ok {
 					extractFCParamRefs(fcParam, add)
 				}
+
+				// 7. Agent node agentParam references (skills, MCP tools, workflows, knowledge).
+				if agentParam, ok := inputs["agentParam"].(map[string]any); ok {
+					extractAgentParamRefs(agentParam, add)
+				}
 			}
 
 			// Recurse into nested blocks (Loop / Batch).
@@ -490,4 +495,77 @@ func (r *RepositoryImpl) ListReferencingWorkflowsByParent(ctx context.Context, r
 		return nil, err
 	}
 	return aggregateRefRows(rows), nil
+}
+
+func extractAgentParamRefs(agentParam map[string]any, add func(int16, int64, int64)) {
+	if rawSkills, ok := agentParam["skills"].([]any); ok {
+		for _, rs := range rawSkills {
+			m, ok := rs.(map[string]any)
+			if !ok {
+				continue
+			}
+			sid := parseAnyInt64(m["skill_id"])
+			if sid == 0 {
+				sid = parseAnyInt64(m["skillId"])
+			}
+			if sid > 0 {
+				add(vo.ResourceRefSkill, sid, 0)
+			}
+		}
+	}
+	if rawTools, ok := agentParam["mcp_tools"].([]any); ok {
+		for _, rt := range rawTools {
+			m, ok := rt.(map[string]any)
+			if !ok {
+				continue
+			}
+			srvID := parseAnyInt64(m["server_id"])
+			if srvID == 0 {
+				srvID = parseAnyInt64(m["serverId"])
+			}
+			toolID := parseAnyInt64(m["tool_id"])
+			if toolID == 0 {
+				toolID = parseAnyInt64(m["toolId"])
+			}
+			if srvID > 0 {
+				add(vo.ResourceRefMCPServer, srvID, 0)
+				if toolID > 0 {
+					add(vo.ResourceRefMCPTool, toolID, srvID)
+				}
+			}
+		}
+	}
+	if rawWfs, ok := agentParam["workflows"].([]any); ok {
+		for _, rw := range rawWfs {
+			m, ok := rw.(map[string]any)
+			if !ok {
+				continue
+			}
+			wfID := parseAnyInt64(m["workflow_id"])
+			if wfID == 0 {
+				wfID = parseAnyInt64(m["workflowId"])
+			}
+			if wfID > 0 {
+				add(vo.ResourceRefSubWorkflow, wfID, 0)
+			}
+		}
+	}
+	if rawKBs, ok := agentParam["knowledge_list"].([]any); ok {
+		for _, rk := range rawKBs {
+			m, ok := rk.(map[string]any)
+			if !ok {
+				continue
+			}
+			kbID := parseAnyInt64(m["knowledge_id"])
+			if kbID == 0 {
+				kbID = parseAnyInt64(m["knowledgeId"])
+			}
+			if kbID == 0 {
+				kbID = parseAnyInt64(m["id"])
+			}
+			if kbID > 0 {
+				add(vo.ResourceRefKnowledge, kbID, 0)
+			}
+		}
+	}
 }

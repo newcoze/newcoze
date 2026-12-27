@@ -60,6 +60,7 @@ func (c *AuthzChecker) registerResourceQueryers() {
 	c.resourceQueryers[ResourceTypeKnowledgeSlice] = NewKnowledgeSliceResourceQueryer()
 	c.resourceQueryers[ResourceTypeKnowledgeDocument] = NewKnowledgeDocumentResourceQueryer()
 	c.resourceQueryers[ResourceTypeDatabase] = NewDatabaseResourceQueryer()
+	c.resourceQueryers[ResourceTypeSkill] = NewSkillResourceQueryer()
 }
 
 // CheckResourcePermission enforces strict fail-closed space RBAC.

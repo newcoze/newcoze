@@ -23,6 +23,7 @@ import { StandardNodeType } from '@newcoze-workflow/base';
 export const SETTING_ON_ERROR_V2_NODES = [
   StandardNodeType.Code,
   StandardNodeType.LLM,
+  StandardNodeType.Agent,
   StandardNodeType.Api,
   StandardNodeType.Database,
   StandardNodeType.ImageGenerate,
@@ -83,6 +84,13 @@ export const SETTING_ON_ERROR_NODES_CONFIG = {
       init: 10 * 60 * 1000,
     },
     enableBackupModel: true,
+  },
+  [StandardNodeType.Agent]: {
+    timeout: {
+      default: 3 * 60 * 1000,
+      max: 10 * 60 * 1000,
+      init: 10 * 60 * 1000,
+    },
   },
   [StandardNodeType.Api]: {
     timeout: {

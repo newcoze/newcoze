@@ -235,6 +235,27 @@ func Register(r *server.Hertz) {
 			mcpAPI.POST("/tool/debug", newcoze.DebugMCPTool)
 		}
 
+		// Agent Skills Management APIs
+		skillAPI := authAPI.Group("/skill")
+		{
+			skillAPI.POST("/create", newcoze.CreateSkill)
+			skillAPI.POST("/import", newcoze.ImportSkill)
+			skillAPI.GET("/export", newcoze.ExportSkill)
+			skillAPI.POST("/list", newcoze.ListSkills)
+			skillAPI.POST("/detail", newcoze.GetSkillDetail)
+			skillAPI.POST("/update", newcoze.UpdateSkill)
+			skillAPI.POST("/delete", newcoze.DeleteSkill)
+			skillAPI.POST("/file/list", newcoze.ListSkillFiles)
+			skillAPI.POST("/file/get", newcoze.GetSkillFile)
+			skillAPI.POST("/file/upsert", newcoze.UpsertSkillFile)
+			skillAPI.POST("/file/delete", newcoze.DeleteSkillFile)
+			skillAPI.POST("/file/rename", newcoze.RenameSkillFile)
+			skillAPI.POST("/publish", newcoze.PublishSkill)
+			skillAPI.POST("/unpublish", newcoze.UnpublishSkill)
+			skillAPI.POST("/versions", newcoze.ListSkillVersions)
+			skillAPI.POST("/version/restore", newcoze.RestoreSkillVersion)
+		}
+
 		// Workflow & Chatflow APIs
 		wf := authAPI.Group("/workflow_api")
 		{

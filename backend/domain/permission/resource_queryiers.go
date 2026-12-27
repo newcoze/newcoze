@@ -23,6 +23,7 @@ import (
 	"github.com/newcoze/newcoze/backend/crossdomain/datasource"
 	"github.com/newcoze/newcoze/backend/crossdomain/knowledge"
 	crossmcp "github.com/newcoze/newcoze/backend/crossdomain/mcp"
+	crossskill "github.com/newcoze/newcoze/backend/crossdomain/skill"
 	crossuser "github.com/newcoze/newcoze/backend/crossdomain/user"
 	crossworkflow "github.com/newcoze/newcoze/backend/crossdomain/workflow"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
@@ -61,6 +62,39 @@ func (q *PluginResourceQueryer) QueryResourceInfo(ctx context.Context, resourceI
 
 func (q *PluginResourceQueryer) GetResourceType() ResourceType {
 	return ResourceTypePlugin
+}
+
+type SkillResourceQueryer struct {
+	skillService crossskill.Skill
+}
+
+func NewSkillResourceQueryer() *SkillResourceQueryer {
+	return &SkillResourceQueryer{
+		skillService: crossskill.DefaultSVC(),
+	}
+}
+
+func (q *SkillResourceQueryer) QueryResourceInfo(ctx context.Context, resourceIDs []int64, _ *bool) ([]*ResourceInfo, error) {
+	skills, err := q.skillService.MGetSkills(ctx, resourceIDs)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query skills: %w", err)
+	}
+	var result []*ResourceInfo
+	for _, sk := range skills {
+		if sk == nil {
+			continue
+		}
+		result = append(result, &ResourceInfo{
+			ID:        sk.ID,
+			CreatorID: sk.CreatorID,
+			SpaceID:   &sk.SpaceID,
+		})
+	}
+	return result, nil
+}
+
+func (q *SkillResourceQueryer) GetResourceType() ResourceType {
+	return ResourceTypeSkill
 }
 
 type WorkflowResourceQueryer struct {

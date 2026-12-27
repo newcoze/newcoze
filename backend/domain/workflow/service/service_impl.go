@@ -603,6 +603,24 @@ func canvasToRefs(referringID int64, canvasStr string) (map[entity.WorkflowRefer
 						}
 					}
 				}
+			} else if node.Type == entity.NodeTypeAgent.IDStr() {
+				if node.Data.Inputs.Agent != nil && node.Data.Inputs.AgentParam != nil {
+					for _, w := range node.Data.Inputs.AgentParam.Workflows {
+						if w == nil || w.WorkflowID == "" {
+							continue
+						}
+						referredID, err := strconv.ParseInt(w.WorkflowID, 10, 64)
+						if err != nil {
+							return vo.WrapError(errno.ErrSchemaConversionFail, err)
+						}
+						wfRefs[entity.WorkflowReferenceKey{
+							ReferredID:       referredID,
+							ReferringID:      referringID,
+							ReferType:        vo.ReferTypeTool,
+							ReferringBizType: vo.ReferringBizTypeWorkflow,
+						}] = struct{}{}
+					}
+				}
 			} else if len(node.Blocks) > 0 {
 				for _, subNode := range node.Blocks {
 					if err := getRefFn([]*vo.Node{subNode}); err != nil {
@@ -836,6 +854,17 @@ func (i *impl) GetWorkflowDependenceResource(ctx context.Context, workflowID int
 			}
 
 			switch nType {
+			case entity.NodeTypeAgent:
+				if node.Data.Inputs.Agent != nil && node.Data.Inputs.AgentParam != nil {
+					for _, kb := range node.Data.Inputs.AgentParam.KnowledgeList {
+						if kb == nil || kb.KnowledgeID == "" {
+							continue
+						}
+						if kid, err := strconv.ParseInt(kb.KnowledgeID, 10, 64); err == nil && kid > 0 {
+							ds.KnowledgeIDs = append(ds.KnowledgeIDs, kid)
+						}
+					}
+				}
 			case entity.NodeTypeLLM:
 				if node.Data.Inputs.LLM != nil && node.Data.Inputs.FCParam != nil && node.Data.Inputs.FCParam.PluginFCParam != nil {
 					for idx := range node.Data.Inputs.FCParam.PluginFCParam.PluginList {

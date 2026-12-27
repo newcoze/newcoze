@@ -179,3 +179,34 @@ func TestSyncAndQueryWorkflowResourceRefsLifecycle(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, got)
 }
+
+func TestExtractWorkflowResourceRefsAgentNode(t *testing.T) {
+	canvas := `{
+		"nodes": [
+			{
+				"id": "agent-1",
+				"type": "68",
+				"data": {
+					"inputs": {
+						"llmParam": [
+							{"name": "modelType", "input": {"type": "integer", "value": {"type": "literal", "content": "777"}}}
+						],
+						"agentParam": {
+							"skills": [{"skill_id": "9001", "version": "1.0.0"}],
+							"mcp_tools": [{"server_id": "8001", "tool_id": "8002"}],
+							"workflows": [{"workflow_id": "7001"}],
+							"knowledge_list": [{"knowledge_id": "6001", "version": "latest"}]
+						}
+					}
+				}
+			}
+		]
+	}`
+	refs := ExtractWorkflowResourceRefs(canvas)
+	require.Contains(t, refs, ResourceRefItem{ResourceType: vo.ResourceRefModel, ResourceID: 777})
+	require.Contains(t, refs, ResourceRefItem{ResourceType: vo.ResourceRefSkill, ResourceID: 9001})
+	require.Contains(t, refs, ResourceRefItem{ResourceType: vo.ResourceRefMCPServer, ResourceID: 8001})
+	require.Contains(t, refs, ResourceRefItem{ResourceType: vo.ResourceRefMCPTool, ResourceID: 8002, ParentID: 8001})
+	require.Contains(t, refs, ResourceRefItem{ResourceType: vo.ResourceRefSubWorkflow, ResourceID: 7001})
+	require.Contains(t, refs, ResourceRefItem{ResourceType: vo.ResourceRefKnowledge, ResourceID: 6001})
+}

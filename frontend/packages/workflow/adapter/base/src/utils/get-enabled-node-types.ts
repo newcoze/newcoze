@@ -56,6 +56,7 @@ export const getEnabledNodeTypes = (_params: {
   const { loopSelected, isChatflow = false } = _params;
   const nodesMap = {
     [StandardNodeType.LLM]: true,
+    [StandardNodeType.Agent]: true,
     [StandardNodeType.Api]: true,
     [StandardNodeType.Code]: true,
     [StandardNodeType.Dataset]: true,

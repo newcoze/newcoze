@@ -700,6 +700,7 @@ const (
 	NodeTemplateType_JsonSerialization   NodeTemplateType = 58
 	NodeTemplateType_JsonDeserialization NodeTemplateType = 59
 	NodeTemplateType_DatasetDelete       NodeTemplateType = 60
+	NodeTemplateType_Agent               NodeTemplateType = 68
 )
 
 func (p NodeTemplateType) String() string {
@@ -780,6 +781,8 @@ func (p NodeTemplateType) String() string {
 		return "JsonDeserialization"
 	case NodeTemplateType_DatasetDelete:
 		return "DatasetDelete"
+	case NodeTemplateType_Agent:
+		return "Agent"
 	}
 	return "<UNSET>"
 }
@@ -862,6 +865,8 @@ func NodeTemplateTypeFromString(s string) (NodeTemplateType, error) {
 		return NodeTemplateType_JsonDeserialization, nil
 	case "DatasetDelete":
 		return NodeTemplateType_DatasetDelete, nil
+	case "Agent":
+		return NodeTemplateType_Agent, nil
 	}
 	return NodeTemplateType(0), fmt.Errorf("not a valid NodeTemplateType string")
 }
@@ -2034,6 +2039,7 @@ const (
 	EventType_InputNode           EventType = 5
 	EventType_WorkflowLocalPlugin EventType = 6
 	EventType_WorkflowOauthPlugin EventType = 7
+	EventType_AgentApproval       EventType = 8
 )
 
 func (p EventType) String() string {
@@ -2052,6 +2058,8 @@ func (p EventType) String() string {
 		return "WorkflowLocalPlugin"
 	case EventType_WorkflowOauthPlugin:
 		return "WorkflowOauthPlugin"
+	case EventType_AgentApproval:
+		return "AgentApproval"
 	}
 	return "<UNSET>"
 }
@@ -2072,6 +2080,8 @@ func EventTypeFromString(s string) (EventType, error) {
 		return EventType_WorkflowLocalPlugin, nil
 	case "WorkflowOauthPlugin":
 		return EventType_WorkflowOauthPlugin, nil
+	case "AgentApproval":
+		return EventType_AgentApproval, nil
 	}
 	return EventType(0), fmt.Errorf("not a valid EventType string")
 }
