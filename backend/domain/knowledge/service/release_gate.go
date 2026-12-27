@@ -19,6 +19,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"time"
@@ -28,6 +29,7 @@ import (
 	knowledgeModel "github.com/newcoze/newcoze/backend/crossdomain/knowledge/model"
 	"github.com/newcoze/newcoze/backend/infra/document/rerank"
 	"github.com/newcoze/newcoze/backend/infra/document/rerank/impl/rrf"
+	"github.com/newcoze/newcoze/backend/infra/embedding"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/types/errno"
 )
@@ -182,7 +184,7 @@ func (k *knowledgeSVC) embedQueriesForProfile(ctx context.Context, profileID int
 		if end > len(queries) {
 			end = len(queries)
 		}
-		vecs, err := pe.emb.EmbedStrings(ctx, queries[start:end])
+		vecs, err := pe.emb.EmbedStrings(embedding.WithPurpose(ctx, embedding.PurposeQuery), queries[start:end])
 		if err != nil {
 			return nil, errorx.New(errno.ErrKnowledgeEmbeddingCode, errorx.KV("msg", err.Error()))
 		}
@@ -315,6 +317,13 @@ func (k *knowledgeSVC) evaluateGateJSON(ctx context.Context, rel *releaseBuildRo
 		if baseRow.EmbeddingProfileID != rel.EmbeddingProfileID {
 			baseVecs, err = k.embedQueriesForProfile(ctx, baseRow.EmbeddingProfileID, queries)
 			if err != nil {
+				// 若管理员此前已强制删除基线版本绑定的旧向量模型，优雅降级为 skipped，避免阻断新版本迁移发布。
+				var se errorx.StatusError
+				if errors.As(err, &se) && se.Code() == errno.ErrKnowledgeEmbeddingProfileNotFoundCode {
+					gv.Status = "skipped"
+					gv.Reason = "baseline_profile_deleted"
+					return finish()
+				}
 				return nil, err
 			}
 		}

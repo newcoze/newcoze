@@ -130,20 +130,30 @@ assert space_list, 'no spaces found for admin (EnsureInitialAdmin default worksp
 space_id = str(space_list[0]['id'])
 print(f'    using space_id={space_id} ({space_list[0].get("name")})')
 
-print('=== [3] SaveEmbeddingProfile with is_default=true ===')
+print('=== [3] Ensure default embedding profile via Admin API ===')
 prof_dim = int(os.environ['EMBEDDING_DIM'])
-cfg_json = json.dumps({'base_url': os.environ['EMBEDDING_BASE_URL']}, ensure_ascii=False)
-pd = web_ok('/api/knowledge/embedding_profile/save', {
-    'space_id': space_id,
-    'provider': os.environ['EMBEDDING_PROVIDER'],
-    'model': os.environ['EMBEDDING_MODEL'],
-    'dim': prof_dim,
-    'config_json': cfg_json,
-    'api_key': os.environ['EMBEDDING_API_KEY'],
-    'is_default': True,
-})
-profile_id = str(pd['profile']['profile_id'])
-assert profile_id.isdigit() and isinstance(pd['profile']['is_default'], bool)
+_, list_resp = req('GET', '/api/admin/config/embedding_profiles', expect_http=200)
+assert list_resp.get('code') == 0, f'list profiles failed: {list_resp}'
+profiles = (list_resp.get('data') or {}).get('profiles') or []
+default_prof = next((p for p in profiles if p.get('is_default')), None)
+if default_prof and default_prof.get('provider') == os.environ['EMBEDDING_PROVIDER'] and default_prof.get('model') == os.environ['EMBEDDING_MODEL'] and int(default_prof.get('dim', 0)) == prof_dim:
+    profile_id = str(default_prof['profile_id'])
+else:
+    _, create_resp = req('POST', '/api/admin/config/embedding_profiles', {
+        'name': 'Smoke Default Embedding',
+        'provider': os.environ['EMBEDDING_PROVIDER'],
+        'model': os.environ['EMBEDDING_MODEL'],
+        'dim': prof_dim,
+        'config': {
+            'base_url': os.environ['EMBEDDING_BASE_URL'],
+            'max_batch_size': 100,
+        },
+        'api_key': os.environ['EMBEDDING_API_KEY'],
+        'is_default': True,
+    }, expect_http=200)
+    assert create_resp.get('code') == 0, f'create profile failed: {create_resp}'
+    profile_id = str((create_resp.get('data') or {})['profile']['profile_id'])
+assert profile_id.isdigit()
 print(f'    ok default profile_id={profile_id}')
 
 kb_name = 'smoke_kb_' + str(int(time.time()))

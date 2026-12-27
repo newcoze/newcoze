@@ -110,7 +110,7 @@ func (d *embWrap) SupportStatus() contract.SupportStatus {
 }
 
 func (d *embWrap) slicedNormL2(vectors [][]float64) ([][]float64, error) {
-	if len(vectors) == 0 {
+	if len(vectors) == 0 || d.dims <= 0 {
 		return vectors, nil
 	}
 	if curDims := len(vectors[0]); curDims < int(d.dims) {

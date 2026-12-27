@@ -1787,8 +1787,13 @@ type Dataset struct {
 	DraftRev             int64          `thrift:"draft_rev,28" json:"draft_rev,string" form:"draft_rev" query:"draft_rev"`
 	EmbeddingProfileID   int64          `thrift:"embedding_profile_id,29" json:"embedding_profile_id,string" form:"embedding_profile_id" query:"embedding_profile_id"`
 	GateConfig           string         `thrift:"gate_config,30" json:"gate_config"`
-	LatestPublishedAt    int64          `thrift:"latest_published_at,31" json:"latest_published_at,string" form:"latest_published_at" query:"latest_published_at"`
-	SourceType           int32          `thrift:"source_type,32" json:"source_type"`
+	LatestPublishedAt           int64          `thrift:"latest_published_at,31" json:"latest_published_at,string" form:"latest_published_at" query:"latest_published_at"`
+	SourceType                  int32          `thrift:"source_type,32" json:"source_type"`
+	EmbeddingProfileName        string         `thrift:"embedding_profile_name,33" json:"embedding_profile_name,omitempty"`
+	EmbeddingProfileDeleted     bool           `thrift:"embedding_profile_deleted,34" json:"embedding_profile_deleted,omitempty"`
+	NeedsReembedOnPublish       bool           `thrift:"needs_reembed_on_publish,35" json:"needs_reembed_on_publish,omitempty"`
+	DefaultEmbeddingProfileName string         `thrift:"default_embedding_profile_name,36" json:"default_embedding_profile_name,omitempty"`
+	DefaultEmbeddingDim         int32          `thrift:"default_embedding_dim,37" json:"default_embedding_dim,omitempty"`
 }
 
 func NewDataset() *Dataset {

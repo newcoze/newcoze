@@ -210,7 +210,7 @@ func (k *knowledgeSVC) CreateKnowledge(ctx context.Context, request *CreateKnowl
 			}
 		}
 		if embProfileID == 0 {
-			return nil, errorx.New(errno.ErrKnowledgeEmbeddingProfileNotFoundCode, errorx.KV("msg", "no default embedding profile configured; save one via embedding_profile/save first"))
+			return nil, errorx.New(errno.ErrKnowledgeEmbeddingProfileNotFoundCode, errorx.KV("msg", "系统尚未配置默认向量模型，请联系管理员在管理后台「知识库」中配置"))
 		}
 		var profExists int64
 		if err := k.db.WithContext(ctx).Raw("SELECT COUNT(*) FROM knowledge_embedding_profile WHERE id = ?", embProfileID).Scan(&profExists).Error; err != nil {

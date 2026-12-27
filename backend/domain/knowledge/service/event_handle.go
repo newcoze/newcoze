@@ -32,6 +32,7 @@ import (
 	"github.com/newcoze/newcoze/backend/domain/knowledge/internal/convert"
 	"github.com/newcoze/newcoze/backend/infra/document"
 	"github.com/newcoze/newcoze/backend/infra/document/parser"
+	"github.com/newcoze/newcoze/backend/infra/embedding"
 	"github.com/newcoze/newcoze/backend/infra/eventbus"
 	"github.com/newcoze/newcoze/backend/infra/storage"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
@@ -201,7 +202,7 @@ func (k *knowledgeSVC) embedTargets(ctx context.Context, kbID, profileID int64, 
 		for i, t := range batch {
 			texts[i] = t.IndexText
 		}
-		vecs, eerr := pe.emb.EmbedStrings(ctx, texts)
+		vecs, eerr := pe.emb.EmbedStrings(embedding.WithPurpose(ctx, embedding.PurposeDocument), texts)
 		if eerr != nil {
 			return touched, errorx.New(errno.ErrKnowledgeEmbeddingCode, errorx.KV("msg", eerr.Error()))
 		}

@@ -14,10 +14,13 @@
  * limitations under the License.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+/* eslint-disable @newcoze-arch/max-line-per-function, max-lines -- release panel aggregates sub-drawers */
+import { useCallback, useEffect, useState } from 'react';
 
-import { useKnowledgeParams, useKnowledgeStore } from '@newcoze-data/knowledge-stores';
-import { KnowledgeApi } from '@newcoze-arch/bot-api';
+import {
+  useKnowledgeParams,
+  useKnowledgeStore,
+} from '@newcoze-data/knowledge-stores';
 import {
   Banner,
   Button,
@@ -39,22 +42,39 @@ import {
   Typography,
   UIInput,
 } from '@newcoze-arch/bot-semi';
-import type { EmbeddingProfileInfo, EvalCaseInfo, ReleaseGateResult, ReleaseInfo, RetrieveTestSlice } from '@newcoze-arch/bot-api/knowledge';
+import type {
+  EvalCaseInfo,
+  ReleaseGateResult,
+  ReleaseInfo,
+  RetrieveTestSlice,
+} from '@newcoze-arch/bot-api/knowledge';
+import { KnowledgeApi } from '@newcoze-arch/bot-api';
 
-import { DependentsModal, formatTs } from './dependents-modal';
-import { DiffModal, SlicesDrawer } from './diff-modal';
 import { PublishModal } from './publish-modal';
+import { DiffModal, SlicesDrawer } from './diff-modal';
+import { DependentsModal, formatTs } from './dependents-modal';
+
+const BUILDING_STAGE_LABELS: Record<number, string> = {
+  0: '向量重建中 (0/3)',
+  1: '快照拷贝中 (1/3)',
+  2: '索引构建中 (2/3)',
+  3: '门禁评测中 (3/3)',
+};
 
 const statusTag = (r: ReleaseInfo) => {
   switch (r.status) {
-    case 1:
+    case 1: {
+      const stage = r.stage ?? 0;
+      const stageLabel =
+        BUILDING_STAGE_LABELS[stage] || `构建中 (stage ${stage})`;
       return (
-        <Tooltip content={r.last_error || `发布阶段 stage ${r.stage ?? 0}`}>
+        <Tooltip content={r.last_error || stageLabel}>
           <Tag color="amber" type="light">
-            {`building (stage ${r.stage ?? 0})`}
+            {stageLabel}
           </Tag>
         </Tooltip>
       );
+    }
     case 2:
       return (
         <Tag color="green" type="light">
@@ -129,7 +149,7 @@ const parseGateConfig = (raw?: string) => {
       return { ...fallback, ...obj };
     }
   } catch {
-    // ignore invalid stored JSON, use defaults
+    return fallback;
   }
   return fallback;
 };
@@ -150,7 +170,6 @@ export const ReleasePanel = () => {
   const [latestLabel, setLatestLabel] = useState<string>('未发布');
   const [trackedReleaseId, setTrackedReleaseId] = useState<string>('');
   const [publishOpen, setPublishOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
   const [evalOpen, setEvalOpen] = useState(false);
   const [gateCfgOpen, setGateCfgOpen] = useState(false);
   const [dependentsFor, setDependentsFor] = useState<ReleaseInfo | null>(null);
@@ -199,7 +218,9 @@ export const ReleasePanel = () => {
           const building = rows.find(r => r.status === 1);
           if (building?.release_id) {
             setTrackedReleaseId(prev =>
-              prev || building.release_id ? prev || building.release_id || '' : '',
+              prev || building.release_id
+                ? prev || building.release_id || ''
+                : '',
             );
           }
         } else {
@@ -208,7 +229,9 @@ export const ReleasePanel = () => {
         if (latestRes?.code === 0) {
           const actives = latestRes.releases ?? [];
           const cur = actives.find(r => r.is_latest === true);
-          setLatestLabel(cur?.version || dataSetDetail?.latest_version || '未发布');
+          setLatestLabel(
+            cur?.version || dataSetDetail?.latest_version || '未发布',
+          );
         }
       } catch {
         Toast.error('加载版本列表网络异常');
@@ -279,6 +302,17 @@ export const ReleasePanel = () => {
           await loadList();
           if (rel.status === 2) {
             Toast.success(`版本 ${rel.version || ''} 已发布并生效`);
+            KnowledgeApi.DatasetDetail({
+              dataset_ids: [datasetId],
+              space_id: spaceId || undefined,
+            })
+              .then(detailRes => {
+                const updated = detailRes?.dataset_details?.[datasetId];
+                if (updated) {
+                  setDataSetDetail(updated);
+                }
+              })
+              .catch(() => undefined);
           } else if (rel.gate_result?.status === 'failed') {
             Toast.warning('发布门禁未通过');
           }
@@ -370,7 +404,9 @@ export const ReleasePanel = () => {
         // 兜底：后端判定仍有引用时进入强制确认态
         setPurgeInUse(prev => (prev > 0 ? prev : 1));
         setPurgeAck(false);
-        Toast.warning(res.msg || '该版本仍被已发布工作流引用，需勾选确认后强制清除');
+        Toast.warning(
+          res.msg || '该版本仍被已发布工作流引用，需勾选确认后强制清除',
+        );
       } else {
         Toast.error(res?.msg || '清除失败');
       }
@@ -409,6 +445,30 @@ export const ReleasePanel = () => {
         `${r.doc_count ?? 0} / ${r.slice_count ?? 0}`,
     },
     {
+      title: '向量模型',
+      dataIndex: 'embedding_profile_id',
+      render: (_: unknown, r: ReleaseInfo) => {
+        if (r.embedding_profile_deleted) {
+          return (
+            <Tooltip content="该版本绑定的向量模型已被管理员移除，语义/混合检索将失败，请发布新版本并替换引用">
+              <Tag color="red" type="light">
+                模型已移除
+              </Tag>
+            </Tooltip>
+          );
+        }
+        const label =
+          r.embedding_profile_name ||
+          (r.embedding_profile_id ? `#${r.embedding_profile_id}` : '-');
+        return (
+          <span className="text-xs text-[var(--semi-color-text-1)]">
+            {label}
+            {r.embedding_dim ? ` · ${r.embedding_dim}维` : ''}
+          </span>
+        );
+      },
+    },
+    {
       title: 'Gate 结果',
       dataIndex: 'gate_result',
       render: (_: unknown, r: ReleaseInfo) =>
@@ -418,7 +478,11 @@ export const ReleasePanel = () => {
       title: '引用保护',
       dataIndex: 'release_id',
       render: (_: unknown, r: ReleaseInfo) => (
-        <Button size="small" theme="borderless" onClick={() => setDependentsFor(r)}>
+        <Button
+          size="small"
+          theme="borderless"
+          onClick={() => setDependentsFor(r)}
+        >
           查看引用
         </Button>
       ),
@@ -441,10 +505,7 @@ export const ReleasePanel = () => {
           <Space wrap spacing="tight">
             {viewable ? (
               <>
-                <Button
-                  size="small"
-                  onClick={() => setSlicesFor(r)}
-                >
+                <Button size="small" onClick={() => setSlicesFor(r)}>
                   查看切片
                 </Button>
                 <Button
@@ -512,11 +573,7 @@ export const ReleasePanel = () => {
               </Popconfirm>
             ) : null}
             {r.status === 3 ? (
-              <Button
-                size="small"
-                type="danger"
-                onClick={() => openPurge(r)}
-              >
+              <Button size="small" type="danger" onClick={() => openPurge(r)}>
                 物理清除 Purge
               </Button>
             ) : null}
@@ -587,11 +644,12 @@ export const ReleasePanel = () => {
           </Tag>
         </Space>
         <Space wrap>
-          <Button onClick={() => setProfileOpen(true)}>Embedding 配置</Button>
           <Button onClick={() => setEvalOpen(true)}>评测集</Button>
           <Button onClick={() => setGateCfgOpen(true)}>门禁设置</Button>
           <Button
-            onClick={() => setDiffState({ open: true, baseId: '0', targetId: '0' })}
+            onClick={() =>
+              setDiffState({ open: true, baseId: '0', targetId: '0' })
+            }
           >
             版本对比
           </Button>
@@ -606,6 +664,28 @@ export const ReleasePanel = () => {
           </Tooltip>
         </Space>
       </div>
+
+      {dataSetDetail?.embedding_profile_deleted ? (
+        <Banner
+          className="mb-[12px]"
+          type="warning"
+          description={
+            dataSetDetail.default_embedding_profile_name
+              ? `当前知识库原绑定的向量模型已被管理员移除；发布新版本时将自动切换至平台默认向量模型「${dataSetDetail.default_embedding_profile_name}」并全量重建向量。`
+              : '当前知识库原绑定的向量模型已被管理员移除，且平台尚未配置新的默认向量模型，请联系管理员处理。'
+          }
+        />
+      ) : dataSetDetail?.needs_reembed_on_publish ? (
+        <Banner
+          className="mb-[12px]"
+          type="info"
+          description={`平台默认向量模型已更新为「${dataSetDetail.default_embedding_profile_name || '新默认模型'}${
+            dataSetDetail.default_embedding_dim
+              ? ` · ${dataSetDetail.default_embedding_dim}维`
+              : ''
+          }」（当前草稿使用「${dataSetDetail.embedding_profile_name || '旧模型'}」）。下次发布新版本时将自动全量重建向量，现有已发布版本不受影响。`}
+        />
+      ) : null}
 
       <Table<ReleaseInfo>
         size="small"
@@ -624,6 +704,13 @@ export const ReleasePanel = () => {
       <PublishModal
         visible={publishOpen}
         datasetId={datasetId}
+        needsReembed={Boolean(dataSetDetail?.needs_reembed_on_publish)}
+        embeddingProfileDeleted={Boolean(
+          dataSetDetail?.embedding_profile_deleted,
+        )}
+        currentProfileName={dataSetDetail?.embedding_profile_name}
+        defaultProfileName={dataSetDetail?.default_embedding_profile_name}
+        defaultEmbeddingDim={dataSetDetail?.default_embedding_dim}
         onClose={() => setPublishOpen(false)}
         onCreated={relId => {
           loadList(1);
@@ -685,7 +772,8 @@ export const ReleasePanel = () => {
       >
         <div className="mb-[8px] text-xs text-[var(--semi-color-text-2)]">
           本次门禁差异：hit_drop ={' '}
-          {Number(forcePassFor?.gate_result?.hit_drop ?? 0).toFixed(4)}，mrr_drop ={' '}
+          {Number(forcePassFor?.gate_result?.hit_drop ?? 0).toFixed(4)}
+          ，mrr_drop ={' '}
           {Number(forcePassFor?.gate_result?.mrr_drop ?? 0).toFixed(4)}。
         </div>
         <TextArea
@@ -805,14 +893,6 @@ export const ReleasePanel = () => {
         ) : null}
       </Modal>
 
-      <EmbeddingProfileDrawer
-        visible={profileOpen}
-        datasetId={datasetId}
-        spaceId={spaceId}
-        currentProfileId={dataSetDetail?.embedding_profile_id}
-        onClose={() => setProfileOpen(false)}
-      />
-
       <EvalCasesDrawer
         visible={evalOpen}
         datasetId={datasetId}
@@ -834,258 +914,6 @@ export const ReleasePanel = () => {
     </div>
   );
 };
-
-/* ---------------- Embedding Profile 抽屉（11.4.4.1） ---------------- */
-
-const ProfileDrawerInner = ({
-  visible,
-  datasetId,
-  spaceId,
-  onClose,
-}: {
-  visible: boolean;
-  datasetId: string;
-  spaceId: string;
-  currentProfileId?: string;
-  onClose: () => void;
-}) => {
-  const [profiles, setProfiles] = useState<EmbeddingProfileInfo[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [provider, setProvider] = useState('openai');
-  const [model, setModel] = useState('');
-  const [dim, setDim] = useState(1024);
-  const [configJson, setConfigJson] = useState('{}');
-  const [jsonError, setJsonError] = useState('');
-  const [apiKey, setApiKey] = useState('');
-  const [saving, setSaving] = useState(false);
-
-  const validateJson = (txt: string): boolean => {
-    try {
-      const obj = JSON.parse(txt || '{}');
-      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
-        setJsonError('config_json 必须为 JSON 对象（不能是数组或标量）');
-        return false;
-      }
-      setJsonError('');
-      return true;
-    } catch {
-      setJsonError('config_json 不是合法 JSON');
-      return false;
-    }
-  };
-
-  const load = useCallback(async () => {
-    if (!spaceId) {
-      return;
-    }
-    setLoading(true);
-    try {
-      const res = await KnowledgeApi.ListEmbeddingProfiles({
-        space_id: String(spaceId),
-      });
-      if (res?.code === 0) {
-        setProfiles(res.profiles ?? []);
-      } else {
-        Toast.error(res?.msg || '加载 Embedding 配置失败');
-      }
-    } catch {
-      Toast.error('加载 Embedding 配置网络异常');
-    } finally {
-      setLoading(false);
-    }
-  }, [spaceId]);
-
-  useEffect(() => {
-    if (visible) {
-      load();
-    }
-  }, [visible, load]);
-
-  const handleSave = async () => {
-    if (!validateJson(configJson) || !model.trim() || dim <= 0) {
-      return;
-    }
-    setSaving(true);
-    try {
-      const res = await KnowledgeApi.SaveEmbeddingProfile({
-        space_id: String(spaceId),
-        provider,
-        model: model.trim(),
-        dim,
-        config_json: configJson.trim() || '{}',
-        api_key: apiKey.trim() || undefined,
-      });
-      if (res?.code === 0) {
-        Toast.success('Profile 已保存（同 config_hash 复用）');
-        setApiKey('');
-        load();
-      } else {
-        Toast.error(res?.msg || '保存失败');
-      }
-    } catch {
-      Toast.error('保存 Profile 网络异常');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <SideSheet
-      visible={visible}
-      onCancel={onClose}
-      title="Embedding 模型配置（Profile）"
-      width={860}
-    >
-      <div className="mb-[16px]">
-        <div className="mb-[8px] text-sm font-medium">已有 Profile 列表</div>
-        <Table<EmbeddingProfileInfo>
-          size="small"
-          rowKey="profile_id"
-          loading={loading}
-          dataSource={profiles}
-          columns={[
-            {
-              title: '模型 provider / model',
-              render: (_: unknown, p: EmbeddingProfileInfo) =>
-                `${p.provider || '-'} / ${p.model || '-'}`,
-            },
-            { title: '维度', dataIndex: 'dim' },
-            {
-              title: 'API Key',
-              render: (_: unknown, p: EmbeddingProfileInfo) =>
-                p.has_api_key ? (
-                  <span>{p.api_key_masked || '已配置'}</span>
-                ) : (
-                  <span className="text-red-500">未配置</span>
-                ),
-            },
-            {
-              title: '全局默认',
-              dataIndex: 'is_default',
-              render: (v: boolean) =>
-                v ? <Tag color="green">默认</Tag> : <span>-</span>,
-            },
-            {
-              title: '创建时间',
-              dataIndex: 'created_at',
-              render: (v: string) => formatTs(v),
-            },
-            {
-              title: '操作',
-              render: (_: unknown, p: EmbeddingProfileInfo) => (
-                <Button
-                  size="small"
-                  onClick={async () => {
-                    const res = await KnowledgeApi.SwitchKnowledgeEmbeddingProfile({
-                      dataset_id: datasetId,
-                      profile_id: p.profile_id || '',
-                    });
-                    if (res?.code === 0) {
-                      Toast.success(
-                        '已开始全库重嵌入，切换期间文档处于处理中暂不可发布',
-                      );
-                    } else if (res?.code === 105000042) {
-                      Toast.warning(
-                        '当前有正在发布的版本，请完成或取消发布后再切换',
-                      );
-                    } else {
-                      Toast.error(res?.msg || '切换 Profile 失败');
-                    }
-                  }}
-                >
-                  应用到当前知识库
-                </Button>
-              ),
-            },
-          ]}
-        />
-      </div>
-
-      <div className="rounded-[6px] bg-[var(--semi-color-fill-0)] p-[12px]">
-        <div className="mb-[8px] text-sm font-medium">新增 / 复用 Profile</div>
-        <div className="grid grid-cols-2 gap-[12px]">
-          <div>
-            <div className="mb-[4px] text-xs">Provider</div>
-            <Select
-              style={{ width: '100%' }}
-              value={provider}
-              optionList={[
-                'openai',
-                'qianfan',
-                'ark',
-                'zhipu',
-                'ollama',
-                'volcengine',
-              ].map(v => ({ label: v, value: v }))}
-              onChange={v => setProvider(String(v))}
-            />
-          </div>
-          <div>
-            <div className="mb-[4px] text-xs">模型名称 model</div>
-            <UIInput
-              value={model}
-              onChange={v => setModel(v)}
-              placeholder="如 bge-large-zh 或 text-embedding-3-large"
-            />
-          </div>
-          <div>
-            <div className="mb-[4px] text-xs">向量维度 dim</div>
-            <InputNumber
-              style={{ width: '100%' }}
-              min={1}
-              value={dim}
-              onNumberChange={v => setDim(Number(v || 0))}
-            />
-          </div>
-          <div className="col-span-2">
-            <div className="mb-[4px] text-xs">config_json</div>
-            <TextArea
-              rows={3}
-              value={configJson}
-              onChange={v => {
-                setConfigJson(v);
-                if (jsonError) {
-                  validateJson(v);
-                }
-              }}
-              onBlur={() => validateJson(configJson)}
-            />
-            {jsonError ? (
-              <div className="text-xs text-red-500">{jsonError}</div>
-            ) : null}
-          </div>
-          <div className="col-span-2">
-            <div className="mb-[4px] text-xs">API Key</div>
-            <UIInput
-              mode="password"
-              value={apiKey}
-              onChange={v => setApiKey(v)}
-              placeholder="留空保留原密钥；填写新 key 则轮换密钥"
-            />
-          </div>
-        </div>
-        <div className="mt-[10px] flex items-center justify-between">
-          <Button
-            type="primary"
-            loading={saving}
-            disabled={!model.trim() || !!jsonError}
-            onClick={handleSave}
-          >
-            保存 / 复用 Profile
-          </Button>
-        </div>
-        <div className="mt-[8px] text-xs leading-5 text-[var(--semi-color-text-2)]">
-          此处仅新增/复用 Profile 并「应用到当前知识库」，不会修改全局默认；全局默认
-          Embedding Profile 由管理员在「管理后台 → 知识库」统一配置。同一 (provider, model,
-          dim, config) 哈希命中已有配置时直接复用该配置：api_key
-          留空保留原密钥；显式填写新 api_key 将轮换加密密钥并立即作用于后续向量计算（若与旧明文相同则视为未变更）
-        </div>
-      </div>
-    </SideSheet>
-  );
-};
-
-const EmbeddingProfileDrawer = ProfileDrawerInner;
 
 /* ---------------- Golden 评测集抽屉（11.4.4.3） ---------------- */
 
@@ -1199,7 +1027,9 @@ const EvalCasesDrawer = ({
             title: 'Query',
             dataIndex: 'query',
             render: (v: string) => (
-              <div className="max-w-[260px] whitespace-pre-wrap text-xs">{v}</div>
+              <div className="max-w-[260px] whitespace-pre-wrap text-xs">
+                {v}
+              </div>
             ),
           },
           {
@@ -1239,7 +1069,9 @@ const EvalCasesDrawer = ({
                   if (res?.code === 0) {
                     setCases(prev =>
                       prev.map(x =>
-                        x.case_id === c.case_id ? { ...x, enabled: checked } : x,
+                        x.case_id === c.case_id
+                          ? { ...x, enabled: checked }
+                          : x,
                       ),
                     );
                   } else {
@@ -1299,7 +1131,11 @@ const EvalCasesDrawer = ({
         okButtonProps={{ disabled: !queryValid || !idsValid }}
         onOk={async () => {
           const cleanIds = docIds.map(id => id.trim()).filter(Boolean);
-          if (!queryText.trim() || queryText.trim().length > 2048 || !idsValid) {
+          if (
+            !queryText.trim() ||
+            queryText.trim().length > 2048 ||
+            !idsValid
+          ) {
             Toast.warning('请填写合法 query 与纯数字文档 ID');
             return;
           }
@@ -1333,7 +1169,8 @@ const EvalCasesDrawer = ({
           placeholder="输入测试问题"
         />
         <div className="mb-[4px] mt-[12px] text-xs">
-          期望命中的文档 ID（下拉选择 value 为文档 ID、label 显示文档名；也可手动输入纯数字 ID）
+          期望命中的文档 ID（下拉选择 value 为文档 ID、label
+          显示文档名；也可手动输入纯数字 ID）
         </div>
         <Select
           multiple
@@ -1343,7 +1180,9 @@ const EvalCasesDrawer = ({
           placeholder="选择或输入文档 ID"
           value={docIds}
           optionList={docOptions}
-          onChange={v => setDocIds(Array.isArray(v) ? v.map(x => String(x)) : [])}
+          onChange={v =>
+            setDocIds(Array.isArray(v) ? v.map(x => String(x)) : [])
+          }
         />
         {!idsValid ? (
           <div className="mt-[4px] text-xs text-red-500">
@@ -1425,7 +1264,9 @@ const GateConfigModal = ({
             value={mode}
             onChange={e => setMode(e.target.value as string)}
           >
-            <Radio value="block">block 阻断（超阈值停放，需重试或强制放行）</Radio>
+            <Radio value="block">
+              block 阻断（超阈值停放，需重试或强制放行）
+            </Radio>
             <Radio value="warn">warn 仅告警（放行并记录告警）</Radio>
           </RadioGroup>
         </div>
@@ -1435,7 +1276,9 @@ const GateConfigModal = ({
             min={1}
             max={50}
             value={topK}
-            onNumberChange={v => setTopK(Math.min(50, Math.max(1, Number(v || 10))))}
+            onNumberChange={v =>
+              setTopK(Math.min(50, Math.max(1, Number(v || 10))))
+            }
           />
         </div>
         <div className="flex items-center gap-[12px]">
@@ -1447,7 +1290,9 @@ const GateConfigModal = ({
             value={hitDropPct}
             onNumberChange={v => setHitDropPct(Number(v || 0))}
           />
-          <span className="text-xs text-[var(--semi-color-text-2)]">默认 5%</span>
+          <span className="text-xs text-[var(--semi-color-text-2)]">
+            默认 5%
+          </span>
         </div>
         <div className="flex items-center gap-[12px]">
           <span className="w-[180px] text-xs">最大 MRR 下跌（%）</span>
@@ -1458,7 +1303,9 @@ const GateConfigModal = ({
             value={mrrDropPct}
             onNumberChange={v => setMrrDropPct(Number(v || 0))}
           />
-          <span className="text-xs text-[var(--semi-color-text-2)]">默认 5%</span>
+          <span className="text-xs text-[var(--semi-color-text-2)]">
+            默认 5%
+          </span>
         </div>
       </div>
     </Modal>
@@ -1487,7 +1334,12 @@ export const HitTestPanel = () => {
     if (!datasetId) {
       return;
     }
-    KnowledgeApi.ListRelease({ dataset_id: datasetId, status: 2, page: 1, size: 100 })
+    KnowledgeApi.ListRelease({
+      dataset_id: datasetId,
+      status: 2,
+      page: 1,
+      size: 100,
+    })
       .then(res => {
         setVersionOptions(
           (res?.releases ?? [])
@@ -1527,7 +1379,10 @@ export const HitTestPanel = () => {
       setResults(res.slices ?? []);
       setResolvedText(
         (res.resolved ?? [])
-          .map(r => `${r.version || version} (release_id=${r.release_id || 'draft'})`)
+          .map(
+            r =>
+              `${r.version || version} (release_id=${r.release_id || 'draft'})`,
+          )
           .join(', '),
       );
     } catch {
@@ -1564,7 +1419,12 @@ export const HitTestPanel = () => {
           onChange={v => setSearchType(String(v))}
         />
         <span className="text-xs">TopK</span>
-        <InputNumber min={1} max={50} value={topK} onNumberChange={v => setTopK(Number(v || 5))} />
+        <InputNumber
+          min={1}
+          max={50}
+          value={topK}
+          onNumberChange={v => setTopK(Number(v || 5))}
+        />
         <span className="text-xs">min_score</span>
         <InputNumber
           min={0}
@@ -1599,7 +1459,9 @@ export const HitTestPanel = () => {
             className="rounded-[6px] border border-solid border-[var(--semi-color-border)] p-[10px]"
           >
             <div className="mb-[4px] flex justify-between text-xs">
-              <span className="font-medium">{r.document_name || r.document_id}</span>
+              <span className="font-medium">
+                {r.document_name || r.document_id}
+              </span>
               <span className="text-blue-600">
                 score: {Number(r.score || 0).toFixed(4)}
               </span>

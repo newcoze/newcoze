@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
+/* eslint-disable @newcoze-arch/max-line-per-function -- publish modal form */
 import { useCallback, useEffect, useState } from 'react';
 
-import { KnowledgeApi } from '@newcoze-arch/bot-api';
 import {
   Banner,
   Button,
@@ -27,13 +27,22 @@ import {
   Toast,
   UIInput,
 } from '@newcoze-arch/bot-semi';
-import type { DiffSummary, SliceDiffItem } from '@newcoze-arch/bot-api/knowledge';
+import type {
+  DiffSummary,
+  SliceDiffItem,
+} from '@newcoze-arch/bot-api/knowledge';
+import { KnowledgeApi } from '@newcoze-arch/bot-api';
 
 const SEMVER_RE = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 export interface PublishModalProps {
   visible: boolean;
   datasetId: string;
+  needsReembed?: boolean;
+  embeddingProfileDeleted?: boolean;
+  currentProfileName?: string;
+  defaultProfileName?: string;
+  defaultEmbeddingDim?: number;
   onClose: () => void;
   onCreated: (releaseId: string) => void;
   onBuildingConflict: () => void;
@@ -42,6 +51,11 @@ export interface PublishModalProps {
 export const PublishModal = ({
   visible,
   datasetId,
+  needsReembed,
+  embeddingProfileDeleted,
+  currentProfileName,
+  defaultProfileName,
+  defaultEmbeddingDim,
   onClose,
   onCreated,
   onBuildingConflict,
@@ -76,7 +90,7 @@ export const PublishModal = ({
           return;
         }
         setChanges(prev =>
-          append ? [...prev, ...(res.changes ?? [])] : res.changes ?? [],
+          append ? [...prev, ...(res.changes ?? [])] : (res.changes ?? []),
         );
         setTotal(Number(res.total || 0));
         setPage(p);
@@ -201,7 +215,29 @@ export const PublishModal = ({
       }}
       onOk={handleSubmit}
     >
-      {hasProcessingDocs ? (
+      {embeddingProfileDeleted ? (
+        <Banner
+          className="mb-[12px]"
+          type="warning"
+          description={
+            defaultProfileName
+              ? `当前知识库原绑定的向量模型已被管理员移除。本次发布将自动切换至平台默认向量模型「${defaultProfileName}${
+                  defaultEmbeddingDim ? ` · ${defaultEmbeddingDim}维` : ''
+                }」并全量重建切片向量，构建耗时相对较长。`
+              : '当前知识库原绑定的向量模型已被管理员移除，且平台未配置新的默认向量模型，本次发布将失败，请联系管理员处理。'
+          }
+        />
+      ) : needsReembed ? (
+        <Banner
+          className="mb-[12px]"
+          type="info"
+          description={`平台默认向量模型已更新为「${defaultProfileName || '新默认模型'}${
+            defaultEmbeddingDim ? ` · ${defaultEmbeddingDim}维` : ''
+          }」（当前知识库使用「${currentProfileName || '旧模型'}」）。本次发布将先全量重建向量再构建新版本，耗时相对较长；原有已发布版本不受影响。`}
+        />
+      ) : null}
+
+      {hasProcessingDocs && !needsReembed && !embeddingProfileDeleted ? (
         <Banner
           className="mb-[12px]"
           type="warning"
@@ -250,7 +286,8 @@ export const PublishModal = ({
               -删除 {summary.deleted_count ?? 0}
             </span>
             <span className="rounded bg-[var(--semi-color-fill-0)] px-[8px] py-[2px] text-[var(--semi-color-text-1)]">
-              文档 +{summary.doc_added_count ?? 0} / -{summary.doc_deleted_count ?? 0}
+              文档 +{summary.doc_added_count ?? 0} / -
+              {summary.doc_deleted_count ?? 0}
             </span>
           </div>
         ) : null}
@@ -270,7 +307,11 @@ export const PublishModal = ({
                   }
                 >
                   <span>
-                    {c.change_type === 1 ? '[新增]' : c.change_type === 2 ? '[删除]' : '[修改]'}{' '}
+                    {c.change_type === 1
+                      ? '[新增]'
+                      : c.change_type === 2
+                        ? '[删除]'
+                        : '[修改]'}{' '}
                     {c.document_name || c.document_id} · {c.slice_id}
                   </span>
                   <Button size="small" theme="borderless">
@@ -333,7 +374,9 @@ export const PublishModal = ({
               />
               <div
                 className={`mt-[4px] text-xs ${
-                  forceInvalid ? 'text-red-500' : 'text-[var(--semi-color-text-2)]'
+                  forceInvalid
+                    ? 'text-red-500'
+                    : 'text-[var(--semi-color-text-2)]'
                 }`}
               >
                 已输入 {forceLen} 字（要求 6..500 字）

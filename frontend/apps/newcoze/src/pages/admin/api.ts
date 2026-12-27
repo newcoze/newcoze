@@ -14,6 +14,22 @@
  * limitations under the License.
  */
 
+export class AdminApiError extends Error {
+  status: number;
+  payload: Record<string, unknown>;
+
+  constructor(
+    message: string,
+    status: number,
+    payload: Record<string, unknown> = {},
+  ) {
+    super(message);
+    this.name = 'AdminApiError';
+    this.status = status;
+    this.payload = payload;
+  }
+}
+
 export async function adminFetch<T = unknown>(
   path: string,
   options: RequestInit = {},
@@ -32,7 +48,7 @@ export async function adminFetch<T = unknown>(
     json = text ? (JSON.parse(text) as Record<string, unknown>) : {};
   } catch {
     if (!res.ok) {
-      throw new Error(text || `HTTP ${res.status}`);
+      throw new AdminApiError(text || `HTTP ${res.status}`, res.status);
     }
     throw new Error('响应格式异常');
   }
@@ -41,10 +57,14 @@ export async function adminFetch<T = unknown>(
     (typeof json.message === 'string' && json.message) ||
     '';
   if (!res.ok) {
-    throw new Error(errMsg || `HTTP ${res.status}`);
+    throw new AdminApiError(errMsg || `HTTP ${res.status}`, res.status, json);
   }
   if (typeof json.code === 'number' && json.code !== 0) {
-    throw new Error(errMsg || `请求失败 (${json.code})`);
+    throw new AdminApiError(
+      errMsg || `请求失败 (${json.code})`,
+      res.status,
+      json,
+    );
   }
   return (json.data !== undefined ? json.data : json) as T;
 }
@@ -145,6 +165,75 @@ export interface RerankConfig {
   api_key_masked?: string;
   api_key?: string;
   clear_api_key?: boolean;
+}
+
+export interface EmbeddingProfileConfig {
+  base_url: string;
+  max_batch_size: number;
+  send_dimensions: boolean;
+  skip_tls_verify: boolean;
+  by_azure: boolean;
+  api_version: string;
+  input_type: string;
+  backend: number;
+  project: string;
+  location: string;
+  api_type: string;
+}
+
+export interface EmbeddingProfileRefSummary {
+  knowledge_count: number;
+  active_release_count: number;
+  building_release_count: number;
+  revoked_release_count: number;
+}
+
+export interface EmbeddingProfileRecord {
+  profile_id: string;
+  name: string;
+  provider: string;
+  model: string;
+  dim: number;
+  config: EmbeddingProfileConfig;
+  api_key_masked: string;
+  has_api_key: boolean;
+  is_default: boolean;
+  created_at: number;
+  updated_at: number;
+  knowledge_count: number;
+  active_release_count: number;
+  building_release_count: number;
+  revoked_release_count: number;
+}
+
+export interface EmbeddingProfileTestResp {
+  ok: boolean;
+  actual_dim: number;
+  latency_ms: number;
+  error?: string;
+}
+
+export interface EmbeddingProfileRefRelease {
+  release_id: string;
+  version: string;
+  status: number;
+  is_latest: boolean;
+  in_use_count: number;
+}
+
+export interface EmbeddingProfileRefKnowledge {
+  space_id: string;
+  space_name: string;
+  knowledge_id: string;
+  knowledge_name: string;
+  draft_bound: boolean;
+  releases: EmbeddingProfileRefRelease[];
+  workflow_dep_count: number;
+}
+
+export interface EmbeddingProfileReferencesResp {
+  summary: EmbeddingProfileRefSummary;
+  items: EmbeddingProfileRefKnowledge[];
 }
 
 export const formatTimestamp = (ts?: number, isMs = true) => {

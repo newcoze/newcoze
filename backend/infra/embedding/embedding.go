@@ -35,3 +35,33 @@ const (
 	SupportDense          SupportStatus = 1
 	SupportDenseAndSparse SupportStatus = 3
 )
+
+// Purpose distinguishes document indexing from query retrieval for asymmetric
+// embedding providers (e.g. Cohere search_document/search_query, Gemini RETRIEVAL_DOCUMENT/RETRIEVAL_QUERY).
+type Purpose string
+
+const (
+	PurposeDocument Purpose = "document"
+	PurposeQuery    Purpose = "query"
+)
+
+type purposeCtxKey struct{}
+
+// WithPurpose attaches the embedding usage purpose to ctx.
+func WithPurpose(ctx context.Context, p Purpose) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return context.WithValue(ctx, purposeCtxKey{}, p)
+}
+
+// PurposeFromContext returns the embedding usage purpose attached to ctx (defaults to PurposeDocument).
+func PurposeFromContext(ctx context.Context) Purpose {
+	if ctx == nil {
+		return PurposeDocument
+	}
+	if p, ok := ctx.Value(purposeCtxKey{}).(Purpose); ok && p != "" {
+		return p
+	}
+	return PurposeDocument
+}

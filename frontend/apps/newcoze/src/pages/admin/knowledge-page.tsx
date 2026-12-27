@@ -14,19 +14,33 @@
  * limitations under the License.
  */
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+
+import { Banner, Button, Input, Switch, Toast } from '@coze-arch/coze-design';
 
 import {
-  Banner,
-  Button,
-  Input,
-  InputNumber,
-  Select,
-  Switch,
-  Toast,
-} from '@coze-arch/coze-design';
-
-import { adminFetch, type RerankConfig } from './api';
+  buildConfigFromEditing,
+  createDefaultNewEmbeddingState,
+  getProfileDisplayName,
+  getTotalRefCount,
+  isBreakingVectorSpaceEdit,
+  toEditingEmbeddingState,
+  type EditingEmbeddingState,
+} from './embedding-types';
+import { EmbeddingProfilesTable } from './embedding-table';
+import { EmbeddingReferencesDrawer } from './embedding-references-drawer';
+import { EmbeddingEditModal } from './embedding-edit-modal';
+import {
+  EmbeddingBreakingEditConfirmModal,
+  EmbeddingDeleteModal,
+} from './embedding-confirm-modals';
+import {
+  AdminApiError,
+  adminFetch,
+  type EmbeddingProfileRecord,
+  type EmbeddingProfileRefSummary,
+  type RerankConfig,
+} from './api';
 import {
   AdminField,
   AdminFieldGrid,
@@ -34,148 +48,6 @@ import {
   AdminFormSection,
   AdminPageShell,
 } from './admin-form-ui';
-
-interface EmbeddingProfileView {
-  profile_id: string;
-  provider: string;
-  model: string;
-  dim: number;
-  config_json: string;
-  api_key_masked: string;
-  has_api_key: boolean;
-  is_default: boolean;
-}
-
-const PROVIDER_OPTIONS = [
-  { label: 'OpenAI 兼容 (OpenAI / vLLM / OneAPI)', value: 'openai' },
-  { label: 'ARK (火山方舟)', value: 'ark' },
-  { label: 'Ollama', value: 'ollama' },
-  { label: 'HTTP', value: 'http' },
-];
-
-interface EmbeddingProfileListResp {
-  profiles?: EmbeddingProfileView[];
-}
-
-interface SpaceListResp {
-  bot_space_list?: Array<{ id?: string | number }>;
-  data?: {
-    bot_space_list?: Array<{ id?: string | number }>;
-  };
-}
-
-interface EmbeddingSectionProps {
-  provider: string;
-  setProvider: (v: string) => void;
-  model: string;
-  setModel: (v: string) => void;
-  baseUrl: string;
-  setBaseUrl: (v: string) => void;
-  apiKey: string;
-  setApiKey: (v: string) => void;
-  apiKeyMasked: string;
-  dims: number;
-  setDims: (v: number) => void;
-  loading: boolean;
-  saving: boolean;
-  onSave: () => void;
-}
-
-const EmbeddingConfigSection = ({
-  provider,
-  setProvider,
-  model,
-  setModel,
-  baseUrl,
-  setBaseUrl,
-  apiKey,
-  setApiKey,
-  apiKeyMasked,
-  dims,
-  setDims,
-  loading,
-  saving,
-  onSave,
-}: EmbeddingSectionProps) => (
-  <>
-    <AdminFormSection
-      title="向量模型（全局默认 Profile）"
-      description="保存后作为新建知识库的默认向量模型；已有知识库需在发布面板「应用到当前知识库」切换，已发布版本沿用发布时固化的配置。"
-    >
-      <AdminFieldGrid>
-        <AdminField
-          label="Embedding 类型"
-          hint="决定知识库文档向量化与语义检索时调用的接口协议"
-        >
-          <Select
-            value={provider}
-            onChange={v => setProvider(String(v))}
-            optionList={PROVIDER_OPTIONS}
-            className="w-full"
-          />
-        </AdminField>
-        <AdminField
-          label="模型名称"
-          hint="知识库文档切片入库与召回查询时实际调用的向量模型标识"
-        >
-          <Input
-            className="w-full"
-            value={model}
-            onChange={setModel}
-            placeholder="qwen3-embedding-8b"
-          />
-        </AdminField>
-        <AdminField
-          label="Base URL"
-          hint="向量化服务的 API 地址，影响知识库文档解析入库与检索请求"
-        >
-          <Input
-            className="w-full"
-            value={baseUrl}
-            onChange={setBaseUrl}
-            placeholder="https://qianfan.baidubce.com/v2"
-          />
-        </AdminField>
-        <AdminField
-          label="API Key"
-          hint={
-            apiKeyMasked
-              ? `调用向量模型接口的鉴权密钥；当前已保存 ${apiKeyMasked}，留空保留原密钥`
-              : '调用向量模型接口的鉴权密钥；留空时相同配置沿用原密钥，新配置尝试继承全局 Embedding 配置密钥'
-          }
-        >
-          <Input
-            className="w-full"
-            mode="password"
-            value={apiKey}
-            onChange={setApiKey}
-          />
-        </AdminField>
-        <AdminField
-          label="向量维度"
-          hint="知识库向量存储与相似度检索的维度，须与所选模型实际输出维度一致（1~4000）"
-        >
-          <InputNumber
-            className="w-full"
-            value={dims}
-            onChange={v => setDims(Number(v) > 0 ? Number(v) : dims)}
-          />
-        </AdminField>
-      </AdminFieldGrid>
-    </AdminFormSection>
-
-    <AdminFormActions>
-      <Button
-        color="hgltplus"
-        className="!bg-[#2B5CFF]"
-        loading={saving || loading}
-        onClick={onSave}
-      >
-        保存并设为默认
-      </Button>
-    </AdminFormActions>
-  </>
-);
 
 const RerankConfigSection = () => {
   const [enabled, setEnabled] = useState(false);
@@ -291,146 +163,280 @@ const RerankConfigSection = () => {
   );
 };
 
-export const AdminKnowledgePage = () => {
-  const [spaceId, setSpaceId] = useState('');
-  const [provider, setProvider] = useState('openai');
-  const [baseUrl, setBaseUrl] = useState('');
-  const [model, setModel] = useState('');
-  const [apiKey, setApiKey] = useState('');
-  const [apiKeyMasked, setApiKeyMasked] = useState('');
-  const [dims, setDims] = useState(1024);
-  const [configObj, setConfigObj] = useState<Record<string, unknown>>({});
-  const [defaultProfile, setDefaultProfile] =
-    useState<EmbeddingProfileView | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
+const HTTP_STATUS_CONFLICT = 409;
 
-  const loadProfiles = async (sid: string) => {
-    const resp = await adminFetch<EmbeddingProfileListResp>(
-      '/api/knowledge/embedding_profile/list',
+const extractConflictSummary = (
+  err: unknown,
+  fallback?: EmbeddingProfileRecord,
+): EmbeddingProfileRefSummary | null => {
+  if (err instanceof AdminApiError && err.status === HTTP_STATUS_CONFLICT) {
+    const raw = err.payload.summary as EmbeddingProfileRefSummary | undefined;
+    if (raw) {
+      return raw;
+    }
+  }
+  if (!fallback) {
+    return null;
+  }
+  return {
+    knowledge_count: fallback.knowledge_count || 0,
+    active_release_count: fallback.active_release_count || 0,
+    building_release_count: fallback.building_release_count || 0,
+    revoked_release_count: fallback.revoked_release_count || 0,
+  };
+};
+
+const saveProfileRequest = async (
+  editing: EditingEmbeddingState,
+  force: boolean,
+) => {
+  const config = buildConfigFromEditing(editing);
+  const body = {
+    name: editing.name.trim(),
+    provider: editing.provider,
+    model: editing.model.trim(),
+    dim: editing.dim || 0,
+    config,
+    ...(editing.api_key.trim() ? { api_key: editing.api_key.trim() } : {}),
+    is_default: editing.is_default,
+  };
+  if (editing.profile_id) {
+    await adminFetch(
+      `/api/admin/config/embedding_profiles/${editing.profile_id}`,
       {
-        method: 'POST',
-        body: JSON.stringify({ space_id: sid }),
+        method: 'PUT',
+        body: JSON.stringify({ ...body, force }),
       },
     );
-    const profiles: EmbeddingProfileView[] = resp?.profiles || [];
-    const def = profiles.find(p => p.is_default) || profiles[0];
-    if (!def) {
-      setDefaultProfile(null);
-      return;
-    }
-    setDefaultProfile(def);
-    let cfg: Record<string, unknown> = {};
-    try {
-      cfg = JSON.parse(def.config_json || '{}') as Record<string, unknown>;
-    } catch {
-      cfg = {};
-    }
-    setProvider(def.provider || 'openai');
-    setBaseUrl(typeof cfg.base_url === 'string' ? cfg.base_url : '');
-    setModel(def.model || '');
-    setDims(Number(def.dim) || 1024);
-    setConfigObj(cfg);
-    setApiKeyMasked(def.api_key_masked || '');
-  };
+    Toast.success('向量模型已更新');
+    return;
+  }
+  await adminFetch('/api/admin/config/embedding_profiles', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+  Toast.success('向量模型已创建并通过连通性测试');
+};
 
-  useEffect(() => {
-    let active = true;
+const useEmbeddingProfilesManager = () => {
+  const [profiles, setProfiles] = useState<EmbeddingProfileRecord[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [editing, setEditing] = useState<EditingEmbeddingState | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [breakingSummary, setBreakingSummary] =
+    useState<EmbeddingProfileRefSummary | null>(null);
+  const [deleteTarget, setDeleteTarget] =
+    useState<EmbeddingProfileRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [refTarget, setRefTarget] = useState<EmbeddingProfileRecord | null>(
+    null,
+  );
+
+  const loadProfiles = useCallback(async () => {
     setLoading(true);
-    (async () => {
-      const spaceResp = await adminFetch<SpaceListResp>(
-        '/api/playground_api/space/list',
-        {
-          method: 'POST',
-          body: '{}',
-        },
+    try {
+      const resp = await adminFetch<{ profiles?: EmbeddingProfileRecord[] }>(
+        '/api/admin/config/embedding_profiles',
       );
-      // adminFetch already unwraps the `data` envelope for /api/playground_api/*.
-      const sid = String(
-        spaceResp?.bot_space_list?.[0]?.id ||
-          spaceResp?.data?.bot_space_list?.[0]?.id ||
-          '',
-      );
-      if (!active) {
-        return;
-      }
-      setSpaceId(sid);
-      if (sid) {
-        await loadProfiles(sid);
-      }
-    })()
-      .catch(e => Toast.error((e as Error).message))
-      .finally(() => {
-        if (active) {
-          setLoading(false);
-        }
-      });
-    return () => {
-      active = false;
-    };
+      setProfiles(resp?.profiles || []);
+    } catch (e) {
+      Toast.error((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const handleSave = async () => {
+  useEffect(() => {
+    loadProfiles();
+  }, [loadProfiles]);
+
+  const submitSave = async (force: boolean) => {
+    if (!editing) {
+      return;
+    }
+    if (editing.provider !== 'http' && !editing.model.trim()) {
+      Toast.warning('请填写模型标识 (Model)');
+      return;
+    }
     setSaving(true);
     try {
-      const nextCfg = { ...configObj, base_url: baseUrl.trim() };
-      await adminFetch('/api/knowledge/embedding_profile/save', {
-        method: 'POST',
-        body: JSON.stringify({
-          space_id: spaceId,
-          provider,
-          model: model.trim(),
-          dim: Number(dims),
-          config_json: JSON.stringify(nextCfg),
-          ...(apiKey.trim() ? { api_key: apiKey.trim() } : {}),
-          is_default: true,
-        }),
-      });
-      setConfigObj(nextCfg);
-      setApiKey('');
-      if (spaceId) {
-        await loadProfiles(spaceId);
-      }
-      Toast.success('知识库默认 Embedding Profile 已保存');
+      await saveProfileRequest(editing, force);
+      setBreakingSummary(null);
+      setEditing(null);
+      await loadProfiles();
     } catch (e) {
+      if (
+        e instanceof AdminApiError &&
+        e.status === HTTP_STATUS_CONFLICT &&
+        !force
+      ) {
+        setBreakingSummary(extractConflictSummary(e, editing.original));
+        return;
+      }
       Toast.error((e as Error).message);
     } finally {
       setSaving(false);
     }
   };
 
+  const handleSaveClick = () => {
+    if (!editing) {
+      return;
+    }
+    if (
+      editing.profile_id &&
+      getTotalRefCount(editing.original) > 0 &&
+      isBreakingVectorSpaceEdit(editing)
+    ) {
+      setBreakingSummary(extractConflictSummary(null, editing.original));
+      return;
+    }
+    submitSave(false);
+  };
+
+  const handleSetDefault = async (p: EmbeddingProfileRecord) => {
+    try {
+      await adminFetch(
+        `/api/admin/config/embedding_profiles/${p.profile_id}/set_default`,
+        { method: 'POST', body: '{}' },
+      );
+      Toast.success(`已将「${getProfileDisplayName(p)}」设为全局默认`);
+      await loadProfiles();
+    } catch (e) {
+      Toast.error((e as Error).message);
+    }
+  };
+
+  const handleConfirmDelete = async (opts: {
+    force: boolean;
+    nextDefaultId?: string;
+  }) => {
+    if (!deleteTarget) {
+      return;
+    }
+    setDeleting(true);
+    try {
+      await adminFetch(
+        `/api/admin/config/embedding_profiles/${deleteTarget.profile_id}`,
+        {
+          method: 'DELETE',
+          body: JSON.stringify({
+            force: opts.force,
+            ...(opts.nextDefaultId
+              ? { next_default_id: opts.nextDefaultId }
+              : {}),
+          }),
+        },
+      );
+      Toast.success('向量模型已删除');
+      setDeleteTarget(null);
+      await loadProfiles();
+    } catch (e) {
+      Toast.error((e as Error).message);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return {
+    profiles,
+    loading,
+    editing,
+    setEditing,
+    saving,
+    breakingSummary,
+    setBreakingSummary,
+    deleteTarget,
+    setDeleteTarget,
+    deleting,
+    refTarget,
+    setRefTarget,
+    submitSave,
+    handleSaveClick,
+    handleSetDefault,
+    handleConfirmDelete,
+  };
+};
+
+export const AdminKnowledgePage = () => {
+  const mgr = useEmbeddingProfilesManager();
+
   return (
     <AdminPageShell
       title="知识库"
-      description="配置知识库文档向量化使用的默认向量模型与检索重排模型。"
+      description="管理平台全局向量模型（用于知识库文档向量化与语义检索）及检索重排模型。切换默认向量模型不会影响已发布的历史知识库版本。"
+      extra={
+        <Button
+          color="hgltplus"
+          className="!bg-[#2B5CFF]"
+          onClick={() =>
+            mgr.setEditing(
+              createDefaultNewEmbeddingState(mgr.profiles.length === 0),
+            )
+          }
+        >
+          新增向量模型
+        </Button>
+      }
     >
-      <Banner
-        type="info"
-        description={
-          defaultProfile
-            ? `当前默认 Profile：${defaultProfile.model || '未命名模型'}，维度 ${defaultProfile.dim}（ID ${defaultProfile.profile_id}）。向量维度由 Embedding Profile 决定（1~4000），无需与任何环境变量对齐。此处保存只影响新建知识库；已有知识库须在发布面板「应用到当前知识库」切换（会触发全库重嵌入），已发布版本沿用发布时固化的 Profile 与维度，不受影响。`
-            : '尚未配置默认 Embedding Profile，请先保存一个向量模型后新建知识库。向量维度由 Profile 决定（1~4000），无需与任何环境变量对齐。'
-        }
-      />
+      {!mgr.loading && mgr.profiles.length === 0 ? (
+        <Banner
+          type="warning"
+          fullMode={false}
+          closeIcon={null}
+          description="尚未配置向量模型，工作空间暂无法新建知识库或发布版本。请点击右上角「新增向量模型」完成配置。"
+        />
+      ) : null}
 
-      <EmbeddingConfigSection
-        provider={provider}
-        setProvider={setProvider}
-        model={model}
-        setModel={setModel}
-        baseUrl={baseUrl}
-        setBaseUrl={setBaseUrl}
-        apiKey={apiKey}
-        setApiKey={setApiKey}
-        apiKeyMasked={apiKeyMasked}
-        dims={dims}
-        setDims={setDims}
-        loading={loading}
-        saving={saving}
-        onSave={handleSave}
+      <EmbeddingProfilesTable
+        loading={mgr.loading}
+        profiles={mgr.profiles}
+        onSetDefault={mgr.handleSetDefault}
+        onEdit={p => mgr.setEditing(toEditingEmbeddingState(p))}
+        onDelete={p => mgr.setDeleteTarget(p)}
+        onViewReferences={p => mgr.setRefTarget(p)}
       />
 
       <RerankConfigSection />
+
+      <EmbeddingEditModal
+        editing={mgr.editing}
+        saving={mgr.saving}
+        isFirstProfile={mgr.profiles.length === 0}
+        onChange={mgr.setEditing}
+        onCancel={() => {
+          mgr.setBreakingSummary(null);
+          mgr.setEditing(null);
+        }}
+        onSave={mgr.handleSaveClick}
+      />
+
+      <EmbeddingBreakingEditConfirmModal
+        visible={Boolean(mgr.breakingSummary && mgr.editing)}
+        profileName={
+          mgr.editing?.original
+            ? getProfileDisplayName(mgr.editing.original)
+            : ''
+        }
+        summary={mgr.breakingSummary}
+        saving={mgr.saving}
+        onCancel={() => mgr.setBreakingSummary(null)}
+        onConfirm={() => mgr.submitSave(true)}
+      />
+
+      <EmbeddingDeleteModal
+        target={mgr.deleteTarget}
+        allProfiles={mgr.profiles}
+        deleting={mgr.deleting}
+        onViewReferences={p => mgr.setRefTarget(p)}
+        onCancel={() => mgr.setDeleteTarget(null)}
+        onConfirm={mgr.handleConfirmDelete}
+      />
+
+      <EmbeddingReferencesDrawer
+        profile={mgr.refTarget}
+        onClose={() => mgr.setRefTarget(null)}
+      />
     </AdminPageShell>
   );
 };

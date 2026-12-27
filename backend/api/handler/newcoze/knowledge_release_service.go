@@ -221,51 +221,6 @@ func TestRetrieve(ctx context.Context, c *app.RequestContext) {
 	c.JSON(consts.StatusOK, resp)
 }
 
-// ListEmbeddingProfiles .
-func ListEmbeddingProfiles(ctx context.Context, c *app.RequestContext) {
-	var req dataset.ListEmbeddingProfilesRequest
-	if err := c.BindAndValidate(&req); err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-	resp, err := application.KnowledgeSVC.ListEmbeddingProfiles(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-	c.JSON(consts.StatusOK, resp)
-}
-
-// SaveEmbeddingProfile .
-func SaveEmbeddingProfile(ctx context.Context, c *app.RequestContext) {
-	var req dataset.SaveEmbeddingProfileRequest
-	if err := c.BindAndValidate(&req); err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-	resp, err := application.KnowledgeSVC.SaveEmbeddingProfile(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-	c.JSON(consts.StatusOK, resp)
-}
-
-// SwitchKnowledgeEmbeddingProfile .
-func SwitchKnowledgeEmbeddingProfile(ctx context.Context, c *app.RequestContext) {
-	var req dataset.SwitchEmbeddingProfileRequest
-	if err := c.BindAndValidate(&req); err != nil {
-		invalidParamRequestResponse(c, err.Error())
-		return
-	}
-	resp, err := application.KnowledgeSVC.SwitchKnowledgeEmbeddingProfile(ctx, &req)
-	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
-		return
-	}
-	c.JSON(consts.StatusOK, resp)
-}
-
 // ListEvalCases .
 func ListEvalCases(ctx context.Context, c *app.RequestContext) {
 	var req dataset.ListEvalCasesRequest

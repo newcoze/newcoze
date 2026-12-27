@@ -280,6 +280,8 @@ export interface ReleaseInfo {
   purged_at?: string;
   is_latest?: boolean;
   in_use_count?: string;
+  embedding_profile_name?: string;
+  embedding_profile_deleted?: boolean;
 }
 
 export interface ReleaseSliceItem {

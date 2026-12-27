@@ -103,30 +103,51 @@ func TestNormalizeKnowledgeChunkingAndSemver(t *testing.T) {
 	require.Equal(t, "v1.2.4", semv.NextPatch("v1.2.3"))
 }
 
-func TestParseProfileConfigJSONAndHash(t *testing.T) {
+func TestEmbeddingProfileValidationAndBreakingChange(t *testing.T) {
 	c1, err := parseProfileConfigJSON("{}")
 	require.NoError(t, err)
-	h1 := ComputeProfileHash("ark", "m1", 1024, c1)
-	// 显式写默认值的 config_json 产生相同 config_hash
-	c2, err := parseProfileConfigJSON(`{"base_url":"","max_batch_size":100,"by_azure":false,"api_version":"","api_type":"text_api","backend":1,"project":"","location":"","address":""}`)
-	require.NoError(t, err)
-	h2 := ComputeProfileHash("ark", "m1", 1024, c2)
-	require.Equal(t, h1, h2)
+	require.Equal(t, 100, c1.MaxBatchSize)
+	require.Equal(t, "text_api", c1.APIType)
+	require.EqualValues(t, 1, c1.Backend)
+
 	// 未知字段拒绝
 	_, err = parseProfileConfigJSON(`{"baseUrl":"x"}`)
 	require.Error(t, err)
 	// 尾随 JSON 拒绝
 	_, err = parseProfileConfigJSON(`{} {}`)
 	require.Error(t, err)
-	// 非 http 传非空 address 报错；http 空 address 报错
-	err = validateProfileConfigForProvider("ark", c1)
+
+	// openai 私有化地址允许空 api_key；官方地址要求 api_key
+	_, _, _, err = normalizeAndValidateProfileInput("openai", "bge-m3", 1024, &EmbeddingProfileConfig{BaseURL: "http://127.0.0.1:8000/v1"}, "", false)
 	require.NoError(t, err)
-	badAddr := &embeddingProfileConfigJSON{Address: "http://x"}
-	require.Error(t, validateProfileConfigForProvider("ark", badAddr))
-	httpCfg := &embeddingProfileConfigJSON{}
-	require.Error(t, validateProfileConfigForProvider("http", httpCfg))
-	httpCfg.Address = "http://emb:8080/embed"
-	require.NoError(t, validateProfileConfigForProvider("http", httpCfg))
+	_, _, _, err = normalizeAndValidateProfileInput("openai", "text-embedding-3-small", 1536, &EmbeddingProfileConfig{BaseURL: "https://api.openai.com/v1"}, "", false)
+	require.Error(t, err)
+
+	// ollama 自动回填默认地址，无需 api_key
+	_, _, oc, err := normalizeAndValidateProfileInput("ollama", "bge-m3", 1024, &EmbeddingProfileConfig{}, "", false)
+	require.NoError(t, err)
+	require.Equal(t, "http://localhost:11434", oc.BaseURL)
+
+	// cohere 要求 api_key 与合法 input_type
+	_, _, cc, err := normalizeAndValidateProfileInput("cohere", "embed-v4.0", 1024, &EmbeddingProfileConfig{}, "k", false)
+	require.NoError(t, err)
+	require.Equal(t, "https://api.cohere.com/v2", cc.BaseURL)
+	_, _, _, err = normalizeAndValidateProfileInput("cohere", "embed-v4.0", 1024, &EmbeddingProfileConfig{InputType: "bad"}, "k", false)
+	require.Error(t, err)
+
+	// http 协议统一使用 base_url 且允许空 model
+	_, _, _, err = normalizeAndValidateProfileInput("http", "", 1024, &EmbeddingProfileConfig{}, "", false)
+	require.Error(t, err)
+	_, _, _, err = normalizeAndValidateProfileInput("http", "", 1024, &EmbeddingProfileConfig{BaseURL: "http://emb:8080"}, "", false)
+	require.NoError(t, err)
+
+	// 仅改 batch_size / skip_tls_verify 属于安全变更；改 model / dim / base_url / send_dimensions 属于高危变更
+	baseCfg := &EmbeddingProfileConfig{BaseURL: "https://api.example.com/v1", MaxBatchSize: 100, SendDimensions: false}
+	safeCfg := &EmbeddingProfileConfig{BaseURL: "https://api.example.com/v1", MaxBatchSize: 64, SendDimensions: false, SkipTLSVerify: true}
+	require.False(t, isVectorSpaceBreakingChange("openai", "m1", 1024, baseCfg, "openai", "m1", 1024, safeCfg))
+	require.True(t, isVectorSpaceBreakingChange("openai", "m1", 1024, baseCfg, "openai", "m2", 1024, baseCfg))
+	require.True(t, isVectorSpaceBreakingChange("openai", "m1", 1024, baseCfg, "openai", "m1", 1536, baseCfg))
+	require.True(t, isVectorSpaceBreakingChange("openai", "m1", 1024, baseCfg, "openai", "m1", 1024, &EmbeddingProfileConfig{BaseURL: "https://other.example.com/v1", MaxBatchSize: 100}))
 }
 
 func TestReplaceImageKeysWithSignerKeepsTosKey(t *testing.T) {

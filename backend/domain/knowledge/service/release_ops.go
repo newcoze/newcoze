@@ -28,6 +28,8 @@ import (
 
 	"gorm.io/gorm"
 
+	"github.com/newcoze/newcoze/backend/infra/embedding"
+	embeddingimpl "github.com/newcoze/newcoze/backend/infra/embedding/impl"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
 	"github.com/newcoze/newcoze/backend/pkg/secretbox"
@@ -150,35 +152,57 @@ func (k *knowledgeSVC) CreateRelease(ctx context.Context, request *CreateRelease
 		if kb.Status != KnowledgeStatusEnabled {
 			return errorx.New(errno.ErrKnowledgeDisabledCode)
 		}
-		if kb.EmbeddingProfileID <= 0 {
-			return errorx.New(errno.ErrKnowledgeEmbeddingProfileNotFoundCode, errorx.KV("msg", "knowledge embedding_profile_id is 0"))
-		}
-		var prof struct {
+		var defaultProf struct {
 			ID  int64 `gorm:"column:id"`
 			Dim int32 `gorm:"column:dim"`
 		}
-		pr := tx.Raw("SELECT id, dim FROM knowledge_embedding_profile WHERE id = ?", kb.EmbeddingProfileID).Scan(&prof)
-		if pr.RowsAffected == 0 {
-			return errorx.New(errno.ErrKnowledgeEmbeddingProfileNotFoundCode, errorx.KV("msg", "knowledge embedding profile does not exist"))
+		dp := tx.Raw("SELECT id, dim FROM knowledge_embedding_profile WHERE is_default = TRUE ORDER BY id ASC LIMIT 1").Scan(&defaultProf)
+		if dp.Error != nil {
+			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", dp.Error.Error()))
+		}
+		if dp.RowsAffected == 0 || defaultProf.ID <= 0 {
+			return errorx.New(errno.ErrKnowledgeEmbeddingProfileNotFoundCode, errorx.KV("msg", "系统尚未配置默认向量模型，请联系管理员在管理后台「知识库」中配置"))
 		}
 
-		// 草稿就绪检查（5.3.1 第 3 步全部条件）。
-		var readyStats struct {
-			DocCount      int64 `gorm:"column:doc_cnt"`
-			UnreadyDocs   int64 `gorm:"column:unready_doc_cnt"`
-			SliceCount    int64 `gorm:"column:slice_cnt"`
-			UnreadySlices int64 `gorm:"column:unready_slice_cnt"`
-		}
-		if err := tx.Raw(`SELECT
-			(SELECT COUNT(*) FROM knowledge_document WHERE knowledge_id = ? AND deleted_at IS NULL) AS doc_cnt,
-			(SELECT COUNT(*) FROM knowledge_document WHERE knowledge_id = ? AND deleted_at IS NULL AND (status <> 1 OR draft_rev > indexed_draft_rev)) AS unready_doc_cnt,
-			(SELECT COUNT(*) FROM knowledge_draft_slice WHERE knowledge_id = ?) AS slice_cnt,
-			(SELECT COUNT(*) FROM knowledge_draft_slice WHERE knowledge_id = ? AND (embedding IS NULL OR embedding_profile_id <> ?)) AS unready_slice_cnt`,
-			kbID, kbID, kbID, kbID, kb.EmbeddingProfileID).Scan(&readyStats).Error; err != nil {
-			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-		}
-		if readyStats.DocCount == 0 || readyStats.UnreadyDocs > 0 || readyStats.SliceCount == 0 || readyStats.UnreadySlices > 0 {
-			return errorx.New(errno.ErrKnowledgeDocNotReadyCode, errorx.KV("msg", "draft has unready documents or unembedded slices; wait until all documents are status=1"))
+		needReembed := kb.EmbeddingProfileID != defaultProf.ID
+		if !needReembed {
+			// 快速路径：草稿与默认模型一致，直接检查文档与切片就绪。
+			var readyStats struct {
+				DocCount      int64 `gorm:"column:doc_cnt"`
+				UnreadyDocs   int64 `gorm:"column:unready_doc_cnt"`
+				SliceCount    int64 `gorm:"column:slice_cnt"`
+				UnreadySlices int64 `gorm:"column:unready_slice_cnt"`
+			}
+			if err := tx.Raw(`SELECT
+				(SELECT COUNT(*) FROM knowledge_document WHERE knowledge_id = ? AND deleted_at IS NULL) AS doc_cnt,
+				(SELECT COUNT(*) FROM knowledge_document WHERE knowledge_id = ? AND deleted_at IS NULL AND (status <> 1 OR draft_rev > indexed_draft_rev)) AS unready_doc_cnt,
+				(SELECT COUNT(*) FROM knowledge_draft_slice WHERE knowledge_id = ?) AS slice_cnt,
+				(SELECT COUNT(*) FROM knowledge_draft_slice WHERE knowledge_id = ? AND (embedding IS NULL OR embedding_profile_id <> ?)) AS unready_slice_cnt`,
+				kbID, kbID, kbID, kbID, defaultProf.ID).Scan(&readyStats).Error; err != nil {
+				return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+			}
+			if readyStats.DocCount == 0 || readyStats.UnreadyDocs > 0 || readyStats.SliceCount == 0 || readyStats.UnreadySlices > 0 {
+				return errorx.New(errno.ErrKnowledgeDocNotReadyCode, errorx.KV("msg", "draft has unready documents or unembedded slices; wait until all documents are status=1"))
+			}
+		} else {
+			// 跨模型自动演进路径：默认向量模型已切换（或原模型已移除），校验所有文档已完成解析切片且无失败文档，随后在 Stage 0 全量重建向量。
+			var docStats struct {
+				DocCount         int64 `gorm:"column:doc_cnt"`
+				FailedDocs       int64 `gorm:"column:failed_doc_cnt"`
+				SliceCount       int64 `gorm:"column:slice_cnt"`
+				DocsWithoutSlice int64 `gorm:"column:docs_without_slice"`
+			}
+			if err := tx.Raw(`SELECT
+				(SELECT COUNT(*) FROM knowledge_document WHERE knowledge_id = ? AND deleted_at IS NULL) AS doc_cnt,
+				(SELECT COUNT(*) FROM knowledge_document WHERE knowledge_id = ? AND deleted_at IS NULL AND status = 9) AS failed_doc_cnt,
+				(SELECT COUNT(*) FROM knowledge_draft_slice WHERE knowledge_id = ?) AS slice_cnt,
+				(SELECT COUNT(*) FROM knowledge_document d WHERE d.knowledge_id = ? AND d.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM knowledge_draft_slice s WHERE s.document_id = d.id)) AS docs_without_slice`,
+				kbID, kbID, kbID, kbID).Scan(&docStats).Error; err != nil {
+				return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+			}
+			if docStats.DocCount == 0 || docStats.SliceCount == 0 || docStats.FailedDocs > 0 || docStats.DocsWithoutSlice > 0 {
+				return errorx.New(errno.ErrKnowledgeDocNotReadyCode, errorx.KV("msg", "存在解析失败或尚未完成切片的文档，请先处理后再发布新版本"))
+			}
 		}
 
 		version := strings.TrimSpace(request.Version)
@@ -214,14 +238,34 @@ func (k *knowledgeSVC) CreateRelease(ctx context.Context, request *CreateRelease
 			return errorx.New(errno.ErrKnowledgeIDGenCode, errorx.KV("msg", err.Error()))
 		}
 		now := time.Now().UnixMilli()
-		if err := tx.Exec("UPDATE knowledge SET last_release_version = ?, updated_at = ? WHERE id = ?", version, now, kbID).Error; err != nil {
-			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+		sourceDraftRev := kb.DraftRev
+		initStage := int32(1)
+		if needReembed {
+			sourceDraftRev = kb.DraftRev + 1
+			initStage = 0
+			if err := tx.Exec("UPDATE knowledge SET embedding_profile_id = ?, draft_rev = ?, last_release_version = ?, updated_at = ? WHERE id = ?",
+				defaultProf.ID, sourceDraftRev, version, now, kbID).Error; err != nil {
+				return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+			}
+			// 仅重置非目标模型的切片向量（保留此前已为同一目标模型算好的向量以支持断点续跑）。
+			if err := tx.Exec("UPDATE knowledge_draft_slice SET embedding = NULL, embedding_profile_id = 0, updated_at = ? WHERE knowledge_id = ? AND embedding_profile_id <> ?",
+				now, kbID, defaultProf.ID).Error; err != nil {
+				return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+			}
+			if err := tx.Exec("UPDATE knowledge_document SET status = 4, draft_rev = ?, fail_reason = NULL, updated_at = ? WHERE knowledge_id = ? AND deleted_at IS NULL",
+				sourceDraftRev, now, kbID).Error; err != nil {
+				return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+			}
+		} else {
+			if err := tx.Exec("UPDATE knowledge SET last_release_version = ?, updated_at = ? WHERE id = ?", version, now, kbID).Error; err != nil {
+				return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+			}
 		}
 		ins := tx.Exec(`INSERT INTO knowledge_release
 			(id, knowledge_id, space_id, version, status, stage, embedding_profile_id, embedding_dim,
 			 source_draft_rev, baseline_release_id, creator_id, created_at, updated_at, force_gate, force_reason)
-			VALUES (?, ?, (SELECT space_id FROM knowledge WHERE id = ?), ?, 1, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			releaseID, kbID, kbID, version, kb.EmbeddingProfileID, prof.Dim, kb.DraftRev, kb.LatestReleaseID,
+			VALUES (?, ?, (SELECT space_id FROM knowledge WHERE id = ?), ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			releaseID, kbID, kbID, version, initStage, defaultProf.ID, defaultProf.Dim, sourceDraftRev, kb.LatestReleaseID,
 			request.CreatorID, now, now, request.ForceGate, strings.TrimSpace(request.ForceReason))
 		if ins.Error != nil {
 			if isUniqueViolationErr(ins.Error) {
@@ -734,9 +778,24 @@ func maskProfileAPIKey(ct string) (string, bool) {
 	return "****", true
 }
 
-func (k *knowledgeSVC) loadProfileViewByID(ctx context.Context, id int64) (*EmbeddingProfileView, error) {
+func (k *knowledgeSVC) queryProfileRefSummaryTx(tx *gorm.DB, profileID int64) (EmbeddingProfileRefSummary, error) {
+	var s EmbeddingProfileRefSummary
+	err := tx.Raw(`SELECT
+		(SELECT COUNT(*) FROM knowledge WHERE deleted_at IS NULL AND COALESCE(source_type, 0) = 0 AND embedding_profile_id = ?) AS knowledge_count,
+		(SELECT COUNT(*) FROM knowledge_release r JOIN knowledge kb ON kb.id = r.knowledge_id AND kb.deleted_at IS NULL WHERE r.embedding_profile_id = ? AND r.status = 2) AS active_release_count,
+		(SELECT COUNT(*) FROM knowledge_release r JOIN knowledge kb ON kb.id = r.knowledge_id AND kb.deleted_at IS NULL WHERE r.embedding_profile_id = ? AND r.status = 1) AS building_release_count,
+		(SELECT COUNT(*) FROM knowledge_release r JOIN knowledge kb ON kb.id = r.knowledge_id AND kb.deleted_at IS NULL WHERE r.embedding_profile_id = ? AND r.status = 3) AS revoked_release_count`,
+		profileID, profileID, profileID, profileID).Scan(&s).Error
+	if err != nil {
+		return s, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+	}
+	return s, nil
+}
+
+func (k *knowledgeSVC) loadAdminProfileViewByID(ctx context.Context, id int64) (*EmbeddingProfileAdminView, error) {
 	var r struct {
 		ID               int64  `gorm:"column:id"`
+		Name             string `gorm:"column:name"`
 		Provider         string `gorm:"column:provider"`
 		Model            string `gorm:"column:model"`
 		Dim              int32  `gorm:"column:dim"`
@@ -744,136 +803,224 @@ func (k *knowledgeSVC) loadProfileViewByID(ctx context.Context, id int64) (*Embe
 		APIKeyCiphertext string `gorm:"column:api_key_ciphertext"`
 		IsDefault        bool   `gorm:"column:is_default"`
 		CreatedAt        int64  `gorm:"column:created_at"`
+		UpdatedAt        int64  `gorm:"column:updated_at"`
 	}
-	res := k.db.WithContext(ctx).Raw(`SELECT id, provider, model, dim, config::text AS cfg_text,
-		api_key_ciphertext, is_default, created_at FROM knowledge_embedding_profile WHERE id = ?`, id).Scan(&r)
+	res := k.db.WithContext(ctx).Raw(`SELECT id, name, provider, model, dim, config::text AS cfg_text,
+		api_key_ciphertext, is_default, created_at, updated_at FROM knowledge_embedding_profile WHERE id = ?`, id).Scan(&r)
+	if res.Error != nil {
+		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", res.Error.Error()))
+	}
 	if res.RowsAffected == 0 {
 		return nil, errorx.New(errno.ErrKnowledgeEmbeddingProfileNotFoundCode, errorx.KV("msg", "profile not found"))
 	}
+	cfg, err := parseProfileConfigJSON(r.CfgText)
+	if err != nil {
+		cfg = normalizeProfileConfigDefaults(nil)
+	}
+	summary, err := k.queryProfileRefSummaryTx(k.db.WithContext(ctx), r.ID)
+	if err != nil {
+		return nil, err
+	}
 	masked, has := maskProfileAPIKey(r.APIKeyCiphertext)
-	return &EmbeddingProfileView{
-		ProfileID: r.ID, Provider: r.Provider, Model: r.Model, Dim: r.Dim,
-		ConfigJSON: r.CfgText, APIKeyMasked: masked, HasAPIKey: has, IsDefault: r.IsDefault, CreatedAt: r.CreatedAt,
+	return &EmbeddingProfileAdminView{
+		ProfileID:            r.ID,
+		Name:                 r.Name,
+		Provider:             r.Provider,
+		Model:                r.Model,
+		Dim:                  r.Dim,
+		Config:               cfg,
+		APIKeyMasked:         masked,
+		HasAPIKey:            has,
+		IsDefault:            r.IsDefault,
+		CreatedAt:            r.CreatedAt,
+		UpdatedAt:            r.UpdatedAt,
+		KnowledgeCount:       summary.KnowledgeCount,
+		ActiveReleaseCount:   summary.ActiveReleaseCount,
+		BuildingReleaseCount: summary.BuildingReleaseCount,
+		RevokedReleaseCount:  summary.RevokedReleaseCount,
 	}, nil
 }
 
-func (k *knowledgeSVC) ListEmbeddingProfiles(ctx context.Context) ([]*EmbeddingProfileView, error) {
+func (k *knowledgeSVC) AdminListEmbeddingProfiles(ctx context.Context) ([]*EmbeddingProfileAdminView, error) {
 	rows := make([]struct {
-		ID               int64  `gorm:"column:id"`
-		Provider         string `gorm:"column:provider"`
-		Model            string `gorm:"column:model"`
-		Dim              int32  `gorm:"column:dim"`
-		CfgText          string `gorm:"column:cfg_text"`
-		APIKeyCiphertext string `gorm:"column:api_key_ciphertext"`
-		IsDefault        bool   `gorm:"column:is_default"`
-		CreatedAt        int64  `gorm:"column:created_at"`
+		ID                   int64  `gorm:"column:id"`
+		Name                 string `gorm:"column:name"`
+		Provider             string `gorm:"column:provider"`
+		Model                string `gorm:"column:model"`
+		Dim                  int32  `gorm:"column:dim"`
+		CfgText              string `gorm:"column:cfg_text"`
+		APIKeyCiphertext     string `gorm:"column:api_key_ciphertext"`
+		IsDefault            bool   `gorm:"column:is_default"`
+		CreatedAt            int64  `gorm:"column:created_at"`
+		UpdatedAt            int64  `gorm:"column:updated_at"`
+		KnowledgeCount       int64  `gorm:"column:knowledge_count"`
+		ActiveReleaseCount   int64  `gorm:"column:active_release_count"`
+		BuildingReleaseCount int64  `gorm:"column:building_release_count"`
+		RevokedReleaseCount  int64  `gorm:"column:revoked_release_count"`
 	}, 0)
-	if err := k.db.WithContext(ctx).Raw(`SELECT id, provider, model, dim, config::text AS cfg_text,
-		api_key_ciphertext, is_default, created_at FROM knowledge_embedding_profile ORDER BY is_default DESC, id ASC`).Scan(&rows).Error; err != nil {
+	err := k.db.WithContext(ctx).Raw(`SELECT
+		p.id, p.name, p.provider, p.model, p.dim, p.config::text AS cfg_text,
+		p.api_key_ciphertext, p.is_default, p.created_at, p.updated_at,
+		(SELECT COUNT(*) FROM knowledge kb WHERE kb.deleted_at IS NULL AND COALESCE(kb.source_type, 0) = 0 AND kb.embedding_profile_id = p.id) AS knowledge_count,
+		(SELECT COUNT(*) FROM knowledge_release r JOIN knowledge kb ON kb.id = r.knowledge_id AND kb.deleted_at IS NULL WHERE r.embedding_profile_id = p.id AND r.status = 2) AS active_release_count,
+		(SELECT COUNT(*) FROM knowledge_release r JOIN knowledge kb ON kb.id = r.knowledge_id AND kb.deleted_at IS NULL WHERE r.embedding_profile_id = p.id AND r.status = 1) AS building_release_count,
+		(SELECT COUNT(*) FROM knowledge_release r JOIN knowledge kb ON kb.id = r.knowledge_id AND kb.deleted_at IS NULL WHERE r.embedding_profile_id = p.id AND r.status = 3) AS revoked_release_count
+		FROM knowledge_embedding_profile p
+		ORDER BY p.is_default DESC, p.id ASC`).Scan(&rows).Error
+	if err != nil {
 		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
 	}
-	out := make([]*EmbeddingProfileView, 0, len(rows))
+	out := make([]*EmbeddingProfileAdminView, 0, len(rows))
 	for _, r := range rows {
+		cfg, pErr := parseProfileConfigJSON(r.CfgText)
+		if pErr != nil {
+			cfg = normalizeProfileConfigDefaults(nil)
+		}
 		masked, has := maskProfileAPIKey(r.APIKeyCiphertext)
-		out = append(out, &EmbeddingProfileView{
-			ProfileID: r.ID, Provider: r.Provider, Model: r.Model, Dim: r.Dim,
-			ConfigJSON: r.CfgText, APIKeyMasked: masked, HasAPIKey: has, IsDefault: r.IsDefault, CreatedAt: r.CreatedAt,
+		out = append(out, &EmbeddingProfileAdminView{
+			ProfileID:            r.ID,
+			Name:                 r.Name,
+			Provider:             r.Provider,
+			Model:                r.Model,
+			Dim:                  r.Dim,
+			Config:               cfg,
+			APIKeyMasked:         masked,
+			HasAPIKey:            has,
+			IsDefault:            r.IsDefault,
+			CreatedAt:            r.CreatedAt,
+			UpdatedAt:            r.UpdatedAt,
+			KnowledgeCount:       r.KnowledgeCount,
+			ActiveReleaseCount:   r.ActiveReleaseCount,
+			BuildingReleaseCount: r.BuildingReleaseCount,
+			RevokedReleaseCount:  r.RevokedReleaseCount,
 		})
 	}
 	return out, nil
 }
 
-func (k *knowledgeSVC) SaveEmbeddingProfile(ctx context.Context, req *SaveEmbeddingProfileDomainRequest) (*EmbeddingProfileView, error) {
+func (k *knowledgeSVC) AdminTestEmbeddingProfile(ctx context.Context, req *TestEmbeddingProfileRequest) (*TestEmbeddingProfileResult, error) {
 	if req == nil {
 		return nil, invalidProfileErr("request is nil")
 	}
-	provider := strings.ToLower(strings.TrimSpace(req.Provider))
-	if _, ok := providerToEmbeddingType(provider); !ok {
-		return nil, invalidProfileErr("unsupported embedding provider: " + req.Provider)
+	apiKey := strings.TrimSpace(req.APIKey)
+	if apiKey == "" && req.ProfileID > 0 {
+		var ct string
+		r := k.db.WithContext(ctx).Raw("SELECT api_key_ciphertext FROM knowledge_embedding_profile WHERE id = ?", req.ProfileID).Scan(&ct)
+		if r.Error != nil {
+			return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", r.Error.Error()))
+		}
+		if ct != "" {
+			plain, err := secretbox.Decrypt(ct)
+			if err != nil {
+				return nil, errorx.New(errno.ErrKnowledgeSystemCode, errorx.KV("msg", "decrypt stored api_key failed"))
+			}
+			apiKey = plain
+		}
 	}
-	if req.Dim < 1 || req.Dim > 4000 {
+	provider, modelName, cfg, err := normalizeAndValidateProfileInput(req.Provider, req.Model, req.Dim, req.Config, apiKey, true)
+	if err != nil {
+		return &TestEmbeddingProfileResult{OK: false, Error: err.Error()}, nil
+	}
+	spec := buildProfileSpec(provider, modelName, req.Dim, cfg, apiKey)
+	start := time.Now()
+	tctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	emb, err := embeddingimpl.GetEmbeddingByProfile(tctx, spec)
+	if err != nil {
+		return &TestEmbeddingProfileResult{OK: false, LatencyMs: time.Since(start).Milliseconds(), Error: err.Error()}, nil
+	}
+	vecs, err := emb.EmbedStrings(embedding.WithPurpose(tctx, embedding.PurposeDocument), []string{"test"})
+	latency := time.Since(start).Milliseconds()
+	if err != nil {
+		return &TestEmbeddingProfileResult{OK: false, LatencyMs: latency, Error: err.Error()}, nil
+	}
+	if len(vecs) == 0 || len(vecs[0]) == 0 {
+		return &TestEmbeddingProfileResult{OK: false, LatencyMs: latency, Error: "upstream returned empty embedding vector"}, nil
+	}
+	return &TestEmbeddingProfileResult{
+		OK:        true,
+		ActualDim: int32(len(vecs[0])),
+		LatencyMs: latency,
+	}, nil
+}
+
+func (k *knowledgeSVC) AdminCreateEmbeddingProfile(ctx context.Context, req *CreateEmbeddingProfileRequest) (*EmbeddingProfileAdminView, error) {
+	if req == nil {
+		return nil, invalidProfileErr("request is nil")
+	}
+	apiKey := strings.TrimSpace(req.APIKey)
+	allowZeroDim := !req.SkipTest
+	provider, modelName, cfg, err := normalizeAndValidateProfileInput(req.Provider, req.Model, req.Dim, req.Config, apiKey, allowZeroDim)
+	if err != nil {
+		return nil, err
+	}
+	dim := req.Dim
+	if !req.SkipTest {
+		testRes, tErr := k.AdminTestEmbeddingProfile(ctx, &TestEmbeddingProfileRequest{
+			Provider: provider,
+			Model:    modelName,
+			Dim:      dim,
+			Config:   cfg,
+			APIKey:   apiKey,
+		})
+		if tErr != nil {
+			return nil, tErr
+		}
+		if !testRes.OK {
+			return nil, invalidProfileErr("连通性测试失败: " + testRes.Error)
+		}
+		if dim == 0 {
+			dim = testRes.ActualDim
+		} else if testRes.ActualDim != dim {
+			return nil, invalidProfileErr(fmt.Sprintf("向量维度不匹配：模型实际输出 %d 维，当前填写 %d 维", testRes.ActualDim, dim))
+		}
+	}
+	if dim < 1 || dim > 4000 {
 		return nil, invalidProfileErr("dim must be in 1..4000")
 	}
-	cfg, err := parseProfileConfigJSON(req.ConfigJSON)
-	if err != nil {
-		return nil, err
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
+		if modelName != "" {
+			name = modelName
+		} else {
+			name = strings.ToUpper(provider) + " Embedding"
+		}
 	}
-	if err := validateProfileConfigForProvider(provider, cfg); err != nil {
-		return nil, err
+	if utf8.RuneCountInString(name) > 128 {
+		return nil, invalidProfileErr("name must be <= 128 characters")
 	}
-	rawReqAPIKey := strings.TrimSpace(req.APIKey)
-	apiKey := rawReqAPIKey
-	model, _, apiKeyAfterInherit, err := applyGlobalEmbeddingInheritance(ctx, provider, req.Model, cfg, apiKey)
-	if err != nil {
-		return nil, err
-	}
-	apiKey = apiKeyAfterInherit
 	cfgBytes, _ := json.Marshal(cfg)
 	cfgStr := string(cfgBytes)
-	cfgHash := ComputeProfileHash(provider, model, req.Dim, cfg)
+	ct := ""
+	if apiKey != "" {
+		enc, encErr := secretbox.Encrypt(apiKey)
+		if encErr != nil {
+			return nil, errorx.New(errno.ErrKnowledgeSystemCode, errorx.KV("msg", "encrypt api_key failed"))
+		}
+		ct = enc
+	}
 
 	var savedID int64
 	err = k.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// advisory lock 串行化全局 is_default 切换与首行播种，保证唯一部分索引不冲突。
 		if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended('newcoze_kb_default_profile', 0))").Error; err != nil {
 			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
 		}
 		var totalProf int64
 		_ = tx.Raw("SELECT COUNT(*) FROM knowledge_embedding_profile").Scan(&totalProf).Error
-		var existing struct {
-			ID               int64  `gorm:"column:id"`
-			APIKeyCiphertext string `gorm:"column:api_key_ciphertext"`
-			IsDefault        bool   `gorm:"column:is_default"`
+		id, gErr := k.idgen.GenID(ctx)
+		if gErr != nil {
+			return errorx.New(errno.ErrKnowledgeIDGenCode, errorx.KV("msg", gErr.Error()))
 		}
-		er := tx.Raw(`SELECT id, api_key_ciphertext, is_default FROM knowledge_embedding_profile WHERE config_hash = ? FOR UPDATE`, cfgHash).Scan(&existing)
+		savedID = id
 		now := time.Now().UnixMilli()
-		isDefault := req.IsDefault || totalProf == 0
-
-		if er.RowsAffected > 0 {
-			savedID = existing.ID
-			// 相同 config_hash 命中已有 profile：向量空间参数完全一致；仅当用户本次显式填写非空 api_key 时轮换，留空保留原密钥（不被全局继承 key 覆盖）。
-			if rawReqAPIKey != "" {
-				ct, encErr := secretbox.Encrypt(apiKey)
-				if encErr != nil {
-					return errorx.New(errno.ErrKnowledgeSystemCode, errorx.KV("msg", "encrypt api_key failed"))
-				}
-				// 若与旧明文相同则不递增 credential_rev（避免无意义缓存击穿）。
-				sameKey := false
-				if oldPlain, derr := secretbox.Decrypt(existing.APIKeyCiphertext); derr == nil && oldPlain == apiKey && existing.APIKeyCiphertext != "" {
-					sameKey = true
-				}
-				if !sameKey {
-					if err := tx.Exec("UPDATE knowledge_embedding_profile SET api_key_ciphertext = ?, credential_rev = credential_rev + 1, updated_at = ? WHERE id = ?",
-						ct, now, savedID).Error; err != nil {
-						return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-					}
-				}
-			}
-		} else {
-			id, gErr := k.idgen.GenID(ctx)
-			if gErr != nil {
-				return errorx.New(errno.ErrKnowledgeIDGenCode, errorx.KV("msg", gErr.Error()))
-			}
-			savedID = id
-			ct := ""
-			if apiKey != "" {
-				enc, encErr := secretbox.Encrypt(apiKey)
-				if encErr != nil {
-					return errorx.New(errno.ErrKnowledgeSystemCode, errorx.KV("msg", "encrypt api_key failed"))
-				}
-				ct = enc
-			}
-			if err := tx.Exec(`INSERT INTO knowledge_embedding_profile
-				(id, provider, model, dim, config, api_key_ciphertext, config_hash, is_default, creator_id, created_at, updated_at, credential_rev)
-				VALUES (?, ?, ?, ?, CAST(? AS jsonb), ?, ?, FALSE, ?, ?, ?, 1)`,
-				id, provider, model, req.Dim, cfgStr, ct, cfgHash, req.CreatorID, now, now).Error; err != nil {
-				if isUniqueViolationErr(err) {
-					return errorx.New(errno.ErrKnowledgeDuplicateCode, errorx.KV("msg", "duplicate profile config_hash, retry"))
-				}
-				return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
-			}
+		setDef := req.IsDefault || totalProf == 0
+		if err := tx.Exec(`INSERT INTO knowledge_embedding_profile
+			(id, name, provider, model, dim, config, api_key_ciphertext, is_default, creator_id, created_at, updated_at, config_rev)
+			VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb), ?, FALSE, ?, ?, ?, 1)`,
+			id, name, provider, modelName, dim, cfgStr, ct, req.CreatorID, now, now).Error; err != nil {
+			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
 		}
-		if isDefault {
+		if setDef {
 			if err := tx.Exec("UPDATE knowledge_embedding_profile SET is_default = FALSE, updated_at = ? WHERE is_default = TRUE AND id <> ?", now, savedID).Error; err != nil {
 				return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
 			}
@@ -886,53 +1033,324 @@ func (k *knowledgeSVC) SaveEmbeddingProfile(ctx context.Context, req *SaveEmbedd
 	if err != nil {
 		return nil, err
 	}
-	return k.loadProfileViewByID(ctx, savedID)
+	return k.loadAdminProfileViewByID(ctx, savedID)
 }
 
-func (k *knowledgeSVC) SwitchKnowledgeEmbeddingProfile(ctx context.Context, knowledgeID, profileID int64) error {
+func (k *knowledgeSVC) AdminUpdateEmbeddingProfile(ctx context.Context, req *UpdateEmbeddingProfileRequest) (*EmbeddingProfileAdminView, error) {
+	if req == nil || req.ProfileID <= 0 {
+		return nil, invalidProfileErr("profile_id is required")
+	}
+	err := k.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended('newcoze_kb_default_profile', 0))").Error; err != nil {
+			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+		}
+		var cur struct {
+			ID               int64  `gorm:"column:id"`
+			Name             string `gorm:"column:name"`
+			Provider         string `gorm:"column:provider"`
+			Model            string `gorm:"column:model"`
+			Dim              int32  `gorm:"column:dim"`
+			CfgText          string `gorm:"column:cfg_text"`
+			APIKeyCiphertext string `gorm:"column:api_key_ciphertext"`
+			IsDefault        bool   `gorm:"column:is_default"`
+		}
+		cr := tx.Raw(`SELECT id, name, provider, model, dim, config::text AS cfg_text,
+			api_key_ciphertext, is_default FROM knowledge_embedding_profile WHERE id = ? FOR UPDATE`, req.ProfileID).Scan(&cur)
+		if cr.Error != nil {
+			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", cr.Error.Error()))
+		}
+		if cr.RowsAffected == 0 {
+			return errorx.New(errno.ErrKnowledgeEmbeddingProfileNotFoundCode, errorx.KV("msg", "profile not found"))
+		}
+		oldCfg, pErr := parseProfileConfigJSON(cur.CfgText)
+		if pErr != nil {
+			oldCfg = normalizeProfileConfigDefaults(nil)
+		}
+
+		// Resolve effective API key (keep stored key when blank unless clear_api_key is set).
+		effectiveKey := strings.TrimSpace(req.APIKey)
+		newCiphertext := cur.APIKeyCiphertext
+		if req.ClearAPIKey {
+			effectiveKey = ""
+			newCiphertext = ""
+		} else if effectiveKey == "" {
+			if cur.APIKeyCiphertext != "" {
+				plain, dErr := secretbox.Decrypt(cur.APIKeyCiphertext)
+				if dErr != nil {
+					return errorx.New(errno.ErrKnowledgeSystemCode, errorx.KV("msg", "decrypt existing api_key failed"))
+				}
+				effectiveKey = plain
+			}
+		} else {
+			enc, eErr := secretbox.Encrypt(effectiveKey)
+			if eErr != nil {
+				return errorx.New(errno.ErrKnowledgeSystemCode, errorx.KV("msg", "encrypt api_key failed"))
+			}
+			newCiphertext = enc
+		}
+
+		dim := req.Dim
+		if dim == 0 {
+			dim = cur.Dim
+		}
+		provider, modelName, newCfg, vErr := normalizeAndValidateProfileInput(req.Provider, req.Model, dim, req.Config, effectiveKey, false)
+		if vErr != nil {
+			return vErr
+		}
+		name := strings.TrimSpace(req.Name)
+		if name == "" {
+			if modelName != "" {
+				name = modelName
+			} else {
+				name = cur.Name
+			}
+		}
+		if utf8.RuneCountInString(name) > 128 {
+			return invalidProfileErr("name must be <= 128 characters")
+		}
+
+		breaking := isVectorSpaceBreakingChange(cur.Provider, cur.Model, cur.Dim, oldCfg, provider, modelName, dim, newCfg)
+		if breaking && !req.Force {
+			summary, sErr := k.queryProfileRefSummaryTx(tx, cur.ID)
+			if sErr != nil {
+				return sErr
+			}
+			if summary.Total() > 0 {
+				return &EmbeddingProfileConflictError{
+					Reason:    "breaking_edit_referenced",
+					Message:   fmt.Sprintf("该向量模型正被 %d 个知识库、%d 个生效版本引用，修改向量空间参数将导致历史版本检索异常或失败，请确认后继续。", summary.KnowledgeCount, summary.ActiveReleaseCount),
+					Summary:   summary,
+					IsDefault: cur.IsDefault,
+				}
+			}
+		}
+
+		cfgBytes, _ := json.Marshal(newCfg)
+		now := time.Now().UnixMilli()
+		if err := tx.Exec(`UPDATE knowledge_embedding_profile
+			SET name = ?, provider = ?, model = ?, dim = ?, config = CAST(? AS jsonb),
+			    api_key_ciphertext = ?, config_rev = config_rev + 1, updated_at = ?
+			WHERE id = ?`,
+			name, provider, modelName, dim, string(cfgBytes), newCiphertext, now, cur.ID).Error; err != nil {
+			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+		}
+		if req.IsDefault && !cur.IsDefault {
+			if err := tx.Exec("UPDATE knowledge_embedding_profile SET is_default = FALSE, updated_at = ? WHERE is_default = TRUE AND id <> ?", now, cur.ID).Error; err != nil {
+				return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+			}
+			if err := tx.Exec("UPDATE knowledge_embedding_profile SET is_default = TRUE, updated_at = ? WHERE id = ?", now, cur.ID).Error; err != nil {
+				return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return k.loadAdminProfileViewByID(ctx, req.ProfileID)
+}
+
+func (k *knowledgeSVC) AdminSetDefaultEmbeddingProfile(ctx context.Context, profileID int64) error {
+	if profileID <= 0 {
+		return invalidProfileErr("profile_id is required")
+	}
 	return k.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var kb struct {
-			ID                 int64 `gorm:"column:id"`
-			EmbeddingProfileID int64 `gorm:"column:embedding_profile_id"`
-			DraftRev           int64 `gorm:"column:draft_rev"`
+		if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended('newcoze_kb_default_profile', 0))").Error; err != nil {
+			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
 		}
-		kr := tx.Raw("SELECT id, embedding_profile_id, draft_rev FROM knowledge WHERE id = ? AND deleted_at IS NULL FOR UPDATE", knowledgeID).Scan(&kb)
-		if kr.RowsAffected == 0 {
-			return errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", "knowledge not found"))
+		var exists int64
+		if err := tx.Raw("SELECT COUNT(*) FROM knowledge_embedding_profile WHERE id = ?", profileID).Scan(&exists).Error; err != nil {
+			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
 		}
-		if kb.EmbeddingProfileID == profileID {
-			return nil
-		}
-		var profDim int32
-		pr := tx.Raw("SELECT dim FROM knowledge_embedding_profile WHERE id = ?", profileID).Scan(&profDim)
-		if pr.RowsAffected == 0 {
-			return errorx.New(errno.ErrKnowledgeEmbeddingProfileNotFoundCode, errorx.KV("msg", "target embedding profile not found"))
-		}
-		var buildingCnt int64
-		_ = tx.Raw("SELECT COUNT(*) FROM knowledge_release WHERE knowledge_id = ? AND status = 1", knowledgeID).Scan(&buildingCnt).Error
-		if buildingCnt > 0 {
-			return errorx.New(errno.ErrKnowledgeReleaseInProgressCode, errorx.KV("msg", "knowledge has a building release; finish or cancel it before switching profile"))
+		if exists == 0 {
+			return errorx.New(errno.ErrKnowledgeEmbeddingProfileNotFoundCode, errorx.KV("msg", "profile not found"))
 		}
 		now := time.Now().UnixMilli()
-		newRev := kb.DraftRev + 1
-		if err := tx.Exec("UPDATE knowledge SET embedding_profile_id = ?, draft_rev = ?, updated_at = ? WHERE id = ?", profileID, newRev, now, knowledgeID).Error; err != nil {
-			return err
+		if err := tx.Exec("UPDATE knowledge_embedding_profile SET is_default = FALSE, updated_at = ? WHERE is_default = TRUE AND id <> ?", now, profileID).Error; err != nil {
+			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
 		}
-		if err := tx.Exec("UPDATE knowledge_draft_slice SET embedding = NULL, embedding_profile_id = 0, updated_at = ? WHERE knowledge_id = ?", now, knowledgeID).Error; err != nil {
-			return err
+		if err := tx.Exec("UPDATE knowledge_embedding_profile SET is_default = TRUE, updated_at = ? WHERE id = ?", now, profileID).Error; err != nil {
+			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
 		}
-		if err := tx.Exec("UPDATE knowledge_document SET status = 4, draft_rev = ?, fail_reason = NULL, updated_at = ? WHERE knowledge_id = ? AND deleted_at IS NULL",
-			newRev, now, knowledgeID).Error; err != nil {
-			return err
-		}
-		return k.sendKnowledgeEventTx(ctx, tx, &KnowledgeOutboxEvent{
-			EventType:       OutboxEventReembedKB,
-			KnowledgeID:     knowledgeID,
-			DocumentID:      0,
-			TargetDraftRev:  newRev,
-			TargetProfileID: profileID,
-		})
+		return nil
 	})
+}
+
+func (k *knowledgeSVC) AdminDeleteEmbeddingProfile(ctx context.Context, req *DeleteEmbeddingProfileRequest) error {
+	if req == nil || req.ProfileID <= 0 {
+		return invalidProfileErr("profile_id is required")
+	}
+	return k.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended('newcoze_kb_default_profile', 0))").Error; err != nil {
+			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+		}
+		var cur struct {
+			ID        int64 `gorm:"column:id"`
+			IsDefault bool  `gorm:"column:is_default"`
+		}
+		cr := tx.Raw("SELECT id, is_default FROM knowledge_embedding_profile WHERE id = ? FOR UPDATE", req.ProfileID).Scan(&cur)
+		if cr.Error != nil {
+			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", cr.Error.Error()))
+		}
+		if cr.RowsAffected == 0 {
+			return errorx.New(errno.ErrKnowledgeEmbeddingProfileNotFoundCode, errorx.KV("msg", "profile not found"))
+		}
+		summary, sErr := k.queryProfileRefSummaryTx(tx, cur.ID)
+		if sErr != nil {
+			return sErr
+		}
+		var otherCount int64
+		_ = tx.Raw("SELECT COUNT(*) FROM knowledge_embedding_profile WHERE id <> ?", cur.ID).Scan(&otherCount).Error
+		isLast := otherCount == 0
+
+		if (summary.Total() > 0 || (cur.IsDefault && isLast)) && !req.Force {
+			msg := fmt.Sprintf("该向量模型正被 %d 个知识库、%d 个生效版本引用，删除后相关历史版本检索将立即失效。", summary.KnowledgeCount, summary.ActiveReleaseCount)
+			if cur.IsDefault && isLast {
+				msg = "这是平台唯一的默认向量模型，删除后将无法新建知识库或发布新版本。"
+			}
+			return &EmbeddingProfileConflictError{
+				Reason:        "delete_referenced",
+				Message:       msg,
+				Summary:       summary,
+				IsDefault:     cur.IsDefault,
+				IsLastProfile: isLast,
+			}
+		}
+
+		now := time.Now().UnixMilli()
+		if cur.IsDefault && !isLast {
+			if req.NextDefaultID <= 0 || req.NextDefaultID == cur.ID {
+				return invalidProfileErr("删除当前默认向量模型前，请指定新的全局默认向量模型")
+			}
+			var nextExists int64
+			if err := tx.Raw("SELECT COUNT(*) FROM knowledge_embedding_profile WHERE id = ?", req.NextDefaultID).Scan(&nextExists).Error; err != nil {
+				return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+			}
+			if nextExists == 0 {
+				return invalidProfileErr("指定的新默认向量模型不存在")
+			}
+			if err := tx.Exec("DELETE FROM knowledge_embedding_profile WHERE id = ?", cur.ID).Error; err != nil {
+				return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+			}
+			if err := tx.Exec("UPDATE knowledge_embedding_profile SET is_default = TRUE, updated_at = ? WHERE id = ?", now, req.NextDefaultID).Error; err != nil {
+				return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+			}
+			return nil
+		}
+
+		if err := tx.Exec("DELETE FROM knowledge_embedding_profile WHERE id = ?", cur.ID).Error; err != nil {
+			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+		}
+		return nil
+	})
+}
+
+func (k *knowledgeSVC) AdminGetEmbeddingProfileReferences(ctx context.Context, profileID int64) (*EmbeddingProfileReferencesResult, error) {
+	if profileID <= 0 {
+		return nil, invalidProfileErr("profile_id is required")
+	}
+	var exists int64
+	if err := k.db.WithContext(ctx).Raw("SELECT COUNT(*) FROM knowledge_embedding_profile WHERE id = ?", profileID).Scan(&exists).Error; err != nil {
+		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+	}
+	if exists == 0 {
+		return nil, errorx.New(errno.ErrKnowledgeEmbeddingProfileNotFoundCode, errorx.KV("msg", "profile not found"))
+	}
+	summary, err := k.queryProfileRefSummaryTx(k.db.WithContext(ctx), profileID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Collect all non-deleted local KBs either currently bound on draft OR having any non-purged release with this profile.
+	kbRows := make([]struct {
+		KnowledgeID   int64  `gorm:"column:knowledge_id"`
+		KnowledgeName string `gorm:"column:knowledge_name"`
+		SpaceID       int64  `gorm:"column:space_id"`
+		SpaceName     string `gorm:"column:space_name"`
+		DraftBound    bool   `gorm:"column:draft_bound"`
+		LatestRelID   int64  `gorm:"column:latest_release_id"`
+	}, 0)
+	err = k.db.WithContext(ctx).Raw(`SELECT DISTINCT
+		kb.id AS knowledge_id,
+		kb.name AS knowledge_name,
+		kb.space_id AS space_id,
+		COALESCE(sp.name, '') AS space_name,
+		(kb.embedding_profile_id = ?) AS draft_bound,
+		kb.latest_release_id AS latest_release_id
+		FROM knowledge kb
+		LEFT JOIN space sp ON sp.id = kb.space_id
+		WHERE kb.deleted_at IS NULL
+		  AND COALESCE(kb.source_type, 0) = 0
+		  AND (
+		      kb.embedding_profile_id = ?
+		      OR EXISTS (
+		          SELECT 1 FROM knowledge_release r
+		          WHERE r.knowledge_id = kb.id AND r.embedding_profile_id = ? AND r.status IN (1, 2, 3)
+		      )
+		  )
+		ORDER BY kb.space_id ASC, kb.id ASC`, profileID, profileID, profileID).Scan(&kbRows).Error
+	if err != nil {
+		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+	}
+
+	relRows := make([]struct {
+		ReleaseID   int64  `gorm:"column:release_id"`
+		KnowledgeID int64  `gorm:"column:knowledge_id"`
+		Version     string `gorm:"column:version"`
+		Status      int32  `gorm:"column:status"`
+		InUseCount  int64  `gorm:"column:in_use_count"`
+	}, 0)
+	err = k.db.WithContext(ctx).Raw(`SELECT
+		r.id AS release_id,
+		r.knowledge_id AS knowledge_id,
+		r.version AS version,
+		r.status AS status,
+		(SELECT COUNT(*) FROM workflow_version_dependency d WHERE d.resource_type = 'knowledge' AND d.resource_id = r.knowledge_id AND d.release_id = r.id) AS in_use_count
+		FROM knowledge_release r
+		JOIN knowledge kb ON kb.id = r.knowledge_id AND kb.deleted_at IS NULL
+		WHERE r.embedding_profile_id = ? AND r.status IN (1, 2, 3)
+		ORDER BY r.knowledge_id ASC, r.id DESC`, profileID).Scan(&relRows).Error
+	if err != nil {
+		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+	}
+
+	relByKB := make(map[int64][]EmbeddingProfileRefRelease)
+	depByKB := make(map[int64]int64)
+	latestMap := make(map[int64]int64, len(kbRows))
+	for _, kb := range kbRows {
+		latestMap[kb.KnowledgeID] = kb.LatestRelID
+	}
+	for _, r := range relRows {
+		relByKB[r.KnowledgeID] = append(relByKB[r.KnowledgeID], EmbeddingProfileRefRelease{
+			ReleaseID:  r.ReleaseID,
+			Version:    r.Version,
+			Status:     r.Status,
+			IsLatest:   latestMap[r.KnowledgeID] == r.ReleaseID,
+			InUseCount: r.InUseCount,
+		})
+		depByKB[r.KnowledgeID] += r.InUseCount
+	}
+
+	items := make([]EmbeddingProfileRefKnowledge, 0, len(kbRows))
+	for _, kb := range kbRows {
+		rels := relByKB[kb.KnowledgeID]
+		if rels == nil {
+			rels = []EmbeddingProfileRefRelease{}
+		}
+		items = append(items, EmbeddingProfileRefKnowledge{
+			SpaceID:          kb.SpaceID,
+			SpaceName:        kb.SpaceName,
+			KnowledgeID:      kb.KnowledgeID,
+			KnowledgeName:    kb.KnowledgeName,
+			DraftBound:       kb.DraftBound,
+			Releases:         rels,
+			WorkflowDepCount: depByKB[kb.KnowledgeID],
+		})
+	}
+	return &EmbeddingProfileReferencesResult{
+		Summary: summary,
+		Items:   items,
+	}, nil
 }
 
 // ---------------- Golden 评测集域实现 ----------------

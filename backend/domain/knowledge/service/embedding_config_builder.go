@@ -19,16 +19,13 @@ package service
 import (
 	"container/list"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/url"
 	"strings"
 	"sync"
 
-	"github.com/newcoze/newcoze/backend/api/model/admin/config"
-	bizconf "github.com/newcoze/newcoze/backend/bizpkg/config"
 	"github.com/newcoze/newcoze/backend/infra/embedding"
 	embeddingimpl "github.com/newcoze/newcoze/backend/infra/embedding/impl"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
@@ -36,45 +33,44 @@ import (
 	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
-type embeddingProfileConfigJSON struct {
-	BaseURL      string `json:"base_url"`
-	MaxBatchSize int    `json:"max_batch_size"`
-	ByAzure      bool   `json:"by_azure"`
-	APIVersion   string `json:"api_version"`
-	APIType      string `json:"api_type"`
-	Backend      int32  `json:"backend"`
-	Project      string `json:"project"`
-	Location     string `json:"location"`
-	Address      string `json:"address"`
+// EmbeddingProfileConfig holds the non-secret protocol parameters persisted as JSONB in
+// knowledge_embedding_profile.config across all 6 standard embedding protocols.
+type EmbeddingProfileConfig struct {
+	BaseURL        string `json:"base_url"`
+	MaxBatchSize   int    `json:"max_batch_size"`
+	SendDimensions bool   `json:"send_dimensions"`
+	SkipTLSVerify  bool   `json:"skip_tls_verify"`
+	ByAzure        bool   `json:"by_azure"`
+	APIVersion     string `json:"api_version"`
+	InputType      string `json:"input_type"` // cohere optional override; empty = auto by Purpose
+	Backend        int32  `json:"backend"`    // gemini: 1=AI Studio, 2=Vertex AI
+	Project        string `json:"project"`    // gemini vertex
+	Location       string `json:"location"`   // gemini vertex
+	APIType        string `json:"api_type"`   // ark: text_api | multimodal
 }
 
-func providerToEmbeddingType(provider string) (config.EmbeddingType, bool) {
+// SupportedEmbeddingProviders lists the 6 standard protocols ordered by generality.
+var SupportedEmbeddingProviders = []string{"openai", "ollama", "cohere", "gemini", "ark", "http"}
+
+func isSupportedEmbeddingProvider(provider string) bool {
 	switch strings.ToLower(strings.TrimSpace(provider)) {
-	case "openai":
-		return config.EmbeddingType_OpenAI, true
-	case "ark":
-		return config.EmbeddingType_Ark, true
-	case "ollama":
-		return config.EmbeddingType_Ollama, true
-	case "gemini":
-		return config.EmbeddingType_Gemini, true
-	case "http":
-		return config.EmbeddingType_HTTP, true
+	case "openai", "ollama", "cohere", "gemini", "ark", "http":
+		return true
+	default:
+		return false
 	}
-	return 0, false
 }
 
 func invalidProfileErr(msg string) error {
 	return errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", msg))
 }
 
-// parseProfileConfigJSON 解析并归一化 config_json（DisallowUnknownFields + 拒绝尾随第二个 JSON 值）。
-func parseProfileConfigJSON(raw string) (*embeddingProfileConfigJSON, error) {
+func parseProfileConfigJSON(raw string) (*EmbeddingProfileConfig, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		raw = "{}"
 	}
-	c := &embeddingProfileConfigJSON{}
+	c := &EmbeddingProfileConfig{}
 	dec := json.NewDecoder(strings.NewReader(raw))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(c); err != nil {
@@ -84,124 +80,192 @@ func parseProfileConfigJSON(raw string) (*embeddingProfileConfigJSON, error) {
 	if err := dec.Decode(&extra); err != io.EOF {
 		return nil, invalidProfileErr("invalid config_json: trailing characters or extra JSON value")
 	}
+	return normalizeProfileConfigDefaults(c), nil
+}
+
+func normalizeProfileConfigDefaults(in *EmbeddingProfileConfig) *EmbeddingProfileConfig {
+	c := &EmbeddingProfileConfig{}
+	if in != nil {
+		*c = *in
+	}
+	c.BaseURL = strings.TrimSpace(c.BaseURL)
+	c.APIVersion = strings.TrimSpace(c.APIVersion)
+	c.InputType = strings.TrimSpace(c.InputType)
+	c.Project = strings.TrimSpace(c.Project)
+	c.Location = strings.TrimSpace(c.Location)
+	c.APIType = strings.TrimSpace(c.APIType)
 	if c.MaxBatchSize == 0 {
 		c.MaxBatchSize = 100
-	}
-	if c.MaxBatchSize < 1 || c.MaxBatchSize > 2048 {
-		return nil, invalidProfileErr("config_json.max_batch_size must be in 1..2048")
 	}
 	if c.APIType == "" {
 		c.APIType = "text_api"
 	}
-	if c.APIType != "text_api" && c.APIType != "multimodal" {
-		return nil, invalidProfileErr("config_json.api_type must be text_api or multimodal")
-	}
 	if c.Backend == 0 {
 		c.Backend = 1
 	}
-	return c, nil
+	return c
 }
 
-// validateProfileConfigForProvider 校验 provider 专属字段：http 必须传 address，非 http 不允许传非空 address。
-// 其他 provider 专属字段（by_azure/api_version/api_type/backend/project/location）仅对对应 provider 分支生效，其他 provider 忽略其值不报错。
-func validateProfileConfigForProvider(provider string, c *embeddingProfileConfigJSON) error {
+func isValidHTTPURL(raw string) bool {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	return err == nil && u.Host != "" && (u.Scheme == "http" || u.Scheme == "https")
+}
+
+// normalizeAndValidateProfileInput validates and normalizes fields across all 6 protocols.
+// When allowZeroDim is true (e.g. connectivity test / dim auto-detect), dim=0 is allowed.
+func normalizeAndValidateProfileInput(provider, model string, dim int32, cfgIn *EmbeddingProfileConfig, apiKey string, allowZeroDim bool) (string, string, *EmbeddingProfileConfig, error) {
 	p := strings.ToLower(strings.TrimSpace(provider))
-	if p == "http" {
-		if strings.TrimSpace(c.Address) == "" {
-			return invalidProfileErr("config_json.address is required for http provider")
+	if !isSupportedEmbeddingProvider(p) {
+		return "", "", nil, invalidProfileErr("unsupported embedding provider: " + provider)
+	}
+	m := strings.TrimSpace(model)
+	if allowZeroDim {
+		if dim < 0 || dim > 4000 {
+			return "", "", nil, invalidProfileErr("dim must be in 0..4000")
 		}
-	} else if strings.TrimSpace(c.Address) != "" {
-		return invalidProfileErr("config_json.address is only valid for http provider")
+	} else if dim < 1 || dim > 4000 {
+		return "", "", nil, invalidProfileErr("dim must be in 1..4000")
 	}
-	return nil
-}
+	cfg := normalizeProfileConfigDefaults(cfgIn)
+	if cfg.MaxBatchSize < 1 || cfg.MaxBatchSize > 2048 {
+		return "", "", nil, invalidProfileErr("max_batch_size must be in 1..2048")
+	}
+	if p != "http" && m == "" {
+		return "", "", nil, invalidProfileErr("model is required")
+	}
+	key := strings.TrimSpace(apiKey)
 
-// ComputeProfileHash 计算向量空间配置哈希（固定字段顺序结构体 JSON 序列化后 SHA-256 hex，不含 api_key）。
-func ComputeProfileHash(provider string, model string, dim int32, cfg *embeddingProfileConfigJSON) string {
-	if cfg == nil {
-		cfg = &embeddingProfileConfigJSON{}
-	}
-	cfgRaw, _ := json.Marshal(cfg)
-	payload, _ := json.Marshal(struct {
-		Provider   string          `json:"provider"`
-		Model      string          `json:"model"`
-		Dim        int32           `json:"dim"`
-		ConfigJSON json.RawMessage `json:"config_json"`
-	}{
-		Provider:   strings.ToLower(strings.TrimSpace(provider)),
-		Model:      strings.TrimSpace(model),
-		Dim:        dim,
-		ConfigJSON: json.RawMessage(cfgRaw),
-	})
-	sum := sha256.Sum256(payload)
-	return hex.EncodeToString(sum[:])
-}
-
-// buildEmbeddingConfig 把 DB profile 行（含解密后的明文 apiKey）转为 GetEmbedding 可直接消费的结构。
-func buildEmbeddingConfig(provider, model string, dim int32, cfgJSON *embeddingProfileConfigJSON, apiKey string) (*config.EmbeddingConfig, error) {
-	if cfgJSON == nil {
-		cfgJSON = &embeddingProfileConfigJSON{MaxBatchSize: 100, APIType: "text_api", Backend: 1}
-	}
-	if err := validateProfileConfigForProvider(provider, cfgJSON); err != nil {
-		return nil, err
-	}
-	embType, ok := providerToEmbeddingType(provider)
-	if !ok {
-		return nil, invalidProfileErr("unsupported embedding provider: " + provider)
-	}
-	return &config.EmbeddingConfig{
-		Type:         embType,
-		MaxBatchSize: int32(cfgJSON.MaxBatchSize),
-		Connection: &config.EmbeddingConnection{
-			BaseConnInfo: &config.BaseConnectionInfo{
-				BaseURL: cfgJSON.BaseURL,
-				APIKey:  apiKey,
-				Model:   model,
-			},
-			EmbeddingInfo: &config.EmbeddingInfo{Dims: dim},
-			Ark:           &config.ArkConnInfo{APIType: cfgJSON.APIType},
-			Openai:        &config.OpenAIConnInfo{ByAzure: cfgJSON.ByAzure, APIVersion: cfgJSON.APIVersion},
-			Ollama:        &config.OllamaConnInfo{},
-			Gemini: &config.GeminiConnInfo{
-				Backend: cfgJSON.Backend, Project: cfgJSON.Project, Location: cfgJSON.Location,
-			},
-			HTTP: &config.HttpConnection{Address: cfgJSON.Address},
-		},
-	}, nil
-}
-
-// applyGlobalEmbeddingInheritance 当 profile 的 provider 与全局 EmbeddingConfig.Type 相同时继承缺省 api_key/base_url/model。
-func applyGlobalEmbeddingInheritance(ctx context.Context, provider string, model string, cfg *embeddingProfileConfigJSON, apiKey string) (string, string, string, error) {
-	embType, ok := providerToEmbeddingType(provider)
-	if !ok {
-		return model, cfg.BaseURL, apiKey, invalidProfileErr("unsupported embedding provider: " + provider)
-	}
-	globalConf, gErr := bizconf.Knowledge().GetKnowledgeConfig(ctx)
-	if gErr == nil && globalConf != nil && globalConf.EmbeddingConfig != nil && globalConf.EmbeddingConfig.Type == embType {
-		conn := globalConf.EmbeddingConfig.Connection
-		if conn != nil && conn.BaseConnInfo != nil {
-			if apiKey == "" {
-				apiKey = conn.BaseConnInfo.APIKey
+	switch p {
+	case "openai":
+		if cfg.BaseURL != "" && !isValidHTTPURL(cfg.BaseURL) {
+			return "", "", nil, invalidProfileErr("base_url must be a valid http(s) URL")
+		}
+		if cfg.ByAzure {
+			if cfg.BaseURL == "" {
+				return "", "", nil, invalidProfileErr("base_url is required for Azure OpenAI")
 			}
-			if strings.TrimSpace(cfg.BaseURL) == "" {
-				cfg.BaseURL = conn.BaseConnInfo.BaseURL
-			}
-			if strings.TrimSpace(model) == "" {
-				model = conn.BaseConnInfo.Model
+			if cfg.APIVersion == "" {
+				return "", "", nil, invalidProfileErr("api_version is required for Azure OpenAI")
 			}
 		}
-	}
-	p := strings.ToLower(strings.TrimSpace(provider))
-	model = strings.TrimSpace(model)
-	if p != "http" && model == "" {
-		return "", "", "", invalidProfileErr("model is required")
-	}
-	if p == "openai" || p == "ark" || p == "gemini" {
-		if strings.TrimSpace(apiKey) == "" {
-			return "", "", "", invalidProfileErr("api_key is required for " + p)
+		// Allow keyless private OpenAI-compatible services when custom base_url is provided.
+		if key == "" {
+			if cfg.BaseURL == "" {
+				return "", "", nil, invalidProfileErr("api_key is required for official OpenAI API")
+			}
+			if u, err := url.Parse(cfg.BaseURL); err == nil && strings.EqualFold(u.Hostname(), "api.openai.com") {
+				return "", "", nil, invalidProfileErr("api_key is required for official OpenAI API")
+			}
+		}
+	case "ollama":
+		if cfg.BaseURL == "" {
+			cfg.BaseURL = "http://localhost:11434"
+		}
+		if !isValidHTTPURL(cfg.BaseURL) {
+			return "", "", nil, invalidProfileErr("base_url must be a valid http(s) URL for ollama")
+		}
+	case "cohere":
+		if cfg.BaseURL == "" {
+			cfg.BaseURL = "https://api.cohere.com/v2"
+		}
+		if !isValidHTTPURL(cfg.BaseURL) {
+			return "", "", nil, invalidProfileErr("base_url must be a valid http(s) URL for cohere")
+		}
+		if key == "" {
+			return "", "", nil, invalidProfileErr("api_key is required for cohere")
+		}
+		if cfg.InputType != "" {
+			switch cfg.InputType {
+			case "search_document", "search_query", "classification", "clustering":
+			default:
+				return "", "", nil, invalidProfileErr("invalid cohere input_type: " + cfg.InputType)
+			}
+		}
+	case "gemini":
+		if key == "" {
+			return "", "", nil, invalidProfileErr("api_key is required for gemini")
+		}
+		if cfg.BaseURL != "" && !isValidHTTPURL(cfg.BaseURL) {
+			return "", "", nil, invalidProfileErr("base_url must be a valid http(s) URL")
+		}
+		if cfg.Backend != 1 && cfg.Backend != 2 {
+			return "", "", nil, invalidProfileErr("gemini backend must be 1 (AI Studio) or 2 (Vertex AI)")
+		}
+		if cfg.Backend == 2 && (cfg.Project == "" || cfg.Location == "") {
+			return "", "", nil, invalidProfileErr("project and location are required for Gemini Vertex AI")
+		}
+	case "ark":
+		if cfg.BaseURL == "" {
+			cfg.BaseURL = "https://ark.cn-beijing.volces.com/api/v3"
+		}
+		if !isValidHTTPURL(cfg.BaseURL) {
+			return "", "", nil, invalidProfileErr("base_url must be a valid http(s) URL for ark")
+		}
+		if key == "" {
+			return "", "", nil, invalidProfileErr("api_key is required for ark")
+		}
+		if cfg.APIType != "text_api" && cfg.APIType != "multimodal" {
+			return "", "", nil, invalidProfileErr("api_type must be text_api or multimodal")
+		}
+	case "http":
+		if cfg.BaseURL == "" || !isValidHTTPURL(cfg.BaseURL) {
+			return "", "", nil, invalidProfileErr("base_url must be a valid http(s) URL for http provider")
 		}
 	}
-	return model, cfg.BaseURL, apiKey, nil
+	return p, m, cfg, nil
+}
+
+// isVectorSpaceBreakingChange reports whether editing a profile alters any parameter
+// that defines its vector space (and therefore may break existing releases/drafts).
+// Changing only name, api_key, max_batch_size, skip_tls_verify, or is_default is safe.
+func isVectorSpaceBreakingChange(
+	oldProvider, oldModel string, oldDim int32, oldCfg *EmbeddingProfileConfig,
+	newProvider, newModel string, newDim int32, newCfg *EmbeddingProfileConfig,
+) bool {
+	oc := normalizeProfileConfigDefaults(oldCfg)
+	nc := normalizeProfileConfigDefaults(newCfg)
+	if !strings.EqualFold(strings.TrimSpace(oldProvider), strings.TrimSpace(newProvider)) {
+		return true
+	}
+	if strings.TrimSpace(oldModel) != strings.TrimSpace(newModel) {
+		return true
+	}
+	if oldDim != newDim {
+		return true
+	}
+	if oc.BaseURL != nc.BaseURL ||
+		oc.SendDimensions != nc.SendDimensions ||
+		oc.ByAzure != nc.ByAzure ||
+		oc.APIVersion != nc.APIVersion ||
+		oc.InputType != nc.InputType ||
+		oc.Backend != nc.Backend ||
+		oc.Project != nc.Project ||
+		oc.Location != nc.Location ||
+		oc.APIType != nc.APIType {
+		return true
+	}
+	return false
+}
+
+func buildProfileSpec(provider, model string, dim int32, cfg *EmbeddingProfileConfig, apiKey string) *embeddingimpl.ProfileSpec {
+	c := normalizeProfileConfigDefaults(cfg)
+	return &embeddingimpl.ProfileSpec{
+		Provider:       strings.ToLower(strings.TrimSpace(provider)),
+		Model:          strings.TrimSpace(model),
+		Dim:            dim,
+		BaseURL:        c.BaseURL,
+		APIKey:         strings.TrimSpace(apiKey),
+		MaxBatchSize:   c.MaxBatchSize,
+		SendDimensions: c.SendDimensions,
+		SkipTLSVerify:  c.SkipTLSVerify,
+		ByAzure:        c.ByAzure,
+		APIVersion:     c.APIVersion,
+		InputType:      c.InputType,
+		Backend:        c.Backend,
+		Project:        c.Project,
+		Location:       c.Location,
+		APIType:        c.APIType,
+	}
 }
 
 type embedderCacheEntry struct {
@@ -273,18 +337,21 @@ func (k *knowledgeSVC) getProfileEmbedder(ctx context.Context, profileID int64) 
 		Dim              int32  `gorm:"column:dim"`
 		ConfigJSON       []byte `gorm:"column:config"`
 		APIKeyCiphertext string `gorm:"column:api_key_ciphertext"`
-		CredentialRev    int64  `gorm:"column:credential_rev"`
+		ConfigRev        int64  `gorm:"column:config_rev"`
 	}
 	res := k.db.WithContext(ctx).Raw(
-		`SELECT id, provider, model, dim, config, api_key_ciphertext, credential_rev
+		`SELECT id, provider, model, dim, config, api_key_ciphertext, config_rev
 		 FROM knowledge_embedding_profile WHERE id = ?`, profileID).Scan(&row)
 	if res.Error != nil {
 		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", res.Error.Error()))
 	}
 	if res.RowsAffected == 0 {
-		return nil, errorx.New(errno.ErrKnowledgeEmbeddingProfileNotFoundCode, errorx.KV("msg", fmt.Sprintf("profile_id=%d", profileID)))
+		return nil, errorx.New(
+			errno.ErrKnowledgeEmbeddingProfileNotFoundCode,
+			errorx.KV("msg", fmt.Sprintf("该知识库或历史版本绑定的向量模型 (id=%d) 已被管理员移除，请发布新版本或切换至其他有效版本", profileID)),
+		)
 	}
-	cacheKey := fmt.Sprintf("%d:%d", row.ID, row.CredentialRev)
+	cacheKey := fmt.Sprintf("%d:%d", row.ID, row.ConfigRev)
 	if hit, ok := k.embCache.get(cacheKey); ok {
 		return &profileEmbedder{emb: hit.emb, dim: row.Dim, maxBatch: hit.maxBsz, profileID: row.ID}, nil
 	}
@@ -300,11 +367,8 @@ func (k *knowledgeSVC) getProfileEmbedder(ctx context.Context, profileID int64) 
 	if err != nil {
 		return nil, err
 	}
-	cfg, err := buildEmbeddingConfig(row.Provider, row.Model, row.Dim, cfgJSON, apiKey)
-	if err != nil {
-		return nil, err
-	}
-	emb, err := embeddingimpl.GetEmbedding(ctx, cfg)
+	spec := buildProfileSpec(row.Provider, row.Model, row.Dim, cfgJSON, apiKey)
+	emb, err := embeddingimpl.GetEmbeddingByProfile(ctx, spec)
 	if err != nil {
 		return nil, errorx.New(errno.ErrKnowledgeEmbeddingCode, errorx.KV("msg", err.Error()))
 	}

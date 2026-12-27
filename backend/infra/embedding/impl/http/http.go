@@ -19,12 +19,14 @@ package http
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	opt "github.com/cloudwego/eino/components/embedding"
@@ -52,8 +54,20 @@ type embedResp struct {
 }
 
 func NewEmbedding(addr string, dims int64, batchSize int) (embedding.Embedder, error) {
-	cli := &http.Client{Timeout: time.Second * 30}
+	return NewEmbeddingWithOptions(addr, "", dims, batchSize, false)
+}
+
+func NewEmbeddingWithOptions(addr, apiKey string, dims int64, batchSize int, skipTLSVerify bool) (embedding.Embedder, error) {
+	var cli *http.Client
+	if skipTLSVerify {
+		tr := http.DefaultTransport.(*http.Transport).Clone()
+		tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // explicit admin opt-in for intranet self-signed certs
+		cli = &http.Client{Timeout: time.Second * 30, Transport: tr}
+	} else {
+		cli = &http.Client{Timeout: time.Second * 30}
+	}
 	status := embedding.SupportDenseAndSparse
+	trimmedKey := strings.TrimSpace(apiKey)
 
 	getStatusErr := func() error {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
@@ -65,6 +79,9 @@ func NewEmbedding(addr string, dims int64, batchSize int) (embedding.Embedder, e
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, path, nil)
 		if err != nil {
 			return fmt.Errorf("new request failed, %w", err)
+		}
+		if trimmedKey != "" {
+			req.Header.Set("Authorization", "Bearer "+trimmedKey)
 		}
 		resp, err := cli.Do(req)
 		if err != nil {
@@ -97,9 +114,13 @@ func NewEmbedding(addr string, dims int64, batchSize int) (embedding.Embedder, e
 		logs.Errorf("[NewEmbedding] http embedding get support status failed, using default SupportDenseAndSparse=3, %v", getStatusErr)
 	}
 
+	if batchSize <= 0 {
+		batchSize = 100
+	}
 	return &embedder{
 		cli:       cli,
 		addr:      addr,
+		apiKey:    trimmedKey,
 		dim:       dims,
 		batchSize: batchSize,
 		status:    status,
@@ -109,6 +130,7 @@ func NewEmbedding(addr string, dims int64, batchSize int) (embedding.Embedder, e
 type embedder struct {
 	cli       *http.Client
 	addr      string
+	apiKey    string
 	dim       int64
 	batchSize int
 	status    embedding.SupportStatus
@@ -176,6 +198,9 @@ func (e *embedder) EmbedStringsHybrid(ctx context.Context, texts []string, opts 
 }
 
 func (e *embedder) do(req *http.Request) (*embedResp, error) {
+	if e.apiKey != "" {
+		req.Header.Set("Authorization", "Bearer "+e.apiKey)
+	}
 	resp, err := e.cli.Do(req)
 	if err != nil {
 		return nil, err
@@ -185,6 +210,13 @@ func (e *embedder) do(req *http.Request) (*embedResp, error) {
 	b, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return nil, err
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		msg := strings.TrimSpace(string(b))
+		if len(msg) > 400 {
+			msg = msg[:400]
+		}
+		return nil, fmt.Errorf("http embedding status %d: %s", resp.StatusCode, msg)
 	}
 
 	r := &embedResp{}

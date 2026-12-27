@@ -178,6 +178,15 @@ func (b *ReleaseBuilder) run(ctx context.Context, releaseID int64, explicit bool
 	}
 
 	if !rel.DataCopied {
+		if rel.Stage == 0 {
+			if err := b.runStageReembed(ctx, rel); err != nil {
+				return failWithLastErr(err)
+			}
+			rel, err = b.loadRow(ctx, releaseID)
+			if err != nil || rel == nil || rel.Status != ReleaseStatusBuilding {
+				return nil
+			}
+		}
 		if err := b.runTA(ctx, rel); err != nil {
 			return failWithLastErr(err)
 		}
@@ -201,6 +210,74 @@ func (b *ReleaseBuilder) run(ctx context.Context, releaseID int64, explicit bool
 	}
 	if err := b.runTC(ctx, rel, gateJSON); err != nil {
 		return err
+	}
+	return nil
+}
+
+// runStageReembed 阶段 0：发布新版本时若全局默认向量模型与原知识库绑定模型不一致，先按目标模型全量重建草稿切片向量（可断点续跑）。
+func (b *ReleaseBuilder) runStageReembed(ctx context.Context, rel *releaseBuildRow) error {
+	targetProfile := rel.EmbeddingProfileID
+	if targetProfile <= 0 {
+		return errorx.New(errno.ErrKnowledgeEmbeddingProfileNotFoundCode, errorx.KV("msg", "release target embedding profile is invalid"))
+	}
+	for round := 0; round < 3; round++ {
+		lastID := int64(0)
+		for {
+			// 每批前检查发布是否已被用户取消，避免浪费上游向量调用。
+			var curStatus int32
+			_ = b.svc.db.WithContext(ctx).Raw("SELECT status FROM knowledge_release WHERE id = ?", rel.ID).Scan(&curStatus).Error
+			if curStatus != ReleaseStatusBuilding {
+				return errReleaseGone
+			}
+			targets := make([]draftEmbedTarget, 0, 500)
+			err := b.svc.db.WithContext(ctx).Raw(`SELECT id, document_id, index_text, content_hash
+				FROM knowledge_draft_slice
+				WHERE knowledge_id = ? AND id > ? AND (embedding IS NULL OR embedding_profile_id <> ?)
+				ORDER BY id ASC LIMIT 500`, rel.KnowledgeID, lastID, targetProfile).Scan(&targets).Error
+			if err != nil {
+				return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+			}
+			if len(targets) == 0 {
+				break
+			}
+			if _, err := b.svc.embedTargets(ctx, rel.KnowledgeID, targetProfile, targets); err != nil {
+				return err
+			}
+			lastID = targets[len(targets)-1].ID
+			if len(targets) < 500 {
+				break
+			}
+		}
+		var remain int64
+		if err := b.svc.db.WithContext(ctx).Raw(`SELECT COUNT(*) FROM knowledge_draft_slice
+			WHERE knowledge_id = ? AND (embedding IS NULL OR embedding_profile_id <> ?)`, rel.KnowledgeID, targetProfile).Scan(&remain).Error; err != nil {
+			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+		}
+		if remain == 0 {
+			break
+		}
+	}
+	var docIDs []int64
+	if err := b.svc.db.WithContext(ctx).Raw("SELECT id FROM knowledge_document WHERE knowledge_id = ? AND deleted_at IS NULL ORDER BY id ASC", rel.KnowledgeID).Scan(&docIDs).Error; err != nil {
+		return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+	}
+	var kbDraftRev int64
+	_ = b.svc.db.WithContext(ctx).Raw("SELECT draft_rev FROM knowledge WHERE id = ?", rel.KnowledgeID).Scan(&kbDraftRev).Error
+	for _, docID := range docIDs {
+		if err := b.svc.convergeDocumentStatusTx(ctx, b.svc.db, docID, kbDraftRev, targetProfile); err != nil {
+			return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+		}
+	}
+	var remain int64
+	_ = b.svc.db.WithContext(ctx).Raw(`SELECT COUNT(*) FROM knowledge_draft_slice
+		WHERE knowledge_id = ? AND (embedding IS NULL OR embedding_profile_id <> ?)`, rel.KnowledgeID, targetProfile).Scan(&remain).Error
+	if remain > 0 {
+		return errorx.New(errno.ErrKnowledgeEmbeddingCode, errorx.KV("msg", fmt.Sprintf("reembed still has %d unembedded slices", remain)))
+	}
+	if err := b.svc.db.WithContext(ctx).Exec(
+		"UPDATE knowledge_release SET stage = 1, last_error = '', updated_at = ? WHERE id = ? AND status = 1 AND stage = 0",
+		time.Now().UnixMilli(), rel.ID).Error; err != nil {
+		return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
 	}
 	return nil
 }

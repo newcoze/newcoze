@@ -107,6 +107,12 @@ export interface Dataset {
   embedding_profile_id?: string;
   gate_config?: string;
   latest_published_at?: string;
+  source_type?: number;
+  embedding_profile_name?: string;
+  embedding_profile_deleted?: boolean;
+  needs_reembed_on_publish?: boolean;
+  default_embedding_profile_name?: string;
+  default_embedding_dim?: number;
 }
 
 export interface DocumentProgress {

@@ -69,9 +69,13 @@ type Knowledge interface {
 	DiffRelease(ctx context.Context, req *DiffReleaseDomainRequest) (*DiffReleaseDomainResponse, error)
 	ListReleaseSlices(ctx context.Context, req *ListReleaseSlicesDomainRequest) ([]*ReleaseSliceView, int64, error)
 	ListKnowledgeDependents(ctx context.Context, req *ListDependentsDomainRequest) ([]*DependentView, int64, error)
-	ListEmbeddingProfiles(ctx context.Context) ([]*EmbeddingProfileView, error)
-	SaveEmbeddingProfile(ctx context.Context, req *SaveEmbeddingProfileDomainRequest) (*EmbeddingProfileView, error)
-	SwitchKnowledgeEmbeddingProfile(ctx context.Context, knowledgeID, profileID int64) error
+	AdminListEmbeddingProfiles(ctx context.Context) ([]*EmbeddingProfileAdminView, error)
+	AdminCreateEmbeddingProfile(ctx context.Context, req *CreateEmbeddingProfileRequest) (*EmbeddingProfileAdminView, error)
+	AdminUpdateEmbeddingProfile(ctx context.Context, req *UpdateEmbeddingProfileRequest) (*EmbeddingProfileAdminView, error)
+	AdminSetDefaultEmbeddingProfile(ctx context.Context, profileID int64) error
+	AdminDeleteEmbeddingProfile(ctx context.Context, req *DeleteEmbeddingProfileRequest) error
+	AdminTestEmbeddingProfile(ctx context.Context, req *TestEmbeddingProfileRequest) (*TestEmbeddingProfileResult, error)
+	AdminGetEmbeddingProfileReferences(ctx context.Context, profileID int64) (*EmbeddingProfileReferencesResult, error)
 	ListEvalCases(ctx context.Context, knowledgeID int64, page, size int32) ([]*EvalCaseView, int64, error)
 	CreateEvalCase(ctx context.Context, req *EvalCaseDomainInput) (int64, error)
 	UpdateEvalCase(ctx context.Context, caseID int64, req *UpdateEvalCaseDomainInput) error

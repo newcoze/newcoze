@@ -40,6 +40,7 @@ import (
 	rerankhttp "github.com/newcoze/newcoze/backend/infra/document/rerank/impl/http"
 	"github.com/newcoze/newcoze/backend/infra/document/rerank/impl/rrf"
 	"github.com/newcoze/newcoze/backend/infra/document/rerank/impl/vikingdb"
+	"github.com/newcoze/newcoze/backend/infra/embedding"
 	"github.com/newcoze/newcoze/backend/infra/extknowledge"
 	"github.com/newcoze/newcoze/backend/infra/storage"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
@@ -100,7 +101,7 @@ func (m *queryVecMemo) get(k *knowledgeSVC, ctx context.Context, profileID int64
 	if err != nil {
 		return "", err
 	}
-	vecs, err := pe.emb.EmbedStrings(ctx, []string{query})
+	vecs, err := pe.emb.EmbedStrings(embedding.WithPurpose(ctx, embedding.PurposeQuery), []string{query})
 	if err != nil {
 		return "", errorx.New(errno.ErrKnowledgeEmbeddingCode, errorx.KV("msg", err.Error()))
 	}

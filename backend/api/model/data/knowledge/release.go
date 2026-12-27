@@ -3403,8 +3403,10 @@ type ReleaseInfo struct {
 	RevokedAt          int64              `thrift:"revoked_at,22" json:"revoked_at,string" form:"revoked_at" query:"revoked_at"`
 	RevokedReason      string             `thrift:"revoked_reason,23" json:"revoked_reason"`
 	PurgedAt           int64              `thrift:"purged_at,24" json:"purged_at,string" form:"purged_at" query:"purged_at"`
-	IsLatest           bool               `thrift:"is_latest,25" json:"is_latest"`
-	InUseCount         int64              `thrift:"in_use_count,26" json:"in_use_count,string" form:"in_use_count" query:"in_use_count"`
+	IsLatest                bool               `thrift:"is_latest,25" json:"is_latest"`
+	InUseCount              int64              `thrift:"in_use_count,26" json:"in_use_count,string" form:"in_use_count" query:"in_use_count"`
+	EmbeddingProfileName    string             `thrift:"embedding_profile_name,27" json:"embedding_profile_name,omitempty"`
+	EmbeddingProfileDeleted bool               `thrift:"embedding_profile_deleted,28" json:"embedding_profile_deleted,omitempty"`
 }
 
 func NewReleaseInfo() *ReleaseInfo {

@@ -108,6 +108,8 @@ struct ReleaseInfo {
     24: i64 purged_at (agw.js_conv="str", api.js_conv="true")
     25: bool is_latest                 // 是否等于 knowledge.latest_release_id
     26: i64 in_use_count (agw.js_conv="str", api.js_conv="true") // 引用此 release 的工作流版本数（list 可填 0，detail 必算）
+    27: string embedding_profile_name
+    28: bool embedding_profile_deleted
 }
 struct ListReleaseResponse {
     1: list<ReleaseInfo> releases

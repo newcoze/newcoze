@@ -23,7 +23,6 @@ import (
 
 	dataset "github.com/newcoze/newcoze/backend/api/model/data/knowledge"
 	"github.com/newcoze/newcoze/backend/application/base/appinfra"
-	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
 	knowledgeModel "github.com/newcoze/newcoze/backend/crossdomain/knowledge/model"
 	"github.com/newcoze/newcoze/backend/domain/knowledge/service"
 	"github.com/newcoze/newcoze/backend/domain/permission"
@@ -97,23 +96,6 @@ func convertReleaseView2Model(v *service.ReleaseView) *dataset.ReleaseInfo {
 	}
 }
 
-func convertProfileView2Model(p *service.EmbeddingProfileView) *dataset.EmbeddingProfileInfo {
-	if p == nil {
-		return nil
-	}
-	return &dataset.EmbeddingProfileInfo{
-		ProfileID:    p.ProfileID,
-		Provider:     p.Provider,
-		Model:        p.Model,
-		Dim:          p.Dim,
-		ConfigJSON:   p.ConfigJSON,
-		APIKeyMasked: p.APIKeyMasked,
-		HasAPIKey:    p.HasAPIKey,
-		IsDefault:    p.IsDefault,
-		CreatedAt:    p.CreatedAt,
-	}
-}
-
 func (k *KnowledgeApplicationService) CreateRelease(ctx context.Context, req *dataset.CreateReleaseRequest) (*dataset.CreateReleaseResponse, error) {
 	kn, uid, err := k.checkKnowledgeAccess(ctx, req.GetDatasetID(), false, permission.ActionWrite)
 	if err != nil {
@@ -177,6 +159,7 @@ func (k *KnowledgeApplicationService) ListRelease(ctx context.Context, req *data
 	for _, r := range rows {
 		out = append(out, convertReleaseView2Model(r))
 	}
+	fillReleaseEmbeddingInfo(ctx, out)
 	return &dataset.ListReleaseResponse{Releases: out, Total: total}, nil
 }
 
@@ -188,7 +171,11 @@ func (k *KnowledgeApplicationService) GetReleaseDetail(ctx context.Context, req 
 	if err != nil {
 		return &dataset.GetReleaseDetailResponse{}, err
 	}
-	return &dataset.GetReleaseDetailResponse{Release: convertReleaseView2Model(r)}, nil
+	rel := convertReleaseView2Model(r)
+	if rel != nil {
+		fillReleaseEmbeddingInfo(ctx, []*dataset.ReleaseInfo{rel})
+	}
+	return &dataset.GetReleaseDetailResponse{Release: rel}, nil
 }
 
 func (k *KnowledgeApplicationService) RevokeRelease(ctx context.Context, req *dataset.RevokeReleaseRequest) (*dataset.ReleaseBaseResponse, error) {
@@ -370,62 +357,32 @@ func (k *KnowledgeApplicationService) TestRetrieve(ctx context.Context, req *dat
 	return out, nil
 }
 
-func (k *KnowledgeApplicationService) ListEmbeddingProfiles(ctx context.Context, req *dataset.ListEmbeddingProfilesRequest) (*dataset.ListEmbeddingProfilesResponse, error) {
-	if _, err := k.requireWebSpaceRole(ctx, req.GetSpaceID(), permission.ActionRead); err != nil {
-		return &dataset.ListEmbeddingProfilesResponse{}, err
-	}
-	rows, err := k.DomainSVC.ListEmbeddingProfiles(ctx)
-	if err != nil {
-		return &dataset.ListEmbeddingProfilesResponse{}, err
-	}
-	out := make([]*dataset.EmbeddingProfileInfo, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, convertProfileView2Model(r))
-	}
-	return &dataset.ListEmbeddingProfilesResponse{Profiles: out}, nil
+func (k *KnowledgeApplicationService) AdminListEmbeddingProfiles(ctx context.Context) ([]*service.EmbeddingProfileAdminView, error) {
+	return k.DomainSVC.AdminListEmbeddingProfiles(ctx)
 }
 
-func (k *KnowledgeApplicationService) SaveEmbeddingProfile(ctx context.Context, req *dataset.SaveEmbeddingProfileRequest) (*dataset.SaveEmbeddingProfileResponse, error) {
-	uid, err := k.requireWebSpaceRole(ctx, req.GetSpaceID(), permission.ActionWrite)
-	if err != nil {
-		return &dataset.SaveEmbeddingProfileResponse{}, err
-	}
-	// 全局默认嵌入模型属于管理员职责，空间成员不得从知识库侧反向覆盖全局配置。
-	if req.GetIsDefault() {
-		session := ctxutil.GetUserSessionFromCtx(ctx)
-		if session == nil || !session.IsAdmin {
-			return &dataset.SaveEmbeddingProfileResponse{}, errorx.New(
-				errno.ErrKnowledgePermissionCode,
-				errorx.KV("msg", "only administrator can set global default embedding profile"),
-			)
-		}
-	}
-	cfgJSON := "{}"
-	if req.ConfigJSON != nil {
-		cfgJSON = *req.ConfigJSON
-	}
-	apiKey := ""
-	if req.APIKey != nil {
-		apiKey = *req.APIKey
-	}
-	p, err := k.DomainSVC.SaveEmbeddingProfile(ctx, &service.SaveEmbeddingProfileDomainRequest{
-		Provider: req.GetProvider(), Model: req.GetModel(), Dim: req.GetDim(),
-		ConfigJSON: cfgJSON, APIKey: apiKey, IsDefault: req.GetIsDefault(), CreatorID: uid,
-	})
-	if err != nil {
-		return &dataset.SaveEmbeddingProfileResponse{}, err
-	}
-	return &dataset.SaveEmbeddingProfileResponse{Profile: convertProfileView2Model(p)}, nil
+func (k *KnowledgeApplicationService) AdminCreateEmbeddingProfile(ctx context.Context, req *service.CreateEmbeddingProfileRequest) (*service.EmbeddingProfileAdminView, error) {
+	return k.DomainSVC.AdminCreateEmbeddingProfile(ctx, req)
 }
 
-func (k *KnowledgeApplicationService) SwitchKnowledgeEmbeddingProfile(ctx context.Context, req *dataset.SwitchEmbeddingProfileRequest) (*dataset.SwitchEmbeddingProfileResponse, error) {
-	if _, _, err := k.checkKnowledgeAccess(ctx, req.GetDatasetID(), false, permission.ActionWrite); err != nil {
-		return &dataset.SwitchEmbeddingProfileResponse{}, err
-	}
-	if err := k.DomainSVC.SwitchKnowledgeEmbeddingProfile(ctx, req.GetDatasetID(), req.GetProfileID()); err != nil {
-		return &dataset.SwitchEmbeddingProfileResponse{}, err
-	}
-	return &dataset.SwitchEmbeddingProfileResponse{}, nil
+func (k *KnowledgeApplicationService) AdminUpdateEmbeddingProfile(ctx context.Context, req *service.UpdateEmbeddingProfileRequest) (*service.EmbeddingProfileAdminView, error) {
+	return k.DomainSVC.AdminUpdateEmbeddingProfile(ctx, req)
+}
+
+func (k *KnowledgeApplicationService) AdminSetDefaultEmbeddingProfile(ctx context.Context, profileID int64) error {
+	return k.DomainSVC.AdminSetDefaultEmbeddingProfile(ctx, profileID)
+}
+
+func (k *KnowledgeApplicationService) AdminDeleteEmbeddingProfile(ctx context.Context, req *service.DeleteEmbeddingProfileRequest) error {
+	return k.DomainSVC.AdminDeleteEmbeddingProfile(ctx, req)
+}
+
+func (k *KnowledgeApplicationService) AdminTestEmbeddingProfile(ctx context.Context, req *service.TestEmbeddingProfileRequest) (*service.TestEmbeddingProfileResult, error) {
+	return k.DomainSVC.AdminTestEmbeddingProfile(ctx, req)
+}
+
+func (k *KnowledgeApplicationService) AdminGetEmbeddingProfileReferences(ctx context.Context, profileID int64) (*service.EmbeddingProfileReferencesResult, error) {
+	return k.DomainSVC.AdminGetEmbeddingProfileReferences(ctx, profileID)
 }
 
 func (k *KnowledgeApplicationService) ListEvalCases(ctx context.Context, req *dataset.ListEvalCasesRequest) (*dataset.ListEvalCasesResponse, error) {
@@ -602,6 +559,100 @@ func fillDatasetLatestReleaseInfo(ctx context.Context, items []*dataset.Dataset)
 		if v, ok := byID[d.LatestReleaseID]; ok {
 			d.LatestVersion = v
 			d.LatestPublishedAt = pubAt[d.LatestReleaseID]
+		}
+	}
+}
+
+type embeddingProfileBrief struct {
+	ID        int64  `gorm:"column:id"`
+	Name      string `gorm:"column:name"`
+	Provider  string `gorm:"column:provider"`
+	Model     string `gorm:"column:model"`
+	Dim       int32  `gorm:"column:dim"`
+	IsDefault bool   `gorm:"column:is_default"`
+}
+
+func (b embeddingProfileBrief) displayName() string {
+	if s := strings.TrimSpace(b.Name); s != "" {
+		return s
+	}
+	if s := strings.TrimSpace(b.Model); s != "" {
+		return s
+	}
+	return b.Provider
+}
+
+func loadEmbeddingProfileBriefs(ctx context.Context) (map[int64]embeddingProfileBrief, *embeddingProfileBrief) {
+	if appinfra.ActiveDeps() == nil || appinfra.ActiveDeps().DB == nil {
+		return nil, nil
+	}
+	rows := make([]embeddingProfileBrief, 0)
+	if err := appinfra.ActiveDeps().DB.WithContext(ctx).
+		Raw("SELECT id, name, provider, model, dim, is_default FROM knowledge_embedding_profile ORDER BY is_default DESC, id ASC").
+		Scan(&rows).Error; err != nil {
+		return nil, nil
+	}
+	byID := make(map[int64]embeddingProfileBrief, len(rows))
+	var def *embeddingProfileBrief
+	for i := range rows {
+		byID[rows[i].ID] = rows[i]
+		if rows[i].IsDefault && def == nil {
+			cp := rows[i]
+			def = &cp
+		}
+	}
+	return byID, def
+}
+
+func fillDatasetEmbeddingInfo(ctx context.Context, items []*dataset.Dataset) {
+	if len(items) == 0 {
+		return
+	}
+	byID, def := loadEmbeddingProfileBriefs(ctx)
+	if byID == nil {
+		return
+	}
+	for _, d := range items {
+		if d == nil || d.SourceType == knowledgeModel.KnowledgeSourceTypeExternal {
+			continue
+		}
+		if def != nil {
+			d.DefaultEmbeddingProfileName = def.displayName()
+			d.DefaultEmbeddingDim = def.Dim
+		}
+		if d.EmbeddingProfileID > 0 {
+			if p, ok := byID[d.EmbeddingProfileID]; ok {
+				d.EmbeddingProfileName = p.displayName()
+				d.EmbeddingProfileDeleted = false
+			} else {
+				d.EmbeddingProfileDeleted = true
+			}
+			if def != nil && def.ID != d.EmbeddingProfileID {
+				d.NeedsReembedOnPublish = true
+			}
+		} else if def != nil {
+			d.NeedsReembedOnPublish = true
+		}
+	}
+}
+
+func fillReleaseEmbeddingInfo(ctx context.Context, items []*dataset.ReleaseInfo) {
+	if len(items) == 0 {
+		return
+	}
+	byID, _ := loadEmbeddingProfileBriefs(ctx)
+	if byID == nil {
+		return
+	}
+	for _, r := range items {
+		if r == nil || r.EmbeddingProfileID <= 0 {
+			continue
+		}
+		if p, ok := byID[r.EmbeddingProfileID]; ok {
+			r.EmbeddingProfileName = p.displayName()
+			r.EmbeddingProfileDeleted = false
+		} else {
+			r.EmbeddingProfileDeleted = true
 		}
 	}
 }

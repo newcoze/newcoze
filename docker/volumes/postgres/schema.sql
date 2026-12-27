@@ -464,19 +464,18 @@ CREATE INDEX IF NOT EXISTS "idx_review_uri" ON "knowledge_document_review" USING
 
 CREATE TABLE IF NOT EXISTS "knowledge_embedding_profile" (
     "id" BIGINT NOT NULL,
-    "provider" VARCHAR(64) NOT NULL,                  -- openai/ark/ollama/gemini/http 五种之一
+    "name" VARCHAR(128) DEFAULT '' NOT NULL,          -- 管理后台展示名称（如「百炼 text-embedding-v4 生产」）
+    "provider" VARCHAR(64) NOT NULL,                  -- openai/ollama/cohere/gemini/ark/http 六种标准协议
     "model" VARCHAR(128) NOT NULL,                    -- http provider 时允许空字符串，其余必填非空
     "dim" INT NOT NULL CHECK ("dim" >= 1 AND "dim" <= 4000),
-    "config" JSONB DEFAULT '{}'::jsonb NOT NULL,      -- 非密参数 canonical JSON（列名是 config，Go tag gorm:"column:config"）
+    "config" JSONB DEFAULT '{}'::jsonb NOT NULL,      -- 非密参数 JSON（base_url/send_dimensions/max_batch_size/skip_tls_verify 及协议专属参数）
     "api_key_ciphertext" TEXT DEFAULT '' NOT NULL,    -- secretbox.Encrypt 结果；空字符串表示未配置 key；永不明文入库
-    "config_hash" CHAR(64) NOT NULL,                  -- ComputeProfileHash(provider, model, dim, cfg) 输出，不含 api_key
     "is_default" BOOLEAN DEFAULT FALSE NOT NULL,
     "creator_id" BIGINT DEFAULT 0 NOT NULL,
     "created_at" BIGINT DEFAULT 0 NOT NULL,
     "updated_at" BIGINT DEFAULT 0 NOT NULL,
-    "credential_rev" BIGINT NOT NULL DEFAULT 1,       -- 密钥轮换单调递增版本号，用于 embedder 缓存键失效
-    PRIMARY KEY ("id"),
-    CONSTRAINT "uk_knowledge_embedding_profile_hash" UNIQUE ("config_hash")
+    "config_rev" BIGINT NOT NULL DEFAULT 1,           -- 配置/密钥变更单调递增版本号，用于 embedder 缓存键失效
+    PRIMARY KEY ("id")
 );
 -- is_default=TRUE 全局最多一行（数据库唯一部分索引强保证，绝不靠应用代码软约束）。
 CREATE UNIQUE INDEX IF NOT EXISTS "idx_embedding_profile_default"

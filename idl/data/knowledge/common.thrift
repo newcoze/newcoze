@@ -106,4 +106,10 @@ struct Dataset {
     29: i64 embedding_profile_id (agw.js_conv="str", api.js_conv="true")
     30: string gate_config             // gate_config JSONB 原文 JSON 字符串
     31: i64 latest_published_at (agw.js_conv="str", api.js_conv="true") // latest Release published_at 毫秒
+    32: i32 source_type
+    33: string embedding_profile_name
+    34: bool embedding_profile_deleted
+    35: bool needs_reembed_on_publish
+    36: string default_embedding_profile_name
+    37: i32 default_embedding_dim
 }

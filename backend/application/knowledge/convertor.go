@@ -283,6 +283,7 @@ func batchConvertKnowledgeEntity2Model(ctx context.Context, knowledgeEntity []*m
 		items = append(items, d)
 	}
 	fillDatasetLatestReleaseInfo(ctx, items)
+	fillDatasetEmbeddingInfo(ctx, items)
 	return knowledgeMap, nil
 }
 

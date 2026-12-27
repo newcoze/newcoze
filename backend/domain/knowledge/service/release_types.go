@@ -153,26 +153,117 @@ type DependentView struct {
 	ManifestHash    string
 }
 
-type EmbeddingProfileView struct {
-	ProfileID    int64
-	Provider     string
-	Model        string
-	Dim          int32
-	ConfigJSON   string
-	APIKeyMasked string
-	HasAPIKey    bool
-	IsDefault    bool
-	CreatedAt    int64
+type EmbeddingProfileRefSummary struct {
+	KnowledgeCount       int64 `json:"knowledge_count"`
+	ActiveReleaseCount   int64 `json:"active_release_count"`
+	BuildingReleaseCount int64 `json:"building_release_count"`
+	RevokedReleaseCount  int64 `json:"revoked_release_count"`
 }
 
-type SaveEmbeddingProfileDomainRequest struct {
-	Provider   string
-	Model      string
-	Dim        int32
-	ConfigJSON string
-	APIKey     string
-	IsDefault  bool
-	CreatorID  int64
+func (s EmbeddingProfileRefSummary) Total() int64 {
+	return s.KnowledgeCount + s.ActiveReleaseCount + s.BuildingReleaseCount + s.RevokedReleaseCount
+}
+
+type EmbeddingProfileAdminView struct {
+	ProfileID            int64                   `json:"profile_id,string"`
+	Name                 string                  `json:"name"`
+	Provider             string                  `json:"provider"`
+	Model                string                  `json:"model"`
+	Dim                  int32                   `json:"dim"`
+	Config               *EmbeddingProfileConfig `json:"config"`
+	APIKeyMasked         string                  `json:"api_key_masked"`
+	HasAPIKey            bool                    `json:"has_api_key"`
+	IsDefault            bool                    `json:"is_default"`
+	CreatedAt            int64                   `json:"created_at"`
+	UpdatedAt            int64                   `json:"updated_at"`
+	KnowledgeCount       int64                   `json:"knowledge_count"`
+	ActiveReleaseCount   int64                   `json:"active_release_count"`
+	BuildingReleaseCount int64                   `json:"building_release_count"`
+	RevokedReleaseCount  int64                   `json:"revoked_release_count"`
+}
+
+type CreateEmbeddingProfileRequest struct {
+	Name      string
+	Provider  string
+	Model     string
+	Dim       int32
+	Config    *EmbeddingProfileConfig
+	APIKey    string
+	IsDefault bool
+	SkipTest  bool
+	CreatorID int64
+}
+
+type UpdateEmbeddingProfileRequest struct {
+	ProfileID   int64
+	Name        string
+	Provider    string
+	Model       string
+	Dim         int32
+	Config      *EmbeddingProfileConfig
+	APIKey      string
+	ClearAPIKey bool
+	IsDefault   bool
+	Force       bool
+}
+
+type DeleteEmbeddingProfileRequest struct {
+	ProfileID     int64
+	Force         bool
+	NextDefaultID int64
+}
+
+type TestEmbeddingProfileRequest struct {
+	ProfileID int64
+	Provider  string
+	Model     string
+	Dim       int32
+	Config    *EmbeddingProfileConfig
+	APIKey    string
+}
+
+type TestEmbeddingProfileResult struct {
+	OK        bool   `json:"ok"`
+	ActualDim int32  `json:"actual_dim"`
+	LatencyMs int64  `json:"latency_ms"`
+	Error     string `json:"error,omitempty"`
+}
+
+type EmbeddingProfileRefRelease struct {
+	ReleaseID  int64  `json:"release_id,string"`
+	Version    string `json:"version"`
+	Status     int32  `json:"status"`
+	IsLatest   bool   `json:"is_latest"`
+	InUseCount int64  `json:"in_use_count"`
+}
+
+type EmbeddingProfileRefKnowledge struct {
+	SpaceID          int64                        `json:"space_id,string"`
+	SpaceName        string                       `json:"space_name"`
+	KnowledgeID      int64                        `json:"knowledge_id,string"`
+	KnowledgeName    string                       `json:"knowledge_name"`
+	DraftBound       bool                         `json:"draft_bound"`
+	Releases         []EmbeddingProfileRefRelease `json:"releases"`
+	WorkflowDepCount int64                        `json:"workflow_dep_count"`
+}
+
+type EmbeddingProfileReferencesResult struct {
+	Summary EmbeddingProfileRefSummary     `json:"summary"`
+	Items   []EmbeddingProfileRefKnowledge `json:"items"`
+}
+
+// EmbeddingProfileConflictError is returned when an edit or delete impacts existing
+// references (or removes the last/default profile) and Force was not explicitly confirmed.
+type EmbeddingProfileConflictError struct {
+	Reason        string                     `json:"reason"`
+	Message       string                     `json:"message"`
+	Summary       EmbeddingProfileRefSummary `json:"summary"`
+	IsDefault     bool                       `json:"is_default"`
+	IsLastProfile bool                       `json:"is_last_profile"`
+}
+
+func (e *EmbeddingProfileConflictError) Error() string {
+	return e.Message
 }
 
 type EvalCaseView struct {
