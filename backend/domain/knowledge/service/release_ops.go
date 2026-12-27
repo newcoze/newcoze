@@ -1305,7 +1305,7 @@ func (k *knowledgeSVC) AdminGetEmbeddingProfileReferences(ctx context.Context, p
 		r.knowledge_id AS knowledge_id,
 		r.version AS version,
 		r.status AS status,
-		(SELECT COUNT(*) FROM workflow_version_dependency d WHERE d.resource_type = 'knowledge' AND d.resource_id = r.knowledge_id AND d.release_id = r.id) AS in_use_count
+		(SELECT COUNT(*) FROM workflow_version_dependency d WHERE d.resource_type = 1 AND d.resource_id = r.knowledge_id AND d.release_id = r.id) AS in_use_count
 		FROM knowledge_release r
 		JOIN knowledge kb ON kb.id = r.knowledge_id AND kb.deleted_at IS NULL
 		WHERE r.embedding_profile_id = ? AND r.status IN (1, 2, 3)
