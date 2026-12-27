@@ -20,11 +20,12 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
+	"github.com/cloudwego/eino/schema"
 	"github.com/cloudwego/hertz/pkg/app"
 
 	"github.com/newcoze/newcoze/backend/application/base/appinfra"
@@ -37,6 +38,8 @@ import (
 	"github.com/newcoze/newcoze/backend/domain/openauth/openapiauth/entity"
 	userentity "github.com/newcoze/newcoze/backend/domain/user/entity"
 	usersvc "github.com/newcoze/newcoze/backend/domain/user/service"
+	"github.com/newcoze/newcoze/backend/infra/document/rerank"
+	rerankhttp "github.com/newcoze/newcoze/backend/infra/document/rerank/impl/http"
 	storageimpl "github.com/newcoze/newcoze/backend/infra/storage/impl"
 	"github.com/newcoze/newcoze/backend/pkg/secretbox"
 	"github.com/newcoze/newcoze/backend/pkg/ssrf"
@@ -701,6 +704,17 @@ func AdminSaveSystemSettings(ctx context.Context, c *app.RequestContext) {
 
 // ---------------- Cross-Encoder Rerank Config (Admin Only) ----------------
 
+type adminRerankConfigReq struct {
+	Enabled        bool   `json:"enabled"`
+	Provider       string `json:"provider"`
+	BaseURL        string `json:"base_url"`
+	Model          string `json:"model"`
+	APIKey         string `json:"api_key"`
+	ClearAPIKey    bool   `json:"clear_api_key"`
+	TimeoutSeconds int    `json:"timeout_seconds"`
+	SkipTLSVerify  bool   `json:"skip_tls_verify"`
+}
+
 func AdminGetRerankConfig(ctx context.Context, c *app.RequestContext) {
 	cfg, err := config.Knowledge().GetCrossEncoderRerankConfig(ctx)
 	if err != nil {
@@ -708,39 +722,54 @@ func AdminGetRerankConfig(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 	okJSON(c, map[string]any{
-		"enabled":        cfg.Enabled,
-		"base_url":       cfg.BaseURL,
-		"model":          cfg.Model,
-		"has_api_key":    cfg.APIKey != "",
-		"api_key_masked": secretbox.MaskSecret(cfg.APIKey),
+		"enabled":         cfg.Enabled,
+		"provider":        cfg.Provider,
+		"base_url":        cfg.BaseURL,
+		"model":           cfg.Model,
+		"has_api_key":     cfg.APIKey != "",
+		"api_key_masked":  secretbox.MaskSecret(cfg.APIKey),
+		"timeout_seconds": rerankhttp.NormalizeTimeoutSeconds(cfg.TimeoutSeconds),
+		"skip_tls_verify": cfg.SkipTLSVerify,
 	})
 }
 
 func AdminSaveRerankConfig(ctx context.Context, c *app.RequestContext) {
-	var req struct {
-		Enabled     bool   `json:"enabled"`
-		BaseURL     string `json:"base_url"`
-		Model       string `json:"model"`
-		APIKey      string `json:"api_key"`
-		ClearAPIKey bool   `json:"clear_api_key"`
-	}
+	var req adminRerankConfigReq
 	if err := c.BindJSON(&req); err != nil {
 		errJSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
+	provider, err := rerankhttp.NormalizeProvider(req.Provider)
+	if err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
 	baseURL := strings.TrimSpace(req.BaseURL)
+	if baseURL == "" {
+		baseURL = rerankhttp.DefaultBaseURLForProvider(provider)
+	}
+	model := strings.TrimSpace(req.Model)
+	timeoutSec := rerankhttp.NormalizeTimeoutSeconds(req.TimeoutSeconds)
 	if req.Enabled {
-		u, err := url.Parse(baseURL)
-		if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
-			errJSON(c, http.StatusBadRequest, "base_url must be a valid http(s) URL when rerank is enabled")
+		if vErr := rerankhttp.ValidateConfig(rerankhttp.CrossEncoderConfig{
+			Provider:       provider,
+			BaseURL:        baseURL,
+			Model:          model,
+			TimeoutSeconds: timeoutSec,
+			SkipTLSVerify:  req.SkipTLSVerify,
+		}); vErr != nil {
+			errJSON(c, http.StatusBadRequest, vErr.Error())
 			return
 		}
 	}
 	in := &knowledge.CrossEncoderRerankConfig{
-		Enabled: req.Enabled,
-		BaseURL: baseURL,
-		Model:   strings.TrimSpace(req.Model),
-		APIKey:  strings.TrimSpace(req.APIKey),
+		Enabled:        req.Enabled,
+		Provider:       provider,
+		BaseURL:        baseURL,
+		Model:          model,
+		APIKey:         strings.TrimSpace(req.APIKey),
+		TimeoutSeconds: timeoutSec,
+		SkipTLSVerify:  req.SkipTLSVerify,
 	}
 	if err := config.Knowledge().SaveCrossEncoderRerankConfig(ctx, in, req.ClearAPIKey); err != nil {
 		errJSON(c, http.StatusInternalServerError, err.Error())
@@ -750,4 +779,88 @@ func AdminSaveRerankConfig(ctx context.Context, c *app.RequestContext) {
 		appinfra.NotifyConfigReload(ctx)
 	}
 	okJSON(c, map[string]any{"reloaded": true})
+}
+
+// AdminTestRerankConfig probes the configured rerank endpoint with a small 2-document test.
+// @router /api/admin/config/rerank/test [POST]
+func AdminTestRerankConfig(ctx context.Context, c *app.RequestContext) {
+	var req adminRerankConfigReq
+	if err := c.BindJSON(&req); err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	provider, err := rerankhttp.NormalizeProvider(req.Provider)
+	if err != nil {
+		okJSON(c, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	baseURL := strings.TrimSpace(req.BaseURL)
+	if baseURL == "" {
+		baseURL = rerankhttp.DefaultBaseURLForProvider(provider)
+	}
+	model := strings.TrimSpace(req.Model)
+	timeoutSec := rerankhttp.NormalizeTimeoutSeconds(req.TimeoutSeconds)
+	apiKey := strings.TrimSpace(req.APIKey)
+	if !req.ClearAPIKey && secretbox.IsMaskedOrEmpty(apiKey) {
+		if existing, gErr := config.Knowledge().GetCrossEncoderRerankConfig(ctx); gErr == nil && existing != nil {
+			apiKey = existing.APIKey
+		}
+	}
+	ceCfg := rerankhttp.CrossEncoderConfig{
+		Provider:       provider,
+		BaseURL:        baseURL,
+		Model:          model,
+		APIKey:         apiKey,
+		TimeoutSeconds: timeoutSec,
+		SkipTLSVerify:  req.SkipTLSVerify,
+	}
+	if vErr := rerankhttp.ValidateConfig(ceCfg); vErr != nil {
+		okJSON(c, map[string]any{"ok": false, "error": vErr.Error()})
+		return
+	}
+	rr, err := rerankhttp.NewCrossEncoderRerankerWithConfig(ceCfg)
+	if err != nil {
+		okJSON(c, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	start := time.Now()
+	tctx, cancel := context.WithTimeout(ctx, rr.Timeout())
+	defer cancel()
+	topN := int64(2)
+	resp, err := rr.Rerank(tctx, &rerank.Request{
+		Query: "What is the capital of France?",
+		Data: [][]*rerank.Data{{
+			{Document: &schema.Document{ID: "doc-1", Content: "The Pacific Ocean is the largest ocean on Earth."}},
+			{Document: &schema.Document{ID: "doc-2", Content: "Paris is the capital and largest city of France."}},
+		}},
+		TopN: &topN,
+	})
+	latency := time.Since(start).Milliseconds()
+	if err != nil {
+		okJSON(c, map[string]any{
+			"ok":         false,
+			"latency_ms": latency,
+			"error":      err.Error(),
+		})
+		return
+	}
+	topScore := 0.0
+	topDocID := ""
+	if resp != nil && len(resp.SortedData) > 0 {
+		topScore = resp.SortedData[0].Score
+		if resp.SortedData[0].Document != nil {
+			topDocID = resp.SortedData[0].Document.ID
+		}
+	}
+	count := 0
+	if resp != nil {
+		count = len(resp.SortedData)
+	}
+	okJSON(c, map[string]any{
+		"ok":         true,
+		"latency_ms": latency,
+		"top_score":  topScore,
+		"top_match":  topDocID == "doc-2",
+		"count":      count,
+	})
 }

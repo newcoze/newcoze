@@ -35,13 +35,16 @@ const (
 	crossEncoderRerankKey = "cross_encoder_rerank"
 )
 
-// CrossEncoderRerankConfig configures the optional HTTP cross-encoder reranker
+// CrossEncoderRerankConfig configures the global HTTP cross-encoder reranker
 // managed via /admin/knowledge (API key encrypted at rest via secretbox).
 type CrossEncoderRerankConfig struct {
-	Enabled bool   `json:"enabled"`
-	BaseURL string `json:"base_url"`
-	Model   string `json:"model"`
-	APIKey  string `json:"api_key"`
+	Enabled        bool   `json:"enabled"`
+	Provider       string `json:"provider"`
+	BaseURL        string `json:"base_url"`
+	Model          string `json:"model"`
+	APIKey         string `json:"api_key"`
+	TimeoutSeconds int    `json:"timeout_seconds"`
+	SkipTLSVerify  bool   `json:"skip_tls_verify"`
 }
 
 type KnowledgeConfig struct {
@@ -73,16 +76,25 @@ func (c *KnowledgeConfig) GetKnowledgeConfig(ctx context.Context) (*config.Knowl
 }
 
 // GetCrossEncoderRerankConfig loads the HTTP cross-encoder rerank config from DB
-// with APIKey decrypted.
+// with APIKey decrypted and backward-compatible defaults applied.
 func (c *KnowledgeConfig) GetCrossEncoderRerankConfig(ctx context.Context) (*CrossEncoderRerankConfig, error) {
 	cfg, err := c.rerank.Get(ctx, consts.KnowledgeConfigSpace, crossEncoderRerankKey)
 	if err != nil {
 		if errors.Is(err, kvstore.ErrKeyNotFound) {
-			return &CrossEncoderRerankConfig{}, nil
+			return &CrossEncoderRerankConfig{
+				Provider:       "cohere",
+				TimeoutSeconds: 15,
+			}, nil
 		}
 		return nil, err
 	}
 	out := *cfg
+	if strings.TrimSpace(out.Provider) == "" {
+		out.Provider = "cohere"
+	}
+	if out.TimeoutSeconds <= 0 {
+		out.TimeoutSeconds = 15
+	}
 	if out.APIKey != "" {
 		dec, dErr := secretbox.Decrypt(out.APIKey)
 		if dErr != nil {
@@ -100,10 +112,21 @@ func (c *KnowledgeConfig) SaveCrossEncoderRerankConfig(ctx context.Context, in *
 	if in == nil {
 		return errors.New("rerank config is nil")
 	}
+	provider := strings.ToLower(strings.TrimSpace(in.Provider))
+	if provider == "" {
+		provider = "cohere"
+	}
+	timeoutSec := in.TimeoutSeconds
+	if timeoutSec <= 0 {
+		timeoutSec = 15
+	}
 	out := CrossEncoderRerankConfig{
-		Enabled: in.Enabled,
-		BaseURL: strings.TrimSpace(in.BaseURL),
-		Model:   strings.TrimSpace(in.Model),
+		Enabled:        in.Enabled,
+		Provider:       provider,
+		BaseURL:        strings.TrimSpace(in.BaseURL),
+		Model:          strings.TrimSpace(in.Model),
+		TimeoutSeconds: timeoutSec,
+		SkipTLSVerify:  in.SkipTLSVerify,
 	}
 	if clearAPIKey {
 		out.APIKey = ""

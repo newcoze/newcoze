@@ -159,12 +159,24 @@ export interface SystemSettings {
 
 export interface RerankConfig {
   enabled: boolean;
+  provider: string;
   base_url: string;
   model: string;
   has_api_key?: boolean;
   api_key_masked?: string;
   api_key?: string;
   clear_api_key?: boolean;
+  timeout_seconds?: number;
+  skip_tls_verify?: boolean;
+}
+
+export interface RerankTestResp {
+  ok: boolean;
+  latency_ms: number;
+  top_score?: number;
+  top_match?: boolean;
+  count?: number;
+  error?: string;
 }
 
 export interface EmbeddingProfileConfig {

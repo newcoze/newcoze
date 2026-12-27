@@ -85,6 +85,7 @@ func Register(r *server.Hertz) {
 				cfg.GET("/embedding_profiles/:id/references", newcoze.AdminGetEmbeddingProfileReferences)
 				cfg.GET("/rerank", newcoze.AdminGetRerankConfig)
 				cfg.POST("/rerank", newcoze.AdminSaveRerankConfig)
+				cfg.POST("/rerank/test", newcoze.AdminTestRerankConfig)
 				cfg.GET("/model/list", newcoze.GetModelList)
 				cfg.POST("/model/create", newcoze.CreateModel)
 				cfg.PUT("/model/:id", newcoze.AdminUpdateModel)

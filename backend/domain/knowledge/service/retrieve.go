@@ -33,13 +33,11 @@ import (
 	"golang.org/x/sync/errgroup"
 	"gorm.io/gorm"
 
-	"github.com/newcoze/newcoze/backend/api/model/admin/config"
 	bizconf "github.com/newcoze/newcoze/backend/bizpkg/config"
 	knowledgeModel "github.com/newcoze/newcoze/backend/crossdomain/knowledge/model"
 	"github.com/newcoze/newcoze/backend/infra/document/rerank"
 	rerankhttp "github.com/newcoze/newcoze/backend/infra/document/rerank/impl/http"
 	"github.com/newcoze/newcoze/backend/infra/document/rerank/impl/rrf"
-	"github.com/newcoze/newcoze/backend/infra/document/rerank/impl/vikingdb"
 	"github.com/newcoze/newcoze/backend/infra/embedding"
 	"github.com/newcoze/newcoze/backend/infra/extknowledge"
 	"github.com/newcoze/newcoze/backend/infra/storage"
@@ -835,24 +833,23 @@ func appendUniqueRerankData(dst []*rerank.Data, in []*rerank.Data) []*rerank.Dat
 }
 
 func (k *knowledgeSVC) runCrossEncoder(ctx context.Context, query string, pool []*rerank.Data, topK int64) ([]*rerank.Data, error) {
-	var ce rerank.Reranker
-	if rrCfg, rErr := bizconf.Knowledge().GetCrossEncoderRerankConfig(ctx); rErr == nil && rrCfg != nil &&
-		rrCfg.Enabled && strings.TrimSpace(rrCfg.BaseURL) != "" {
-		ce = rerankhttp.NewCrossEncoderReranker(rrCfg.BaseURL, rrCfg.Model, rrCfg.APIKey)
-	} else {
-		globalConf, gErr := bizconf.Knowledge().GetKnowledgeConfig(ctx)
-		if gErr == nil && globalConf != nil && globalConf.RerankConfig != nil &&
-			globalConf.RerankConfig.Type == config.RerankType_VikingDB && globalConf.RerankConfig.VikingdbConfig != nil &&
-			globalConf.RerankConfig.VikingdbConfig.Ak != "" && globalConf.RerankConfig.VikingdbConfig.Sk != "" {
-			vc := *globalConf.RerankConfig.VikingdbConfig
-			ce = vikingdb.NewReranker(&vc)
-		}
-	}
-	if ce == nil {
+	rrCfg, rErr := bizconf.Knowledge().GetCrossEncoderRerankConfig(ctx)
+	if rErr != nil || rrCfg == nil || !rrCfg.Enabled {
 		return nil, errorx.New(errno.ErrKnowledgeRetrieveExecFailCode, errorx.KV("msg", "rerank model is not configured"))
 	}
+	ce, err := rerankhttp.NewCrossEncoderRerankerWithConfig(rerankhttp.CrossEncoderConfig{
+		Provider:       rrCfg.Provider,
+		BaseURL:        rrCfg.BaseURL,
+		Model:          rrCfg.Model,
+		APIKey:         rrCfg.APIKey,
+		TimeoutSeconds: rrCfg.TimeoutSeconds,
+		SkipTLSVerify:  rrCfg.SkipTLSVerify,
+	})
+	if err != nil {
+		return nil, errorx.New(errno.ErrKnowledgeRetrieveExecFailCode, errorx.KV("msg", "rerank model is not configured: "+err.Error()))
+	}
 	// 重排输入文本用 Document.Content（通道组装时放入的 index_text）；保留 MetaData 原始 content。
-	rctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	rctx, cancel := context.WithTimeout(ctx, ce.Timeout())
 	defer cancel()
 	type rrOut struct {
 		resp *rerank.Response

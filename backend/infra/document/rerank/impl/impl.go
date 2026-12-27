@@ -19,18 +19,10 @@ import (
 	"github.com/newcoze/newcoze/backend/api/model/admin/config"
 	"github.com/newcoze/newcoze/backend/infra/document/rerank"
 	"github.com/newcoze/newcoze/backend/infra/document/rerank/impl/rrf"
-	"github.com/newcoze/newcoze/backend/infra/document/rerank/impl/vikingdb"
 )
 
 type Reranker = rerank.Reranker
 
-func New(conf *config.KnowledgeConfig) Reranker {
-	switch conf.RerankConfig.Type {
-	case config.RerankType_VikingDB:
-		return vikingdb.NewReranker(conf.RerankConfig.VikingdbConfig)
-	case config.RerankType_RRF:
-		return rrf.NewRRFReranker(0)
-	default:
-		return rrf.NewRRFReranker(0)
-	}
+func New(_ *config.KnowledgeConfig) Reranker {
+	return rrf.NewRRFReranker(0)
 }

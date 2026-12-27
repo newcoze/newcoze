@@ -16,8 +16,9 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-import { Banner, Button, Input, Switch, Toast } from '@coze-arch/coze-design';
+import { Banner, Button, Toast } from '@coze-arch/coze-design';
 
+import { RerankConfigSection } from './rerank-section';
 import {
   buildConfigFromEditing,
   createDefaultNewEmbeddingState,
@@ -39,129 +40,8 @@ import {
   adminFetch,
   type EmbeddingProfileRecord,
   type EmbeddingProfileRefSummary,
-  type RerankConfig,
 } from './api';
-import {
-  AdminField,
-  AdminFieldGrid,
-  AdminFormActions,
-  AdminFormSection,
-  AdminPageShell,
-} from './admin-form-ui';
-
-const RerankConfigSection = () => {
-  const [enabled, setEnabled] = useState(false);
-  const [baseUrl, setBaseUrl] = useState('');
-  const [model, setModel] = useState('');
-  const [apiKey, setApiKey] = useState('');
-  const [apiKeyMasked, setApiKeyMasked] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
-
-  const loadRerank = async () => {
-    const data = await adminFetch<RerankConfig>('/api/admin/config/rerank');
-    setEnabled(Boolean(data?.enabled));
-    setBaseUrl(data?.base_url || '');
-    setModel(data?.model || '');
-    setApiKeyMasked(data?.api_key_masked || '');
-  };
-
-  useEffect(() => {
-    setLoading(true);
-    loadRerank()
-      .catch(e => Toast.error((e as Error).message))
-      .finally(() => setLoading(false));
-  }, []);
-
-  const handleSaveRerank = async () => {
-    setSaving(true);
-    try {
-      await adminFetch('/api/admin/config/rerank', {
-        method: 'POST',
-        body: JSON.stringify({
-          enabled,
-          base_url: baseUrl.trim(),
-          model: model.trim(),
-          ...(apiKey.trim() ? { api_key: apiKey.trim() } : {}),
-        }),
-      });
-      setApiKey('');
-      await loadRerank();
-      Toast.success('Cross-Encoder 重排配置已保存并热重载');
-    } catch (e) {
-      Toast.error((e as Error).message);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <>
-      <AdminFormSection
-        title="重排模型（Cross-Encoder Rerank）"
-        description="兼容 TEI / vLLM / Xinference 的 HTTP /rerank 接口；未启用或留空时回退至全局 VikingDB 重排配置（若已配置）。API Key 加密存储。"
-        divided={false}
-      >
-        <AdminFieldGrid>
-          <AdminField
-            label="启用 Cross-Encoder 重排"
-            hint="开启后对知识库召回的候选片段进行二次语义精排，提升检索相关性"
-          >
-            <Switch checked={enabled} onChange={setEnabled} />
-          </AdminField>
-          <AdminField
-            label="Base URL"
-            hint="重排服务接口地址（自动补全 /rerank），影响知识库检索重排请求"
-          >
-            <Input
-              className="w-full"
-              value={baseUrl}
-              onChange={setBaseUrl}
-              placeholder="https://api.example.com/v1"
-            />
-          </AdminField>
-          <AdminField
-            label="模型名称"
-            hint="执行知识库片段重排的模型标识，留空默认 bge-reranker-v2-m3"
-          >
-            <Input
-              className="w-full"
-              value={model}
-              onChange={setModel}
-              placeholder="bge-reranker-v2-m3"
-            />
-          </AdminField>
-          <AdminField
-            label="API Key"
-            hint={
-              apiKeyMasked
-                ? `调用重排服务的鉴权密钥；当前已保存 ${apiKeyMasked}，留空保留原密钥`
-                : '调用重排服务的鉴权密钥（可选），留空保留已保存的密钥'
-            }
-          >
-            <Input
-              className="w-full"
-              mode="password"
-              value={apiKey}
-              onChange={setApiKey}
-            />
-          </AdminField>
-        </AdminFieldGrid>
-      </AdminFormSection>
-
-      <AdminFormActions>
-        <Button
-          color="hgltplus"
-          className="!bg-[#2B5CFF]"
-          loading={saving || loading}
-          onClick={handleSaveRerank}
-        >
-          保存重排配置
-        </Button>
-      </AdminFormActions>
-    </>
-  );
-};
+import { AdminPageShell } from './admin-form-ui';
 
 const HTTP_STATUS_CONFLICT = 409;
 
