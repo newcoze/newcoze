@@ -38,8 +38,6 @@ func Register(r *server.Hertz) {
 	{
 		publicAPI.GET("/config/public", newcoze.GetPublicConfig)
 		publicAPI.POST("/passport/web/email/login/", middleware.LoginRateLimitMW(20, time.Minute), newcoze.PassportWebEmailLoginPost)
-		publicAPI.GET("/oauth/authorization_code", newcoze.OauthAuthorizationCode)
-		publicAPI.GET("/plugin_oauth/:plugin_id/authorization_code", newcoze.PluginOauthAuthorizationCode)
 	}
 
 	// ---------------- Authenticated Web API (Session Cookie) ----------------
@@ -222,37 +220,19 @@ func Register(r *server.Hertz) {
 			pg.POST("/space/list", newcoze.GetSpaceListV2)
 		}
 
-		// Plugin OAuth & Develop APIs
-		authAPI.POST("/plugin/get_oauth_schema", newcoze.GetOAuthSchema)
-		authAPI.POST("/plugin/oauth/confirm", newcoze.PluginOauthConfirm)
-		authAPI.GET("/plugin/oauth/get_oauth_info", newcoze.PluginOauthInfo)
-
-		pluginAPI := authAPI.Group("/plugin_api")
+		// Remote MCP Server & Tool APIs
+		mcpAPI := authAPI.Group("/mcp")
 		{
-			pluginAPI.POST("/batch_create_api", newcoze.BatchCreateAPI)
-			pluginAPI.POST("/check_and_lock_plugin_edit", newcoze.CheckAndLockPluginEdit)
-			pluginAPI.POST("/convert_to_openapi", newcoze.Convert2OpenAPI)
-			pluginAPI.POST("/create_api", newcoze.CreateAPI)
-			pluginAPI.POST("/debug_api", newcoze.DebugAPI)
-			pluginAPI.POST("/del_plugin", newcoze.DelPlugin)
-			pluginAPI.POST("/delete_api", newcoze.DeleteAPI)
-			pluginAPI.POST("/get_dev_plugin_list", newcoze.GetDevPluginList)
-			pluginAPI.POST("/get_oauth_schema", newcoze.GetOAuthSchemaAPI)
-			pluginAPI.POST("/get_oauth_status", newcoze.GetOAuthStatus)
-			pluginAPI.POST("/get_playground_plugin_list", newcoze.GetPlaygroundPluginList)
-			pluginAPI.POST("/get_plugin_apis", newcoze.GetPluginAPIs)
-			pluginAPI.POST("/get_plugin_info", newcoze.GetPluginInfo)
-			pluginAPI.POST("/get_plugin_next_version", newcoze.GetPluginNextVersion)
-			pluginAPI.POST("/get_updated_apis", newcoze.GetUpdatedAPIs)
-			pluginAPI.POST("/get_user_authority", newcoze.GetUserAuthority)
-			pluginAPI.POST("/publish_plugin", newcoze.PublishPlugin)
-			pluginAPI.POST("/register", newcoze.RegisterPlugin)
-			pluginAPI.POST("/register_plugin_meta", newcoze.RegisterPluginMeta)
-			pluginAPI.POST("/revoke_auth_token", newcoze.RevokeAuthToken)
-			pluginAPI.POST("/unlock_plugin_edit", newcoze.UnlockPluginEdit)
-			pluginAPI.POST("/update", newcoze.UpdatePlugin)
-			pluginAPI.POST("/update_api", newcoze.UpdateAPI)
-			pluginAPI.POST("/update_plugin_meta", newcoze.UpdatePluginMeta)
+			mcpAPI.POST("/server/create", newcoze.CreateMCPServer)
+			mcpAPI.POST("/server/update", newcoze.UpdateMCPServer)
+			mcpAPI.POST("/server/delete", newcoze.DeleteMCPServer)
+			mcpAPI.POST("/server/detail", newcoze.GetMCPServerDetail)
+			mcpAPI.POST("/server/list", newcoze.ListMCPServersWithTools)
+			mcpAPI.POST("/server/test", newcoze.TestMCPServer)
+			mcpAPI.POST("/server/sync", newcoze.SyncMCPServerTools)
+			mcpAPI.POST("/server/toggle", newcoze.ToggleMCPServer)
+			mcpAPI.POST("/tool/toggle", newcoze.ToggleMCPTool)
+			mcpAPI.POST("/tool/debug", newcoze.DebugMCPTool)
 		}
 
 		// Workflow & Chatflow APIs

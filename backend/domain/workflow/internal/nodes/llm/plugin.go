@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 package llm
 
 import (
@@ -21,25 +22,25 @@ import (
 	"github.com/cloudwego/eino/components/tool"
 	"github.com/cloudwego/eino/schema"
 
-	crossplugin "github.com/newcoze/newcoze/backend/crossdomain/plugin"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/execute"
+	wrapMCP "github.com/newcoze/newcoze/backend/domain/workflow/mcp"
 )
 
-type pluginInvokableTool struct {
-	pluginInvokableTool crossplugin.InvokableTool
+type mcpInvokableTool struct {
+	mcpTool wrapMCP.InvokableTool
 }
 
-func newInvokableTool(pl crossplugin.InvokableTool) tool.InvokableTool {
-	return &pluginInvokableTool{
-		pluginInvokableTool: pl,
+func newInvokableTool(t wrapMCP.InvokableTool) tool.InvokableTool {
+	return &mcpInvokableTool{
+		mcpTool: t,
 	}
 }
 
-func (p pluginInvokableTool) Info(ctx context.Context) (*schema.ToolInfo, error) {
-	return p.pluginInvokableTool.Info(ctx)
+func (p mcpInvokableTool) Info(ctx context.Context) (*schema.ToolInfo, error) {
+	return p.mcpTool.Info(ctx)
 }
 
-func (p pluginInvokableTool) InvokableRun(ctx context.Context, argumentsInJSON string, opts ...tool.Option) (string, error) {
+func (p mcpInvokableTool) InvokableRun(ctx context.Context, argumentsInJSON string, opts ...tool.Option) (string, error) {
 	execCfg := execute.GetExecuteConfig(opts...)
-	return p.pluginInvokableTool.PluginInvoke(ctx, argumentsInJSON, execCfg)
+	return p.mcpTool.Invoke(ctx, argumentsInJSON, execCfg)
 }

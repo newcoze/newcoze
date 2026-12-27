@@ -16,7 +16,6 @@
 
 import { useRef } from 'react';
 
-import { useService } from '@flowgram-adapter/free-layout-editor';
 import { WorkflowNodesService } from '@newcoze-workflow/nodes';
 import {
   isSelectProjectCategory,
@@ -32,15 +31,15 @@ import {
   type WorkflowNodeJSON,
 } from '@newcoze-workflow/base';
 import { I18n } from '@newcoze-arch/i18n';
+import { useService } from '@flowgram-adapter/free-layout-editor';
 import { Button, Space, Toast, Typography } from '@coze-arch/coze-design';
-import { From } from '@newcoze-agent-ide/plugin-shared';
-import { usePluginApisModal } from '@newcoze-agent-ide/bot-plugin/components/plugin-apis/use-plugin-apis-modal';
 
 import { WorkflowPlaygroundContext } from '@/workflow-playground-context';
 import { WorkflowEditService } from '@/services';
 import { useSpaceId } from '@/hooks/use-space-id';
 import { useGlobalState } from '@/hooks/use-global-state';
 import { useNodeVersionService } from '@/hooks';
+import { useMCPToolModal } from '@/components/mcp-tool-modal';
 
 import { createApiNodeInfo, createSubWorkflowNodeInfo } from './helper';
 
@@ -240,72 +239,45 @@ export const useAddNodeModal = (prevAddNodeRef: {
     onClose: onCloseModal,
   });
 
-  // Plugin Add pop-up window
-  const pluginModalFrom = globalState.projectId
-    ? From.ProjectWorkflow
-    : From.WorkflowAddNode;
+  // MCP Tool Add pop-up window
   const {
     node: pluginModal,
     open: openPlugin,
     close: closePlugin,
-  } = usePluginApisModal({
-    from: pluginModalFrom,
-    projectId: globalState.projectId,
-    closeCallback: onCloseModal,
-    clickProjectPluginCallback: pluginInfo => {
-      addNodeModalCloseResultRef.current = AddNodeModalCloseResult.OpenNewTab;
-      closePlugin();
-      projectApi?.navigate(`/plugin/${pluginInfo?.id}`);
-    },
-    openModeCallback: async val => {
-      if (!val) {
-        return false;
-      }
-
-      if (
-        !(await nodeVersionService.addApiCheck(val.plugin_id, val.version_ts))
-      ) {
-        return false;
-      }
-
+  } = useMCPToolModal({
+    spaceId,
+    onClose: onCloseModal,
+    onAddTool: tool => {
       const templateIcon = playgroundContext.getNodeTemplateInfoByType(
         StandardNodeType.Api,
       )?.icon;
-      const nodeJSON = createApiNodeInfo(val, templateIcon);
+      const nodeJSON = createApiNodeInfo(
+        {
+          name: tool.tool_name,
+          plugin_name: tool.server_name,
+          api_id: tool.tool_id,
+          plugin_id: tool.server_id,
+          plugin_icon: tool.server_icon,
+          desc: tool.tool_description,
+        },
+        templateIcon,
+      );
       const position = {
         clientX: prevAddNodeRef.current.x,
         clientY: prevAddNodeRef.current.y,
       };
       const { isDrag } = prevAddNodeRef.current;
 
-      // Plugin panel pop-up - click Add Plugin, request the api-detail interface in advance, get the plugin details, and call the handleSelectNode method of panel.tsx.
       if (addNodeCallbackRef.current) {
         addNodeCallbackRef.current({
           nodeType: StandardNodeType.Api,
           nodeJSON,
         });
       } else {
-        // Dragging the "plug-in", or the "subprocess" node itself, will follow the logic here, at which point isDrag is true
         editService.addNode(StandardNodeType.Api, nodeJSON, position, isDrag);
       }
-      Toast.success(
-        I18n.t('bot_edit_tool_added_toast', {
-          api_name: val?.name,
-        }) as string,
-      );
+      Toast.success(`已添加 MCP 工具「${tool.tool_name}」`);
     },
-    onCreateSuccess:
-      pluginModalFrom === From.ProjectWorkflow
-        ? val => {
-            addNodeModalCloseResultRef.current =
-              AddNodeModalCloseResult.OpenNewTab;
-            closePlugin();
-            if (val?.pluginId && pluginModalFrom === From.ProjectWorkflow) {
-              globalState.playgroundProps.refetchProjectResourceList?.();
-              projectApi?.navigate(`/plugin/${val.pluginId}`);
-            }
-          }
-        : undefined,
   });
   const wrapOpenFunc = function <T>(
     openFunc: (modalProps?: T) => void,
@@ -344,14 +316,15 @@ export const useAddNodeModal = (prevAddNodeRef: {
         addNodeCallbackRef.current = undefined;
       }
       onCloseRef.current = onClose;
-      openFunc?.(
-        flowMode === undefined
-          ? modalProps
-          : ({
-              ...(modalProps as Record<string, unknown>),
-              flowMode,
-            } as T),
-      );
+      if (flowMode === undefined) {
+        openFunc?.(modalProps);
+      } else {
+        const nextProps: Record<string, unknown> = {
+          ...(modalProps as Record<string, unknown>),
+          flowMode,
+        };
+        openFunc?.(nextProps as T);
+      }
     };
   };
   return {

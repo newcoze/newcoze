@@ -36,8 +36,6 @@ import (
 	"go.uber.org/mock/gomock"
 
 	crossdatasource "github.com/newcoze/newcoze/backend/crossdomain/datasource"
-	crossplugin "github.com/newcoze/newcoze/backend/crossdomain/plugin"
-	"github.com/newcoze/newcoze/backend/crossdomain/plugin/pluginmock"
 	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
 	dsEntity "github.com/newcoze/newcoze/backend/domain/datasource/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow"
@@ -697,8 +695,6 @@ func TestCodeAndPluginNodes(t *testing.T) {
 			},
 		}, nil)
 
-		mockToolService := pluginmock.NewMockPluginService(ctrl)
-		mockey.Mock(crossplugin.DefaultSVC).Return(mockToolService).Build()
 		mockey.Mock(plugin.ExecutePlugin).Return(map[string]any{
 			"log_id": "20240617191637796DF3F4453E16AF3615",
 			"msg":    "success",

@@ -14,13 +14,24 @@
  * limitations under the License.
  */
 
-import { type FC, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  type FC,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 
 import classNames from 'classnames';
 import {
   IconArchive,
+  IconBook,
+  IconBookStroked,
   IconFolder,
   IconFolderOpen,
+  IconGlobe,
+  IconGlobeStroked,
   IconList,
   IconStar,
 } from '@douyinfe/semi-icons';
@@ -32,7 +43,7 @@ import {
  * The left navigation of a picker is a strict mirror of the secondary
  * navigation of the resource page in the workspace:
  *   - 筛选视图: 所有{资源类型} / 收藏 / 已发布 / 未发布 / 未分组
- *   - 资源类型: 文本 / 表格 / 图片 (knowledge only)
+ *   - 来源类型: 自建知识库 / 外部知识库 (knowledge only)
  *   - 自定义分组: the user defined groups of the current resource type
  *
  * The top of the picker only carries a search box, there is no create entry
@@ -74,7 +85,7 @@ export const buildResourcePickerSubTypeValue = (subType: number): string =>
  * from one kind into the other.
  */
 export const RESOURCE_PICKER_RES_TYPE = {
-  plugins: 1,
+  mcp: 1,
   workflows: 2,
   chatflows: 2,
   knowledge: 4,
@@ -88,31 +99,40 @@ export const RESOURCE_PICKER_KIND_TITLES: Record<ResourcePickerKind, string> = {
   workflows: '工作流',
   chatflows: '对话流',
   knowledge: '知识库',
-  plugins: '插件',
+  mcp: 'MCP',
   databases: '数据库',
 };
 
 /**
  * Resource types that expose a publish state filter. Mirrors the secondary
- * navigation of the workspace: a knowledge base has no publish state.
+ * navigation of the workspace.
  */
 const KIND_HAS_PUBLISH_FILTER: ResourcePickerKind[] = [
   'workflows',
   'chatflows',
-  'plugins',
-  'databases',
+  'knowledge',
 ];
 
 /**
- * Resource types that expose a sub type filter. Mirrors the secondary
- * navigation of the workspace: only a knowledge base is split by format.
+ * Resource types that expose a source/sub-type filter. Mirrors the secondary
+ * navigation of the workspace: knowledge bases are split into built-in and
+ * external sources.
  */
 const KIND_HAS_SUB_TYPE_FILTER: ResourcePickerKind[] = ['knowledge'];
 
-const SUB_TYPE_OPTIONS = [
-  { label: '文本', value: 0 },
-  { label: '表格', value: 1 },
-  { label: '图片', value: 2 },
+const KNOWLEDGE_SOURCE_OPTIONS = [
+  {
+    label: '自建知识库',
+    value: 0,
+    icon: <IconBookStroked />,
+    activeIcon: <IconBook />,
+  },
+  {
+    label: '外部知识库',
+    value: 1,
+    icon: <IconGlobeStroked />,
+    activeIcon: <IconGlobe />,
+  },
 ];
 
 export interface ResourcePickerGroup {
@@ -293,7 +313,9 @@ export const useResourcePickerFilterIds = ({
     setLoading(true);
     try {
       const kinds = kindKey.split(',') as ResourcePickerKind[];
-      setIds(await fetchResourcePickerFilterIds({ spaceId, kind: kinds, value }));
+      setIds(
+        await fetchResourcePickerFilterIds({ spaceId, kind: kinds, value }),
+      );
     } catch {
       setIds(null);
     } finally {
@@ -330,7 +352,6 @@ const STAR_ICON = <IconStar />;
 const PUBLISHED_ICON = <IconArchive />;
 const UNPUBLISHED_ICON = <IconArchive />;
 const UNGROUPED_ICON = <IconFolder />;
-const SUB_TYPE_ICON = <IconFolder />;
 
 /**
  * The left navigation of a resource picker. It mirrors the secondary
@@ -393,11 +414,11 @@ export const UIResourcePickerSider: FC<{
     if (!KIND_HAS_SUB_TYPE_FILTER.includes(kind)) {
       return [];
     }
-    return SUB_TYPE_OPTIONS.map(option => ({
+    return KNOWLEDGE_SOURCE_OPTIONS.map(option => ({
       key: buildResourcePickerSubTypeValue(option.value),
       label: option.label,
-      icon: SUB_TYPE_ICON,
-      activeIcon: <IconFolderOpen />,
+      icon: option.icon,
+      activeIcon: option.activeIcon,
     }));
   }, [kind]);
 
@@ -406,7 +427,10 @@ export const UIResourcePickerSider: FC<{
     return (
       <div
         key={item.key}
-        className={classNames(itemClass, active ? itemActiveClass : itemIdleClass)}
+        className={classNames(
+          itemClass,
+          active ? itemActiveClass : itemIdleClass,
+        )}
         onClick={() => onChange(item.key)}
         data-testid={`resource-picker-condition-${item.key}`}
       >
@@ -424,7 +448,7 @@ export const UIResourcePickerSider: FC<{
       </div>
       {subTypeMenus.length > 0 ? (
         <div>
-          <div className={groupLabelClass}>资源类型</div>
+          <div className={groupLabelClass}>来源类型</div>
           {subTypeMenus.map(renderItem)}
         </div>
       ) : null}

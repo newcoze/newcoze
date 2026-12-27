@@ -33,7 +33,7 @@ import (
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/nodes/exit"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/nodes/llm"
 	schema2 "github.com/newcoze/newcoze/backend/domain/workflow/internal/schema"
-	wrapPlugin "github.com/newcoze/newcoze/backend/domain/workflow/plugin"
+	wrapMCP "github.com/newcoze/newcoze/backend/domain/workflow/mcp"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 )
 
@@ -296,13 +296,9 @@ func llmToolCallbackOptions(ctx context.Context, ns *schema2.NodeSchema, eventCh
 					return nil, err
 				}
 
-				toolInfoResponse, err := wrapPlugin.GetPluginToolsInfo(ctx, &wrapPlugin.ToolsInfoRequest{
-					PluginEntity: vo.PluginEntity{
-						PluginID:      pluginID,
-						PluginVersion: ptr.Of(p.PluginVersion),
-						PluginFrom:    p.PluginFrom,
-					},
-					ToolIDs: []int64{toolID},
+				toolInfoResponse, err := wrapMCP.GetToolsInfo(ctx, &wrapMCP.ToolsInfoRequest{
+					ServerID: pluginID,
+					ToolIDs:  []int64{toolID},
 				})
 
 				if err != nil {
@@ -313,7 +309,7 @@ func llmToolCallbackOptions(ctx context.Context, ns *schema2.NodeSchema, eventCh
 					Name:       toolInfoResponse.ToolInfoList[toolID].ToolName,
 					Type:       entity.PluginTool,
 					PluginID:   pluginID,
-					PluginName: toolInfoResponse.PluginName,
+					PluginName: toolInfoResponse.ServerName,
 					APIID:      toolID,
 					APIName:    p.ApiName,
 				}

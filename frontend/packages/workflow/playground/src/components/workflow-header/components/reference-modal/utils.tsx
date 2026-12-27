@@ -68,7 +68,7 @@ export const navigateResource = ({
   if (info.from === DependencyOrigin.LIBRARY) {
     switch (info.type) {
       case NodeType.PLUGIN:
-        window.open(`/space/${spaceId}/plugin/${info.id}`);
+        window.open(`/space/${spaceId}/mcp/${info.id}`);
         break;
       case NodeType.WORKFLOW:
       case NodeType.CHAT_FLOW:
@@ -84,8 +84,7 @@ export const navigateResource = ({
         return;
     }
   }
-  // Only plugins may be sourced for the store
   if (info.type === NodeType.PLUGIN && info.from === DependencyOrigin.SHOP) {
-    window.open(`/store/plugin/${info.id}`);
+    window.open(`/space/${spaceId}/mcp/${info.id}`);
   }
 };

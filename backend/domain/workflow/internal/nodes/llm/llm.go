@@ -36,7 +36,6 @@ import (
 	callbacks2 "github.com/cloudwego/eino/utils/callbacks"
 	"golang.org/x/exp/maps"
 
-	workflow3 "github.com/newcoze/newcoze/backend/api/model/workflow"
 	"github.com/newcoze/newcoze/backend/bizpkg/config/modelmgr"
 	"github.com/newcoze/newcoze/backend/bizpkg/llm/modelbuilder"
 	crossknowledge "github.com/newcoze/newcoze/backend/crossdomain/knowledge"
@@ -50,7 +49,7 @@ import (
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/execute"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/nodes"
 	schema2 "github.com/newcoze/newcoze/backend/domain/workflow/internal/schema"
-	wrapPlugin "github.com/newcoze/newcoze/backend/domain/workflow/plugin"
+	wrapMCP "github.com/newcoze/newcoze/backend/domain/workflow/mcp"
 	"github.com/newcoze/newcoze/backend/pkg/ctxcache"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
@@ -504,54 +503,21 @@ func (c *Config) Build(ctx context.Context, ns *schema2.NodeSchema, _ ...schema2
 		}
 
 		if fcParams.PluginFCParam != nil {
-			pluginToolsInvokableReq := make(map[int64]*wrapPlugin.ToolsInvokableRequest)
+			serverToolIDs := make(map[int64][]int64)
 			for _, p := range fcParams.PluginFCParam.PluginList {
-				pid, err := strconv.ParseInt(p.PluginID, 10, 64)
+				serverID, err := strconv.ParseInt(p.PluginID, 10, 64)
 				if err != nil {
-					return nil, fmt.Errorf("invalid plugin id: %s", p.PluginID)
+					return nil, fmt.Errorf("invalid mcp server id: %s", p.PluginID)
 				}
 				toolID, err := strconv.ParseInt(p.ApiId, 10, 64)
 				if err != nil {
-					return nil, fmt.Errorf("invalid plugin id: %s", p.PluginID)
+					return nil, fmt.Errorf("invalid mcp tool id: %s", p.ApiId)
 				}
-
-				var (
-					requestParameters  []*workflow3.APIParameter
-					responseParameters []*workflow3.APIParameter
-				)
-				if p.FCSetting != nil {
-					requestParameters = p.FCSetting.RequestParameters
-					responseParameters = p.FCSetting.ResponseParameters
-				}
-
-				if req, ok := pluginToolsInvokableReq[pid]; ok {
-					req.ToolsInvokableInfo[toolID] = &wrapPlugin.ToolsInvokableInfo{
-						ToolID:                      toolID,
-						RequestAPIParametersConfig:  requestParameters,
-						ResponseAPIParametersConfig: responseParameters,
-					}
-				} else {
-					pluginToolsInfoRequest := &wrapPlugin.ToolsInvokableRequest{
-						PluginEntity: vo.PluginEntity{
-							PluginID:      pid,
-							PluginVersion: ptr.Of(p.PluginVersion),
-							PluginFrom:    p.PluginFrom,
-						},
-						ToolsInvokableInfo: map[int64]*wrapPlugin.ToolsInvokableInfo{
-							toolID: {
-								ToolID:                      toolID,
-								RequestAPIParametersConfig:  requestParameters,
-								ResponseAPIParametersConfig: responseParameters,
-							},
-						},
-						IsDraft: p.IsDraft,
-					}
-					pluginToolsInvokableReq[pid] = pluginToolsInfoRequest
-				}
+				serverToolIDs[serverID] = append(serverToolIDs[serverID], toolID)
 			}
 			inInvokableTools := make([]tool.BaseTool, 0, len(fcParams.PluginFCParam.PluginList))
-			for _, req := range pluginToolsInvokableReq {
-				toolMap, err := wrapPlugin.GetPluginInvokableTools(ctx, req)
+			for serverID, toolIDs := range serverToolIDs {
+				toolMap, err := wrapMCP.GetInvokableTools(ctx, serverID, toolIDs)
 				if err != nil {
 					return nil, err
 				}

@@ -82,7 +82,6 @@ func (dao *SpaceDAO) DeleteSpaceCascade(ctx context.Context, spaceID int64) erro
 			return err
 		}
 		for _, table := range []string{
-			"plugin_oauth_auth",
 			"space_resource_star",
 			"space_resource_group_item",
 			"space_resource_group",

@@ -22,7 +22,6 @@ import { GlobalLayout, type LayoutMenuItem } from '@newcoze-foundation/layout';
 import { useCommonConfigStore } from '@newcoze-foundation/global-store';
 import { RequireAuthContainer } from '@newcoze-foundation/account-ui-adapter';
 import { useIsSettled, useUserInfo } from '@newcoze-arch/foundation-sdk';
-import { Toast } from '@coze-arch/coze-design';
 import { useRouteConfig } from '@newcoze-arch/bot-hooks';
 import {
   IconCozChat,
@@ -35,9 +34,10 @@ import {
   IconCozSetting,
   IconCozWorkflow,
 } from '@coze-arch/coze-design/icons';
+import { Toast } from '@coze-arch/coze-design';
 
-import { AccountDropdown } from '../account-dropdown';
 import { useHasSider } from './hooks/use-has-sider';
+import { AccountDropdown } from '../account-dropdown';
 
 export const GlobalLayoutComposed: FC<PropsWithChildren> = ({ children }) => {
   const config = useRouteConfig();
@@ -83,12 +83,10 @@ export const GlobalLayoutComposed: FC<PropsWithChildren> = ({ children }) => {
     }
     return false;
   };
-  const noSpaceNavProps = activeSpaceId
-    ? {}
-    : { onClick: handleNoSpaceNav };
+  const noSpaceNavProps = activeSpaceId ? {} : { onClick: handleNoSpaceNav };
 
   // Primary navigation follows the product's core resource order:
-  // 对话流 → 工作流 → 知识库 → 插件 → 数据库.
+  // 对话流 → 工作流 → 知识库 → MCP → 数据库.
   const menus: LayoutMenuItem[] = [
     {
       title: '对话流',
@@ -118,12 +116,12 @@ export const GlobalLayoutComposed: FC<PropsWithChildren> = ({ children }) => {
       ...noSpaceNavProps,
     },
     {
-      title: '插件',
+      title: 'MCP',
       icon: <IconCozPlugin />,
       activeIcon: <IconCozPluginFill className="text-[#2B5CFF]" />,
-      path: spaceTarget('plugins'),
-      activeMatch: spaceMatch('plugins'),
-      dataTestId: 'layout_plugins-button',
+      path: spaceTarget('mcp'),
+      activeMatch: spaceMatch('mcp'),
+      dataTestId: 'layout_mcp-button',
       ...noSpaceNavProps,
     },
     {

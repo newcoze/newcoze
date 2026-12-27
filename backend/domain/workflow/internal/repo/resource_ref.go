@@ -134,9 +134,9 @@ func ExtractWorkflowResourceRefs(canvasJSON string) []ResourceRefItem {
 						}
 					}
 					if pID > 0 {
-						add(vo.ResourceRefPlugin, pID, 0)
+						add(vo.ResourceRefMCPServer, pID, 0)
 						if tID > 0 {
-							add(vo.ResourceRefPluginTool, tID, pID)
+							add(vo.ResourceRefMCPTool, tID, pID)
 						}
 					}
 				}
@@ -296,9 +296,9 @@ func extractFCParamRefs(fcParam map[string]any, add func(int16, int64, int64)) {
 					pID := parseAnyInt64(m["plugin_id"])
 					tID := parseAnyInt64(m["api_id"])
 					if pID > 0 {
-						add(vo.ResourceRefPlugin, pID, 0)
+						add(vo.ResourceRefMCPServer, pID, 0)
 						if tID > 0 {
-							add(vo.ResourceRefPluginTool, tID, pID)
+							add(vo.ResourceRefMCPTool, tID, pID)
 						}
 					}
 				}

@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,59 +14,10 @@
  * limitations under the License.
  */
 
-import { useEffect, useState } from 'react';
-
-import { debounce } from 'lodash-es';
-import { transPricingRules } from '@newcoze/components';
-import { logger } from '@newcoze-arch/logger';
-import { PluginDevelopApi } from '@newcoze-arch/bot-api';
-import { useService } from '@flowgram-adapter/free-layout-editor';
-import {
-  WorkflowContentChangeType,
-  WorkflowDocument,
-} from '@flowgram-adapter/free-layout-editor';
-
-import { useGlobalState, useLatestWorkflowJson } from '@/hooks';
+import { type transPricingRules } from '@newcoze/components';
 
 type CreditsInfo = ReturnType<typeof transPricingRules>;
-/**
- * Consistent with saving debounce
- */
-const HIGH_DEBOUNCE_TIME = 1000;
-export const usePluginCredits = (): { credits: CreditsInfo } => {
-  const workflowDocument = useService<WorkflowDocument>(WorkflowDocument);
-  const globalState = useGlobalState();
-  const { spaceId, workflowId, loading, loadingError } = globalState;
-  const [credits, setCredits] = useState<CreditsInfo>([]);
-  const { getLatestWorkflowJson } = useLatestWorkflowJson();
-  const debounceCheckCredits = debounce(async () => {
-    const workflow = await getLatestWorkflowJson();
-    logger.info(`workflow node length:${workflow?.nodes?.length}`);
-    const resp = await PluginDevelopApi.GetPluginPricingRulesByWorkflowID({
-      space_id: spaceId,
-      workflow_id: workflowId,
-    });
-    setCredits(transPricingRules(resp.pricing_rules || []));
-  }, HIGH_DEBOUNCE_TIME);
 
-  useEffect(() => {
-    if (!loading && !loadingError) {
-      debounceCheckCredits();
-    }
-  }, [loading, loadingError]);
-  useEffect(() => {
-    const disposable = workflowDocument.onContentChange(event => {
-      if (
-        [
-          WorkflowContentChangeType.ADD_NODE,
-          WorkflowContentChangeType.DELETE_NODE,
-        ].includes(event.type)
-      ) {
-        debounceCheckCredits();
-      }
-    });
-    return () => disposable.dispose();
-  }, []);
-
-  return { credits };
-};
+export const usePluginCredits = (): { credits: CreditsInfo } => ({
+  credits: [],
+});

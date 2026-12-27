@@ -38,8 +38,8 @@ const (
 	ResourceRefDatasourceConn  ResourceRefType = 1
 	ResourceRefDatasourceTable ResourceRefType = 2
 	ResourceRefKnowledge       ResourceRefType = 3
-	ResourceRefPlugin          ResourceRefType = 4
-	ResourceRefPluginTool      ResourceRefType = 5
+	ResourceRefMCPServer       ResourceRefType = 4
+	ResourceRefMCPTool         ResourceRefType = 5
 	ResourceRefModel           ResourceRefType = 6
 	ResourceRefSubWorkflow     ResourceRefType = 7
 )

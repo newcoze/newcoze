@@ -26,12 +26,12 @@ import { WorkflowMode } from '@newcoze-workflow/base';
 import { KnowledgeListModalContent } from '@newcoze-data/knowledge-modal-adapter';
 import { I18n } from '@newcoze-arch/i18n';
 import { UITabsModal } from '@newcoze-arch/bot-semi';
-import { Toast } from '@coze-arch/coze-design';
 import { type Dataset } from '@newcoze-arch/bot-api/knowledge';
-import { From } from '@newcoze-agent-ide/plugin-shared';
-import { usePluginModalParts } from '@newcoze-agent-ide/bot-plugin-export/agentSkillPluginModal/hooks';
+import { Toast } from '@coze-arch/coze-design';
 
 import { useGlobalState, useSpaceId, useNodeVersionService } from '@/hooks';
+import { KnowledgeVersionSelect } from '@/form-extensions/components/dataset-select/knowledge-version-select';
+import { useMCPToolModalParts } from '@/components/mcp-tool-modal';
 
 import { isDraftByProjectId } from './utils';
 import {
@@ -47,7 +47,6 @@ import {
 } from './skill-knowledge-sider';
 
 import s from './skill-modal.module.less';
-import { KnowledgeVersionSelect } from '@/form-extensions/components/dataset-select/knowledge-version-select';
 
 export interface SkillModalProps {
   visible: boolean;
@@ -75,40 +74,32 @@ export const SkillModal: FC<SkillModalProps> = props => {
     SkillKnowledgeSiderCategory.Library,
   );
 
-  // Plugin Add pop-up window
-  const pluginModalFrom = projectId
-    ? From.ProjectWorkflow
-    : From.WorkflowAddNode;
-
-  const getOnSkillsChange = (type: SkillType) => data =>
-    onSkillsChange(type, data);
-
   const [activeKey, setActiveKey] = useState<SkillType>(SkillType.Plugin);
-  const pluginModalParts = usePluginModalParts({
-    pluginApiList: boundSkills?.pluginFCParam?.pluginList ?? [],
-    onPluginApiListChange: getOnSkillsChange(SkillType.Plugin),
-    from: pluginModalFrom,
-    projectId,
-    openModeCallback: async val => {
-      if (!val) {
-        return;
-      }
-      if (
-        !(await nodeVersionService.addApiCheck(val.plugin_id, val.version_ts))
-      ) {
-        return;
-      }
+  const pluginModalParts = useMCPToolModalParts({
+    spaceId: spaceID,
+    visible: visible && activeKey === SkillType.Plugin,
+    addedToolIds: (boundSkills?.pluginFCParam?.pluginList ?? []).map(
+      item => item.api_id,
+    ),
+    onAddTool: tool => {
       onSkillsChange(SkillType.Plugin, [
         ...(boundSkills?.pluginFCParam?.pluginList ?? []),
         {
-          plugin_id: val.plugin_id as string,
-          api_id: val.api_id as string,
-          api_name: val.name as string,
-          plugin_version: val.version_ts || '',
-          is_draft: isDraftByProjectId(val.project_id),
-          plugin_from: val.plugin_from,
+          plugin_id: tool.server_id,
+          api_id: tool.tool_id,
+          api_name: tool.tool_name,
+          plugin_version: '',
+          is_draft: false,
         },
       ]);
+    },
+    onRemoveTool: toolId => {
+      onSkillsChange(
+        SkillType.Plugin,
+        (boundSkills?.pluginFCParam?.pluginList ?? []).filter(
+          item => item.api_id !== toolId,
+        ),
+      );
     },
   });
 
@@ -220,7 +211,7 @@ export const SkillModal: FC<SkillModalProps> = props => {
         tabPanes: [
           {
             tabPaneProps: {
-              tab: I18n.t('Tools'),
+              tab: 'MCP 工具',
               itemKey: SkillType.Plugin,
             },
             content: (
@@ -309,39 +300,42 @@ export const SkillModal: FC<SkillModalProps> = props => {
                         }
                       }}
                     />
-                    {(boundSkills?.knowledgeFCParam?.knowledgeList ?? []).length >
-                    0 ? (
+                    {(boundSkills?.knowledgeFCParam?.knowledgeList ?? [])
+                      .length > 0 ? (
                       <div className="mt-[12px] flex flex-col gap-[8px]">
                         <div className="text-xs font-medium">
                           知识库版本（发布时锁定 latest 版本）
                         </div>
-                        {(boundSkills?.knowledgeFCParam?.knowledgeList ?? []).map(
-                          item => (
-                            <div
-                              key={item.id}
-                              className="flex items-center justify-between gap-[8px] rounded-[4px] border border-solid px-[8px] py-[4px]"
+                        {(
+                          boundSkills?.knowledgeFCParam?.knowledgeList ?? []
+                        ).map(item => (
+                          <div
+                            key={item.id}
+                            className="flex items-center justify-between gap-[8px] rounded-[4px] border border-solid px-[8px] py-[4px]"
+                          >
+                            <span
+                              className="truncate text-xs"
+                              title={item.name}
                             >
-                              <span className="truncate text-xs" title={item.name}>
-                                {item.name || item.id}
-                              </span>
-                              <KnowledgeVersionSelect
-                                datasetId={item.id}
-                                value={item.version || 'latest'}
-                                onChange={v => {
-                                  onSkillsChange(
-                                    SkillType.Knowledge,
-                                    (
-                                      boundSkills?.knowledgeFCParam
-                                        ?.knowledgeList ?? []
-                                    ).map(k =>
-                                      k.id === item.id ? { ...k, version: v } : k,
-                                    ),
-                                  );
-                                }}
-                              />
-                            </div>
-                          ),
-                        )}
+                              {item.name || item.id}
+                            </span>
+                            <KnowledgeVersionSelect
+                              datasetId={item.id}
+                              value={item.version || 'latest'}
+                              onChange={v => {
+                                onSkillsChange(
+                                  SkillType.Knowledge,
+                                  (
+                                    boundSkills?.knowledgeFCParam
+                                      ?.knowledgeList ?? []
+                                  ).map(k =>
+                                    k.id === item.id ? { ...k, version: v } : k,
+                                  ),
+                                );
+                              }}
+                            />
+                          </div>
+                        ))}
                       </div>
                     ) : null}
                   </div>

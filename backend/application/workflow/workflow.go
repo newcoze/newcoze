@@ -31,8 +31,6 @@ import (
 
 	"github.com/newcoze/newcoze/backend/api/model/app/bot_common"
 	"github.com/newcoze/newcoze/backend/api/model/playground"
-	pluginAPI "github.com/newcoze/newcoze/backend/api/model/plugin_develop"
-	common "github.com/newcoze/newcoze/backend/api/model/plugin_develop/common"
 	"github.com/newcoze/newcoze/backend/api/model/workflow"
 	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
 	"github.com/newcoze/newcoze/backend/application/user"
@@ -46,7 +44,7 @@ import (
 	domainWorkflow "github.com/newcoze/newcoze/backend/domain/workflow"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
-	"github.com/newcoze/newcoze/backend/domain/workflow/plugin"
+	wrapMCP "github.com/newcoze/newcoze/backend/domain/workflow/mcp"
 	"github.com/newcoze/newcoze/backend/infra/idgen"
 	"github.com/newcoze/newcoze/backend/infra/imagex"
 	"github.com/newcoze/newcoze/backend/infra/storage"
@@ -1994,13 +1992,9 @@ func (w *ApplicationService) GetApiDetail(ctx context.Context, req *workflow.Get
 		return nil, err
 	}
 
-	toolInfoResponse, err := plugin.GetPluginToolsInfo(ctx, &plugin.ToolsInfoRequest{
-		PluginEntity: vo.PluginEntity{
-			PluginID:      pluginID,
-			PluginVersion: req.PluginVersion,
-			PluginFrom:    req.PluginFrom,
-		},
-		ToolIDs: []int64{toolID},
+	toolInfoResponse, err := wrapMCP.GetToolsInfo(ctx, &wrapMCP.ToolsInfoRequest{
+		ServerID: pluginID,
+		ToolIDs:  []int64{toolID},
 	})
 	if err != nil {
 		return nil, err
@@ -2026,20 +2020,13 @@ func (w *ApplicationService) GetApiDetail(ctx context.Context, req *workflow.Get
 
 	toolDetailInfo := &vo.ToolDetailInfo{
 		ApiDetailData: &workflow.ApiDetailData{
-			PluginID:            req.GetPluginID(),
-			SpaceID:             req.GetSpaceID(),
-			Icon:                toolInfoResponse.IconURL,
-			Name:                toolInfoResponse.PluginName,
-			Desc:                toolInfoResponse.Description,
-			ApiName:             toolInfo.ToolName,
-			Version:             &toolInfoResponse.Version,
-			VersionName:         &toolInfoResponse.Version,
-			PluginType:          workflow.PluginType(toolInfoResponse.PluginType),
-			LatestVersionName:   toolInfoResponse.LatestVersion,
-			LatestVersion:       toolInfoResponse.LatestVersion,
-			PluginProductStatus: ternary.IFElse(toolInfoResponse.IsOfficial, int64(1), 0),
-			ProjectID:           ternary.IFElse(toolInfoResponse.AppID != 0, ptr.Of(strconv.FormatInt(toolInfoResponse.AppID, 10)), nil),
-			PluginFrom:          req.PluginFrom,
+			PluginID:   req.GetPluginID(),
+			SpaceID:    req.GetSpaceID(),
+			Icon:       toolInfoResponse.IconURL,
+			Name:       toolInfoResponse.ServerName,
+			Desc:       toolInfoResponse.Description,
+			ApiName:    toolInfo.ToolName,
+			PluginType: workflow.PluginType(1),
 		},
 		ToolInputs:  inputVars,
 		ToolOutputs: outputVars,
@@ -2067,16 +2054,16 @@ func (w *ApplicationService) GetLLMNodeFCSettingDetail(ctx context.Context, req 
 	}
 
 	var (
-		pluginToolsInfoReqs = make(map[int64]*plugin.ToolsInfoRequest)
-		pluginDetailMap     = make(map[string]*workflow.PluginDetail)
-		toolsDetailInfo     = make(map[string]*workflow.APIDetail)
-		workflowDetailMap   = make(map[string]*workflow.WorkflowDetail)
-		knowledgeDetailMap  = make(map[string]*workflow.DatasetDetail)
+		mcpToolsInfoReqs   = make(map[int64]*wrapMCP.ToolsInfoRequest)
+		pluginDetailMap    = make(map[string]*workflow.PluginDetail)
+		toolsDetailInfo    = make(map[string]*workflow.APIDetail)
+		workflowDetailMap  = make(map[string]*workflow.WorkflowDetail)
+		knowledgeDetailMap = make(map[string]*workflow.DatasetDetail)
 	)
 
 	if len(req.GetPluginList()) > 0 {
 		for _, pl := range req.GetPluginList() {
-			pluginID, err := strconv.ParseInt(pl.PluginID, 10, 64)
+			serverID, err := strconv.ParseInt(pl.PluginID, 10, 64)
 			if err != nil {
 				return nil, err
 			}
@@ -2086,23 +2073,17 @@ func (w *ApplicationService) GetLLMNodeFCSettingDetail(ctx context.Context, req 
 				return nil, err
 			}
 
-			if r, ok := pluginToolsInfoReqs[pluginID]; ok {
+			if r, ok := mcpToolsInfoReqs[serverID]; ok {
 				r.ToolIDs = append(r.ToolIDs, toolID)
 			} else {
-				pluginToolsInfoReqs[pluginID] = &plugin.ToolsInfoRequest{
-					PluginEntity: vo.PluginEntity{
-						PluginID:      pluginID,
-						PluginVersion: pl.PluginVersion,
-						PluginFrom:    pl.PluginFrom,
-					},
-					ToolIDs: []int64{toolID},
-					IsDraft: pl.IsDraft,
+				mcpToolsInfoReqs[serverID] = &wrapMCP.ToolsInfoRequest{
+					ServerID: serverID,
+					ToolIDs:  []int64{toolID},
 				}
 			}
-
 		}
-		for _, r := range pluginToolsInfoReqs {
-			resp, err := plugin.GetPluginToolsInfo(ctx, r)
+		for _, r := range mcpToolsInfoReqs {
+			resp, err := wrapMCP.GetToolsInfo(ctx, r)
 			if err != nil {
 				return nil, err
 			}
@@ -2110,41 +2091,29 @@ func (w *ApplicationService) GetLLMNodeFCSettingDetail(ctx context.Context, req 
 				return nil, err
 			}
 
-			pluginIdStr := strconv.FormatInt(resp.PluginID, 10)
-			if _, ok := pluginDetailMap[pluginIdStr]; !ok {
-				pluginDetail := &workflow.PluginDetail{
-					ID:          pluginIdStr,
-					Name:        resp.PluginName,
+			serverIDStr := strconv.FormatInt(resp.ServerID, 10)
+			if _, ok := pluginDetailMap[serverIDStr]; !ok {
+				pluginDetailMap[serverIDStr] = &workflow.PluginDetail{
+					ID:          serverIDStr,
+					Name:        resp.ServerName,
 					IconURL:     resp.IconURL,
 					Description: resp.Description,
-					PluginType:  resp.PluginType,
-					VersionName: resp.Version,
-					IsOfficial:  resp.IsOfficial,
+					PluginType:  1,
 				}
-
-				if resp.LatestVersion != nil {
-					pluginDetail.LatestVersionName = *resp.LatestVersion
-				}
-				pluginDetailMap[pluginIdStr] = pluginDetail
 			}
 
 			for id, tl := range resp.ToolInfoList {
 				toolIDStr := strconv.FormatInt(id, 10)
 				if _, ok := toolsDetailInfo[toolIDStr]; !ok {
-					toolDetail := &workflow.APIDetail{
+					toolsDetailInfo[toolIDStr] = &workflow.APIDetail{
 						ID:          toolIDStr,
-						PluginID:    pluginIdStr,
+						PluginID:    serverIDStr,
 						Name:        tl.ToolName,
 						Description: tl.Description,
+						Parameters:  tl.Inputs,
 					}
-					toolsDetailInfo[toolIDStr] = toolDetail
-
-					toolDetail.Parameters = tl.Inputs
-
 				}
-
 			}
-
 		}
 	}
 
@@ -2216,7 +2185,7 @@ func (w *ApplicationService) GetLLMNodeFCSettingDetail(ctx context.Context, req 
 				Description:       wf.Desc,
 				Name:              wf.Name,
 				IconURL:           wf.IconURL,
-				Type:              int64(common.PluginType_WORKFLOW),
+				Type:              4, // workflow tool type
 				LatestVersionName: wf.GetLatestVersion(),
 				APIDetail: &workflow.APIDetail{
 					ID:         wfIDStr,
@@ -2292,7 +2261,7 @@ func (w *ApplicationService) GetLLMNodeFCSettingsMerged(ctx context.Context, req
 			isDraft         = pluginFcSetting.GetIsDraft()
 		)
 
-		pluginID, err := strconv.ParseInt(pluginFcSetting.GetPluginID(), 10, 64)
+		serverID, err := strconv.ParseInt(pluginFcSetting.GetPluginID(), 10, 64)
 		if err != nil {
 			return nil, err
 		}
@@ -2302,16 +2271,10 @@ func (w *ApplicationService) GetLLMNodeFCSettingsMerged(ctx context.Context, req
 			return nil, err
 		}
 
-		pluginReq := &plugin.ToolsInfoRequest{
-			PluginEntity: vo.PluginEntity{
-				PluginID:   pluginID,
-				PluginFrom: pluginFcSetting.PluginFrom,
-			},
-			ToolIDs: []int64{toolID},
-			IsDraft: isDraft,
-		}
-
-		pInfo, err := plugin.GetPluginToolsInfo(ctx, pluginReq)
+		pInfo, err := wrapMCP.GetToolsInfo(ctx, &wrapMCP.ToolsInfoRequest{
+			ServerID: serverID,
+			ToolIDs:  []int64{toolID},
+		})
 		if err != nil {
 			return nil, err
 		}
@@ -2320,7 +2283,7 @@ func (w *ApplicationService) GetLLMNodeFCSettingsMerged(ctx context.Context, req
 		}
 		toolInfo, ok := pInfo.ToolInfoList[toolID]
 		if !ok {
-			return nil, fmt.Errorf("tool info not found, too id=%v", toolID)
+			return nil, fmt.Errorf("tool info not found, tool id=%v", toolID)
 		}
 
 		latestRequestParams := toolInfo.Inputs
@@ -2329,7 +2292,7 @@ func (w *ApplicationService) GetLLMNodeFCSettingsMerged(ctx context.Context, req
 		mergeWorkflowAPIParameters(latestResponseParams, pluginFcSetting.GetResponseParams())
 
 		fcPluginSetting = &workflow.FCPluginSetting{
-			PluginID:       strconv.FormatInt(pInfo.PluginID, 10),
+			PluginID:       strconv.FormatInt(pInfo.ServerID, 10),
 			APIID:          strconv.FormatInt(toolInfo.ToolID, 10),
 			APIName:        toolInfo.ToolName,
 			IsDraft:        isDraft,
@@ -2387,101 +2350,6 @@ func (w *ApplicationService) GetLLMNodeFCSettingsMerged(ctx context.Context, req
 	return &workflow.GetLLMNodeFCSettingsMergedResponse{
 		PluginFcSetting:  fcPluginSetting,
 		WorflowFcSetting: fCWorkflowSetting,
-	}, nil
-}
-
-func (w *ApplicationService) GetPlaygroundPluginList(ctx context.Context, req *pluginAPI.GetPlaygroundPluginListRequest) (
-	resp *pluginAPI.GetPlaygroundPluginListResponse, err error,
-) {
-	defer func() {
-		if panicErr := recover(); panicErr != nil {
-			err = safego.NewPanicErr(panicErr, debug.Stack())
-		}
-
-		if err != nil {
-			err = vo.WrapIfNeeded(errno.ErrWorkflowOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
-		}
-	}()
-
-	currentUser := ctxutil.MustGetUIDFromCtx(ctx)
-	if err = checkUserSpace(ctx, currentUser, req.GetSpaceID()); err != nil {
-		return nil, err
-	}
-
-	var (
-		toolIDs []int64
-		wfs     []*entity.Workflow
-	)
-	if len(req.GetPluginIds()) > 0 {
-		toolIDs, err = slices.TransformWithErrorCheck(req.GetPluginIds(), func(a string) (int64, error) {
-			return strconv.ParseInt(a, 10, 64)
-		})
-		if err != nil {
-			return nil, err
-		}
-
-		wfs, _, err = GetWorkflowDomainSVC().MGet(ctx, &vo.MGetPolicy{
-			MetaQuery: vo.MetaQuery{
-				IDs:           toolIDs,
-				SpaceID:       ptr.Of(req.GetSpaceID()),
-				PublishStatus: ptr.Of(vo.HasPublished),
-			},
-			QType: workflowModel.FromLatestVersion,
-		})
-	} else if req.GetPage() > 0 && req.GetSize() > 0 {
-		wfs, _, err = GetWorkflowDomainSVC().MGet(ctx, &vo.MGetPolicy{
-			MetaQuery: vo.MetaQuery{
-				Page: &vo.Page{
-					Size: req.GetSize(),
-					Page: req.GetPage(),
-				},
-				SpaceID:       ptr.Of(req.GetSpaceID()),
-				PublishStatus: ptr.Of(vo.HasPublished),
-			},
-			QType: workflowModel.FromLatestVersion,
-		})
-	}
-
-	if err != nil {
-		return nil, err
-	}
-
-	pluginInfoList := make([]*common.PluginInfoForPlayground, 0)
-	for _, wf := range wfs {
-		pInfo := &common.PluginInfoForPlayground{
-			ID:           strconv.FormatInt(wf.ID, 10),
-			Name:         wf.Name,
-			PluginIcon:   wf.IconURL,
-			DescForHuman: wf.Desc,
-			Creator: &common.Creator{
-				Self: wf.CreatorID == currentUser,
-			},
-			PluginType:  common.PluginType_WORKFLOW,
-			VersionName: wf.VersionMeta.Version,
-			CreateTime:  strconv.FormatInt(wf.CreatedAt.Unix(), 10),
-			UpdateTime:  strconv.FormatInt(wf.VersionCreatedAt.Unix(), 10),
-		}
-
-		pluginApi := &common.PluginApi{
-			APIID:    strconv.FormatInt(wf.ID, 10),
-			Name:     wf.Name,
-			Desc:     wf.Desc,
-			PluginID: strconv.FormatInt(wf.ID, 10),
-		}
-		pluginApi.Parameters, err = slices.TransformWithErrorCheck(wf.InputParams, toPluginParameter)
-		if err != nil {
-			return nil, err
-		}
-
-		pInfo.PluginApis = []*common.PluginApi{pluginApi}
-		pluginInfoList = append(pluginInfoList, pInfo)
-	}
-
-	return &pluginAPI.GetPlaygroundPluginListResponse{
-		Data: &common.GetPlaygroundPluginListData{
-			PluginList: pluginInfoList,
-			Total:      int32(len(pluginInfoList)),
-		},
 	}, nil
 }
 
@@ -2915,76 +2783,6 @@ func toVariables(namedTypeInfoList []*vo.NamedTypeInfo) ([]*vo.Variable, error) 
 	}
 
 	return vs, nil
-}
-
-func toPluginParameter(info *vo.NamedTypeInfo) (*common.PluginParameter, error) {
-	if info == nil {
-		return nil, fmt.Errorf("named type info is nil")
-	}
-	p := &common.PluginParameter{
-		Name:     info.Name,
-		Desc:     info.Desc,
-		Required: info.Required,
-	}
-
-	if info.Type == vo.DataTypeFile && info.FileType != nil {
-		switch *info.FileType {
-		case vo.FileTypeZip:
-			p.Format = ptr.Of(common.PluginParamTypeFormat_ZipUrl)
-		case vo.FileTypeCode:
-			p.Format = ptr.Of(common.PluginParamTypeFormat_CodeUrl)
-		case vo.FileTypeTxt:
-			p.Format = ptr.Of(common.PluginParamTypeFormat_TxtUrl)
-		case vo.FileTypeExcel:
-			p.Format = ptr.Of(common.PluginParamTypeFormat_ExcelUrl)
-		case vo.FileTypePPT:
-			p.Format = ptr.Of(common.PluginParamTypeFormat_PptUrl)
-		case vo.FileTypeDocument:
-			p.Format = ptr.Of(common.PluginParamTypeFormat_DocUrl)
-		case vo.FileTypeVideo:
-			p.Format = ptr.Of(common.PluginParamTypeFormat_VideoUrl)
-		case vo.FileTypeAudio:
-			p.Format = ptr.Of(common.PluginParamTypeFormat_AudioUrl)
-		case vo.FileTypeImage:
-			p.Format = ptr.Of(common.PluginParamTypeFormat_ImageUrl)
-		default:
-			// missing types use file as the default type
-			p.Format = ptr.Of(common.PluginParamTypeFormat_FileUrl)
-		}
-	}
-
-	switch info.Type {
-	case vo.DataTypeString, vo.DataTypeFile, vo.DataTypeTime:
-		p.Type = "string"
-	case vo.DataTypeInteger:
-		p.Type = "integer"
-	case vo.DataTypeNumber:
-		p.Type = "number"
-	case vo.DataTypeBoolean:
-		p.Type = "boolean"
-	case vo.DataTypeObject:
-		p.Type = "object"
-		p.SubParameters = make([]*common.PluginParameter, 0, len(info.Properties))
-		for _, sub := range info.Properties {
-			subParameter, err := toPluginParameter(sub)
-			if err != nil {
-				return nil, err
-			}
-			p.SubParameters = append(p.SubParameters, subParameter)
-		}
-	case vo.DataTypeArray:
-		p.Type = "array"
-		eleParameter, err := toPluginParameter(info.ElemTypeInfo)
-		if err != nil {
-			return nil, err
-		}
-		p.SubType = eleParameter.Type
-		p.SubParameters = []*common.PluginParameter{eleParameter}
-	default:
-		return nil, fmt.Errorf("unknown named type info type: %s", info.Type)
-	}
-
-	return p, nil
 }
 
 func toWorkflowAPIParameter(info *vo.NamedTypeInfo) (*workflow.APIParameter, error) {

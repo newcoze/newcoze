@@ -30,7 +30,7 @@ const RESOURCE_SUB_ROUTES = new Set([
   'workflows',
   'chatflows',
   'knowledge',
-  'plugins',
+  'mcp',
   'databases',
 ]);
 

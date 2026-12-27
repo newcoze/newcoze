@@ -14,41 +14,40 @@
  * limitations under the License.
  */
 
-import { useCallback, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useCallback, useState } from 'react';
 
+import {
+  WorkspaceSubMenu as BaseWorkspaceSubMenu,
+  type IWorkspaceMenuGroup,
+} from '@newcoze-foundation/space-ui-base';
+import { useSpaceStore } from '@newcoze-foundation/space-store';
+import { useRouteConfig } from '@newcoze-arch/bot-hooks';
 import {
   IconCozArchive,
   IconCozDocument,
   IconCozFolder,
   IconCozFolderFill,
+  IconCozKnowledge,
+  IconCozKnowledgeFill,
+  IconCozLink,
+  IconCozLinkFill,
   IconCozList,
   IconCozMore,
   IconCozPlus,
   IconCozStar,
   IconCozStarFill,
 } from '@coze-arch/coze-design/icons';
-import {
-  WorkspaceSubMenu as BaseWorkspaceSubMenu,
-  type IWorkspaceMenuGroup,
-} from '@newcoze-foundation/space-ui-base';
-import { useRouteConfig } from '@newcoze-arch/bot-hooks';
-import { useSpaceStore } from '@newcoze-foundation/space-store';
+
+import { RESOURCE_KIND_TITLES, SpaceSubModuleEnum } from '@/const';
 
 import { SpaceSwitcher } from '../space-switcher';
-import {
-  RESOURCE_KIND_TITLES,
-  SpaceSubModuleEnum,
-} from '@/const';
+import { ConfirmModal, GroupNameModal } from '../resource-group/modals';
 import {
   type GroupableKind,
   type IResourceGroup,
   useResourceGroups,
 } from '../resource-group/hooks';
-import {
-  ConfirmModal,
-  GroupNameModal,
-} from '../resource-group/modals';
 
 const DEFAULT_KIND = SpaceSubModuleEnum.CHATFLOWS;
 
@@ -87,80 +86,76 @@ export const isResourceViewFilter = (
 
 export const isResourceGroupFilter = (
   value: string | null,
-): value is ResourceGroupFilter =>
-  value === RESOURCE_GROUP_FILTERS.UNGROUPED;
+): value is ResourceGroupFilter => value === RESOURCE_GROUP_FILTERS.UNGROUPED;
 
 /** Resource types that expose a publish state filter. */
 const KIND_HAS_PUBLISH_FILTER: GroupableKind[] = [
   'workflows',
   'chatflows',
-  'plugins',
+  'knowledge',
 ];
 
-/** Resource types that expose a sub type filter. */
+/** Resource types that expose a source/sub-type filter. */
 const KIND_HAS_SUB_TYPE_FILTER: GroupableKind[] = ['knowledge'];
 
-const SUB_TYPE_OPTIONS = [
-  { label: '文本', value: 0 },
-  { label: '表格', value: 1 },
-  { label: '图片', value: 2 },
+const KNOWLEDGE_SOURCE_OPTIONS = [
+  {
+    label: '自建知识库',
+    value: 0,
+    icon: <IconCozKnowledge />,
+    activeIcon: <IconCozKnowledgeFill className="text-[#2B5CFF]" />,
+  },
+  {
+    label: '外部知识库',
+    value: 1,
+    icon: <IconCozLink />,
+    activeIcon: <IconCozLinkFill className="text-[#2B5CFF]" />,
+  },
 ];
 
-export const WorkspaceSubMenu = () => {
-  const { subMenuKey } = useRouteConfig();
-  const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
-  const spaceId = useSpaceStore(state => state.space.id);
-
-  const currentKind = (subMenuKey || DEFAULT_KIND) as GroupableKind;
-  const rawView = searchParams.get('view');
+const resolveActiveSubMenu = (
+  currentKind: GroupableKind,
+  searchParams: URLSearchParams,
+): string => {
   const rawGroup = searchParams.get('group');
+  if (isResourceGroupFilter(rawGroup) || rawGroup) {
+    return `group:${rawGroup}`;
+  }
   const rawSubType = searchParams.get('sub');
-
+  const validSubType =
+    KIND_HAS_SUB_TYPE_FILTER.includes(currentKind) &&
+    KNOWLEDGE_SOURCE_OPTIONS.some(
+      option => String(option.value) === rawSubType,
+    );
+  if (validSubType && rawSubType !== null) {
+    return `sub:${rawSubType}`;
+  }
+  const rawView = searchParams.get('view');
   const currentView = isResourceViewFilter(rawView)
     ? rawView
     : RESOURCE_VIEW_FILTERS.ALL;
-  const currentGroupFilter = isResourceGroupFilter(rawGroup) ? rawGroup : '';
-  const kindTitle = RESOURCE_KIND_TITLES[currentKind] ?? '资源';
+  return `view:${currentView}`;
+};
 
-  const {
-    groups: customGroups,
-    create,
-    rename,
-    remove,
-    canCreate,
-  } = useResourceGroups(spaceId, currentKind);
+interface BuildMenuGroupsParams {
+  currentKind: GroupableKind;
+  kindTitle: string;
+  customGroups: IResourceGroup[];
+  canCreate: boolean;
+  goTo: (params: Record<string, string>) => void;
+  onCreateGroup: () => void;
+  onRenameGroup: (group: IResourceGroup) => void;
+}
 
-  const [createOpen, setCreateOpen] = useState(false);
-  const [renameTarget, setRenameTarget] = useState<IResourceGroup | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<IResourceGroup | null>(null);
-
-  // The active secondary-nav item is either a view filter, a group-scoped
-  // filter, a sub type filter or one of the custom groups.
-  const currentSubMenu = currentGroupFilter
-    ? `group:${currentGroupFilter}`
-    : rawGroup
-      ? `group:${rawGroup}`
-      : rawSubType !== null
-        ? `sub:${rawSubType}`
-        : `view:${currentView}`;
-
-  const goTo = useCallback(
-    (params: Record<string, string>) => {
-      const next = new URLSearchParams(searchParams);
-      next.delete('view');
-      next.delete('group');
-      next.delete('sub');
-      Object.entries(params).forEach(([key, value]) => {
-        if (value) {
-          next.set(key, value);
-        }
-      });
-      navigate(`/space/${spaceId}/${currentKind}?${next.toString()}`);
-    },
-    [searchParams, navigate, spaceId, currentKind],
-  );
-
+const buildWorkspaceMenuGroups = ({
+  currentKind,
+  kindTitle,
+  customGroups,
+  canCreate,
+  goTo,
+  onCreateGroup,
+  onRenameGroup,
+}: BuildMenuGroupsParams): IWorkspaceMenuGroup[] => {
   const viewMenus = [
     {
       icon: <IconCozList />,
@@ -224,10 +219,10 @@ export const WorkspaceSubMenu = () => {
 
   if (KIND_HAS_SUB_TYPE_FILTER.includes(currentKind)) {
     groups.push({
-      label: '资源类型',
-      menus: SUB_TYPE_OPTIONS.map(option => ({
-        icon: <IconCozFolder />,
-        activeIcon: <IconCozFolderFill className="text-[#2B5CFF]" />,
+      label: '来源类型',
+      menus: KNOWLEDGE_SOURCE_OPTIONS.map(option => ({
+        icon: option.icon,
+        activeIcon: option.activeIcon,
         title: () => option.label,
         path: currentKind,
         activeKey: `sub:${option.value}`,
@@ -252,7 +247,7 @@ export const WorkspaceSubMenu = () => {
           <span
             onClick={e => {
               e.stopPropagation();
-              setRenameTarget(g);
+              onRenameGroup(g);
             }}
             className="w-[20px] h-[20px] rounded-[4px] flex items-center justify-center text-[14px] coz-fg-dim hover:coz-mg-secondary-hovered hover:coz-fg-primary cursor-pointer"
             data-testid={`navigation_workspace_group-action-${g.group_id}`}
@@ -268,10 +263,64 @@ export const WorkspaceSubMenu = () => {
         path: currentKind,
         activeKey: 'action:create-group',
         disabled: !canCreate,
-        onClick: () => setCreateOpen(true),
+        onClick: onCreateGroup,
         dataTestId: 'navigation_workspace_create-group',
       },
     ],
+  });
+
+  return groups;
+};
+
+export const WorkspaceSubMenu = () => {
+  const { subMenuKey } = useRouteConfig();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const spaceId = useSpaceStore(state => state.space.id);
+
+  const currentKind = (subMenuKey || DEFAULT_KIND) as GroupableKind;
+  const kindTitle = RESOURCE_KIND_TITLES[currentKind] ?? '资源';
+
+  const {
+    groups: customGroups,
+    create,
+    rename,
+    remove,
+    canCreate,
+  } = useResourceGroups(spaceId, currentKind);
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [renameTarget, setRenameTarget] = useState<IResourceGroup | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<IResourceGroup | null>(null);
+
+  // The active secondary-nav item is either a view filter, a group-scoped
+  // filter, a sub type filter or one of the custom groups.
+  const currentSubMenu = resolveActiveSubMenu(currentKind, searchParams);
+
+  const goTo = useCallback(
+    (params: Record<string, string>) => {
+      const next = new URLSearchParams(searchParams);
+      next.delete('view');
+      next.delete('group');
+      next.delete('sub');
+      Object.entries(params).forEach(([key, value]) => {
+        if (value) {
+          next.set(key, value);
+        }
+      });
+      navigate(`/space/${spaceId}/${currentKind}?${next.toString()}`);
+    },
+    [searchParams, navigate, spaceId, currentKind],
+  );
+
+  const groups = buildWorkspaceMenuGroups({
+    currentKind,
+    kindTitle,
+    customGroups,
+    canCreate,
+    goTo,
+    onCreateGroup: () => setCreateOpen(true),
+    onRenameGroup: setRenameTarget,
   });
 
   return (

@@ -41,6 +41,9 @@ export interface ResourceListItem {
   port?: number;
   database_name?: string;
   table_count?: number;
+  endpoint?: string;
+  transport?: string;
+  tool_count?: number;
   created_at: number;
   updated_at: number;
 }
@@ -128,6 +131,7 @@ export const ResourceTable = ({
 }: ResourceTableProps) => {
   const isDatabase = kind === 'databases';
   const isKnowledge = kind === 'knowledge';
+  const isMCP = kind === 'mcp';
   const dbLabel = (t?: string) => {
     switch (t) {
       case 'postgres':
@@ -190,11 +194,18 @@ export const ResourceTable = ({
                           {r.res_sub_type === 1 ? '外部' : '自建'}
                         </Tag>
                       ) : null}
+                      {isMCP ? (
+                        <Tag size="small" color="blue" className="ml-[6px]">
+                          {r.transport === 'sse' ? 'SSE' : 'Streamable HTTP'}
+                        </Tag>
+                      ) : null}
                     </Typography.Text>
                     <div className="text-[12px] coz-fg-dim truncate">
                       {isDatabase && r.host
                         ? `${r.host}:${r.port}/${r.database_name}`
-                        : r.description || '暂无描述'}
+                        : isMCP && r.endpoint
+                          ? r.endpoint
+                          : r.description || '暂无描述'}
                     </div>
                   </div>
                 </div>
@@ -227,13 +238,25 @@ export const ResourceTable = ({
               ),
             },
             {
-              title: isDatabase ? '已选表' : '状态',
-              width: 90,
+              title: isDatabase ? '已选表' : isMCP ? '工具 / 状态' : '状态',
+              width: isMCP ? 130 : 90,
               render: (_: unknown, r: ResourceListItem) =>
                 isDatabase ? (
                   <span className="text-[13px] coz-fg-secondary">
                     {r.table_count ?? r.biz_status ?? 0} 张
                   </span>
+                ) : isMCP ? (
+                  <div className="flex items-center gap-[6px]">
+                    <span className="text-[13px] coz-fg-secondary">
+                      {r.tool_count ?? 0} 个
+                    </span>
+                    <Tag
+                      color={r.biz_status === 1 ? 'green' : 'grey'}
+                      size="small"
+                    >
+                      {r.biz_status === 1 ? '已启用' : '已停用'}
+                    </Tag>
+                  </div>
                 ) : hasPublishFilter ? (
                   <Tag
                     color={r.publish_status === 2 ? 'green' : 'grey'}

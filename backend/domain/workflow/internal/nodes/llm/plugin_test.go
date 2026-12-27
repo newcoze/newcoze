@@ -40,7 +40,7 @@ func (f *fakeCrossPluginTool) Info(_ context.Context) (*schema.ToolInfo, error) 
 	return f.info, f.err
 }
 
-func (f *fakeCrossPluginTool) PluginInvoke(_ context.Context, args string, cfg workflowModel.ExecuteConfig) (string, error) {
+func (f *fakeCrossPluginTool) Invoke(_ context.Context, args string, cfg workflowModel.ExecuteConfig) (string, error) {
 	f.gotArgs = args
 	f.gotExecCfg = cfg
 	return f.resp, f.err

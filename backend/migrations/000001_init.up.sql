@@ -685,131 +685,52 @@ CREATE INDEX IF NOT EXISTS "idx_wvd_resource"
 CREATE INDEX IF NOT EXISTS "idx_wvd_wf"
     ON "workflow_version_dependency" ("workflow_id") WHERE "deleted_at" IS NULL;
 
--- ---------------- Plugins & Tools ----------------
+-- ---------------- MCP Servers & Tools ----------------
 
-CREATE TABLE IF NOT EXISTS "plugin" (
-    "id" BIGINT DEFAULT 0 NOT NULL,
-    "space_id" BIGINT DEFAULT 0 NOT NULL,
-    "developer_id" BIGINT DEFAULT 0 NOT NULL,
-    "icon_uri" VARCHAR(512) DEFAULT '' NOT NULL,
-    "server_url" VARCHAR(512) DEFAULT '' NOT NULL,
-    "plugin_type" SMALLINT DEFAULT 0 NOT NULL,
-    "created_at" BIGINT DEFAULT 0 NOT NULL,
-    "updated_at" BIGINT DEFAULT 0 NOT NULL,
-    "version" VARCHAR(255) DEFAULT '' NOT NULL,
-    "version_desc" TEXT,
-    "manifest" JSONB,
-    "openapi_doc" JSONB,
+CREATE TABLE IF NOT EXISTS "mcp_server" (
+    "id"                       BIGINT        NOT NULL,
+    "space_id"                 BIGINT        NOT NULL,
+    "name"                     VARCHAR(255)  NOT NULL,
+    "description"              VARCHAR(1024) DEFAULT '' NOT NULL,
+    "icon_uri"                 VARCHAR(255)  DEFAULT '' NOT NULL,
+    "endpoint"                 VARCHAR(1024) NOT NULL,
+    "transport"                VARCHAR(32)   DEFAULT 'streamable_http' NOT NULL, -- streamable_http | sse
+    "auth_type"                VARCHAR(32)   DEFAULT 'none' NOT NULL,            -- none | bearer | headers
+    "auth_secret_ciphertext"   TEXT          DEFAULT '' NOT NULL,                -- secretbox encrypted JSON credentials
+    "passthrough_headers"      JSONB         DEFAULT '[]'::jsonb NOT NULL,       -- runtime end-user header allowlist
+    "timeout_ms"               INT           DEFAULT 30000 NOT NULL,
+    "status"                   SMALLINT      DEFAULT 1 NOT NULL,                 -- 1: enabled, 3: disabled
+    "last_synced_at"           BIGINT        DEFAULT 0 NOT NULL,
+    "last_sync_error"          TEXT          DEFAULT '' NOT NULL,
+    "creator_id"               BIGINT        DEFAULT 0 NOT NULL,
+    "created_at"               BIGINT        DEFAULT 0 NOT NULL,
+    "updated_at"               BIGINT        DEFAULT 0 NOT NULL,
+    "deleted_at"               TIMESTAMPTZ,
     PRIMARY KEY ("id")
 );
-CREATE INDEX IF NOT EXISTS "idx_plugin_space_updated_at" ON "plugin" ("space_id", "updated_at");
+CREATE INDEX IF NOT EXISTS "idx_mcp_server_space_updated"
+    ON "mcp_server" ("space_id", "updated_at" DESC) WHERE "deleted_at" IS NULL;
+CREATE INDEX IF NOT EXISTS "idx_mcp_server_name_trgm"
+    ON "mcp_server" USING GIN ("name" gin_trgm_ops);
 
-CREATE TABLE IF NOT EXISTS "plugin_draft" (
-    "id" BIGINT DEFAULT 0 NOT NULL,
-    "space_id" BIGINT DEFAULT 0 NOT NULL,
-    "developer_id" BIGINT DEFAULT 0 NOT NULL,
-    "icon_uri" VARCHAR(512) DEFAULT '' NOT NULL,
-    "server_url" VARCHAR(512) DEFAULT '' NOT NULL,
-    "plugin_type" SMALLINT DEFAULT 0 NOT NULL,
-    "created_at" BIGINT DEFAULT 0 NOT NULL,
-    "updated_at" BIGINT DEFAULT 0 NOT NULL,
-    "deleted_at" TIMESTAMPTZ,
-    "manifest" JSONB,
-    "openapi_doc" JSONB,
+CREATE TABLE IF NOT EXISTS "mcp_tool" (
+    "id"              BIGINT       NOT NULL,
+    "server_id"       BIGINT       NOT NULL,
+    "space_id"        BIGINT       NOT NULL,
+    "name"            VARCHAR(255) NOT NULL,
+    "description"     TEXT         DEFAULT '' NOT NULL,
+    "input_schema"    JSONB        DEFAULT '{}'::jsonb NOT NULL,
+    "output_schema"   JSONB        DEFAULT '{}'::jsonb NOT NULL,
+    "enabled"         BOOLEAN      DEFAULT TRUE NOT NULL,
+    "created_at"      BIGINT       DEFAULT 0 NOT NULL,
+    "updated_at"      BIGINT       DEFAULT 0 NOT NULL,
+    "deleted_at"      TIMESTAMPTZ,
     PRIMARY KEY ("id")
 );
-CREATE INDEX IF NOT EXISTS "idx_plugin_draft_space_updated"
-    ON "plugin_draft" ("space_id", "updated_at" DESC) WHERE "deleted_at" IS NULL;
-CREATE INDEX IF NOT EXISTS "idx_plugin_draft_name_trgm"
-    ON "plugin_draft" USING GIN ((COALESCE("manifest"->>'name_for_human', '')) gin_trgm_ops);
-
-CREATE TABLE IF NOT EXISTS "plugin_oauth_auth" (
-    "id" BIGINT DEFAULT 0 NOT NULL,
-    "space_id" BIGINT DEFAULT 0 NOT NULL,
-    "plugin_id" BIGINT DEFAULT 0 NOT NULL,
-    "is_draft" BOOLEAN DEFAULT FALSE NOT NULL,
-    "oauth_config" JSONB,
-    "access_token" TEXT DEFAULT '' NOT NULL,
-    "refresh_token" TEXT DEFAULT '' NOT NULL,
-    "token_expired_at" BIGINT DEFAULT 0 NOT NULL,
-    "next_token_refresh_at" BIGINT DEFAULT 0 NOT NULL,
-    "last_active_at" BIGINT DEFAULT 0 NOT NULL,
-    "created_at" BIGINT DEFAULT 0 NOT NULL,
-    "updated_at" BIGINT DEFAULT 0 NOT NULL,
-    PRIMARY KEY ("id")
-);
-CREATE UNIQUE INDEX IF NOT EXISTS "uniq_idx_space_plugin_is_draft"
-    ON "plugin_oauth_auth" ("space_id", "plugin_id", "is_draft");
-CREATE INDEX IF NOT EXISTS "idx_plugin_oauth_expired" ON "plugin_oauth_auth" ("token_expired_at");
-CREATE INDEX IF NOT EXISTS "idx_plugin_oauth_next_refresh"
-    ON "plugin_oauth_auth" ("next_token_refresh_at") WHERE "next_token_refresh_at" > 0;
-
-CREATE TABLE IF NOT EXISTS "plugin_version" (
-    "id" BIGINT DEFAULT 0 NOT NULL,
-    "space_id" BIGINT DEFAULT 0 NOT NULL,
-    "developer_id" BIGINT DEFAULT 0 NOT NULL,
-    "plugin_id" BIGINT DEFAULT 0 NOT NULL,
-    "icon_uri" VARCHAR(512) DEFAULT '' NOT NULL,
-    "server_url" VARCHAR(512) DEFAULT '' NOT NULL,
-    "plugin_type" SMALLINT DEFAULT 0 NOT NULL,
-    "version" VARCHAR(255) DEFAULT '' NOT NULL,
-    "version_desc" TEXT,
-    "manifest" JSONB,
-    "openapi_doc" JSONB,
-    "created_at" BIGINT DEFAULT 0 NOT NULL,
-    "deleted_at" TIMESTAMPTZ,
-    PRIMARY KEY ("id")
-);
-CREATE UNIQUE INDEX IF NOT EXISTS "uniq_idx_plugin_version"
-    ON "plugin_version" ("plugin_id", "version") WHERE "deleted_at" IS NULL;
-
-CREATE TABLE IF NOT EXISTS "tool" (
-    "id" BIGINT DEFAULT 0 NOT NULL,
-    "plugin_id" BIGINT DEFAULT 0 NOT NULL,
-    "created_at" BIGINT DEFAULT 0 NOT NULL,
-    "updated_at" BIGINT DEFAULT 0 NOT NULL,
-    "version" VARCHAR(255) DEFAULT '' NOT NULL,
-    "sub_url" VARCHAR(512) DEFAULT '' NOT NULL,
-    "method" VARCHAR(64) DEFAULT '' NOT NULL,
-    "operation" JSONB,
-    "activated_status" SMALLINT DEFAULT 0 NOT NULL,
-    PRIMARY KEY ("id")
-);
-CREATE INDEX IF NOT EXISTS "idx_plugin_activated_status" ON "tool" ("plugin_id", "activated_status");
-CREATE UNIQUE INDEX IF NOT EXISTS "uniq_idx_plugin_sub_url_method" ON "tool" ("plugin_id", "sub_url", "method");
-
-CREATE TABLE IF NOT EXISTS "tool_draft" (
-    "id" BIGINT DEFAULT 0 NOT NULL,
-    "plugin_id" BIGINT DEFAULT 0 NOT NULL,
-    "created_at" BIGINT DEFAULT 0 NOT NULL,
-    "updated_at" BIGINT DEFAULT 0 NOT NULL,
-    "sub_url" VARCHAR(512) DEFAULT '' NOT NULL,
-    "method" VARCHAR(64) DEFAULT '' NOT NULL,
-    "operation" JSONB,
-    "debug_status" SMALLINT DEFAULT 0 NOT NULL,
-    "activated_status" SMALLINT DEFAULT 0 NOT NULL,
-    PRIMARY KEY ("id")
-);
-CREATE INDEX IF NOT EXISTS "idx_plugin_created_at_id" ON "tool_draft" ("plugin_id", "created_at", "id");
-CREATE UNIQUE INDEX IF NOT EXISTS "tool_draft_uniq_idx_plugin_sub_url_method"
-    ON "tool_draft" ("plugin_id", "sub_url", "method");
-
-CREATE TABLE IF NOT EXISTS "tool_version" (
-    "id" BIGINT DEFAULT 0 NOT NULL,
-    "tool_id" BIGINT DEFAULT 0 NOT NULL,
-    "plugin_id" BIGINT DEFAULT 0 NOT NULL,
-    "version" VARCHAR(255) DEFAULT '' NOT NULL,
-    "sub_url" VARCHAR(512) DEFAULT '' NOT NULL,
-    "method" VARCHAR(64) DEFAULT '' NOT NULL,
-    "operation" JSONB,
-    "created_at" BIGINT DEFAULT 0 NOT NULL,
-    "deleted_at" TIMESTAMPTZ,
-    PRIMARY KEY ("id")
-);
-CREATE UNIQUE INDEX IF NOT EXISTS "uniq_idx_tool_version"
-    ON "tool_version" ("tool_id", "version") WHERE "deleted_at" IS NULL;
-CREATE INDEX IF NOT EXISTS "idx_tool_version_plugin_ver"
-    ON "tool_version" ("plugin_id", "version");
+CREATE UNIQUE INDEX IF NOT EXISTS "uniq_mcp_tool_server_name"
+    ON "mcp_tool" ("server_id", "name") WHERE "deleted_at" IS NULL;
+CREATE INDEX IF NOT EXISTS "idx_mcp_tool_space_server"
+    ON "mcp_tool" ("space_id", "server_id") WHERE "deleted_at" IS NULL;
 
 -- ---------------- Databases, Variables, Files & Templates ----------------
 

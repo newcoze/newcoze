@@ -37,15 +37,8 @@ export const createApiNodeInfo = (
   apiParams: Partial<PluginApi> | undefined,
   templateIcon?: string,
 ): ApiNodeDataDTO => {
-  const {
-    name,
-    plugin_name,
-    api_id,
-    plugin_id,
-    desc,
-    version_ts,
-    plugin_from,
-  } = apiParams || {};
+  const { name, plugin_name, api_id, plugin_id, desc, version_ts } =
+    apiParams || {};
 
   const result: ApiNodeDataDTO = {
     data: {
@@ -68,11 +61,6 @@ export const createApiNodeInfo = (
       },
     },
   };
-
-  // 开源版本，如果选择来自 Newcoze.cn 插件，设置 pluginSource 为 1
-  if (IS_OPEN_SOURCE) {
-    result.data.inputs.pluginFrom = plugin_from;
-  }
 
   return result;
 };

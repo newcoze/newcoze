@@ -21,8 +21,8 @@ const (
 	ResourceRefDatasourceConn  int16 = 1
 	ResourceRefDatasourceTable int16 = 2
 	ResourceRefKnowledge       int16 = 3
-	ResourceRefPlugin          int16 = 4
-	ResourceRefPluginTool      int16 = 5
+	ResourceRefMCPServer       int16 = 4
+	ResourceRefMCPTool         int16 = 5
 	ResourceRefModel           int16 = 6
 	ResourceRefSubWorkflow     int16 = 7
 )

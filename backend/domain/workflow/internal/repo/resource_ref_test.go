@@ -102,8 +102,8 @@ func TestExtractWorkflowResourceRefs(t *testing.T) {
 	require.Contains(t, refs, ResourceRefItem{ResourceType: vo.ResourceRefDatasourceTable, ResourceID: 200, ParentID: 100})
 	require.Contains(t, refs, ResourceRefItem{ResourceType: vo.ResourceRefDatasourceTable, ResourceID: 201, ParentID: 100})
 	require.Contains(t, refs, ResourceRefItem{ResourceType: vo.ResourceRefSubWorkflow, ResourceID: 300})
-	require.Contains(t, refs, ResourceRefItem{ResourceType: vo.ResourceRefPlugin, ResourceID: 400})
-	require.Contains(t, refs, ResourceRefItem{ResourceType: vo.ResourceRefPluginTool, ResourceID: 401, ParentID: 400})
+	require.Contains(t, refs, ResourceRefItem{ResourceType: vo.ResourceRefMCPServer, ResourceID: 400})
+	require.Contains(t, refs, ResourceRefItem{ResourceType: vo.ResourceRefMCPTool, ResourceID: 401, ParentID: 400})
 	require.Contains(t, refs, ResourceRefItem{ResourceType: vo.ResourceRefKnowledge, ResourceID: 500})
 	require.Contains(t, refs, ResourceRefItem{ResourceType: vo.ResourceRefModel, ResourceID: 600})
 }

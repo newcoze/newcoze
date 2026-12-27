@@ -30,10 +30,9 @@ import (
 	"github.com/newcoze/newcoze/backend/bizpkg/llm/modelbuilder"
 	knowledge "github.com/newcoze/newcoze/backend/domain/knowledge/service"
 	variables "github.com/newcoze/newcoze/backend/domain/memory/variables/service"
-	plugin "github.com/newcoze/newcoze/backend/domain/plugin/service"
 	"github.com/newcoze/newcoze/backend/domain/workflow"
 	"github.com/newcoze/newcoze/backend/domain/workflow/config"
-	wrapPlugin "github.com/newcoze/newcoze/backend/domain/workflow/plugin"
+	wrapMCP "github.com/newcoze/newcoze/backend/domain/workflow/mcp"
 	"github.com/newcoze/newcoze/backend/domain/workflow/service"
 	"github.com/newcoze/newcoze/backend/infra/cache"
 	"github.com/newcoze/newcoze/backend/infra/coderunner"
@@ -47,7 +46,6 @@ type ServiceComponents struct {
 	DB                       *gorm.DB
 	Cache                    cache.Cmdable
 	VariablesDomainSVC       variables.Variables
-	PluginDomainSVC          plugin.PluginService
 	KnowledgeDomainSVC       knowledge.Knowledge
 	Tos                      storage.Storage
 	ImageX                   imagex.ImageX
@@ -90,7 +88,7 @@ func InitService(_ context.Context, components *ServiceComponents) (*Application
 	workflow.SetRepository(workflowRepo)
 
 	workflowDomainSVC := service.NewWorkflowService(workflowRepo)
-	wrapPlugin.SetOSS(components.Tos)
+	wrapMCP.SetOSS(components.Tos)
 
 	coderunner.SetCodeRunner(components.CodeRunner)
 	callbacks.AppendGlobalHandlers(service.GetTokenCallbackHandler())

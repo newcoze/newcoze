@@ -127,4 +127,32 @@ func TestOpenAPIv1RoutesContract(t *testing.T) {
 	} {
 		assert.True(t, registered[r], "expected datasource route %s to be registered", r)
 	}
+
+	// Legacy plugin routes MUST NOT exist.
+	for _, r := range []string{
+		"POST /api/plugin_api/register_plugin_meta",
+		"POST /api/plugin_api/get_playground_plugin_list",
+		"POST /api/plugin_api/publish_plugin",
+		"POST /api/plugin/get_oauth_schema",
+		"GET /api/oauth/authorization_code",
+		"GET /api/plugin_oauth/:plugin_id/authorization_code",
+	} {
+		assert.False(t, registered[r], "legacy plugin route %s must not be registered", r)
+	}
+
+	// MCP routes MUST exist.
+	for _, r := range []string{
+		"POST /api/mcp/server/create",
+		"POST /api/mcp/server/update",
+		"POST /api/mcp/server/delete",
+		"POST /api/mcp/server/detail",
+		"POST /api/mcp/server/list",
+		"POST /api/mcp/server/test",
+		"POST /api/mcp/server/sync",
+		"POST /api/mcp/server/toggle",
+		"POST /api/mcp/tool/toggle",
+		"POST /api/mcp/tool/debug",
+	} {
+		assert.True(t, registered[r], "expected MCP route %s to be registered", r)
+	}
 }

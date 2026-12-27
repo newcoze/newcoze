@@ -20,18 +20,14 @@ import { Toast } from '@coze-arch/coze-design';
 
 /** Resource kinds that can own custom groups. Mirrors SpaceSubModuleEnum. */
 export type GroupableKind =
-  | 'workflows'
-  | 'chatflows'
-  | 'knowledge'
-  | 'plugins'
-  | 'databases';
+  'workflows' | 'chatflows' | 'knowledge' | 'mcp' | 'databases';
 
 /**
  * res_type values used by the backend. Workflow and chatflow intentionally
  * share the same value so switching a workflow to a chatflow keeps its group.
  */
 export const KIND_RES_TYPE: Record<GroupableKind, number> = {
-  plugins: 1,
+  mcp: 1,
   workflows: 2,
   chatflows: 2,
   knowledge: 4,
@@ -62,7 +58,7 @@ interface IApiResult<T> {
   data?: T;
 }
 
-const post = async <T,>(
+const post = async <T>(
   url: string,
   body: Record<string, unknown>,
 ): Promise<T> => {
@@ -102,12 +98,17 @@ export const createGroup = async (
   });
 };
 
-export const renameGroup = async (
-  spaceId: string,
-  resType: number,
-  groupId: string,
-  name: string,
-): Promise<void> => {
+export const renameGroup = async ({
+  spaceId,
+  resType,
+  groupId,
+  name,
+}: {
+  spaceId: string;
+  resType: number;
+  groupId: string;
+  name: string;
+}): Promise<void> => {
   await post('/api/resource/group/update', {
     space_id: spaceId,
     res_type: resType,
@@ -132,12 +133,17 @@ export const deleteGroup = async (
  * Assigns a resource to a group. Passing an empty groupId removes the
  * resource from whatever group it currently belongs to.
  */
-export const assignGroup = async (
-  spaceId: string,
-  resType: number,
-  resId: string,
-  groupId: string,
-): Promise<void> => {
+export const assignGroup = async ({
+  spaceId,
+  resType,
+  resId,
+  groupId,
+}: {
+  spaceId: string;
+  resType: number;
+  resId: string;
+  groupId: string;
+}): Promise<void> => {
   await post('/api/resource/group/assign', {
     space_id: spaceId,
     res_type: resType,
@@ -213,8 +219,8 @@ export const useResourceGroups = (
 ): IUseResourceGroups => {
   const resType = KIND_RES_TYPE[kind];
   const key = scopeKey(spaceId, resType);
-  const [groups, setGroups] = useState<IResourceGroup[]>(() =>
-    cache.get(key) ?? [],
+  const [groups, setGroups] = useState<IResourceGroup[]>(
+    () => cache.get(key) ?? [],
   );
   const [loading, setLoading] = useState(false);
 
@@ -288,7 +294,7 @@ export const useResourceGroups = (
         return false;
       }
       try {
-        await renameGroup(spaceId, resType, groupId, trimmed);
+        await renameGroup({ spaceId, resType, groupId, name: trimmed });
         Toast.success('分组已更新');
         await loadGroups(spaceId, resType);
         return true;

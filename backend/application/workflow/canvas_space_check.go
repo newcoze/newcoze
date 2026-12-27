@@ -86,7 +86,7 @@ func validateCanvasSpaceReferences(ctx context.Context, spaceID int64, canvasJSO
 	if err := checkTable("knowledge", "knowledge", dsIDs); err != nil {
 		return err
 	}
-	if err := checkTable("plugin_draft", "plugin", pluginIDs); err != nil {
+	if err := checkTable("mcp_server", "mcp_server", pluginIDs); err != nil {
 		return err
 	}
 	if err := checkTable("datasource_connection", "datasource_connection", connIDs); err != nil {
@@ -145,7 +145,7 @@ func collectCanvasSpaceRefIDs(nodes []map[string]any) (wfIDs, dsIDs, pluginIDs, 
 				if kbCtx {
 					dsIDs[id] = struct{}{}
 				}
-			case "pluginid", "plugin_id":
+			case "pluginid", "plugin_id", "mcpserverid", "mcp_server_id", "server_id":
 				pluginIDs[id] = struct{}{}
 			case "connectionid", "connection_id":
 				connIDs[id] = struct{}{}

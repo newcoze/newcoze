@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 coze-dev Authors
+ * Copyright 2026 newcoze Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,106 +13,60 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 package plugin
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"strings"
 
-	"github.com/cloudwego/eino/compose"
-
-	workflow3 "github.com/newcoze/newcoze/backend/api/model/workflow"
-	crossplugin "github.com/newcoze/newcoze/backend/crossdomain/plugin"
-	"github.com/newcoze/newcoze/backend/crossdomain/plugin/consts"
-	"github.com/newcoze/newcoze/backend/crossdomain/plugin/model"
+	crossmcp "github.com/newcoze/newcoze/backend/crossdomain/mcp"
 	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
-	"github.com/newcoze/newcoze/backend/domain/workflow"
-	entity2 "github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
-	"github.com/newcoze/newcoze/backend/pkg/errorx"
-	"github.com/newcoze/newcoze/backend/pkg/sonic"
 	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
+// ExecutePlugin invokes an MCP tool for a deterministic workflow MCP tool node.
 func ExecutePlugin(ctx context.Context, input map[string]any, pe *vo.PluginEntity,
-	toolID int64, cfg workflowModel.ExecuteConfig) (map[string]any, error) {
-	args, err := sonic.MarshalString(input)
+	toolID int64, _ workflowModel.ExecuteConfig) (map[string]any, error) {
+	svc := crossmcp.DefaultSVC()
+	if svc == nil {
+		return nil, vo.WrapError(errno.ErrMCPExecFailedCode, fmt.Errorf("mcp service not initialized"))
+	}
+
+	res, tool, err := svc.CallTool(ctx, &crossmcp.CallToolRequest{
+		ServerID:  pe.PluginID,
+		ToolID:    toolID,
+		Arguments: input,
+	})
 	if err != nil {
-		return nil, vo.WrapError(errno.ErrSerializationDeserializationFail, err)
+		return nil, vo.WrapError(errno.ErrMCPExecFailedCode, err)
+	}
+	if res.IsError {
+		return nil, vo.WrapError(errno.ErrMCPExecFailedCode, fmt.Errorf("MCP tool error: %s", res.Text))
 	}
 
-	req := &model.ExecuteToolRequest{
-		PluginID:        pe.PluginID,
-		ToolID:          toolID,
-		ExecScene:       consts.ExecSceneOfWorkflow,
-		ArgumentsInJson: args,
-		ExecDraftTool:   pe.PluginVersion == nil || *pe.PluginVersion == "0",
-		PluginFrom:      pe.PluginFrom,
-	}
-	execOpts := []model.ExecuteToolOpt{
-		model.WithInvalidRespProcessStrategy(consts.InvalidResponseProcessStrategyOfReturnDefault),
+	if len(res.StructuredContent) > 0 {
+		return res.StructuredContent, nil
 	}
 
-	if pe.PluginVersion != nil {
-		execOpts = append(execOpts, model.WithToolVersion(*pe.PluginVersion))
-	}
-	if cfg.ConversationID != nil && *cfg.ConversationID != 0 {
-		execOpts = append(execOpts, model.WithPluginHTTPHeader(*cfg.ConversationID))
-	}
-	if cfg.AppID != nil && *cfg.AppID != 0 {
-		execOpts = append(execOpts, model.WithProjectInfo(&model.ProjectInfo{
-			ProjectID:   *cfg.AppID,
-			ProjectType: consts.ProjectTypeOfAPP,
-			ConnectorID: cfg.ConnectorID,
-		}))
-	} else if cfg.AgentID != nil && *cfg.AgentID != 0 {
-		execOpts = append(execOpts, model.WithProjectInfo(&model.ProjectInfo{
-			ProjectID:   *cfg.AgentID,
-			ProjectType: consts.ProjectTypeOfAgent,
-			ConnectorID: cfg.ConnectorID,
-		}))
-	}
-
-	r, err := crossplugin.DefaultSVC().ExecuteTool(ctx, req, execOpts...)
-	if err != nil {
-		if extra, ok := compose.IsInterruptRerunError(err); ok {
-			pluginTIE, ok := extra.(*model.ToolInterruptEvent)
-			if !ok {
-				return nil, vo.WrapError(errno.ErrPluginAPIErr, fmt.Errorf("expects ToolInterruptEvent, got %T", extra))
+	// If the tool declares an outputSchema with properties and returned a JSON object in text content,
+	// parse it into the output map so downstream nodes can wire individual fields.
+	if tool != nil && len(tool.OutputSchema) > 0 {
+		if props, ok := tool.OutputSchema["properties"].(map[string]any); ok && len(props) > 0 {
+			trimmed := strings.TrimSpace(res.Text)
+			if strings.HasPrefix(trimmed, "{") {
+				var parsed map[string]any
+				if err := json.Unmarshal([]byte(trimmed), &parsed); err == nil && parsed != nil {
+					return parsed, nil
+				}
 			}
-
-			var eventType workflow3.EventType
-			switch pluginTIE.Event {
-			case consts.InterruptEventTypeOfToolNeedOAuth:
-				eventType = workflow3.EventType_WorkflowOauthPlugin
-			default:
-				return nil, vo.WrapError(errno.ErrPluginAPIErr,
-					fmt.Errorf("unsupported interrupt event type: %s", pluginTIE.Event))
-			}
-
-			id, err := workflow.GetRepository().GenID(ctx)
-			if err != nil {
-				return nil, vo.WrapError(errno.ErrIDGenError, err)
-			}
-
-			ie := &entity2.InterruptEvent{
-				ID:            id,
-				InterruptData: pluginTIE.ToolNeedOAuth.Message,
-				EventType:     eventType,
-			}
-
-			// temporarily replace interrupt with real error, until frontend can handle plugin oauth interrupt
-			interruptData := ie.InterruptData
-			return nil, vo.NewError(errno.ErrAuthorizationRequired, errorx.KV("extra", interruptData))
 		}
-		return nil, err
 	}
 
-	var output map[string]any
-	err = sonic.UnmarshalString(r.TrimmedResp, &output)
-	if err != nil {
-		return nil, vo.WrapError(errno.ErrSerializationDeserializationFail, err)
-	}
-
-	return output, nil
+	return map[string]any{
+		"result": res.Text,
+	}, nil
 }

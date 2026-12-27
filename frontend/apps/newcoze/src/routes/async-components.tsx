@@ -102,19 +102,10 @@ export const WorkflowPage = lazy(() =>
   })),
 );
 
-// plugin resource page layout component
-export const PluginLayout = lazy(() => import('../pages/plugin/layout'));
-
-// plugin resource page
-export const PluginPage = lazy(() => import('../pages/plugin/page'));
-
-// plugin tool page
-export const PluginToolPage = lazy(() => import('../pages/plugin/tool/page'));
-
-// OAuth consent confirm page
-export const OAuthConsentConfirmPage = lazy(() =>
-  import('@newcoze/open-auth').then(exps => ({
-    default: exps.ConsentConfirmPage,
+// MCP server detail page
+export const MCPDetailPage = lazy(() =>
+  import('../pages/mcp/mcp-detail-page').then(m => ({
+    default: m.MCPDetailPage,
   })),
 );
 

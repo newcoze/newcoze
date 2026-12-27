@@ -32,6 +32,7 @@ import (
 
 	"github.com/newcoze/newcoze/backend/api/model/workflow"
 	appworkflow "github.com/newcoze/newcoze/backend/application/workflow"
+	"github.com/newcoze/newcoze/backend/infra/mcpclient"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
 	"github.com/newcoze/newcoze/backend/pkg/sonic"
@@ -756,6 +757,22 @@ func OpenAPIGetWorkflowInfo(ctx context.Context, c *app.RequestContext) {
 	c.JSON(consts.StatusOK, resp)
 }
 
+func withMCPPassthroughHeaders(ctx context.Context, c *app.RequestContext) context.Context {
+	if c == nil {
+		return ctx
+	}
+	headers := make(map[string]string)
+	c.Request.Header.VisitAll(func(key, value []byte) {
+		k := string(key)
+		lk := strings.ToLower(k)
+		if lk == "authorization" || lk == "cookie" {
+			return
+		}
+		headers[k] = string(value)
+	})
+	return mcpclient.WithPassthroughHeaders(ctx, headers)
+}
+
 // OpenAPIRunFlow .
 // @router /v1/workflows/run [POST]
 func OpenAPIRunFlow(ctx context.Context, c *app.RequestContext) {
@@ -765,6 +782,7 @@ func OpenAPIRunFlow(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 
+	ctx = withMCPPassthroughHeaders(ctx, c)
 	resp, err := appworkflow.SVC.OpenAPIRunV1(ctx, &req)
 	if err != nil {
 		var se vo.WorkflowError
@@ -792,6 +810,7 @@ func OpenAPIResumeFlow(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 
+	ctx = withMCPPassthroughHeaders(ctx, c)
 	resp, err := appworkflow.SVC.OpenAPIResumeV1(ctx, &req)
 	if err != nil {
 		var se vo.WorkflowError
@@ -913,6 +932,7 @@ func OpenAPIStreamRunFlow(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 
+	ctx = withMCPPassthroughHeaders(ctx, c)
 	sr, err := appworkflow.SVC.OpenAPIStreamRunV1(ctx, &req)
 	if err != nil {
 		internalServerErrorResponse(ctx, c, err)
@@ -936,6 +956,7 @@ func OpenAPIStreamResumeFlow(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 
+	ctx = withMCPPassthroughHeaders(ctx, c)
 	sr, err := appworkflow.SVC.OpenAPIStreamResumeV1(ctx, &req)
 	if err != nil {
 		internalServerErrorResponse(ctx, c, err)

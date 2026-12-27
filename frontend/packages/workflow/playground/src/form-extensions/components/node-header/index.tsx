@@ -27,15 +27,6 @@ import React, {
 
 import { get } from 'lodash-es';
 import classnames from 'classnames';
-import {
-  useEntityFromContext,
-  useService,
-  usePlaygroundContainer,
-} from '@flowgram-adapter/free-layout-editor';
-import {
-  type WorkflowNodeEntity,
-  type WorkflowNodeMeta,
-} from '@flowgram-adapter/free-layout-editor';
 import { WorkflowNodeData, type NodeData } from '@newcoze-workflow/nodes';
 import {
   ENCAPSULATE_SHORTCUTS,
@@ -44,6 +35,16 @@ import {
 import { StandardNodeType } from '@newcoze-workflow/base/types';
 import { useNodeTestId } from '@newcoze-workflow/base';
 import { I18n } from '@newcoze-arch/i18n';
+import { PluginType } from '@newcoze-arch/bot-api/developer_api';
+import {
+  type WorkflowNodeEntity,
+  type WorkflowNodeMeta,
+} from '@flowgram-adapter/free-layout-editor';
+import {
+  useEntityFromContext,
+  useService,
+  usePlaygroundContainer,
+} from '@flowgram-adapter/free-layout-editor';
 import {
   IconCozMore,
   IconCozTrigger,
@@ -57,17 +58,12 @@ import {
   Tag,
   Divider,
 } from '@coze-arch/coze-design';
-import { PluginType } from '@newcoze-arch/bot-api/developer_api';
 
 import { useNodeSideSheetStore } from '@/hooks/use-node-side-sheet-store';
 
 import { ValidationErrorWrapper, useError } from '../validation';
 import { WorkflowEditService } from '../../../services';
-import {
-  useNodeRenderData,
-  useGlobalState,
-  useNodeRenderScene,
-} from '../../../hooks';
+import { useNodeRenderData, useNodeRenderScene } from '../../../hooks';
 import { TestRunSingleNodeButton } from '../../../components/test-run/test-run-button/single-node';
 import {
   ReferenceNodeOrigin,
@@ -78,7 +74,6 @@ import { getBgColor } from './utils/get-bg-color';
 import { useMoveOut } from './use-move-out';
 import { DescriptionDisplay } from './description-display';
 import { Description } from './description';
-import PluginMockSet from './components/PluginMockSet';
 import { HelpLinkButton } from './components/help-link-button';
 import { CloseButton } from './components/close-button';
 
@@ -145,10 +140,7 @@ export const NodeHeader: React.FC<NodeHeaderProps> = ({
 
   const meta = node.getNodeMeta<WorkflowNodeMeta>();
 
-  const { canMockset } = useGlobalState(false);
-  const { isNewNodeRender, isNodeSideSheet } = useNodeRenderScene();
-
-  const showMockset = !isNewNodeRender && canMockset;
+  const { isNodeSideSheet } = useNodeRenderScene();
 
   useEffect(() => {
     setEditableTitle(title);
@@ -399,10 +391,6 @@ export const NodeHeader: React.FC<NodeHeaderProps> = ({
           }
 
           <div className={styles.operators}>
-            {showMockset ? (
-              <PluginMockSet node={node} readonly={readonly} />
-            ) : null}
-
             {!hideTest ? (
               <div>
                 <TestRunSingleNodeButton />

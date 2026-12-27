@@ -18,7 +18,7 @@ export enum SpaceSubModuleEnum {
   WORKFLOWS = 'workflows',
   CHATFLOWS = 'chatflows',
   KNOWLEDGE = 'knowledge',
-  PLUGINS = 'plugins',
+  MCP = 'mcp',
   DATABASES = 'databases',
 }
 
@@ -27,6 +27,6 @@ export const RESOURCE_KIND_TITLES: Record<string, string> = {
   [SpaceSubModuleEnum.WORKFLOWS]: '工作流',
   [SpaceSubModuleEnum.CHATFLOWS]: '对话流',
   [SpaceSubModuleEnum.KNOWLEDGE]: '知识库',
-  [SpaceSubModuleEnum.PLUGINS]: '插件',
+  [SpaceSubModuleEnum.MCP]: 'MCP',
   [SpaceSubModuleEnum.DATABASES]: '数据库',
 };

@@ -20,5 +20,5 @@ export { ResourceListPage, StarToggleButton } from './resource-list-page';
 export const WorkflowsPage = () => <ResourceListPage kind="workflows" />;
 export const ChatflowsPage = () => <ResourceListPage kind="chatflows" />;
 export const KnowledgePage = () => <ResourceListPage kind="knowledge" />;
-export const PluginsPage = () => <ResourceListPage kind="plugins" />;
+export const MCPPage = () => <ResourceListPage kind="mcp" />;
 export const DatabasesPage = () => <ResourceListPage kind="databases" />;

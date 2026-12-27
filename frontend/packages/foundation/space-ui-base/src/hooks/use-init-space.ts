@@ -18,12 +18,12 @@ import { useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 
 import { useShallow } from 'zustand/react/shallow';
+import { useSpaceStore } from '@newcoze-foundation/space-store';
+import { localStorageService } from '@newcoze-foundation/local-storage';
 import { REPORT_EVENTS as ReportEventNames } from '@newcoze-arch/report-events';
 import { useErrorHandler, reporter } from '@newcoze-arch/logger';
 import { I18n } from '@newcoze-arch/i18n';
 import { CustomError } from '@newcoze-arch/bot-error';
-import { localStorageService } from '@newcoze-foundation/local-storage';
-import { useSpaceStore } from '@newcoze-foundation/space-store';
 
 import { DEFAULT_SPACE_SUB_MENU } from '../const';
 
@@ -52,7 +52,7 @@ const ALLOWED_SUB_MENUS = new Set([
   'workflows',
   'chatflows',
   'knowledge',
-  'plugins',
+  'mcp',
   'databases',
 ]);
 
@@ -76,7 +76,7 @@ export const useInitSpace = ({
           space: store.space,
           spaceListLoading: store.loading,
           spaceList: store.spaceList,
-        } as const),
+        }) as const,
     ),
   );
 

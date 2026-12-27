@@ -26,11 +26,11 @@ import (
 	"github.com/newcoze/newcoze/backend/application/conversation"
 	"github.com/newcoze/newcoze/backend/application/datasource"
 	"github.com/newcoze/newcoze/backend/application/knowledge"
+	"github.com/newcoze/newcoze/backend/application/mcp"
 	"github.com/newcoze/newcoze/backend/application/memory"
 	"github.com/newcoze/newcoze/backend/application/modelmgr"
 	"github.com/newcoze/newcoze/backend/application/openauth"
 	"github.com/newcoze/newcoze/backend/application/permission"
-	"github.com/newcoze/newcoze/backend/application/plugin"
 	"github.com/newcoze/newcoze/backend/application/template"
 	"github.com/newcoze/newcoze/backend/application/upload"
 	"github.com/newcoze/newcoze/backend/application/user"
@@ -45,12 +45,12 @@ import (
 	datasourceImpl "github.com/newcoze/newcoze/backend/crossdomain/datasource/impl"
 	crossknowledge "github.com/newcoze/newcoze/backend/crossdomain/knowledge"
 	knowledgeImpl "github.com/newcoze/newcoze/backend/crossdomain/knowledge/impl"
+	crossmcp "github.com/newcoze/newcoze/backend/crossdomain/mcp"
+	mcpImpl "github.com/newcoze/newcoze/backend/crossdomain/mcp/impl"
 	crossmessage "github.com/newcoze/newcoze/backend/crossdomain/message"
 	messageImpl "github.com/newcoze/newcoze/backend/crossdomain/message/impl"
 	crosspermission "github.com/newcoze/newcoze/backend/crossdomain/permission"
 	permissionImpl "github.com/newcoze/newcoze/backend/crossdomain/permission/impl"
-	crossplugin "github.com/newcoze/newcoze/backend/crossdomain/plugin"
-	pluginImpl "github.com/newcoze/newcoze/backend/crossdomain/plugin/impl"
 	crossupload "github.com/newcoze/newcoze/backend/crossdomain/upload"
 	uploadImpl "github.com/newcoze/newcoze/backend/crossdomain/upload/impl"
 	crossuser "github.com/newcoze/newcoze/backend/crossdomain/user"
@@ -67,6 +67,7 @@ import (
 	"github.com/newcoze/newcoze/backend/infra/eventbus"
 	implEventbus "github.com/newcoze/newcoze/backend/infra/eventbus/impl"
 	"github.com/newcoze/newcoze/backend/infra/extdb"
+	"github.com/newcoze/newcoze/backend/infra/mcpclient"
 	"github.com/newcoze/newcoze/backend/infra/orm/impl/postgres"
 	"github.com/newcoze/newcoze/backend/pkg/ctxcache"
 )
@@ -114,16 +115,11 @@ func Init(ctx context.Context) error {
 	}
 
 	// Primary resource services (no search side-table eventbus)
-	pluginSVC, err := plugin.InitService(ctx, &plugin.ServiceComponents{
-		IDGen:    infra.IDGenSVC,
-		DB:       infra.DB,
-		OSS:      infra.OSS,
-		UserSVC:  userSVC.DomainSVC,
-		CacheCli: infra.CacheCli,
+	mcpSVC := mcp.InitService(&mcp.ServiceComponents{
+		IDGen:  infra.IDGenSVC,
+		DB:     infra.DB,
+		Client: mcpclient.NewClient(),
 	})
-	if err != nil {
-		return err
-	}
 
 	memorySVC := memory.InitService(&memory.ServiceComponents{
 		IDGen: infra.IDGenSVC,
@@ -159,7 +155,6 @@ func Init(ctx context.Context) error {
 		Tos:                      infra.OSS,
 		ImageX:                   infra.ImageXClient,
 		VariablesDomainSVC:       memorySVC.VariablesDomainSVC,
-		PluginDomainSVC:          pluginSVC.DomainSVC,
 		KnowledgeDomainSVC:       knowledgeSVC.DomainSVC,
 		CPStore:                  checkpoint.NewRedisStore(infra.CacheCli),
 		CodeRunner:               infra.CodeRunner,
@@ -181,7 +176,7 @@ func Init(ctx context.Context) error {
 	crossconnector.SetDefaultSVC(connectorImpl.InitDomainService(connectorSVC.DomainSVC))
 	crossdatasource.SetDefaultSVC(datasourceImpl.InitDomainService(datasourceSVC.DomainSVC))
 	crossknowledge.SetDefaultSVC(knowledgeImpl.InitDomainService(knowledgeSVC.DomainSVC))
-	crossplugin.SetDefaultSVC(pluginImpl.InitDomainService(pluginSVC.DomainSVC, infra.OSS))
+	crossmcp.SetDefaultSVC(mcpImpl.InitDomainService(mcpSVC.DomainSVC))
 	crossvariables.SetDefaultSVC(variablesImpl.InitDomainService(memorySVC.VariablesDomainSVC))
 	crossworkflow.SetDefaultSVC(workflowImpl.InitDomainService(workflowSVC.DomainSVC))
 	crossconversation.SetDefaultSVC(conversationImpl.InitDomainService(conversationSVC.ConversationDomainSVC))

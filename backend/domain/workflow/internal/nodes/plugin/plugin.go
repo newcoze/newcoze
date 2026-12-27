@@ -85,13 +85,11 @@ func (c *Config) Adapt(ctx context.Context, n *vo.Node, opts ...nodes.AdaptOptio
 
 	c.ToolID = tID
 
-	ps, ok = apiParams["pluginVersion"]
-	if !ok {
-		return nil, fmt.Errorf("plugin version param is not found")
+	if ps, ok = apiParams["pluginVersion"]; ok && ps.Input != nil && ps.Input.Value != nil {
+		if v, ok := ps.Input.Value.Content.(string); ok {
+			c.PluginVersion = v
+		}
 	}
-	version := ps.Input.Value.Content.(string)
-
-	c.PluginVersion = version
 
 	if err := convert.SetInputsForNodeSchema(n, ns); err != nil {
 		return nil, err

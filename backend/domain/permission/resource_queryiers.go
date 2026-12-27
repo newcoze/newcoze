@@ -22,7 +22,7 @@ import (
 
 	"github.com/newcoze/newcoze/backend/crossdomain/datasource"
 	"github.com/newcoze/newcoze/backend/crossdomain/knowledge"
-	"github.com/newcoze/newcoze/backend/crossdomain/plugin"
+	crossmcp "github.com/newcoze/newcoze/backend/crossdomain/mcp"
 	crossuser "github.com/newcoze/newcoze/backend/crossdomain/user"
 	crossworkflow "github.com/newcoze/newcoze/backend/crossdomain/workflow"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
@@ -31,30 +31,31 @@ import (
 )
 
 type PluginResourceQueryer struct {
-	pluginService plugin.PluginService
+	mcpService crossmcp.Service
 }
 
 func NewPluginResourceQueryer() *PluginResourceQueryer {
 	return &PluginResourceQueryer{
-		pluginService: plugin.DefaultSVC(),
+		mcpService: crossmcp.DefaultSVC(),
 	}
 }
 
-func (q *PluginResourceQueryer) QueryResourceInfo(ctx context.Context, resourceIDs []int64, isDraft *bool) ([]*ResourceInfo, error) {
-
-	plugins, err := q.pluginService.MGetDraftPlugins(ctx, resourceIDs)
+func (q *PluginResourceQueryer) QueryResourceInfo(ctx context.Context, resourceIDs []int64, _ *bool) ([]*ResourceInfo, error) {
+	servers, err := q.mcpService.MGetServers(ctx, resourceIDs)
 	if err != nil {
-		return nil, fmt.Errorf("failed to query draft plugins: %w", err)
+		return nil, fmt.Errorf("failed to query mcp servers: %w", err)
 	}
 	var result []*ResourceInfo
-	for _, plugin := range plugins {
+	for _, srv := range servers {
+		if srv == nil {
+			continue
+		}
 		result = append(result, &ResourceInfo{
-			ID:        plugin.ID,
-			CreatorID: plugin.DeveloperID,
-			SpaceID:   &plugin.SpaceID,
+			ID:        srv.ID,
+			CreatorID: srv.CreatorID,
+			SpaceID:   &srv.SpaceID,
 		})
 	}
-
 	return result, nil
 }
 

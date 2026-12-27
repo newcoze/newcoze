@@ -37,16 +37,10 @@ import {
 } from '@newcoze/workspace-base';
 import { IconCozIllusAdd } from '@coze-arch/coze-design/illustrations';
 import { IconCozPlus } from '@coze-arch/coze-design/icons';
-import {
-  Button,
-  Empty,
-  Input,
-  Modal,
-  Radio,
-  RadioGroup,
-  Toast,
-} from '@coze-arch/coze-design';
+import { Button, Empty, Input, Modal, Toast } from '@coze-arch/coze-design';
 
+import { CreateMCPServerModal } from '../mcp/mcp-server-modal';
+import { mcpApi, MCPInUseError } from '../mcp/mcp-api';
 import { CreateKnowledgeModal } from '../knowledge/external-knowledge-modal';
 import {
   ResourceTable,
@@ -58,7 +52,7 @@ export type { ResourceListItem };
 export { StarToggleButton };
 
 export type ResourceKind =
-  'workflows' | 'chatflows' | 'knowledge' | 'plugins' | 'databases';
+  'workflows' | 'chatflows' | 'knowledge' | 'mcp' | 'databases';
 
 type ResourceView = 'all' | 'starred' | 'published' | 'unpublished';
 
@@ -86,6 +80,13 @@ const parseGroupFilter = (value: string | null): string => {
   }
   return /^\d+$/.test(value) && Number(value) > 0 ? value : '';
 };
+
+/**
+ * Knowledge source filter values driven by the `sub` query param from the
+ * secondary navigation: "0" (built-in) or "1" (external).
+ */
+const parseKnowledgeSubType = (value: string | null): '' | '0' | '1' =>
+  value === '0' || value === '1' ? value : '';
 
 /** Publish state accepted by the list endpoint: 0 all, 2 published, 1 draft. */
 const PUBLISH_STATUS_BY_VIEW: Record<ResourceView, number> = {
@@ -126,16 +127,17 @@ const KIND_META: Record<
     subtitle:
       '管理自建向量知识库与外部知识库（Dify 协议），供工作流与对话流统一检索。',
     createLabel: '新建知识库',
-    hasPublishFilter: false,
+    hasPublishFilter: true,
     detailPath: (sid, it) =>
       `/space/${sid}/knowledge/${it.res_id}${it.res_sub_type === 1 ? '?source=external' : ''}`,
   },
-  plugins: {
-    title: '插件',
-    subtitle: '管理工作空间内自定义 HTTP/IDE 插件与工具集。',
-    createLabel: '新建插件',
-    hasPublishFilter: true,
-    detailPath: (sid, it) => `/space/${sid}/plugin/${it.res_id}`,
+  mcp: {
+    title: 'MCP',
+    subtitle:
+      '管理远程 MCP 服务连接（Streamable HTTP / SSE），自动同步工具供工作流与大模型调用。',
+    createLabel: '接入 MCP',
+    hasPublishFilter: false,
+    detailPath: (sid, it) => `/space/${sid}/mcp/${it.res_id}`,
   },
   databases: {
     title: '数据库',
@@ -176,8 +178,22 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
   // groups in the secondary navigation.
   const groupFilter = parseGroupFilter(searchParams.get('group'));
 
+  // The knowledge source filter is driven by the `sub` query param, set by
+  // the source type group in the secondary navigation.
+  const subTypeFilter =
+    kind === 'knowledge' ? parseKnowledgeSubType(searchParams.get('sub')) : '';
+
   // Empty state copy reflects the filter that is currently applied.
   const emptyTitle = (() => {
+    if (subTypeFilter === '0') {
+      return '暂无自建知识库';
+    }
+    if (subTypeFilter === '1') {
+      return '暂无外部知识库';
+    }
+    if (groupFilter === 'ungrouped') {
+      return `暂无未分组${meta.title}`;
+    }
     switch (view) {
       case 'starred':
         return '暂无收藏资源';
@@ -209,9 +225,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [knowledgeCreateOpen, setKnowledgeCreateOpen] = useState(false);
-  const [knowledgeSourceFilter, setKnowledgeSourceFilter] = useState<
-    'all' | '0' | '1'
-  >('all');
+  const [mcpCreateOpen, setMcpCreateOpen] = useState(false);
   const [createName, setCreateName] = useState('');
   const [createDesc, setCreateDesc] = useState('');
   const [creating, setCreating] = useState(false);
@@ -227,9 +241,12 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
   // and the pagination.
   useEffect(() => {
     setKeyword('');
-    setKnowledgeSourceFilter('all');
     setPage(1);
   }, [uid, space_id, kind]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [view, groupFilter, subTypeFilter]);
 
   const loadList = useCallback(async () => {
     if (!space_id) {
@@ -247,8 +264,8 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
         page,
         page_size: pageSize,
       };
-      if (kind === 'knowledge' && knowledgeSourceFilter !== 'all') {
-        reqBody.sub_type = Number(knowledgeSourceFilter);
+      if (kind === 'knowledge' && subTypeFilter !== '') {
+        reqBody.sub_type = Number(subTypeFilter);
       }
       const res = await fetch('/api/resources/list', {
         method: 'POST',
@@ -263,7 +280,9 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
       setItems(json.data?.list || []);
       setTotal(json.data?.total || 0);
     } catch (e) {
-      if (!isSessionExpiredError(e)) Toast.error((e as Error).message);
+      if (!isSessionExpiredError(e)) {
+        Toast.error((e as Error).message);
+      }
     } finally {
       setLoading(false);
     }
@@ -274,7 +293,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
     publishStatus,
     starredOnly,
     groupFilter,
-    knowledgeSourceFilter,
+    subTypeFilter,
     page,
     uid,
     meta.hasPublishFilter,
@@ -327,7 +346,9 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
       Toast.success(next ? '已收藏' : '已取消收藏');
       loadList();
     } catch (e) {
-      if (!isSessionExpiredError(e)) Toast.error((e as Error).message);
+      if (!isSessionExpiredError(e)) {
+        Toast.error((e as Error).message);
+      }
     }
   };
 
@@ -337,13 +358,20 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
       return false;
     }
     try {
-      await assignGroup(space_id, KIND_RES_TYPE[kind], item.res_id, groupId);
+      await assignGroup({
+        spaceId: space_id,
+        resType: KIND_RES_TYPE[kind],
+        resId: item.res_id,
+        groupId,
+      });
       Toast.success(groupId ? '已加入分组' : '已移出分组');
       setGroupPickerTarget(null);
       await Promise.all([loadList(), refreshGroups()]);
       return true;
     } catch (e) {
-      if (!isSessionExpiredError(e)) Toast.error((e as Error).message);
+      if (!isSessionExpiredError(e)) {
+        Toast.error((e as Error).message);
+      }
       return false;
     }
   };
@@ -361,7 +389,9 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
       setEditingConn(resp.connection);
       setDbConnModalOpen(true);
     } catch (e) {
-      if (!isSessionExpiredError(e)) Toast.error((e as Error).message);
+      if (!isSessionExpiredError(e)) {
+        Toast.error((e as Error).message);
+      }
     }
   };
 
@@ -371,13 +401,21 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
       content:
         kind === 'databases'
           ? '删除连接将同时移除已勾选表配置（不影响外部数据库），若仍被工作流引用将被拦截。'
-          : '删除后不可恢复，请确认无其他工作流依赖此资源。',
+          : kind === 'mcp'
+            ? '删除 MCP 服务将同时移除已同步的工具快照，若仍被工作流引用将被拦截。'
+            : '删除后不可恢复，请确认无其他工作流依赖此资源。',
       okText: '删除',
       okButtonProps: { type: 'danger' },
       onOk: async () => {
         try {
           if (kind === 'databases') {
             await datasourceApi.deleteConnection(item.res_id);
+            Toast.success('已删除');
+            loadList();
+            return;
+          }
+          if (kind === 'mcp') {
+            await mcpApi.deleteServer(item.res_id);
             Toast.success('已删除');
             loadList();
             return;
@@ -390,9 +428,6 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           } else if (kind === 'knowledge') {
             url = '/api/knowledge/delete';
             body = { dataset_id: item.res_id };
-          } else if (kind === 'plugins') {
-            url = '/api/plugin_api/del_plugin';
-            body = { plugin_id: item.res_id };
           }
           const res = await fetch(url, {
             method: 'POST',
@@ -407,12 +442,14 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           Toast.success('已删除');
           loadList();
         } catch (e) {
-          if (e instanceof DatasourceInUseError) {
+          if (e instanceof DatasourceInUseError || e instanceof MCPInUseError) {
             setBlockedRefs(e.referencingWorkflows);
             setBlockedModalOpen(true);
             return;
           }
-          if (!isSessionExpiredError(e)) Toast.error((e as Error).message);
+          if (!isSessionExpiredError(e)) {
+            Toast.error((e as Error).message);
+          }
         }
       },
     });
@@ -445,16 +482,6 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           description: createDesc.trim(),
           icon_uri: 'default_icon/default_dataset_icon.png',
         };
-      } else if (kind === 'plugins') {
-        url = '/api/plugin_api/register_plugin_meta';
-        body = {
-          space_id,
-          name,
-          desc: createDesc.trim() || name,
-          icon: { uri: 'default_icon/plugin_default_icon.png' },
-          auth_type: 0,
-          plugin_type: 1,
-        };
       }
       const res = await fetch(url, {
         method: 'POST',
@@ -475,7 +502,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
       // leaving the user on the list page.
       //
       // The create endpoints answer in two different shapes: the workflow /
-      // knowledge / plugin / database handlers return the id at the top
+      // knowledge / database handlers return the id at the top
       // level, while the self built admin endpoints wrap it in `data`.
       const payload = json?.data ?? json ?? {};
       let createdId = '';
@@ -483,8 +510,6 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
         createdId = payload.workflow_id ?? '';
       } else if (kind === 'knowledge') {
         createdId = payload.dataset_id ?? '';
-      } else if (kind === 'plugins') {
-        createdId = payload.plugin_id ?? '';
       }
       if (createdId) {
         const target = meta.detailPath(space_id, {
@@ -497,7 +522,9 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
       }
       loadList();
     } catch (e) {
-      if (!isSessionExpiredError(e)) Toast.error((e as Error).message);
+      if (!isSessionExpiredError(e)) {
+        Toast.error((e as Error).message);
+      }
     } finally {
       setCreating(false);
     }
@@ -530,6 +557,10 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
               setKnowledgeCreateOpen(true);
               return;
             }
+            if (kind === 'mcp') {
+              setMcpCreateOpen(true);
+              return;
+            }
             setCreateName('');
             setCreateDesc('');
             setCreateOpen(true);
@@ -555,21 +586,6 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
             showClear
           />
         </div>
-        {kind === 'knowledge' ? (
-          <RadioGroup
-            type="button"
-            buttonSize="middle"
-            value={knowledgeSourceFilter}
-            onChange={e => {
-              setKnowledgeSourceFilter(e.target.value as 'all' | '0' | '1');
-              setPage(1);
-            }}
-          >
-            <Radio value="all">全部</Radio>
-            <Radio value="0">自建</Radio>
-            <Radio value="1">外部</Radio>
-          </RadioGroup>
-        ) : null}
         <Button
           theme="borderless"
           onClick={loadList}
@@ -697,34 +713,55 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
         />
       ) : null}
 
+      {kind === 'mcp' ? (
+        <CreateMCPServerModal
+          visible={mcpCreateOpen}
+          spaceId={space_id}
+          onCancel={() => setMcpCreateOpen(false)}
+          onCreated={serverId => {
+            setMcpCreateOpen(false);
+            if (serverId) {
+              navigate(`/space/${space_id}/mcp/${serverId}`);
+              return;
+            }
+            loadList();
+          }}
+        />
+      ) : null}
+
       {kind === 'databases' ? (
-        <>
-          <ConnectionFormModal
-            visible={dbConnModalOpen}
-            spaceId={space_id}
-            initial={editingConn}
-            onCancel={() => {
-              setDbConnModalOpen(false);
-              setEditingConn(null);
-            }}
-            onSaved={conn => {
-              const wasCreate = !editingConn;
-              setDbConnModalOpen(false);
-              setEditingConn(null);
-              if (wasCreate && conn?.id) {
-                navigate(`/space/${space_id}/database/${conn.id}`);
-                return;
-              }
-              loadList();
-            }}
-          />
-          <ResourceInUseModal
-            visible={blockedModalOpen}
-            title="无法删除：连接仍被工作流引用"
-            workflows={blockedRefs}
-            onClose={() => setBlockedModalOpen(false)}
-          />
-        </>
+        <ConnectionFormModal
+          visible={dbConnModalOpen}
+          spaceId={space_id}
+          initial={editingConn}
+          onCancel={() => {
+            setDbConnModalOpen(false);
+            setEditingConn(null);
+          }}
+          onSaved={conn => {
+            const wasCreate = !editingConn;
+            setDbConnModalOpen(false);
+            setEditingConn(null);
+            if (wasCreate && conn?.id) {
+              navigate(`/space/${space_id}/database/${conn.id}`);
+              return;
+            }
+            loadList();
+          }}
+        />
+      ) : null}
+
+      {kind === 'databases' || kind === 'mcp' ? (
+        <ResourceInUseModal
+          visible={blockedModalOpen}
+          title={
+            kind === 'mcp'
+              ? '无法删除：MCP 服务仍被工作流引用'
+              : '无法删除：连接仍被工作流引用'
+          }
+          workflows={blockedRefs}
+          onClose={() => setBlockedModalOpen(false)}
+        />
       ) : null}
     </div>
   );

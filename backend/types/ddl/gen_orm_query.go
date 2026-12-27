@@ -33,41 +33,10 @@ import (
 	"github.com/newcoze/newcoze/backend/api/model/admin/config"
 	"github.com/newcoze/newcoze/backend/api/model/app/developer_api"
 	agentrun "github.com/newcoze/newcoze/backend/crossdomain/agentrun/model"
-	plugin "github.com/newcoze/newcoze/backend/crossdomain/plugin/model"
 	variableEntity "github.com/newcoze/newcoze/backend/domain/memory/variables/entity"
 )
 
 var path2Table2Columns2Model = map[string]map[string]map[string]any{
-	"domain/plugin/internal/dal/query": {
-		"plugin": {
-			"manifest":    &plugin.PluginManifest{},
-			"openapi_doc": &plugin.Openapi3T{},
-			"ext":         map[string]any{},
-		},
-		"plugin_draft": {
-			"manifest":    &plugin.PluginManifest{},
-			"openapi_doc": &plugin.Openapi3T{},
-		},
-		"plugin_version": {
-			"manifest":    &plugin.PluginManifest{},
-			"openapi_doc": &plugin.Openapi3T{},
-			"ext":         map[string]any{},
-		},
-		"tool": {
-			"operation": &plugin.Openapi3Operation{},
-			"ext":       map[string]any{},
-		},
-		"tool_draft": {
-			"operation": &plugin.Openapi3Operation{},
-		},
-		"tool_version": {
-			"operation": &plugin.Openapi3Operation{},
-			"ext":       map[string]any{},
-		},
-		"plugin_oauth_auth": {
-			"oauth_config": &plugin.OAuthAuthorizationCodeConfig{},
-		},
-	},
 	"domain/conversation/agentrun/internal/dal/query": {
 		"run_record": {
 			"usage": &agentrun.Usage{},

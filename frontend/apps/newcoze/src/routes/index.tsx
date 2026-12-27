@@ -29,19 +29,16 @@ import {
   WorkflowsPage,
   ChatflowsPage,
   KnowledgePage,
-  PluginsPage,
+  MCPPage,
   DatabasesPage,
   Redirect,
   spaceSubMenu,
   adminSubMenu,
   WorkflowPage,
-  PluginLayout,
-  PluginToolPage,
-  PluginPage,
+  MCPDetailPage,
   KnowledgeDetail,
   KnowledgeUpload,
   DatabaseDetail,
-  OAuthConsentConfirmPage,
   AdminLayout,
   AdminUsersPage,
   AdminSpacesPage,
@@ -108,16 +105,6 @@ export const router: ReturnType<typeof createBrowserRouter> =
           loader: () => ({
             hasSider: true,
             requireAuth: true,
-          }),
-        },
-        // OAuth consent confirm page
-        {
-          path: 'oauth/confirm',
-          Component: OAuthConsentConfirmPage,
-          errorElement: <GlobalError />,
-          loader: () => ({
-            hasSider: false,
-            requireAuth: false,
           }),
         },
         // React Admin Panel (admin-only guard inside AdminLayout)
@@ -207,10 +194,18 @@ export const router: ReturnType<typeof createBrowserRouter> =
                   }),
                 },
                 {
-                  path: 'plugins',
-                  Component: PluginsPage,
+                  path: 'mcp',
+                  Component: MCPPage,
                   loader: () => ({
-                    subMenuKey: SpaceSubModuleEnum.PLUGINS,
+                    subMenuKey: SpaceSubModuleEnum.MCP,
+                  }),
+                },
+                {
+                  path: 'mcp/:server_id',
+                  element: <MCPDetailPage />,
+                  loader: () => ({
+                    subMenuKey: SpaceSubModuleEnum.MCP,
+                    hasSider: false,
                   }),
                 },
                 {
@@ -237,31 +232,6 @@ export const router: ReturnType<typeof createBrowserRouter> =
                     showMobileTips: true,
                     pageModeByQuery: true,
                     subMenuKey: SpaceSubModuleEnum.DATABASES,
-                  }),
-                },
-                // plugin detail route
-                {
-                  path: 'plugin/:plugin_id',
-                  Component: PluginLayout,
-                  children: [
-                    {
-                      index: true,
-                      Component: PluginPage,
-                    },
-                    {
-                      path: 'tool/:tool_id',
-                      children: [
-                        {
-                          index: true,
-                          Component: PluginToolPage,
-                        },
-                      ],
-                    },
-                  ],
-                  loader: () => ({
-                    subMenuKey: SpaceSubModuleEnum.PLUGINS,
-                    // The detail page takes over the whole window.
-                    hasSider: false,
                   }),
                 },
               ],

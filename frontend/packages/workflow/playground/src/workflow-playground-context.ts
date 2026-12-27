@@ -15,12 +15,6 @@
  */
 
 import { inject, injectable } from 'inversify';
-import { EntityManager } from '@flowgram-adapter/free-layout-editor';
-import {
-  WorkflowDocumentProvider,
-  type WorkflowDocument,
-  type WorkflowNodeRegistry,
-} from '@flowgram-adapter/free-layout-editor';
 import {
   WorkflowBatchService,
   WorkflowVariableService,
@@ -44,13 +38,14 @@ import {
   type PluginCategory,
   type PluginAPINode,
 } from '@newcoze-arch/bot-api/workflow_api';
-import {
-  ProductEntityType,
-  SortType,
-  type GetUserFavoriteListData,
-} from '@newcoze-arch/bot-api/product_api';
+import { type GetUserFavoriteListData } from '@newcoze-arch/bot-api/product_api';
 import { type Model } from '@newcoze-arch/bot-api/developer_api';
-import { ProductApi } from '@newcoze-arch/bot-api';
+import {
+  WorkflowDocumentProvider,
+  type WorkflowDocument,
+  type WorkflowNodeRegistry,
+} from '@flowgram-adapter/free-layout-editor';
+import { EntityManager } from '@flowgram-adapter/free-layout-editor';
 
 import {
   type NodeTemplate,
@@ -60,7 +55,6 @@ import {
 } from './typing';
 import { createApiNodeInfo } from './hooks/use-add-node-modal/helper';
 import { WorkflowGlobalStateEntity } from './entities';
-import { PAGE_SIZE } from './components/node-panel/constant';
 
 export interface ImageflowNode {
   title: string;
@@ -234,28 +228,14 @@ export class WorkflowPlaygroundContext implements PlaygroundContext {
     );
   }
 
-  async fetchFavoritePlugins({
-    pageNum,
-    pageSize = PAGE_SIZE,
-  }: {
+  fetchFavoritePlugins(_params: {
     pageNum: number;
     pageSize?: number;
   }): Promise<GetUserFavoriteListData | undefined> {
-    // will support soon
-    if (IS_OPEN_SOURCE) {
-      return {
-        favorite_products: [],
-        has_more: false,
-      };
-    }
-
-    const resp = await ProductApi.PublicGetUserFavoriteList({
-      entity_type: ProductEntityType.Plugin,
-      sort_type: SortType.Newest,
-      page_num: pageNum,
-      page_size: pageSize,
+    return Promise.resolve({
+      favorite_products: [],
+      has_more: false,
     });
-    return resp.data;
   }
 
   getTemplateCategoryList(

@@ -39,8 +39,8 @@ import (
 )
 
 const (
-	// ResTypePlugin    matches star.ResTypePlugin.
-	ResTypePlugin int16 = 1
+	// ResTypeMCP matches star.ResTypeMCP.
+	ResTypeMCP int16 = 1
 	// ResTypeWorkflow  matches star.ResTypeWorkflow (workflow mode=0, chatflow mode=3).
 	ResTypeWorkflow int16 = 2
 	// ResTypeKnowledge matches star.ResTypeKnowledge.
@@ -96,7 +96,7 @@ func Default() *Repo     { return defaultRepo }
 
 func IsValidResType(rt int16) bool {
 	switch rt {
-	case ResTypePlugin, ResTypeWorkflow, ResTypeKnowledge, ResTypeDatabase:
+	case ResTypeMCP, ResTypeWorkflow, ResTypeKnowledge, ResTypeDatabase:
 		return true
 	default:
 		return false
@@ -294,8 +294,8 @@ func (r *Repo) assertResourceExistsInSpace(ctx context.Context, spaceID int64, r
 	var count int64
 	var err error
 	switch resType {
-	case ResTypePlugin:
-		err = r.db.WithContext(ctx).Raw("SELECT COUNT(*) FROM plugin_draft WHERE id = ? AND space_id = ? AND deleted_at IS NULL", resID, spaceID).Scan(&count).Error
+	case ResTypeMCP:
+		err = r.db.WithContext(ctx).Raw("SELECT COUNT(*) FROM mcp_server WHERE id = ? AND space_id = ? AND deleted_at IS NULL", resID, spaceID).Scan(&count).Error
 	case ResTypeWorkflow:
 		err = r.db.WithContext(ctx).Raw("SELECT COUNT(*) FROM workflow_meta WHERE id = ? AND space_id = ? AND deleted_at IS NULL", resID, spaceID).Scan(&count).Error
 	case ResTypeKnowledge:
