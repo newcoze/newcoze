@@ -21,82 +21,71 @@ package impl
 
 import (
 	"context"
-	"strings"
 	"sync/atomic"
 
-	"github.com/newcoze/newcoze/backend/api/model/admin/config"
+	"github.com/newcoze/newcoze/backend/bizpkg/config/system"
 	"github.com/newcoze/newcoze/backend/infra/coderunner"
-	"github.com/newcoze/newcoze/backend/infra/coderunner/impl/direct"
 	"github.com/newcoze/newcoze/backend/infra/coderunner/impl/sandbox"
+	"github.com/newcoze/newcoze/backend/pkg/sandboxproto"
 )
 
 type Runner = coderunner.Runner
+type SandboxClient = coderunner.SandboxClient
 
-// New builds a code runner directly from BasicConfiguration values.
-// Note: previous versions mistakenly passed SandboxConfig field values into os.Getenv().
-func New(conf *config.BasicConfiguration) Runner {
-	if conf == nil {
-		return direct.NewRunner()
+// New builds a remote SandboxClient from SandboxSettings.
+// Local/in-process execution has been permanently removed for security isolation.
+func New(settings *system.SandboxSettings) SandboxClient {
+	if settings == nil {
+		settings = system.DefaultSandboxSettings()
 	}
-	switch conf.CodeRunnerType {
-	case config.CodeRunnerType_Sandbox:
-		sc := conf.SandboxConfig
-		if sc == nil {
-			sc = &config.SandboxConfig{}
-		}
-		return sandbox.NewRunner(&sandbox.Config{
-			AllowEnv:       splitCSV(sc.AllowEnv),
-			AllowRead:      splitCSV(sc.AllowRead),
-			AllowWrite:     splitCSV(sc.AllowWrite),
-			AllowNet:       splitCSV(sc.AllowNet),
-			AllowRun:       splitCSV(sc.AllowRun),
-			AllowFFI:       splitCSV(sc.AllowFfi),
-			NodeModulesDir: strings.TrimSpace(sc.NodeModulesDir),
-			TimeoutSeconds: sc.TimeoutSeconds,
-			MemoryLimitMB:  sc.MemoryLimitMb,
-		})
-	default:
-		return direct.NewRunner()
-	}
+	return sandbox.NewRunner(&sandbox.Config{
+		Endpoints:       system.ParseSandboxEndpoints(settings.Endpoints),
+		AuthToken:       settings.AuthToken,
+		CallbackBaseURL: settings.CallbackBaseURL,
+		TimeoutSeconds:  settings.TimeoutSeconds,
+		MemoryLimitMB:   settings.MemoryLimitMB,
+		MaxOutputBytes:  settings.MaxOutputKB * 1024,
+		AllowNet:        settings.AllowNet,
+	})
 }
 
-func splitCSV(raw string) []string {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return nil
-	}
-	parts := strings.Split(raw, ",")
-	out := make([]string, 0, len(parts))
-	for _, p := range parts {
-		if trimmed := strings.TrimSpace(p); trimmed != "" {
-			out = append(out, trimmed)
-		}
-	}
-	return out
-}
-
-// DynamicRunner delegates execution to the latest hot-reloaded Runner.
+// DynamicRunner delegates execution to the latest hot-reloaded remote SandboxClient.
 type DynamicRunner struct {
-	current atomic.Pointer[Runner]
+	current atomic.Pointer[SandboxClient]
 }
 
-func NewDynamic(conf *config.BasicConfiguration) *DynamicRunner {
+func NewDynamic(settings *system.SandboxSettings) *DynamicRunner {
 	d := &DynamicRunner{}
-	d.Swap(New(conf))
+	d.Swap(New(settings))
 	return d
 }
 
-func (d *DynamicRunner) Swap(r Runner) {
+func (d *DynamicRunner) Swap(r SandboxClient) {
 	if r == nil {
 		return
 	}
 	d.current.Store(&r)
 }
 
-func (d *DynamicRunner) Run(ctx context.Context, req *coderunner.RunRequest) (*coderunner.RunResponse, error) {
-	rp := d.current.Load()
-	if rp == nil || *rp == nil {
-		return direct.NewRunner().Run(ctx, req)
+func (d *DynamicRunner) active() SandboxClient {
+	if rp := d.current.Load(); rp != nil && *rp != nil {
+		return *rp
 	}
-	return (*rp).Run(ctx, req)
+	return New(nil)
+}
+
+func (d *DynamicRunner) Run(ctx context.Context, req *coderunner.RunRequest) (*coderunner.RunResponse, error) {
+	return d.active().Run(ctx, req)
+}
+
+func (d *DynamicRunner) Exec(ctx context.Context, req *sandboxproto.ExecRequest) (*sandboxproto.ExecResponse, error) {
+	return d.active().Exec(ctx, req)
+}
+
+func (d *DynamicRunner) HealthCheck(ctx context.Context) []coderunner.EndpointHealth {
+	return d.active().HealthCheck(ctx)
+}
+
+func (d *DynamicRunner) CallbackBaseURL() string {
+	return d.active().CallbackBaseURL()
 }

@@ -49,6 +49,7 @@ const (
 	ToolCategorySkill     = "skill"
 	ToolCategoryMCP       = "mcp"
 	ToolCategoryKnowledge = "knowledge"
+	ToolCategoryFileBox   = "filebox"
 
 	ApprovalStatusNotRequired = "not_required"
 	ApprovalStatusApproved    = "approved"
@@ -85,6 +86,16 @@ type KnowledgeCatalogEntry struct {
 	Version     string `json:"version,omitempty"`
 	Name        string `json:"name"`
 	Description string `json:"description"`
+}
+
+// FileBoxCatalogEntry describes a bound read-only workspace file library available to the Agent.
+type FileBoxCatalogEntry struct {
+	BoxID       int64  `json:"box_id,string"`
+	Slug        string `json:"slug"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	SubPath     string `json:"sub_path,omitempty"`
+	FileCount   int    `json:"file_count"`
 }
 
 // TokenStats tracks cumulative token usage inside an Agent execution.

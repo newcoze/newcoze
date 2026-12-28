@@ -43,6 +43,7 @@ const (
 	ResourceRefModel           ResourceRefType = 6
 	ResourceRefSubWorkflow     ResourceRefType = 7
 	ResourceRefSkill           ResourceRefType = 8
+	ResourceRefFileBox         ResourceRefType = 9
 )
 
 // ReferencingWorkflow describes a workflow referencing a given resource across draft/published stages.

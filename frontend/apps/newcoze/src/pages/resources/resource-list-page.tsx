@@ -44,6 +44,8 @@ import { skillApi, SkillInUseError } from '../skill/skill-api';
 import { CreateMCPServerModal } from '../mcp/mcp-server-modal';
 import { mcpApi, MCPInUseError } from '../mcp/mcp-api';
 import { CreateKnowledgeModal } from '../knowledge/external-knowledge-modal';
+import { CreateFileBoxModal } from '../filebox/filebox-create-modal';
+import { fileboxApi, FileBoxInUseError } from '../filebox/filebox-api';
 import {
   ResourceTable,
   StarToggleButton,
@@ -54,7 +56,13 @@ export type { ResourceListItem };
 export { StarToggleButton };
 
 export type ResourceKind =
-  'workflows' | 'chatflows' | 'knowledge' | 'mcp' | 'skills' | 'databases';
+  | 'workflows'
+  | 'chatflows'
+  | 'knowledge'
+  | 'mcp'
+  | 'skills'
+  | 'files'
+  | 'databases';
 
 type ResourceView = 'all' | 'starred' | 'published' | 'unpublished';
 
@@ -149,6 +157,14 @@ const KIND_META: Record<
     hasPublishFilter: true,
     detailPath: (sid, it) => `/space/${sid}/skills/${it.res_id}`,
   },
+  files: {
+    title: '文件库',
+    subtitle:
+      '管理工作空间只读文件存储资源（支持目录结构、单文件与 ZIP 安全导入），供 Agent 节点通过工具或沙箱 /workspace/<slug> 只读读取。',
+    createLabel: '新建文件库',
+    hasPublishFilter: false,
+    detailPath: (sid, it) => `/space/${sid}/files/${it.res_id}`,
+  },
   databases: {
     title: '数据库',
     subtitle:
@@ -237,6 +253,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
   const [knowledgeCreateOpen, setKnowledgeCreateOpen] = useState(false);
   const [mcpCreateOpen, setMcpCreateOpen] = useState(false);
   const [skillCreateOpen, setSkillCreateOpen] = useState(false);
+  const [fileboxCreateOpen, setFileboxCreateOpen] = useState(false);
   const [createName, setCreateName] = useState('');
   const [createDesc, setCreateDesc] = useState('');
   const [creating, setCreating] = useState(false);
@@ -416,7 +433,9 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
             ? '删除 MCP 服务将同时移除已同步的工具快照，若仍被工作流引用将被拦截。'
             : kind === 'skills'
               ? '删除 Skill 将移除其草稿及版本配置，若仍被工作流中的 Agent 节点引用将被拦截。'
-              : '删除后不可恢复，请确认无其他工作流依赖此资源。',
+              : kind === 'files'
+                ? '删除文件库将移除其文件目录索引，若仍被工作流中的 Agent 节点引用将被拦截。'
+                : '删除后不可恢复，请确认无其他工作流依赖此资源。',
       okText: '删除',
       okButtonProps: { type: 'danger' },
       onOk: async () => {
@@ -435,6 +454,12 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           }
           if (kind === 'skills') {
             await skillApi.deleteSkill(space_id, item.res_id);
+            Toast.success('已删除');
+            loadList();
+            return;
+          }
+          if (kind === 'files') {
+            await fileboxApi.deleteBox(space_id, item.res_id);
             Toast.success('已删除');
             loadList();
             return;
@@ -464,7 +489,8 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           if (
             e instanceof DatasourceInUseError ||
             e instanceof MCPInUseError ||
-            e instanceof SkillInUseError
+            e instanceof SkillInUseError ||
+            e instanceof FileBoxInUseError
           ) {
             setBlockedRefs(e.referencingWorkflows);
             setBlockedModalOpen(true);
@@ -586,6 +612,10 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
             }
             if (kind === 'skills') {
               setSkillCreateOpen(true);
+              return;
+            }
+            if (kind === 'files') {
+              setFileboxCreateOpen(true);
               return;
             }
             setCreateName('');
@@ -772,6 +802,22 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
         />
       ) : null}
 
+      {kind === 'files' ? (
+        <CreateFileBoxModal
+          visible={fileboxCreateOpen}
+          spaceId={space_id}
+          onCancel={() => setFileboxCreateOpen(false)}
+          onCreated={boxId => {
+            setFileboxCreateOpen(false);
+            if (boxId) {
+              navigate(`/space/${space_id}/files/${boxId}`);
+              return;
+            }
+            loadList();
+          }}
+        />
+      ) : null}
+
       {kind === 'databases' ? (
         <ConnectionFormModal
           visible={dbConnModalOpen}
@@ -794,7 +840,10 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
         />
       ) : null}
 
-      {kind === 'databases' || kind === 'mcp' || kind === 'skills' ? (
+      {kind === 'databases' ||
+      kind === 'mcp' ||
+      kind === 'skills' ||
+      kind === 'files' ? (
         <ResourceInUseModal
           visible={blockedModalOpen}
           title={
@@ -802,7 +851,9 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
               ? '无法删除：MCP 服务仍被工作流引用'
               : kind === 'skills'
                 ? '无法删除：Skill 仍被工作流引用'
-                : '无法删除：连接仍被工作流引用'
+                : kind === 'files'
+                  ? '无法删除：文件库仍被工作流引用'
+                  : '无法删除：连接仍被工作流引用'
           }
           workflows={blockedRefs}
           onClose={() => setBlockedModalOpen(false)}

@@ -32,6 +32,7 @@ const RESOURCE_SUB_ROUTES = new Set([
   'knowledge',
   'mcp',
   'skills',
+  'files',
   'databases',
 ]);
 

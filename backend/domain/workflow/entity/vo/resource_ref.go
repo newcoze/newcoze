@@ -26,6 +26,7 @@ const (
 	ResourceRefModel           int16 = 6
 	ResourceRefSubWorkflow     int16 = 7
 	ResourceRefSkill           int16 = 8
+	ResourceRefFileBox         int16 = 9
 )
 
 const (

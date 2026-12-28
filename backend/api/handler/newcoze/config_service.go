@@ -119,8 +119,8 @@ func SaveBasicConfiguration(ctx context.Context, c *app.RequestContext) {
 		logs.Infof("server host is valid %s", host)
 	}
 
-	if req.Configuration.CodeRunnerType.String() == "<UNSET>" {
-		invalidParamRequestResponse(c, "CodeRunnerType is invalid")
+	if req.Configuration.CodeRunnerType != config.CodeRunnerType_Sandbox {
+		invalidParamRequestResponse(c, "Local code execution has been removed; remote sandbox is mandatory")
 		return
 	}
 

@@ -246,9 +246,9 @@ func Init(ctx context.Context) (*AppDependencies, error) {
 	if err != nil {
 		return nil, fmt.Errorf("get knowledge config failed, err=%w", err)
 	}
-	basicConfig, err := config.Base().GetBaseConfig(ctx)
+	sandboxSettings, err := config.System().GetSandboxSettings(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("get basic config failed, err=%w", err)
+		logs.CtxWarnf(ctx, "load sandbox settings failed, using defaults: %v", err)
 	}
 
 	deps.KnowledgeEventProducer, err = eventbus.InitKnowledgeEventBusProducer()
@@ -262,7 +262,7 @@ func Init(ctx context.Context) (*AppDependencies, error) {
 		return nil, fmt.Errorf("init rewriter failed, err=%w", err)
 	}
 
-	dynRunner := coderunner.NewDynamic(basicConfig)
+	dynRunner := coderunner.NewDynamic(sandboxSettings)
 	deps.DynamicCodeRunner = dynRunner
 	deps.CodeRunner = dynRunner
 
@@ -333,8 +333,8 @@ func ReloadDynamicComponents(ctx context.Context, deps *AppDependencies) error {
 		}
 		config.SetModelOSS(deps.DynamicOSS)
 	}
-	if basicCfg, err := config.Base().GetBaseConfig(ctx); err == nil && deps.DynamicCodeRunner != nil {
-		deps.DynamicCodeRunner.Swap(coderunner.New(basicCfg))
+	if sbCfg, err := config.System().GetSandboxSettings(ctx); err == nil && deps.DynamicCodeRunner != nil {
+		deps.DynamicCodeRunner.Swap(coderunner.New(sbCfg))
 	}
 
 	reloadHooksMu.RLock()

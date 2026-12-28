@@ -17,40 +17,57 @@
 package agent
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/base64"
 	"fmt"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/newcoze/newcoze/backend/bizpkg/fileutil"
 	crossskill "github.com/newcoze/newcoze/backend/crossdomain/skill"
+	fileboxentity "github.com/newcoze/newcoze/backend/domain/filebox/entity"
+	fileboxsvc "github.com/newcoze/newcoze/backend/domain/filebox/service"
 	skillsvc "github.com/newcoze/newcoze/backend/domain/skill/service"
 	"github.com/newcoze/newcoze/backend/infra/coderunner"
+	"github.com/newcoze/newcoze/backend/pkg/sandboxproto"
 )
 
-const (
-	defaultSkillScriptTimeout = 30 * time.Second
-	maxScriptOutputBytes      = 64 * 1024
-)
-
-type SkillScriptResult struct {
-	ExitCode   int    `json:"exit_code"`
-	Stdout     string `json:"stdout"`
-	Stderr     string `json:"stderr"`
-	DurationMs int64  `json:"duration_ms"`
+type SkillScriptArtifact struct {
+	Name        string `json:"name"`
+	ContentType string `json:"content_type"`
+	SizeBytes   int64  `json:"size_bytes"`
+	TextPreview string `json:"text_preview,omitempty"`
 }
 
-// RunSkillScript stages a Skill's files into a disposable temp workspace and executes a script under scripts/.
-// Host secrets are stripped via coderunner.SafeSubprocessEnv(), execution is bounded by timeout, and output is capped.
-func RunSkillScript(ctx context.Context, resolved *skillsvc.ResolvedSkill, scriptPath string, cliArgs []string, jsonInput any) (*SkillScriptResult, error) {
+type SkillScriptResult struct {
+	ExitCode   int                   `json:"exit_code"`
+	Stdout     string                `json:"stdout"`
+	Stderr     string                `json:"stderr"`
+	DurationMs int64                 `json:"duration_ms"`
+	Artifacts  []SkillScriptArtifact `json:"artifacts,omitempty"`
+}
+
+// RunSkillScript executes a Skill script inside the standalone remote newcoze-sandbox cluster.
+// Skill files are mounted read-only at /skills/<slug> and bound FileBoxes are mounted strictly
+// read-only (noexec) at /workspace/<box_slug> via SHA-256 cached HMAC-signed blob URLs.
+// Local/in-process script execution is intentionally never used.
+func RunSkillScript(
+	ctx context.Context,
+	spaceID int64,
+	resolved *skillsvc.ResolvedSkill,
+	fileBoxes []*fileboxentity.ResolvedFileBox,
+	scriptPath string,
+	cliArgs []string,
+	jsonInput any,
+) (*SkillScriptResult, error) {
 	if resolved == nil {
 		return nil, fmt.Errorf("skill is not resolved")
 	}
+	client := coderunner.GetSandboxClient()
+	if client == nil {
+		return nil, fmt.Errorf("remote sandbox client is not initialized")
+	}
+
 	normPath, err := skillsvc.NormalizeFilePath(scriptPath)
 	if err != nil {
 		return nil, fmt.Errorf("invalid script path: %w", err)
@@ -59,36 +76,20 @@ func RunSkillScript(ctx context.Context, resolved *skillsvc.ResolvedSkill, scrip
 		return nil, fmt.Errorf("only files inside scripts/ may be executed (got %q)", normPath)
 	}
 
-	var targetExists bool
-	for _, f := range resolved.Files {
-		if f.Path == normPath {
-			targetExists = true
-			break
-		}
-	}
-	if !targetExists {
-		return nil, fmt.Errorf("script %q not found in skill %q", normPath, resolved.Slug)
+	ext := strings.ToLower(filepath.Ext(normPath))
+	switch ext {
+	case ".py", ".js", ".mjs", ".sh":
+	default:
+		return nil, fmt.Errorf("unsupported script extension %q (supported: .py, .js, .mjs, .sh)", ext)
 	}
 
-	tmpDir, err := os.MkdirTemp("", "newcoze-skill-run-*")
-	if err != nil {
-		return nil, fmt.Errorf("failed to create isolated workspace: %w", err)
-	}
-	defer func() { _ = os.RemoveAll(tmpDir) }()
-
-	// Stage all skill files inside tmpDir so scripts can read sibling references/assets.
 	skillSvc := crossskill.DefaultSVC()
+	inlineFiles := make([]sandboxproto.InlineFile, 0, len(resolved.Files))
+	targetExists := false
 	for _, f := range resolved.Files {
 		cleanRel, nErr := skillsvc.NormalizeFilePath(f.Path)
 		if nErr != nil {
 			continue
-		}
-		destPath := filepath.Join(tmpDir, filepath.FromSlash(cleanRel))
-		if !strings.HasPrefix(destPath, tmpDir+string(filepath.Separator)) {
-			return nil, fmt.Errorf("staged path escapes workspace: %s", cleanRel)
-		}
-		if err := os.MkdirAll(filepath.Dir(destPath), 0o700); err != nil {
-			return nil, err
 		}
 		var data []byte
 		if !f.IsBinary {
@@ -96,116 +97,94 @@ func RunSkillScript(ctx context.Context, resolved *skillsvc.ResolvedSkill, scrip
 		} else if skillSvc != nil {
 			data, err = skillSvc.ReadFileBytes(ctx, f)
 			if err != nil {
-				return nil, fmt.Errorf("failed to materialize binary file %s: %w", cleanRel, err)
+				return nil, fmt.Errorf("failed to read skill binary file %s: %w", cleanRel, err)
 			}
 		}
-		mode := os.FileMode(0o600)
-		if strings.HasPrefix(cleanRel, "scripts/") {
-			mode = 0o700
+		if cleanRel == normPath {
+			targetExists = true
 		}
-		if err := os.WriteFile(destPath, data, mode); err != nil {
-			return nil, err
+		inlineFiles = append(inlineFiles, sandboxproto.InlineFile{
+			Path:          cleanRel,
+			ContentBase64: base64.StdEncoding.EncodeToString(data),
+			Executable:    strings.HasPrefix(cleanRel, "scripts/"),
+		})
+	}
+	if !targetExists {
+		return nil, fmt.Errorf("script %q not found in skill %q", normPath, resolved.Slug)
+	}
+
+	// Build strictly read-only workspace FileBox mounts with short-lived HMAC-signed blob URLs.
+	callbackBase := client.CallbackBaseURL()
+	mounts := make([]sandboxproto.ReadOnlyMount, 0, len(fileBoxes))
+	for _, fb := range fileBoxes {
+		if fb == nil {
+			continue
 		}
-	}
-
-	fullScript := filepath.Join(tmpDir, filepath.FromSlash(normPath))
-	ext := strings.ToLower(filepath.Ext(normPath))
-
-	var cmdName string
-	var cmdArgs []string
-	switch ext {
-	case ".py":
-		cmdName = fileutil.GetPython3Path()
-		cmdArgs = append([]string{fullScript}, cliArgs...)
-	case ".js", ".mjs":
-		cmdName = "node"
-		cmdArgs = append([]string{fullScript}, cliArgs...)
-	case ".sh":
-		cmdName = "sh"
-		cmdArgs = append([]string{fullScript}, cliArgs...)
-	default:
-		return nil, fmt.Errorf("unsupported script extension %q (supported: .py, .js, .mjs, .sh)", ext)
-	}
-
-	runCtx, cancel := context.WithTimeout(ctx, defaultSkillScriptTimeout)
-	defer cancel()
-
-	cmd := exec.CommandContext(runCtx, cmdName, cmdArgs...)
-	cmd.Dir = tmpDir
-	env := append([]string{}, coderunner.SafeSubprocessEnv()...)
-	env = append(env, "SKILL_DIR="+tmpDir, "SKILL_SLUG="+resolved.Slug)
-	var stdinBytes []byte
-	if jsonInput != nil {
-		if b, mErr := json.Marshal(jsonInput); mErr == nil {
-			stdinBytes = b
-			env = append(env, "SKILL_ARGS="+string(b))
+		mountFiles := make([]sandboxproto.RemoteBlobFile, 0, len(fb.Files))
+		for _, entry := range fb.Files {
+			if entry == nil || entry.SHA256 == "" {
+				continue
+			}
+			signedURL, sErr := fileboxsvc.SignSandboxBlobURL(callbackBase, entry.SHA256, 15*time.Minute)
+			if sErr != nil {
+				return nil, fmt.Errorf("sign workspace blob %s: %w", entry.Path, sErr)
+			}
+			mountFiles = append(mountFiles, sandboxproto.RemoteBlobFile{
+				Path:        entry.Path,
+				SHA256:      entry.SHA256,
+				SizeBytes:   entry.SizeBytes,
+				DownloadURL: signedURL,
+			})
 		}
+		mounts = append(mounts, sandboxproto.ReadOnlyMount{
+			Slug:  fb.Slug,
+			Files: mountFiles,
+		})
 	}
-	cmd.Env = env
-	if len(stdinBytes) > 0 {
-		cmd.Stdin = bytes.NewReader(stdinBytes)
+
+	var routingKey string
+	if spaceID > 0 {
+		routingKey = fmt.Sprintf("space:%d", spaceID)
 	}
 
-	var stdoutBuf, stderrBuf limitedBuffer
-	stdoutBuf.limit = maxScriptOutputBytes
-	stderrBuf.limit = maxScriptOutputBytes
-	cmd.Stdout = &stdoutBuf
-	cmd.Stderr = &stderrBuf
+	resp, err := client.Exec(ctx, &sandboxproto.ExecRequest{
+		SkillSlug:  resolved.Slug,
+		ScriptPath: normPath,
+		Args:       cliArgs,
+		Input:      jsonInput,
+		SkillFiles: inlineFiles,
+		Mounts:     mounts,
+		RoutingKey: routingKey,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("sandbox script execution failed: %w", err)
+	}
 
-	start := time.Now()
-	runErr := cmd.Run()
-	elapsed := time.Since(start).Milliseconds()
-
-	exitCode := 0
-	if runErr != nil {
-		if exitErr, ok := runErr.(*exec.ExitError); ok {
-			exitCode = exitErr.ExitCode()
-		} else {
-			return &SkillScriptResult{
-				ExitCode:   -1,
-				Stdout:     stdoutBuf.String(),
-				Stderr:     stderrBuf.String(),
-				DurationMs: elapsed,
-			}, fmt.Errorf("script execution failed: %w", runErr)
+	out := &SkillScriptResult{
+		ExitCode:   resp.ExitCode,
+		Stdout:     resp.Stdout,
+		Stderr:     resp.Stderr,
+		DurationMs: resp.DurationMs,
+	}
+	for _, a := range resp.Artifacts {
+		art := SkillScriptArtifact{
+			Name:        a.Name,
+			ContentType: a.ContentType,
+			SizeBytes:   a.SizeBytes,
 		}
-	}
-
-	return &SkillScriptResult{
-		ExitCode:   exitCode,
-		Stdout:     stdoutBuf.String(),
-		Stderr:     stderrBuf.String(),
-		DurationMs: elapsed,
-	}, nil
-}
-
-type limitedBuffer struct {
-	buf       bytes.Buffer
-	limit     int
-	truncated bool
-}
-
-func (l *limitedBuffer) Write(p []byte) (int, error) {
-	origLen := len(p)
-	if l.limit <= 0 {
-		return l.buf.Write(p)
-	}
-	remain := l.limit - l.buf.Len()
-	if remain > 0 {
-		if len(p) > remain {
-			_, _ = l.buf.Write(p[:remain])
-			l.truncated = true
-		} else {
-			_, _ = l.buf.Write(p)
+		if strings.HasPrefix(a.ContentType, "text/") || strings.Contains(a.ContentType, "json") {
+			if raw, decErr := base64.StdEncoding.DecodeString(a.ContentBase64); decErr == nil {
+				preview := string(raw)
+				if len(preview) > 4096 {
+					preview = preview[:4096] + "\n...[truncated]"
+				}
+				art.TextPreview = preview
+			}
 		}
-	} else {
-		l.truncated = true
+		out.Artifacts = append(out.Artifacts, art)
 	}
-	return origLen, nil
-}
-
-func (l *limitedBuffer) String() string {
-	if l.truncated {
-		return l.buf.String() + "\n...[output truncated]"
+	if resp.Error != "" && out.ExitCode == 0 {
+		return out, fmt.Errorf("sandbox execution error: %s", resp.Error)
 	}
-	return l.buf.String()
+	return out, nil
 }

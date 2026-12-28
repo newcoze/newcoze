@@ -25,6 +25,7 @@ import (
 	"github.com/newcoze/newcoze/backend/application/connector"
 	"github.com/newcoze/newcoze/backend/application/conversation"
 	"github.com/newcoze/newcoze/backend/application/datasource"
+	"github.com/newcoze/newcoze/backend/application/filebox"
 	"github.com/newcoze/newcoze/backend/application/knowledge"
 	"github.com/newcoze/newcoze/backend/application/mcp"
 	"github.com/newcoze/newcoze/backend/application/memory"
@@ -44,6 +45,8 @@ import (
 	conversationImpl "github.com/newcoze/newcoze/backend/crossdomain/conversation/impl"
 	crossdatasource "github.com/newcoze/newcoze/backend/crossdomain/datasource"
 	datasourceImpl "github.com/newcoze/newcoze/backend/crossdomain/datasource/impl"
+	crossfilebox "github.com/newcoze/newcoze/backend/crossdomain/filebox"
+	fileboxImpl "github.com/newcoze/newcoze/backend/crossdomain/filebox/impl"
 	crossknowledge "github.com/newcoze/newcoze/backend/crossdomain/knowledge"
 	knowledgeImpl "github.com/newcoze/newcoze/backend/crossdomain/knowledge/impl"
 	crossmcp "github.com/newcoze/newcoze/backend/crossdomain/mcp"
@@ -130,6 +133,12 @@ func Init(ctx context.Context) error {
 		Storage: infra.OSS,
 	})
 
+	fileboxSVC := filebox.InitService(&filebox.ServiceComponents{
+		IDGen:   infra.IDGenSVC,
+		DB:      infra.DB,
+		Storage: infra.OSS,
+	})
+
 	memorySVC := memory.InitService(&memory.ServiceComponents{
 		IDGen: infra.IDGenSVC,
 		DB:    infra.DB,
@@ -187,6 +196,7 @@ func Init(ctx context.Context) error {
 	crossknowledge.SetDefaultSVC(knowledgeImpl.InitDomainService(knowledgeSVC.DomainSVC))
 	crossmcp.SetDefaultSVC(mcpImpl.InitDomainService(mcpSVC.DomainSVC))
 	crossskill.SetDefaultSVC(skillImpl.InitDomainService(skillSVC.DomainSVC))
+	crossfilebox.SetDefaultSVC(fileboxImpl.InitDomainService(fileboxSVC.DomainSVC))
 	crossvariables.SetDefaultSVC(variablesImpl.InitDomainService(memorySVC.VariablesDomainSVC))
 	crossworkflow.SetDefaultSVC(workflowImpl.InitDomainService(workflowSVC.DomainSVC))
 	crossconversation.SetDefaultSVC(conversationImpl.InitDomainService(conversationSVC.ConversationDomainSVC))

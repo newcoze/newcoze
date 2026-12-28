@@ -31,10 +31,13 @@ import (
 	einoschema "github.com/cloudwego/eino/schema"
 
 	"github.com/newcoze/newcoze/backend/bizpkg/llm/modelbuilder"
+	crossfilebox "github.com/newcoze/newcoze/backend/crossdomain/filebox"
 	crossknowledge "github.com/newcoze/newcoze/backend/crossdomain/knowledge"
 	knowledge "github.com/newcoze/newcoze/backend/crossdomain/knowledge/model"
 	crossskill "github.com/newcoze/newcoze/backend/crossdomain/skill"
 	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
+	fileboxentity "github.com/newcoze/newcoze/backend/domain/filebox/entity"
+	fileboxsvc "github.com/newcoze/newcoze/backend/domain/filebox/service"
 	skillsvc "github.com/newcoze/newcoze/backend/domain/skill/service"
 	"github.com/newcoze/newcoze/backend/domain/workflow"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
@@ -265,8 +268,8 @@ func (a *AgentNode) Invoke(ctx context.Context, input map[string]any, _ ...nodes
 		return nil, fmt.Errorf("failed to render agent task prompt: %w", err)
 	}
 
-	// Resolve bound resources (Skills, Knowledge, MCP Tools, Sub-Workflows, HTTP Tools).
-	skillsCatalog, knowledgeCatalog, runtimeTools, err := a.buildRuntimeResources(ctx, spaceID, isDraftRun)
+	// Resolve bound resources (Skills, Read-Only FileBoxes, Knowledge, MCP Tools).
+	skillsCatalog, knowledgeCatalog, fileBoxCatalog, runtimeTools, err := a.buildRuntimeResources(ctx, spaceID, isDraftRun)
 	if err != nil {
 		return nil, err
 	}
@@ -296,6 +299,7 @@ func (a *AgentNode) Invoke(ctx context.Context, input map[string]any, _ ...nodes
 		OutputJSONSchema: a.outputJSONSchema,
 		Skills:           skillsCatalog,
 		Knowledge:        knowledgeCatalog,
+		FileBoxes:        fileBoxCatalog,
 		Tools:            runtimeTools,
 		Control:          ctrl,
 		Checkpoint:       checkpoint,
@@ -353,16 +357,194 @@ func (a *AgentNode) buildRuntimeResources(
 	ctx context.Context,
 	spaceID int64,
 	isDraftRun bool,
-) ([]SkillCatalogEntry, []KnowledgeCatalogEntry, map[string]RuntimeTool, error) {
+) ([]SkillCatalogEntry, []KnowledgeCatalogEntry, []FileBoxCatalogEntry, map[string]RuntimeTool, error) {
 	toolsMap := make(map[string]RuntimeTool)
 	var skillsCatalog []SkillCatalogEntry
 	var knowledgeCatalog []KnowledgeCatalogEntry
+	var fileBoxCatalog []FileBoxCatalogEntry
+	var resolvedFileBoxes []*fileboxentity.ResolvedFileBox
+
+	// 0. Bound Read-Only Workspace FileBoxes (snapshot locked at execution start so concurrent edits never cause dirty reads).
+	if len(a.param.FileBoxes) > 0 {
+		fbSVC := crossfilebox.DefaultSVC()
+		if fbSVC == nil {
+			return nil, nil, nil, nil, fmt.Errorf("filebox service is not initialized")
+		}
+		boxByKey := make(map[string]*fileboxentity.ResolvedFileBox)
+		for _, ref := range a.param.FileBoxes {
+			if ref == nil || strings.TrimSpace(ref.FileBoxID) == "" {
+				continue
+			}
+			bid, err := strconv.ParseInt(strings.TrimSpace(ref.FileBoxID), 10, 64)
+			if err != nil || bid <= 0 {
+				return nil, nil, nil, nil, fmt.Errorf("invalid filebox_id %q", ref.FileBoxID)
+			}
+			resolved, err := fbSVC.ResolveFileBoxForAgent(ctx, spaceID, bid, ref.SubPath)
+			if err != nil {
+				return nil, nil, nil, nil, fmt.Errorf("failed to resolve filebox %d: %w", bid, err)
+			}
+			resolvedFileBoxes = append(resolvedFileBoxes, resolved)
+			boxByKey[resolved.Slug] = resolved
+			boxByKey[strconv.FormatInt(resolved.BoxID, 10)] = resolved
+			fileBoxCatalog = append(fileBoxCatalog, FileBoxCatalogEntry{
+				BoxID:       resolved.BoxID,
+				Slug:        resolved.Slug,
+				Name:        resolved.Name,
+				Description: resolved.Description,
+				SubPath:     resolved.SubPath,
+				FileCount:   len(resolved.Files),
+			})
+		}
+
+		if len(resolvedFileBoxes) > 0 {
+			lookupBox := func(key string) (*fileboxentity.ResolvedFileBox, error) {
+				k := strings.TrimSpace(key)
+				if b, ok := boxByKey[k]; ok {
+					return b, nil
+				}
+				return nil, fmt.Errorf("file library %q is not bound to this Agent node", key)
+			}
+
+			toolsMap["list_workspace_files"] = RuntimeTool{
+				Name:     "list_workspace_files",
+				Category: ToolCategoryFileBox,
+				Info: &einoschema.ToolInfo{
+					Name: "list_workspace_files",
+					Desc: "List files inside a bound read-only workspace file library (optionally filtered by directory prefix).",
+					ParamsOneOf: einoschema.NewParamsOneOfByParams(map[string]*einoschema.ParameterInfo{
+						"filebox": {Type: einoschema.String, Desc: "File library slug or ID from Available Workspace File Libraries", Required: true},
+						"prefix":  {Type: einoschema.String, Desc: "Optional relative directory prefix (e.g. reports/2026)"},
+					}),
+				},
+				Execute: func(_ context.Context, arguments string) (string, error) {
+					var p struct {
+						FileBox string `json:"filebox"`
+						Slug    string `json:"slug"`
+						Prefix  string `json:"prefix"`
+					}
+					if err := json.Unmarshal([]byte(arguments), &p); err != nil {
+						return "", fmt.Errorf("invalid arguments: %w", err)
+					}
+					key := p.FileBox
+					if key == "" {
+						key = p.Slug
+					}
+					box, err := lookupBox(key)
+					if err != nil {
+						return "", err
+					}
+					prefix := strings.Trim(strings.TrimSpace(p.Prefix), "/")
+					type fileItem struct {
+						Path        string `json:"path"`
+						MountPath   string `json:"mount_path"`
+						SizeBytes   int64  `json:"size_bytes"`
+						ContentType string `json:"content_type"`
+						IsText      bool   `json:"is_text"`
+					}
+					items := make([]fileItem, 0, len(box.Files))
+					for _, f := range box.Files {
+						if prefix != "" && f.Path != prefix && !strings.HasPrefix(f.Path, prefix+"/") {
+							continue
+						}
+						items = append(items, fileItem{
+							Path:        f.Path,
+							MountPath:   "/workspace/" + box.Slug + "/" + f.Path,
+							SizeBytes:   f.SizeBytes,
+							ContentType: f.ContentType,
+							IsText:      f.IsText,
+						})
+					}
+					b, _ := json.Marshal(map[string]any{
+						"filebox": box.Slug,
+						"name":    box.Name,
+						"count":   len(items),
+						"files":   items,
+					})
+					return string(b), nil
+				},
+			}
+
+			toolsMap["read_workspace_file"] = RuntimeTool{
+				Name:     "read_workspace_file",
+				Category: ToolCategoryFileBox,
+				Info: &einoschema.ToolInfo{
+					Name: "read_workspace_file",
+					Desc: "Read a text file from a bound read-only workspace file library. Supports optional 1-indexed line range pagination.",
+					ParamsOneOf: einoschema.NewParamsOneOfByParams(map[string]*einoschema.ParameterInfo{
+						"filebox":    {Type: einoschema.String, Desc: "File library slug or ID", Required: true},
+						"path":       {Type: einoschema.String, Desc: "Relative file path inside the library (e.g. data/rules.md)", Required: true},
+						"start_line": {Type: einoschema.Integer, Desc: "Optional 1-indexed start line"},
+						"max_lines":  {Type: einoschema.Integer, Desc: "Optional maximum number of lines to return (default 200)"},
+					}),
+				},
+				Execute: func(c context.Context, arguments string) (string, error) {
+					var p struct {
+						FileBox   string `json:"filebox"`
+						Slug      string `json:"slug"`
+						Path      string `json:"path"`
+						StartLine int    `json:"start_line"`
+						MaxLines  int    `json:"max_lines"`
+					}
+					if err := json.Unmarshal([]byte(arguments), &p); err != nil {
+						return "", fmt.Errorf("invalid arguments: %w", err)
+					}
+					key := p.FileBox
+					if key == "" {
+						key = p.Slug
+					}
+					box, err := lookupBox(key)
+					if err != nil {
+						return "", err
+					}
+					norm, err := fileboxsvc.NormalizeFilePath(p.Path)
+					if err != nil {
+						return "", err
+					}
+					for _, f := range box.Files {
+						if f.Path != norm {
+							continue
+						}
+						if !f.IsText {
+							return "", fmt.Errorf("file %q is binary (%s, %d bytes); read it inside a Skill script at /workspace/%s/%s",
+								norm, f.ContentType, f.SizeBytes, box.Slug, norm)
+						}
+						data, rErr := fbSVC.ReadEntryBytes(c, f)
+						if rErr != nil {
+							return "", rErr
+						}
+						text := string(data)
+						if p.StartLine > 0 || p.MaxLines > 0 {
+							lines := strings.Split(text, "\n")
+							start := p.StartLine - 1
+							if start < 0 {
+								start = 0
+							}
+							if start >= len(lines) {
+								return "", nil
+							}
+							limit := p.MaxLines
+							if limit <= 0 || limit > 1000 {
+								limit = 200
+							}
+							end := start + limit
+							if end > len(lines) {
+								end = len(lines)
+							}
+							return strings.Join(lines[start:end], "\n"), nil
+						}
+						return text, nil
+					}
+					return "", fmt.Errorf("file %q not found in file library %q", norm, box.Slug)
+				},
+			}
+		}
+	}
 
 	// 1. Bound Skills (Progressive Disclosure: Level 1 metadata in prompt, Level 2 load_skill, Level 3 read_skill_file & run_skill_script).
 	if len(a.param.Skills) > 0 {
 		skillSVC := crossskill.DefaultSVC()
 		if skillSVC == nil {
-			return nil, nil, nil, fmt.Errorf("skill service is not initialized")
+			return nil, nil, nil, nil, fmt.Errorf("skill service is not initialized")
 		}
 		resolvedByKey := make(map[string]*skillsvc.ResolvedSkill)
 		allowScriptsBySlug := make(map[string]bool)
@@ -374,11 +556,11 @@ func (a *AgentNode) buildRuntimeResources(
 			}
 			sid, err := strconv.ParseInt(strings.TrimSpace(ref.SkillID), 10, 64)
 			if err != nil || sid <= 0 {
-				return nil, nil, nil, fmt.Errorf("invalid skill_id %q", ref.SkillID)
+				return nil, nil, nil, nil, fmt.Errorf("invalid skill_id %q", ref.SkillID)
 			}
 			resolved, err := skillSVC.ResolveSkillForAgent(ctx, spaceID, sid, ref.Version, isDraftRun)
 			if err != nil {
-				return nil, nil, nil, fmt.Errorf("failed to resolve skill %d: %w", sid, err)
+				return nil, nil, nil, nil, fmt.Errorf("failed to resolve skill %d: %w", sid, err)
 			}
 			hasScripts := false
 			for _, f := range resolved.Files {
@@ -555,7 +737,7 @@ func (a *AgentNode) buildRuntimeResources(
 						if !allowScriptsBySlug[r.Slug] {
 							return "", fmt.Errorf("script execution is disabled for skill %q", r.Slug)
 						}
-						res, err := RunSkillScript(c, r, p.Path, p.Args, p.Input)
+						res, err := RunSkillScript(c, spaceID, r, resolvedFileBoxes, p.Path, p.Args, p.Input)
 						if err != nil {
 							return "", err
 						}
@@ -576,7 +758,7 @@ func (a *AgentNode) buildRuntimeResources(
 			}
 			kid, err := strconv.ParseInt(strings.TrimSpace(kb.KnowledgeID), 10, 64)
 			if err != nil || kid <= 0 {
-				return nil, nil, nil, fmt.Errorf("invalid knowledge_id %q", kb.KnowledgeID)
+				return nil, nil, nil, nil, fmt.Errorf("invalid knowledge_id %q", kb.KnowledgeID)
 			}
 			ver := strings.TrimSpace(kb.Version)
 			if ver == "" && isDraftRun {
@@ -731,11 +913,11 @@ func (a *AgentNode) buildRuntimeResources(
 			}
 			srvID, err := strconv.ParseInt(strings.TrimSpace(mt.ServerID), 10, 64)
 			if err != nil || srvID <= 0 {
-				return nil, nil, nil, fmt.Errorf("invalid mcp server_id %q", mt.ServerID)
+				return nil, nil, nil, nil, fmt.Errorf("invalid mcp server_id %q", mt.ServerID)
 			}
 			tID, err := strconv.ParseInt(strings.TrimSpace(mt.ToolID), 10, 64)
 			if err != nil || tID <= 0 {
-				return nil, nil, nil, fmt.Errorf("invalid mcp tool_id %q", mt.ToolID)
+				return nil, nil, nil, nil, fmt.Errorf("invalid mcp tool_id %q", mt.ToolID)
 			}
 			serverTools[srvID] = append(serverTools[srvID], tID)
 			if mt.RequireApproval {
@@ -745,12 +927,12 @@ func (a *AgentNode) buildRuntimeResources(
 		for srvID, toolIDs := range serverTools {
 			toolMap, err := wrapMCP.GetInvokableTools(ctx, srvID, toolIDs)
 			if err != nil {
-				return nil, nil, nil, fmt.Errorf("failed to load mcp tools from server %d: %w", srvID, err)
+				return nil, nil, nil, nil, fmt.Errorf("failed to load mcp tools from server %d: %w", srvID, err)
 			}
 			for tID, invTool := range toolMap {
 				info, infoErr := invTool.Info(ctx)
 				if infoErr != nil {
-					return nil, nil, nil, infoErr
+					return nil, nil, nil, nil, infoErr
 				}
 				tName := uniqueToolName(toolsMap, info.Name)
 				infoCopy := *info
@@ -775,7 +957,7 @@ func (a *AgentNode) buildRuntimeResources(
 		}
 	}
 
-	return skillsCatalog, knowledgeCatalog, toolsMap, nil
+	return skillsCatalog, knowledgeCatalog, fileBoxCatalog, toolsMap, nil
 }
 
 func (a *AgentNode) formatOutput(ctx context.Context, res *RuntimeResult) (map[string]any, error) {

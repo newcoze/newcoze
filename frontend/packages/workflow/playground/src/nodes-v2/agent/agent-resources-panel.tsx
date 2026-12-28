@@ -14,11 +14,13 @@
  * limitations under the License.
  */
 
+/* eslint-disable max-lines -- multi-resource configuration panel */
 import { useEffect, useState } from 'react';
 
 import {
   Button,
   Checkbox,
+  Input,
   InputNumber,
   Modal,
   Select,
@@ -34,6 +36,7 @@ import {
 import { useMCPToolModal } from '@/components/mcp-tool-modal';
 
 import {
+  type AgentFileBoxRefDTO,
   type AgentKnowledgeRefDTO,
   type AgentParamDTO,
   type AgentSkillRefDTO,
@@ -51,6 +54,14 @@ interface SimpleResourceOption {
   description: string;
 }
 
+interface FileBoxOption {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  file_count: number;
+}
+
 const DEFAULT_TOP_K = 5;
 const DEFAULT_MIN_SCORE = 0.3;
 
@@ -62,6 +73,7 @@ export const AgentResourcesPanel = ({
   const { spaceId } = useGlobalState();
   const param: AgentParamDTO = value ?? {};
   const skills = param.skills ?? [];
+  const fileboxes = param.fileboxes ?? [];
   const mcpTools = param.mcp_tools ?? [];
   const knowledgeList = param.knowledge_list ?? [];
 
@@ -69,6 +81,9 @@ export const AgentResourcesPanel = ({
   const [skillMetaMap, setSkillMetaMap] = useState<
     Record<string, SkillPickerOption>
   >({});
+
+  const [fileBoxModalOpen, setFileBoxModalOpen] = useState(false);
+  const [fileBoxOptions, setFileBoxOptions] = useState<FileBoxOption[]>([]);
 
   const [kbModalOpen, setKbModalOpen] = useState(false);
   const [kbOptions, setKbOptions] = useState<SimpleResourceOption[]>([]);
@@ -124,6 +139,22 @@ export const AgentResourcesPanel = ({
       patch({ mcp_tools: mcpTools.filter(t => t.tool_id !== toolId) });
     },
   });
+
+  const openFileBoxPicker = async () => {
+    setFileBoxModalOpen(true);
+    try {
+      const res = await fetch('/api/filebox/list', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ space_id: spaceId, page: 1, page_size: 100 }),
+      });
+      const json = await res.json();
+      setFileBoxOptions((json.data?.list ?? []) as FileBoxOption[]);
+    } catch {
+      setFileBoxOptions([]);
+    }
+  };
 
   const openKnowledgePicker = async () => {
     setKbModalOpen(true);
@@ -244,6 +275,78 @@ export const AgentResourcesPanel = ({
                 </div>
               );
             })}
+          </div>
+        )}
+      </FormCard>
+
+      {/* 1.5 Workspace File Libraries (Strictly Read-Only) */}
+      <FormCard
+        header={`文件库（只读） (${fileboxes.length})`}
+        actionButton={
+          !readonly ? (
+            <Button size="small" theme="borderless" onClick={openFileBoxPicker}>
+              + 添加文件库
+            </Button>
+          ) : null
+        }
+      >
+        {fileboxes.length === 0 ? (
+          <div className="text-[12px] coz-fg-dim">
+            未绑定工作空间文件库。绑定后 Agent 可只读浏览文件内容，Skill
+            脚本可从 /workspace/&lt;slug&gt; 读取文件。
+          </div>
+        ) : (
+          <div className="flex flex-col gap-[8px]">
+            {fileboxes.map((fb, idx) => (
+              <div
+                key={`fb-${fb.filebox_id}`}
+                className="p-[8px] rounded-[6px] border border-solid coz-stroke-primary flex flex-col gap-[6px]"
+              >
+                <div className="flex items-center justify-between gap-[6px]">
+                  <div className="flex items-center gap-[6px] min-w-0">
+                    <Tag size="small" color="green">
+                      只读
+                    </Tag>
+                    <span className="text-[12px] font-medium truncate">
+                      {fb.name || fb.filebox_id}
+                    </span>
+                    {fb.slug ? (
+                      <Tag size="small" color="blue">
+                        /workspace/{fb.slug}
+                      </Tag>
+                    ) : null}
+                  </div>
+                  {!readonly ? (
+                    <Button
+                      size="small"
+                      theme="borderless"
+                      type="danger"
+                      onClick={() =>
+                        patch({
+                          fileboxes: fileboxes.filter(
+                            x => x.filebox_id !== fb.filebox_id,
+                          ),
+                        })
+                      }
+                    >
+                      移除
+                    </Button>
+                  ) : null}
+                </div>
+                <Input
+                  size="small"
+                  disabled={readonly}
+                  value={fb.sub_path ?? ''}
+                  placeholder="可选：限定只读子目录前缀，如 reports/2026"
+                  onChange={v => {
+                    const next = fileboxes.map((it, i) =>
+                      i === idx ? { ...it, sub_path: v } : it,
+                    );
+                    patch({ fileboxes: next });
+                  }}
+                />
+              </div>
+            ))}
           </div>
         )}
       </FormCard>
@@ -442,6 +545,72 @@ export const AgentResourcesPanel = ({
       />
 
       {mcpModalNode}
+
+      {/* Knowledge Picker Modal */}
+      <Modal
+        visible={fileBoxModalOpen}
+        title="绑定工作空间文件库（只读）"
+        footer={null}
+        onCancel={() => setFileBoxModalOpen(false)}
+      >
+        <div className="flex flex-col gap-[8px] max-h-[360px] overflow-y-auto">
+          {fileBoxOptions.length === 0 ? (
+            <div className="text-[12px] coz-fg-dim py-[20px] text-center">
+              当前工作空间暂无文件库，请先在左侧「文件库」页面创建并上传文件。
+            </div>
+          ) : (
+            fileBoxOptions.map(fb => {
+              const added = fileboxes.some(x => x.filebox_id === fb.id);
+              return (
+                <div
+                  key={fb.id}
+                  className="p-[10px] rounded-[6px] border border-solid coz-stroke-primary flex items-center justify-between gap-[8px]"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-[6px]">
+                      <span className="text-[13px] font-medium truncate">
+                        {fb.name}
+                      </span>
+                      <Tag size="small" color="blue">
+                        /workspace/{fb.slug}
+                      </Tag>
+                      <Tag size="small" color="grey">
+                        {fb.file_count} 文件
+                      </Tag>
+                    </div>
+                    <div className="text-[12px] coz-fg-dim truncate mt-[2px]">
+                      {fb.description || '只读文件存储资源'}
+                    </div>
+                  </div>
+                  <Button
+                    size="small"
+                    theme={added ? 'light' : 'solid'}
+                    onClick={() => {
+                      if (added) {
+                        patch({
+                          fileboxes: fileboxes.filter(
+                            x => x.filebox_id !== fb.id,
+                          ),
+                        });
+                      } else {
+                        const nextItem: AgentFileBoxRefDTO = {
+                          filebox_id: fb.id,
+                          name: fb.name,
+                          slug: fb.slug,
+                          description: fb.description,
+                        };
+                        patch({ fileboxes: [...fileboxes, nextItem] });
+                      }
+                    }}
+                  >
+                    {added ? '已添加' : '添加'}
+                  </Button>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </Modal>
 
       {/* Knowledge Picker Modal */}
       <Modal

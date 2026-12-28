@@ -83,12 +83,15 @@ func TestCode_AdaptBuildImportsAndCallbacks(t *testing.T) {
 			assert.ErrorContains(t, validatePythonImports("import socket"), "security reasons")
 			assert.ErrorContains(t, validatePythonImports("import evilpkg"), "No module named")
 
-			// Build rejects JS and stores importError on python
-			_, err := (&Config{Language: coderunner.JavaScript}).Build(ctx, &schema.NodeSchema{})
-			assert.ErrorContains(t, err, "only support python")
-
+			// Build accepts JS (JavaScript runs in standalone newcoze-sandbox) and rejects unknown languages.
 			mockRunner := mockcode.NewMockRunner(ctrl)
 			mockey.Mock(coderunner.GetCodeRunner).Return(mockRunner).Build()
+
+			_, err := (&Config{Language: coderunner.JavaScript, Code: "export async function main({params}) { return params; }"}).Build(ctx, &schema.NodeSchema{})
+			assert.NoError(t, err)
+			_, err = (&Config{Language: coderunner.Language("Ruby")}).Build(ctx, &schema.NodeSchema{})
+			assert.ErrorContains(t, err, "unsupported language")
+
 			built, err := (&Config{Language: coderunner.Python, Code: "import socket"}).Build(ctx, &schema.NodeSchema{})
 			require.NoError(t, err)
 			_, err = built.(*Runner).Invoke(ctx, map[string]any{})

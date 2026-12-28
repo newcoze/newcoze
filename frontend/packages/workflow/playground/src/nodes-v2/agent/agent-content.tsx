@@ -29,6 +29,7 @@ export const AgentContent = () => {
   const { data } = useWorkflowNode();
   const agentParam = (data?.inputs?.agentParam ?? {}) as AgentParamDTO;
   const skillCount = agentParam.skills?.length ?? 0;
+  const fileBoxCount = agentParam.fileboxes?.length ?? 0;
   const toolCount = agentParam.mcp_tools?.length ?? 0;
   const kbCount = agentParam.knowledge_list?.length ?? 0;
   const maxIter = agentParam.control?.max_iterations ?? 10;
@@ -41,6 +42,11 @@ export const AgentContent = () => {
         <Tag size="small" color="purple">
           Skills {skillCount}
         </Tag>
+        {fileBoxCount > 0 ? (
+          <Tag size="small" color="green">
+            文件库 {fileBoxCount}
+          </Tag>
+        ) : null}
         <Tag size="small" color="blue">
           Tools {toolCount}
         </Tag>

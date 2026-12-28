@@ -26,11 +26,13 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 
 	"github.com/cloudwego/eino/components/document/parser"
 	"github.com/cloudwego/eino/schema"
 
 	"github.com/newcoze/newcoze/backend/bizpkg/llm/modelbuilder"
+	"github.com/newcoze/newcoze/backend/infra/coderunner"
 	"github.com/newcoze/newcoze/backend/infra/document/ocr"
 	contract "github.com/newcoze/newcoze/backend/infra/document/parser"
 	"github.com/newcoze/newcoze/backend/infra/storage"
@@ -96,7 +98,10 @@ func ParseByPython(config *contract.Config, st storage.Storage, ocrCli ocr.OCR, 
 			return nil, fmt.Errorf("[ParseByPython] close write request pipe failed, %w", err)
 		}
 
-		cmd := exec.Command(pyPath, scriptPath)
+		parseCtx, cancel := context.WithTimeout(ctx, 120*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(parseCtx, pyPath, scriptPath)
+		cmd.Env = coderunner.SafeSubprocessEnv()
 		cmd.Stdin = reader
 		cmd.Stdout = os.Stdout
 		cmd.ExtraFiles = []*os.File{w, pr}

@@ -38,6 +38,8 @@ func Register(r *server.Hertz) {
 	{
 		publicAPI.GET("/config/public", newcoze.GetPublicConfig)
 		publicAPI.POST("/passport/web/email/login/", middleware.LoginRateLimitMW(20, time.Minute), newcoze.PassportWebEmailLoginPost)
+		// HMAC-signed internal read-only blob download endpoint for stateless newcoze-sandbox nodes.
+		publicAPI.GET("/internal/sandbox/blob/:sha256", newcoze.ServeSandboxBlob)
 	}
 
 	// ---------------- Authenticated Web API (Session Cookie) ----------------
@@ -93,6 +95,9 @@ func Register(r *server.Hertz) {
 				cfg.PUT("/model_group/:id", newcoze.AdminUpdateModelGroup)
 				cfg.POST("/model_group/delete", newcoze.AdminDeleteModelGroup)
 				cfg.GET("/storage", newcoze.AdminGetStorageConfig)
+				cfg.GET("/sandbox", newcoze.AdminGetSandboxConfig)
+				cfg.POST("/sandbox", newcoze.AdminSaveSandboxConfig)
+				cfg.POST("/sandbox/test", newcoze.AdminTestSandboxConfig)
 				cfg.POST("/storage", newcoze.AdminSaveStorageConfig)
 				cfg.POST("/storage/test", newcoze.AdminTestStorageConfig)
 				cfg.GET("/system", newcoze.AdminGetSystemSettings)
@@ -256,6 +261,23 @@ func Register(r *server.Hertz) {
 			skillAPI.POST("/unpublish", newcoze.UnpublishSkill)
 			skillAPI.POST("/versions", newcoze.ListSkillVersions)
 			skillAPI.POST("/version/restore", newcoze.RestoreSkillVersion)
+		}
+
+		// Workspace Read-Only FileBox Management APIs
+		fileboxAPI := authAPI.Group("/filebox")
+		{
+			fileboxAPI.POST("/create", newcoze.CreateFileBox)
+			fileboxAPI.POST("/list", newcoze.ListFileBoxes)
+			fileboxAPI.POST("/detail", newcoze.GetFileBoxDetail)
+			fileboxAPI.POST("/update", newcoze.UpdateFileBox)
+			fileboxAPI.POST("/delete", newcoze.DeleteFileBox)
+			fileboxAPI.POST("/files/upload", newcoze.UploadFileBoxFiles)
+			fileboxAPI.POST("/files/import_zip", newcoze.ImportFileBoxZip)
+			fileboxAPI.POST("/files/upsert_text", newcoze.UpsertFileBoxText)
+			fileboxAPI.POST("/files/content", newcoze.GetFileBoxFileContent)
+			fileboxAPI.GET("/files/download", newcoze.DownloadFileBoxFile)
+			fileboxAPI.POST("/files/rename", newcoze.RenameFileBoxFile)
+			fileboxAPI.POST("/files/delete", newcoze.DeleteFileBoxFile)
 		}
 
 		// Workflow & Chatflow APIs

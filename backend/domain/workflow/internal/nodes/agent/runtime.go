@@ -47,6 +47,7 @@ type RuntimeRequest struct {
 	OutputJSONSchema   string
 	Skills             []SkillCatalogEntry
 	Knowledge          []KnowledgeCatalogEntry
+	FileBoxes          []FileBoxCatalogEntry
 	Tools              map[string]RuntimeTool
 	Control            vo.AgentExecutionControl
 	Checkpoint         *RuntimeCheckpoint
@@ -119,6 +120,23 @@ func BuildSystemPrompt(req *RuntimeRequest) string {
 				desc = "Workspace knowledge base"
 			}
 			b.WriteString(fmt.Sprintf("- **%s** (`knowledge_id`: `%d`): %s\n", kb.Name, kb.KnowledgeID, desc))
+		}
+	}
+
+	if len(req.FileBoxes) > 0 {
+		b.WriteString("\n## Available Workspace File Libraries (Strictly Read-Only)\n")
+		b.WriteString("The following read-only file libraries are bound to this task. Use `list_workspace_files` to browse files and `read_workspace_file` to read text files. When executing Skill scripts via `run_skill_script`, these libraries are mounted read-only under `/workspace/<slug>` (and scripts may write outputs to `/out`). Never attempt to modify `/workspace`.\n")
+		for _, fb := range req.FileBoxes {
+			desc := fb.Description
+			if desc == "" {
+				desc = "Workspace read-only file library"
+			}
+			subNote := ""
+			if fb.SubPath != "" {
+				subNote = fmt.Sprintf(", scoped to `%s`", fb.SubPath)
+			}
+			b.WriteString(fmt.Sprintf("- **%s** (`slug`: `%s`, `mount`: `/workspace/%s`, `files`: %d%s): %s\n",
+				fb.Name, fb.Slug, fb.Slug, fb.FileCount, subNote, desc))
 		}
 	}
 
@@ -273,8 +291,9 @@ func Run(ctx context.Context, req *RuntimeRequest) (*RuntimeResult, error) {
 	}
 
 	isToolPermitted := func(toolName string) bool {
-		// Built-in progressive skill reading and knowledge search are always permitted if registered.
-		if toolName == "load_skill" || toolName == "read_skill_file" || toolName == "search_knowledge" {
+		// Built-in progressive skill reading, read-only workspace file browsing, and knowledge search are always permitted if registered.
+		if toolName == "load_skill" || toolName == "read_skill_file" || toolName == "search_knowledge" ||
+			toolName == "list_workspace_files" || toolName == "read_workspace_file" {
 			_, ok := req.Tools[toolName]
 			return ok
 		}
@@ -290,8 +309,9 @@ func Run(ctx context.Context, req *RuntimeRequest) (*RuntimeResult, error) {
 	}
 
 	needsApprovalFor := func(rt RuntimeTool) (bool, string) {
-		// Progressive skill reading (load_skill / read_skill_file) and knowledge search are read-only metadata/doc reads.
-		if rt.Name == "load_skill" || rt.Name == "read_skill_file" || rt.Name == "search_knowledge" {
+		// Progressive skill reading, read-only workspace file browsing, and knowledge search are read-only operations.
+		if rt.Name == "load_skill" || rt.Name == "read_skill_file" || rt.Name == "search_knowledge" ||
+			rt.Name == "list_workspace_files" || rt.Name == "read_workspace_file" {
 			if approvalToolSet[rt.Name] {
 				return true, "Explicitly configured to require approval"
 			}

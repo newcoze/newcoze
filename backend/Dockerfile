@@ -45,13 +45,8 @@ FROM alpine:3.22.0
 
 WORKDIR /app
 
-# Install runtime dependencies for Go app and base for Python
-# pax-utils for scanelf, python3 for running Python, python3-dev for headers/shared libs
-# bind-tools for nslookup etc., file for debugging file types
-RUN apk add --no-cache pax-utils python3 python3-dev bind-tools file deno curl
-
-ENV DENO_DIR=/app/.deno
-RUN deno run -A --node-modules-dir=auto jsr:@langchain/pyodide-sandbox@0.0.4 -c "print('Hello, World')"
+# Install runtime dependencies for Go app and Python document parsers (code execution runs in standalone newcoze-sandbox)
+RUN apk add --no-cache pax-utils python3 python3-dev bind-tools file curl
 
 # Install Python build dependencies, create venv, install packages, then remove build deps.
 # Override PIP_INDEX_URL / PIP_TRUSTED_HOST with --build-arg if a mirror is needed.
@@ -75,10 +70,9 @@ COPY --from=builder /app/migrate /app/migrate
 # Copy open-source license and attribution notices (Apache-2.0 §4(a) & §4(d))
 COPY LICENSE LICENSE-APACHE NOTICE /app/
 
-# Copy Python application scripts
+# Copy Python document parser scripts
 COPY backend/infra/document/parser/impl/builtin/parse_pdf.py /app/parse_pdf.py
 COPY backend/infra/document/parser/impl/builtin/parse_docx.py /app/parse_docx.py
-COPY backend/infra/coderunner/impl/script/sandbox.py /app/sandbox.py
 
 # Copy configuration and static assets (default icons are seeded on startup)
 COPY backend/conf /app/resources/conf/

@@ -34,6 +34,7 @@ import (
 	"github.com/newcoze/newcoze/backend/pkg/sonic"
 
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
+	"github.com/newcoze/newcoze/backend/domain/workflow/internal/execute"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/nodes"
 	"github.com/newcoze/newcoze/backend/pkg/ctxcache"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
@@ -157,12 +158,14 @@ func convertCodeLanguage(l int64) (coderunner.Language, error) {
 }
 
 func (c *Config) Build(_ context.Context, ns *schema.NodeSchema, _ ...schema.BuildOption) (any, error) {
-
-	if c.Language != coderunner.Python {
-		return nil, errors.New("only support python language")
+	if c.Language != coderunner.Python && c.Language != coderunner.JavaScript {
+		return nil, fmt.Errorf("unsupported language: %s (supported: Python, JavaScript)", c.Language)
 	}
 
-	importErr := validatePythonImports(c.Code)
+	var importErr error
+	if c.Language == coderunner.Python {
+		importErr = validatePythonImports(c.Code)
+	}
 
 	return &Runner{
 		code:         c.Code,
@@ -222,7 +225,16 @@ func (c *Runner) Invoke(ctx context.Context, input map[string]any) (ret map[stri
 	if c.importError != nil {
 		return nil, vo.WrapError(errno.ErrCodeExecuteFail, c.importError, errorx.KV("detail", c.importError.Error()))
 	}
-	response, err := c.runner.Run(ctx, &coderunner.RunRequest{Code: c.code, Language: c.language, Params: input})
+	var routingKey string
+	if execCtx := execute.GetExeCtx(ctx); execCtx != nil && execCtx.ExeCfg.SpaceID > 0 {
+		routingKey = fmt.Sprintf("space:%d", execCtx.ExeCfg.SpaceID)
+	}
+	response, err := c.runner.Run(ctx, &coderunner.RunRequest{
+		Code:       c.code,
+		Language:   c.language,
+		Params:     input,
+		RoutingKey: routingKey,
+	})
 	if err != nil {
 		return nil, vo.WrapError(errno.ErrCodeExecuteFail, err, errorx.KV("detail", err.Error()))
 	}

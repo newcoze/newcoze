@@ -54,6 +54,7 @@ const ALLOWED_SUB_MENUS = new Set([
   'knowledge',
   'mcp',
   'skills',
+  'files',
   'databases',
 ]);
 

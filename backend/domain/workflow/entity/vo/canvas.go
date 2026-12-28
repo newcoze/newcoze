@@ -166,10 +166,19 @@ type AgentParam struct {
 	TaskPrompt       string                  `json:"task_prompt,omitempty"`
 	OutputFormat     string                  `json:"output_format,omitempty"` // text | markdown | json
 	Skills           []*AgentSkillRef        `json:"skills,omitempty"`
+	FileBoxes        []*AgentFileBoxRef      `json:"fileboxes,omitempty"`
 	MCPTools         []*AgentMCPToolRef      `json:"mcp_tools,omitempty"`
 	KnowledgeList    []*AgentKnowledgeRef    `json:"knowledge_list,omitempty"`
 	KnowledgeSetting *AgentKnowledgeStrategy `json:"knowledge_setting,omitempty"`
 	Control          *AgentExecutionControl  `json:"control,omitempty"`
+}
+
+type AgentFileBoxRef struct {
+	FileBoxID   string `json:"filebox_id"`
+	SubPath     string `json:"sub_path,omitempty"`
+	Name        string `json:"name,omitempty"`
+	Slug        string `json:"slug,omitempty"`
+	Description string `json:"description,omitempty"`
 }
 
 type AgentSkillRef struct {

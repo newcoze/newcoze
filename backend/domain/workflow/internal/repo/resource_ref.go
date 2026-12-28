@@ -553,4 +553,22 @@ func extractAgentParamRefs(agentParam map[string]any, add func(int16, int64, int
 			}
 		}
 	}
+	if rawBoxes, ok := agentParam["fileboxes"].([]any); ok {
+		for _, rb := range rawBoxes {
+			m, ok := rb.(map[string]any)
+			if !ok {
+				continue
+			}
+			boxID := parseAnyInt64(m["filebox_id"])
+			if boxID == 0 {
+				boxID = parseAnyInt64(m["fileboxId"])
+			}
+			if boxID == 0 {
+				boxID = parseAnyInt64(m["id"])
+			}
+			if boxID > 0 {
+				add(vo.ResourceRefFileBox, boxID, 0)
+			}
+		}
+	}
 }

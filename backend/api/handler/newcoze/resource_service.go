@@ -62,6 +62,8 @@ type ResourceListItemDTO struct {
 	Slug          string `json:"slug,omitempty"`
 	LatestVersion string `json:"latest_version,omitempty"`
 	FileCount     int    `json:"file_count,omitempty"`
+	UsedBytes     int64  `json:"used_bytes,omitempty"`
+	QuotaBytes    int64  `json:"quota_bytes,omitempty"`
 	CreatedAt     int64  `json:"created_at"`
 	UpdatedAt     int64  `json:"updated_at"`
 }
@@ -251,6 +253,8 @@ func ListSpaceResources(ctx context.Context, c *app.RequestContext) {
 		Slug          string `gorm:"column:slug"`
 		LatestVersion string `gorm:"column:latest_version"`
 		FileCount     int    `gorm:"column:file_count"`
+		UsedBytes     int64  `gorm:"column:used_bytes"`
+		QuotaBytes    int64  `gorm:"column:quota_bytes"`
 	}
 
 	var (
@@ -363,8 +367,23 @@ func ListSpaceResources(ctx context.Context, c *app.RequestContext) {
 			where = append(where, "t.creator_id = ?")
 			args = append(args, creatorFilter)
 		}
+	case "files":
+		resType = star.ResTypeFileBox
+		updatedCol = "t.updated_at"
+		fromClause = fmt.Sprintf(`file_box t LEFT JOIN space_resource_star s ON s.space_id = t.space_id AND s.res_type = %d AND s.res_id = t.id`, resType)
+		selCols = `t.id, t.name, COALESCE(t.description, '') AS description, COALESCE(t.icon_uri, '') AS icon_uri, 0 AS sub_type, 2 AS publish_status, 1 AS biz_status, t.creator_id, t.created_at, t.updated_at, (s.res_id IS NOT NULL) AS is_starred, COALESCE(s.starred_at_ms, 0) AS starred_at_ms, COALESCE(s.starred_by, 0) AS starred_by, t.slug, t.file_count, t.used_bytes, t.quota_bytes`
+		where = append(where, "t.space_id = ?", "t.deleted_at IS NULL")
+		args = append(args, spaceID)
+		if kw != "" {
+			where = append(where, "(t.name ILIKE ? OR t.slug ILIKE ?)")
+			args = append(args, "%"+kw+"%", "%"+kw+"%")
+		}
+		if creatorFilter > 0 {
+			where = append(where, "t.creator_id = ?")
+			args = append(args, creatorFilter)
+		}
 	default:
-		errJSON(c, http.StatusBadRequest, "invalid kind (expected workflows|chatflows|knowledge|mcp|databases|skills)")
+		errJSON(c, http.StatusBadRequest, "invalid kind (expected workflows|chatflows|knowledge|mcp|databases|skills|files)")
 		return
 	}
 
@@ -450,6 +469,8 @@ func ListSpaceResources(ctx context.Context, c *app.RequestContext) {
 			Slug:          r.Slug,
 			LatestVersion: r.LatestVersion,
 			FileCount:     r.FileCount,
+			UsedBytes:     r.UsedBytes,
+			QuotaBytes:    r.QuotaBytes,
 			CreatedAt:     r.CreatedAt,
 			UpdatedAt:     r.UpdatedAt,
 		})

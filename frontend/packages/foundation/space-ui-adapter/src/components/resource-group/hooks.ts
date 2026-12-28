@@ -25,6 +25,7 @@ export type GroupableKind =
   | 'knowledge'
   | 'mcp'
   | 'skills'
+  | 'files'
   | 'databases';
 
 /**
@@ -38,6 +39,7 @@ export const KIND_RES_TYPE: Record<GroupableKind, number> = {
   knowledge: 4,
   databases: 6,
   skills: 7,
+  files: 8,
 };
 
 export interface IResourceGroup {

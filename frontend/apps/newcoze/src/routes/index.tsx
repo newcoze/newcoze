@@ -31,6 +31,7 @@ import {
   KnowledgePage,
   MCPPage,
   SkillsPage,
+  FilesPage,
   DatabasesPage,
   Redirect,
   spaceSubMenu,
@@ -38,6 +39,7 @@ import {
   WorkflowPage,
   MCPDetailPage,
   SkillDetailPage,
+  FileBoxDetailPage,
   KnowledgeDetail,
   KnowledgeUpload,
   DatabaseDetail,
@@ -224,6 +226,21 @@ export const router: ReturnType<typeof createBrowserRouter> =
                   element: <SkillDetailPage />,
                   loader: () => ({
                     subMenuKey: SpaceSubModuleEnum.SKILLS,
+                    hasSider: false,
+                  }),
+                },
+                {
+                  path: 'files',
+                  Component: FilesPage,
+                  loader: () => ({
+                    subMenuKey: SpaceSubModuleEnum.FILES,
+                  }),
+                },
+                {
+                  path: 'files/:box_id',
+                  element: <FileBoxDetailPage />,
+                  loader: () => ({
+                    subMenuKey: SpaceSubModuleEnum.FILES,
                     hasSider: false,
                   }),
                 },

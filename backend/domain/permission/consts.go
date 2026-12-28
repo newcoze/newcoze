@@ -50,6 +50,7 @@ const (
 	ResourceTypeKnowledgeDocument                = 26
 	ResourceTypeKnowledgeSlice                   = 27
 	ResourceTypeSkill                            = 28
+	ResourceTypeFileBox                          = 29
 )
 
 const (

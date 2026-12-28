@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+/* eslint-disable @newcoze-arch/max-line-per-function -- primary navigation menu list */
 import { useNavigate, useParams } from 'react-router-dom';
 import { type FC, type PropsWithChildren, useEffect } from 'react';
 
@@ -27,6 +28,8 @@ import {
   IconCozChat,
   IconCozDatabase,
   IconCozDocument,
+  IconCozFolder,
+  IconCozFolderFill,
   IconCozKnowledge,
   IconCozKnowledgeFill,
   IconCozPlugin,
@@ -131,6 +134,15 @@ export const GlobalLayoutComposed: FC<PropsWithChildren> = ({ children }) => {
       path: spaceTarget('skills'),
       activeMatch: spaceMatch('skills'),
       dataTestId: 'layout_skills-button',
+      ...noSpaceNavProps,
+    },
+    {
+      title: '文件库',
+      icon: <IconCozFolder />,
+      activeIcon: <IconCozFolderFill className="text-[#2B5CFF]" />,
+      path: spaceTarget('files'),
+      activeMatch: spaceMatch('files'),
+      dataTestId: 'layout_files-button',
       ...noSpaceNavProps,
     },
     {

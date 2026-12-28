@@ -47,6 +47,8 @@ export interface ResourceListItem {
   slug?: string;
   latest_version?: string;
   file_count?: number;
+  used_bytes?: number;
+  quota_bytes?: number;
   created_at: number;
   updated_at: number;
 }
@@ -136,6 +138,17 @@ export const ResourceTable = ({
   const isKnowledge = kind === 'knowledge';
   const isMCP = kind === 'mcp';
   const isSkill = kind === 'skills';
+  const isFiles = kind === 'files';
+  const formatBytes = (b?: number) => {
+    const v = b ?? 0;
+    if (v < 1024) {
+      return `${v} B`;
+    }
+    if (v < 1024 * 1024) {
+      return `${(v / 1024).toFixed(1)} KB`;
+    }
+    return `${(v / (1024 * 1024)).toFixed(1)} MB`;
+  };
   const dbLabel = (t?: string) => {
     switch (t) {
       case 'postgres':
@@ -213,6 +226,11 @@ export const ResourceTable = ({
                           v{r.latest_version.replace(/^v/i, '')}
                         </Tag>
                       ) : null}
+                      {isFiles && r.slug ? (
+                        <Tag size="small" color="blue" className="ml-[6px]">
+                          /workspace/{r.slug}
+                        </Tag>
+                      ) : null}
                     </Typography.Text>
                     <div className="text-[12px] coz-fg-dim truncate">
                       {isDatabase && r.host
@@ -258,8 +276,10 @@ export const ResourceTable = ({
                   ? '工具 / 状态'
                   : isSkill
                     ? '文件 / 状态'
-                    : '状态',
-              width: isMCP || isSkill ? 140 : 90,
+                    : isFiles
+                      ? '文件 / 用量'
+                      : '状态',
+              width: isMCP || isSkill || isFiles ? 160 : 90,
               render: (_: unknown, r: ResourceListItem) =>
                 isDatabase ? (
                   <span className="text-[13px] coz-fg-secondary">
@@ -297,6 +317,15 @@ export const ResourceTable = ({
                         : r.biz_status === 3
                           ? '已下架'
                           : '草稿'}
+                    </Tag>
+                  </div>
+                ) : isFiles ? (
+                  <div className="flex items-center gap-[6px]">
+                    <span className="text-[13px] coz-fg-secondary">
+                      {r.file_count ?? 0} 文件
+                    </span>
+                    <Tag color="grey" size="small">
+                      {formatBytes(r.used_bytes)}
                     </Tag>
                   </div>
                 ) : hasPublishFilter ? (

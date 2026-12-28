@@ -34,6 +34,7 @@ const (
 	ResTypeKnowledge int16 = 4
 	ResTypeDatabase  int16 = 6
 	ResTypeSkill     int16 = 7
+	ResTypeFileBox   int16 = 8
 )
 
 type Record struct {
@@ -61,7 +62,7 @@ func Default() *Repo     { return defaultRepo }
 
 func IsValidResType(rt int16) bool {
 	switch rt {
-	case ResTypeMCP, ResTypeWorkflow, ResTypeKnowledge, ResTypeDatabase, ResTypeSkill:
+	case ResTypeMCP, ResTypeWorkflow, ResTypeKnowledge, ResTypeDatabase, ResTypeSkill, ResTypeFileBox:
 		return true
 	default:
 		return false
@@ -143,6 +144,8 @@ func (r *Repo) assertResourceExistsInSpace(ctx context.Context, spaceID int64, r
 		err = r.db.WithContext(ctx).Raw("SELECT COUNT(*) FROM datasource_connection WHERE id = ? AND space_id = ? AND deleted_at IS NULL", resID, spaceID).Scan(&count).Error
 	case ResTypeSkill:
 		err = r.db.WithContext(ctx).Raw("SELECT COUNT(*) FROM skill WHERE id = ? AND space_id = ? AND deleted_at IS NULL", resID, spaceID).Scan(&count).Error
+	case ResTypeFileBox:
+		err = r.db.WithContext(ctx).Raw("SELECT COUNT(*) FROM file_box WHERE id = ? AND space_id = ? AND deleted_at IS NULL", resID, spaceID).Scan(&count).Error
 	default:
 		return fmt.Errorf("unsupported res_type: %d", resType)
 	}

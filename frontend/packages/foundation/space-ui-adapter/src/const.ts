@@ -20,6 +20,7 @@ export enum SpaceSubModuleEnum {
   KNOWLEDGE = 'knowledge',
   MCP = 'mcp',
   SKILLS = 'skills',
+  FILES = 'files',
   DATABASES = 'databases',
 }
 
@@ -30,5 +31,6 @@ export const RESOURCE_KIND_TITLES: Record<string, string> = {
   [SpaceSubModuleEnum.KNOWLEDGE]: '知识库',
   [SpaceSubModuleEnum.MCP]: 'MCP',
   [SpaceSubModuleEnum.SKILLS]: 'Skills',
+  [SpaceSubModuleEnum.FILES]: '文件库',
   [SpaceSubModuleEnum.DATABASES]: '数据库',
 };

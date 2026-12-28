@@ -21,6 +21,7 @@ import (
 	"fmt"
 
 	"github.com/newcoze/newcoze/backend/crossdomain/datasource"
+	crossfilebox "github.com/newcoze/newcoze/backend/crossdomain/filebox"
 	"github.com/newcoze/newcoze/backend/crossdomain/knowledge"
 	crossmcp "github.com/newcoze/newcoze/backend/crossdomain/mcp"
 	crossskill "github.com/newcoze/newcoze/backend/crossdomain/skill"
@@ -95,6 +96,39 @@ func (q *SkillResourceQueryer) QueryResourceInfo(ctx context.Context, resourceID
 
 func (q *SkillResourceQueryer) GetResourceType() ResourceType {
 	return ResourceTypeSkill
+}
+
+type FileBoxResourceQueryer struct {
+	fileBoxService crossfilebox.FileBox
+}
+
+func NewFileBoxResourceQueryer() *FileBoxResourceQueryer {
+	return &FileBoxResourceQueryer{
+		fileBoxService: crossfilebox.DefaultSVC(),
+	}
+}
+
+func (q *FileBoxResourceQueryer) QueryResourceInfo(ctx context.Context, resourceIDs []int64, _ *bool) ([]*ResourceInfo, error) {
+	boxes, err := q.fileBoxService.MGetFileBoxes(ctx, resourceIDs)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query fileboxes: %w", err)
+	}
+	var result []*ResourceInfo
+	for _, b := range boxes {
+		if b == nil {
+			continue
+		}
+		result = append(result, &ResourceInfo{
+			ID:        b.ID,
+			CreatorID: b.CreatorID,
+			SpaceID:   &b.SpaceID,
+		})
+	}
+	return result, nil
+}
+
+func (q *FileBoxResourceQueryer) GetResourceType() ResourceType {
+	return ResourceTypeFileBox
 }
 
 type WorkflowResourceQueryer struct {

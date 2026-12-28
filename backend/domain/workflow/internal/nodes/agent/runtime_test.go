@@ -18,8 +18,12 @@ package agent
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -28,9 +32,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	fileboxentity "github.com/newcoze/newcoze/backend/domain/filebox/entity"
 	skillentity "github.com/newcoze/newcoze/backend/domain/skill/entity"
 	skillsvc "github.com/newcoze/newcoze/backend/domain/skill/service"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
+	"github.com/newcoze/newcoze/backend/infra/coderunner"
+	sandboxclient "github.com/newcoze/newcoze/backend/infra/coderunner/impl/sandbox"
+	"github.com/newcoze/newcoze/backend/pkg/secretbox"
+	"github.com/newcoze/newcoze/backend/sandboxd"
 )
 
 type fakeAgentModel struct {
@@ -317,6 +326,42 @@ func TestAgentRuntimeExecutionBoundaries(t *testing.T) {
 }
 
 func TestRunSkillScriptIsolation(t *testing.T) {
+	require.NoError(t, secretbox.SetMasterKeyString("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"))
+
+	wsFileBytes := []byte("workspace-secret-report=999")
+	sum := sha256.Sum256(wsFileBytes)
+	wsSHA := hex.EncodeToString(sum[:])
+
+	blobSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/"+wsSHA) {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(wsFileBytes)
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer blobSrv.Close()
+
+	sbRunner, err := sandboxd.NewRunner(sandboxd.Config{
+		WorkRoot:               t.TempDir(),
+		CacheDir:               t.TempDir(),
+		MaxConcurrency:         4,
+		AllowUnisolatedForTest: true,
+	})
+	require.NoError(t, err)
+	sbSrv := httptest.NewServer(sandboxd.NewServer(sbRunner, "test-tok"))
+	defer sbSrv.Close()
+
+	prev := coderunner.GetSandboxClient()
+	coderunner.SetSandboxClient(sandboxclient.NewRunner(&sandboxclient.Config{
+		Endpoints:       []string{sbSrv.URL},
+		AuthToken:       "test-tok",
+		CallbackBaseURL: blobSrv.URL,
+		TimeoutSeconds:  15,
+		MemoryLimitMB:   256,
+	}))
+	defer coderunner.SetSandboxClient(prev)
+
 	resolved := &skillsvc.ResolvedSkill{
 		SkillID: 1,
 		Slug:    "demo-skill",
@@ -324,16 +369,29 @@ func TestRunSkillScriptIsolation(t *testing.T) {
 		Files: []*skillentity.SkillFile{
 			{Path: "SKILL.md", Content: "---\nname: demo\ndescription: demo\n---\nbody"},
 			{Path: "references/data.txt", Content: "hello-from-ref"},
-			{Path: "scripts/echo.py", Content: "import os, sys, json\nref = open(os.path.join(os.environ['SKILL_DIR'], 'references/data.txt')).read()\ndata = json.loads(sys.stdin.read())\nprint(json.dumps({'ref': ref, 'x': data['x']}))\n"},
+			{Path: "scripts/echo.py", Content: "import os, sys, json\nref = open(os.path.join(os.environ['SKILL_DIR'], 'references/data.txt')).read()\nws = open(os.path.join(os.environ['WORKSPACE_DIR'], 'finance', 'q1.txt')).read()\ndata = json.loads(sys.stdin.read())\nprint(json.dumps({'ref': ref, 'ws': ws, 'x': data['x']}))\n"},
 		},
 	}
-	res, err := RunSkillScript(context.Background(), resolved, "scripts/echo.py", nil, map[string]any{"x": 42})
+	fileBoxes := []*fileboxentity.ResolvedFileBox{
+		{
+			BoxID:   10,
+			SpaceID: 100,
+			Slug:    "finance",
+			Name:    "Finance",
+			Files: []*fileboxentity.FileBoxEntry{
+				{Path: "q1.txt", SHA256: wsSHA, SizeBytes: int64(len(wsFileBytes)), IsText: true},
+			},
+		},
+	}
+
+	res, err := RunSkillScript(context.Background(), 100, resolved, fileBoxes, "scripts/echo.py", nil, map[string]any{"x": 42})
 	require.NoError(t, err)
 	assert.Equal(t, 0, res.ExitCode)
 	assert.True(t, strings.Contains(res.Stdout, "hello-from-ref"))
+	assert.True(t, strings.Contains(res.Stdout, "workspace-secret-report=999"))
 	assert.True(t, strings.Contains(res.Stdout, "42"))
 
 	// Reject executing non-scripts file.
-	_, err = RunSkillScript(context.Background(), resolved, "references/data.txt", nil, nil)
+	_, err = RunSkillScript(context.Background(), 100, resolved, fileBoxes, "references/data.txt", nil, nil)
 	assert.Error(t, err)
 }

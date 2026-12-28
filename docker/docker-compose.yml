@@ -24,6 +24,9 @@ name: newcoze
 #                           (enable AOF + primary/replica or managed Redis in production).
 #   - migrate             : one-shot schema migration runner (idempotent, advisory-locked).
 #   - newcoze-server      : backend, built locally from backend/Dockerfile.
+#   - newcoze-sandbox     : standalone stateless execution sandbox (bubblewrap + Python + Node.js),
+#                           built locally from sandbox/Dockerfile with NO .env or DB access.
+#                           Can be scaled across multiple hosts horizontally.
 #   - newcoze-web         : frontend + nginx reverse proxy, built locally from
 #                           frontend/Dockerfile; serves the SPA and proxies the API.
 #
@@ -146,6 +149,40 @@ services:
     environment:
       LISTEN_ADDR: ":8888"
       INSTANCE_ID: "newcoze-server"
+      SANDBOX_ENDPOINTS: ${SANDBOX_ENDPOINTS:-http://newcoze-sandbox:9000}
+      SANDBOX_AUTH_TOKEN: ${SANDBOX_AUTH_TOKEN:-}
+      SANDBOX_CALLBACK_BASE_URL: ${SANDBOX_CALLBACK_BASE_URL:-http://newcoze-server:8888}
+    networks:
+      - newcoze-network
+      - newcoze-sandbox-network
+
+  # Standalone isolated code & skill script execution sandbox.
+  # Connected ONLY to newcoze-sandbox-network (cannot reach PostgreSQL or Redis) and mounts NO .env or business files.
+  newcoze-sandbox:
+    build:
+      context: ..
+      dockerfile: sandbox/Dockerfile
+    image: newcoze-sandbox:local
+    restart: always
+    environment:
+      SANDBOX_LISTEN_ADDR: ":9000"
+      SANDBOX_AUTH_TOKEN: ${SANDBOX_AUTH_TOKEN:-}
+      SANDBOX_MAX_CONCURRENCY: ${SANDBOX_MAX_CONCURRENCY:-8}
+      SANDBOX_CACHE_MAX_MB: ${SANDBOX_CACHE_MAX_MB:-2048}
+    cap_add:
+      - SYS_ADMIN
+    security_opt:
+      - apparmor:unconfined
+    tmpfs:
+      - /tmp/newcoze-sandbox-runs:rw,nosuid,nodev,size=1024m
+    networks:
+      - newcoze-sandbox-network
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -fsS http://127.0.0.1:9000/healthz >/dev/null || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
 
   newcoze-web:
     build:
@@ -166,6 +203,8 @@ services:
 
 networks:
   newcoze-network:
+    driver: bridge
+  newcoze-sandbox-network:
     driver: bridge
 
 volumes:

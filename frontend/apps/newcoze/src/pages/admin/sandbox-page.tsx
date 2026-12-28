@@ -14,9 +14,18 @@
  * limitations under the License.
  */
 
+/* eslint-disable @newcoze-arch/max-line-per-function -- admin form page */
 import { useEffect, useState } from 'react';
 
-import { Button, InputNumber, Select, Toast } from '@coze-arch/coze-design';
+import {
+  Button,
+  Input,
+  InputNumber,
+  Switch,
+  Tag,
+  TextArea,
+  Toast,
+} from '@coze-arch/coze-design';
 
 import { adminFetch } from './api';
 import {
@@ -27,56 +36,141 @@ import {
   AdminPageShell,
 } from './admin-form-ui';
 
-interface SandboxBasicConfiguration {
-  code_runner_type?: number;
-  sandbox_config?: {
-    timeout_seconds?: number;
-    memory_limit_mb?: number;
-    [key: string]: unknown;
-  };
-  [key: string]: unknown;
+interface SandboxConfigResponse {
+  endpoints?: string;
+  has_auth_token?: boolean;
+  auth_token_masked?: string;
+  callback_base_url?: string;
+  timeout_seconds?: number;
+  memory_limit_mb?: number;
+  max_output_kb?: number;
+  allow_net?: boolean;
 }
 
-interface BasicConfigResponse {
-  configuration?: SandboxBasicConfiguration;
+interface SandboxHealthInfo {
+  status: string;
+  isolation_mode: string;
+  bwrap_available: boolean;
+  python_available: boolean;
+  node_available: boolean;
+  active_runs: number;
+  max_concurrency: number;
+  cache_blobs: number;
+  cache_bytes: number;
 }
+
+interface EndpointHealthResult {
+  endpoint: string;
+  healthy: boolean;
+  error?: string;
+  info?: SandboxHealthInfo;
+}
+
+interface SandboxTestResponse {
+  healthy_count: number;
+  total_count: number;
+  endpoints: EndpointHealthResult[];
+}
+
+const formatBytes = (bytes: number) => {
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
 
 export const AdminSandboxPage = () => {
-  const [rawCfg, setRawCfg] = useState<SandboxBasicConfiguration>({});
-  const [runnerType, setRunnerType] = useState<number>(1);
+  const [endpoints, setEndpoints] = useState('http://newcoze-sandbox:9000');
+  const [authToken, setAuthToken] = useState('');
+  const [hasAuthToken, setHasAuthToken] = useState(false);
+  const [callbackBaseUrl, setCallbackBaseUrl] = useState(
+    'http://newcoze-server:8888',
+  );
   const [timeoutSec, setTimeoutSec] = useState<number>(30);
-  const [memMB, setMemMB] = useState<number>(128);
+  const [memMB, setMemMB] = useState<number>(256);
+  const [maxOutputKB, setMaxOutputKB] = useState<number>(64);
+  const [allowNet, setAllowNet] = useState<boolean>(false);
+
   const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [healthResults, setHealthResults] = useState<EndpointHealthResult[]>(
+    [],
+  );
 
   useEffect(() => {
-    adminFetch<BasicConfigResponse>('/api/admin/config/basic/get')
-      .then(data => {
-        const cfg = data.configuration || {};
-        setRawCfg(cfg);
-        setRunnerType(cfg.code_runner_type ?? 1);
-        setTimeoutSec(cfg.sandbox_config?.timeout_seconds ?? 30);
-        setMemMB(cfg.sandbox_config?.memory_limit_mb ?? 128);
+    adminFetch<SandboxConfigResponse>('/api/admin/config/sandbox')
+      .then(cfg => {
+        if (cfg.endpoints) {
+          setEndpoints(cfg.endpoints);
+        }
+        setHasAuthToken(Boolean(cfg.has_auth_token));
+        if (cfg.callback_base_url) {
+          setCallbackBaseUrl(cfg.callback_base_url);
+        }
+        setTimeoutSec(cfg.timeout_seconds ?? 30);
+        setMemMB(cfg.memory_limit_mb ?? 256);
+        setMaxOutputKB(cfg.max_output_kb ?? 64);
+        setAllowNet(Boolean(cfg.allow_net));
       })
       .catch(e => Toast.error((e as Error).message));
   }, []);
 
+  const buildPayload = () => {
+    const payload: Record<string, unknown> = {
+      endpoints: endpoints.trim(),
+      callback_base_url: callbackBaseUrl.trim(),
+      timeout_seconds: timeoutSec,
+      memory_limit_mb: memMB,
+      max_output_kb: maxOutputKB,
+      allow_net: allowNet,
+    };
+    if (authToken.trim() !== '') {
+      payload.auth_token = authToken.trim();
+    }
+    return payload;
+  };
+
+  const handleTest = async () => {
+    setTesting(true);
+    try {
+      const res = await adminFetch<SandboxTestResponse>(
+        '/api/admin/config/sandbox/test',
+        {
+          method: 'POST',
+          body: JSON.stringify(buildPayload()),
+        },
+      );
+      setHealthResults(res.endpoints ?? []);
+      if (res.healthy_count === res.total_count && res.total_count > 0) {
+        Toast.success(`全部 ${res.total_count} 个沙箱节点健康可用`);
+      } else {
+        Toast.warning(
+          `${res.healthy_count}/${res.total_count} 个沙箱节点可用，请检查异常节点`,
+        );
+      }
+    } catch (e) {
+      Toast.error((e as Error).message);
+    } finally {
+      setTesting(false);
+    }
+  };
+
   const handleSave = async () => {
     setSaving(true);
     try {
-      const next = {
-        ...rawCfg,
-        code_runner_type: runnerType,
-        sandbox_config: {
-          ...(rawCfg.sandbox_config || {}),
-          timeout_seconds: timeoutSec,
-          memory_limit_mb: memMB,
+      const res = await adminFetch<SandboxConfigResponse>(
+        '/api/admin/config/sandbox',
+        {
+          method: 'POST',
+          body: JSON.stringify(buildPayload()),
         },
-      };
-      await adminFetch('/api/admin/config/basic/save', {
-        method: 'POST',
-        body: JSON.stringify({ configuration: next }),
-      });
-      Toast.success('代码沙箱配置已保存并热重载');
+      );
+      setHasAuthToken(Boolean(res.has_auth_token));
+      setAuthToken('');
+      Toast.success('独立沙箱集群配置已保存并热重载');
     } catch (e) {
       Toast.error((e as Error).message);
     } finally {
@@ -87,39 +181,114 @@ export const AdminSandboxPage = () => {
   return (
     <AdminPageShell
       title="代码沙箱"
-      description="配置工作流代码节点的运行引擎及单次执行的超时与内存限制。"
+      description="配置独立隔离沙箱服务（newcoze-sandbox）集群，统一承接工作流 Python / JavaScript 代码节点与 Agent Skill 脚本执行（含只读文件库挂载）。已移除本地直跑模式以确保生产安全。"
     >
       <AdminFormSection
-        title="执行引擎"
-        description="决定代码节点中的脚本在何种隔离环境中运行。"
+        title="独立沙箱集群"
+        description="支持配置单个或多个沙箱节点（逗号或换行分隔）。系统将按工作空间 ID 一致性哈希路由以最大化只读文件缓存命中率，并在节点繁忙或不可用时自动故障转移。"
       >
-        <AdminFieldGrid>
+        <AdminFieldGrid cols={1}>
           <AdminField
-            label="运行模式"
-            hint="决定工作流代码节点脚本在本地进程还是 Deno 隔离沙箱中执行"
+            label="沙箱节点地址列表"
+            hint="例如 http://newcoze-sandbox:9000；多机扩容时用逗号或换行填写多个节点地址"
           >
-            <Select
-              value={runnerType}
-              onChange={v => setRunnerType(Number(v))}
-              optionList={[
-                { label: '本地进程 (Local)', value: 0 },
-                { label: 'Deno 沙箱 (推荐)', value: 1 },
-              ]}
-              className="w-full"
+            <TextArea
+              autosize={{ minRows: 2, maxRows: 5 }}
+              value={endpoints}
+              onChange={setEndpoints}
+              placeholder="http://newcoze-sandbox:9000"
             />
           </AdminField>
         </AdminFieldGrid>
+
+        <AdminFieldGrid>
+          <AdminField
+            label="沙箱认证令牌（可选）"
+            hint={
+              hasAuthToken
+                ? '已配置令牌（留空保存将保留原值）'
+                : '对应沙箱容器环境变量 SANDBOX_AUTH_TOKEN，建议多机部署时启用'
+            }
+          >
+            <Input
+              mode="password"
+              value={authToken}
+              onChange={setAuthToken}
+              placeholder={hasAuthToken ? '••••••••（留空保持不变）' : '未设置'}
+            />
+          </AdminField>
+          <AdminField
+            label="内部只读文件回调地址"
+            hint="沙箱节点拉取签名只读文件库对象时访问的主服务内网地址（如 http://newcoze-server:8888）"
+          >
+            <Input
+              value={callbackBaseUrl}
+              onChange={setCallbackBaseUrl}
+              placeholder="http://newcoze-server:8888"
+            />
+          </AdminField>
+        </AdminFieldGrid>
+
+        {healthResults.length > 0 ? (
+          <div className="mt-[12px] flex flex-col gap-[8px]">
+            {healthResults.map(item => (
+              <div
+                key={item.endpoint}
+                className="p-[10px] rounded-[8px] border border-solid coz-stroke-primary coz-bg-max flex items-center justify-between gap-[12px] flex-wrap"
+              >
+                <div className="flex items-center gap-[8px] min-w-0">
+                  <Tag color={item.healthy ? 'green' : 'red'} size="small">
+                    {item.healthy ? '健康' : '异常'}
+                  </Tag>
+                  <span className="font-mono text-[12px] truncate">
+                    {item.endpoint}
+                  </span>
+                </div>
+                {item.healthy && item.info ? (
+                  <div className="flex items-center gap-[6px] flex-wrap text-[12px] coz-fg-secondary">
+                    <Tag size="small" color="blue">
+                      隔离: {item.info.isolation_mode}
+                    </Tag>
+                    <Tag
+                      size="small"
+                      color={item.info.python_available ? 'cyan' : 'grey'}
+                    >
+                      Python {item.info.python_available ? '✓' : '✗'}
+                    </Tag>
+                    <Tag
+                      size="small"
+                      color={item.info.node_available ? 'cyan' : 'grey'}
+                    >
+                      Node.js {item.info.node_available ? '✓' : '✗'}
+                    </Tag>
+                    <span>
+                      并发 {item.info.active_runs}/{item.info.max_concurrency}
+                    </span>
+                    <span>
+                      缓存 {item.info.cache_blobs} 文件 (
+                      {formatBytes(item.info.cache_bytes)})
+                    </span>
+                  </div>
+                ) : (
+                  <span className="text-[12px] text-red-500">
+                    {item.error || '连接失败'}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : null}
       </AdminFormSection>
 
       <AdminFormSection
-        title="资源限制"
-        description="限制单次代码执行的时长与内存占用，防止异常脚本拖垮服务。"
+        title="资源与网络隔离"
+        description="限制单次代码/脚本执行的时长、内存、输出大小与网络出站权限。"
         divided={false}
       >
         <AdminFieldGrid>
           <AdminField
             label="执行超时（秒）"
-            hint="工作流代码节点单次运行的最大耗时，超时将自动终止并报错"
+            hint="单次运行最大耗时（1–300 秒），超时将立即终止整个进程组"
           >
             <InputNumber
               className="w-full"
@@ -131,20 +300,43 @@ export const AdminSandboxPage = () => {
           </AdminField>
           <AdminField
             label="内存上限（MB）"
-            hint="工作流代码节点单次运行可占用的最大内存，防止异常脚本影响服务稳定"
+            hint="单次运行可占用的最大内存（64–4096 MB），超限将被强制回收"
           >
             <InputNumber
               className="w-full"
-              min={32}
+              min={64}
               max={4096}
               value={memMB}
-              onChange={v => setMemMB(Number(v) || 128)}
+              onChange={v => setMemMB(Number(v) || 256)}
             />
+          </AdminField>
+          <AdminField
+            label="输出截断上限（KB）"
+            hint="单次执行的 stdout / stderr 最大采集大小（16–4096 KB）"
+          >
+            <InputNumber
+              className="w-full"
+              min={16}
+              max={4096}
+              value={maxOutputKB}
+              onChange={v => setMaxOutputKB(Number(v) || 64)}
+            />
+          </AdminField>
+          <AdminField
+            label="允许沙箱内脚本访问网络"
+            hint="默认关闭（推荐）：沙箱在独立网络命名空间中运行，彻底隔绝内网数据库与外部请求"
+          >
+            <div className="pt-[6px]">
+              <Switch checked={allowNet} onChange={setAllowNet} />
+            </div>
           </AdminField>
         </AdminFieldGrid>
       </AdminFormSection>
 
       <AdminFormActions>
+        <Button loading={testing} onClick={handleTest}>
+          检测节点连通性
+        </Button>
         <Button
           color="hgltplus"
           className="!bg-[#2B5CFF]"

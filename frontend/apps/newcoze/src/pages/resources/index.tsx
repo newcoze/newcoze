@@ -22,4 +22,5 @@ export const ChatflowsPage = () => <ResourceListPage kind="chatflows" />;
 export const KnowledgePage = () => <ResourceListPage kind="knowledge" />;
 export const MCPPage = () => <ResourceListPage kind="mcp" />;
 export const SkillsPage = () => <ResourceListPage kind="skills" />;
+export const FilesPage = () => <ResourceListPage kind="files" />;
 export const DatabasesPage = () => <ResourceListPage kind="databases" />;

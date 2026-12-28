@@ -30,6 +30,15 @@ export interface AgentSkillRefDTO {
   slug?: string;
 }
 
+export interface AgentFileBoxRefDTO {
+  filebox_id: string;
+  sub_path?: string;
+  // UI display cache
+  name?: string;
+  slug?: string;
+  description?: string;
+}
+
 export interface AgentMCPToolRefDTO {
   server_id: string;
   tool_id: string;
@@ -68,6 +77,7 @@ export interface AgentParamDTO {
   task_prompt?: string;
   output_format?: 'text' | 'markdown' | 'json';
   skills?: AgentSkillRefDTO[];
+  fileboxes?: AgentFileBoxRefDTO[];
   mcp_tools?: AgentMCPToolRefDTO[];
   knowledge_list?: AgentKnowledgeRefDTO[];
   knowledge_setting?: AgentKnowledgeStrategyDTO;

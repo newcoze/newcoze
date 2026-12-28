@@ -66,6 +66,9 @@ export const MCPPage = lazy(() =>
 export const SkillsPage = lazy(() =>
   import('../pages/resources').then(m => ({ default: m.SkillsPage })),
 );
+export const FilesPage = lazy(() =>
+  import('../pages/resources').then(m => ({ default: m.FilesPage })),
+);
 export const DatabasesPage = lazy(() =>
   import('../pages/resources').then(m => ({ default: m.DatabasesPage })),
 );
@@ -116,6 +119,13 @@ export const MCPDetailPage = lazy(() =>
 export const SkillDetailPage = lazy(() =>
   import('../pages/skill/skill-detail-page').then(m => ({
     default: m.SkillDetailPage,
+  })),
+);
+
+// Workspace Read-Only FileBox detail page
+export const FileBoxDetailPage = lazy(() =>
+  import('../pages/filebox/filebox-detail-page').then(m => ({
+    default: m.FileBoxDetailPage,
   })),
 );
 
