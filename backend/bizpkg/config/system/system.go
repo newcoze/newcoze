@@ -14,9 +14,11 @@
  * limitations under the License.
  */
 
-// Package system manages hot-reloadable system settings (docs URL, default locale,
-// session TTL, outbound SSRF policy, object storage config, and config_version)
-// persisted in kv_entries with AES-256-GCM encryption for secret fields.
+// Package system manages hot-reloadable platform settings:
+// - system settings (ServerHost, docs URL, default locale) in "system_settings"
+// - security settings (session TTL, cookie attrs, CORS, SSRF & ext DB allowlists) in "security_settings"
+// - object storage config in "storage_config" (with AES-256-GCM encryption for secrets)
+// - shared config_version for multi-instance hot reload.
 package system
 
 import (
@@ -24,7 +26,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/url"
 	"strings"
 	"sync/atomic"
 
@@ -37,33 +38,21 @@ import (
 )
 
 const (
-	Namespace            = "kv_system_ns"
-	settingsKey          = "system_settings"
-	storageConfigKey     = "storage_config"
-	configVersionKey     = "config_version"
-	DefaultDocsURL       = "https://www.newcoze.com/open/docs/guides"
-	DefaultLocaleZH      = "zh-CN"
-	DefaultLocaleEN      = "en-US"
-	DefaultSessionDays   = 30
-	DefaultCookieSameSite = "lax"
-	DefaultCookieSecure   = "auto"
-	DefaultServerHost     = "http://127.0.0.1:8888"
+	Namespace         = "kv_system_ns"
+	settingsKey       = "system_settings"
+	storageConfigKey  = "storage_config"
+	configVersionKey  = "config_version"
+	DefaultDocsURL    = "https://www.newcoze.com/open/docs/guides"
+	DefaultLocaleZH   = "zh-CN"
+	DefaultLocaleEN   = "en-US"
+	DefaultServerHost = "http://127.0.0.1:8888"
 )
 
+// Settings holds basic site-level system settings.
 type Settings struct {
-	ServerHost               string `json:"server_host"`
-	DocsURL                  string `json:"docs_url"`
-	DefaultLocale            string `json:"default_locale"` // "zh-CN" | "en-US"
-	SessionTTLDays           int    `json:"session_ttl_days"`
-	CORSAllowOrigins         string `json:"cors_allow_origins"`
-	CookieSameSite           string `json:"cookie_samesite"` // "lax" | "strict" | "none"
-	CookieSecure             string `json:"cookie_secure"`   // "auto" | "true" | "false"
-	SSRFAllowPrivateNetwork  bool   `json:"ssrf_allow_private_network"`
-	SSRFAllowHosts           string `json:"ssrf_allow_hosts"`
-	SSRFAllowCIDRs           string `json:"ssrf_allow_cidrs"`
-	ExtDBAllowPrivateNetwork bool   `json:"ext_db_allow_private_network"`
-	ExtDBAllowHosts          string `json:"ext_db_allow_hosts"`
-	ExtDBAllowCIDRs          string `json:"ext_db_allow_cidrs"`
+	ServerHost    string `json:"server_host"`
+	DocsURL       string `json:"docs_url"`
+	DefaultLocale string `json:"default_locale"` // "zh-CN" | "en-US"
 }
 
 type VersionPayload struct {
@@ -71,90 +60,32 @@ type VersionPayload struct {
 }
 
 type Store struct {
-	db         *gorm.DB
-	settingsKV *kvstore.KVStore[Settings]
-	storageKV  *kvstore.KVStore[storageimpl.BackendConfig]
-	versionKV  *kvstore.KVStore[VersionPayload]
-	cached     atomic.Pointer[Settings]
+	db               *gorm.DB
+	settingsKV       *kvstore.KVStore[Settings]
+	securityKV       *kvstore.KVStore[SecuritySettings]
+	legacySecurityKV *kvstore.KVStore[legacySecurityRecord]
+	storageKV        *kvstore.KVStore[storageimpl.BackendConfig]
+	versionKV        *kvstore.KVStore[VersionPayload]
+	cached           atomic.Pointer[Settings]
+	cachedSecurity   atomic.Pointer[SecuritySettings]
 }
 
 func NewStore(db *gorm.DB) *Store {
 	return &Store{
-		db:         db,
-		settingsKV: kvstore.New[Settings](db),
-		storageKV:  kvstore.New[storageimpl.BackendConfig](db),
-		versionKV:  kvstore.New[VersionPayload](db),
+		db:               db,
+		settingsKV:       kvstore.New[Settings](db),
+		securityKV:       kvstore.New[SecuritySettings](db),
+		legacySecurityKV: kvstore.New[legacySecurityRecord](db),
+		storageKV:        kvstore.New[storageimpl.BackendConfig](db),
+		versionKV:        kvstore.New[VersionPayload](db),
 	}
 }
 
 func DefaultSettings() *Settings {
 	return &Settings{
-		DocsURL:        DefaultDocsURL,
-		DefaultLocale:  DefaultLocaleZH,
-		SessionTTLDays: DefaultSessionDays,
-		CookieSameSite: DefaultCookieSameSite,
-		CookieSecure:   DefaultCookieSecure,
+		DocsURL:       DefaultDocsURL,
+		DefaultLocale: DefaultLocaleZH,
 	}
-}
-
-func NormalizeCookieSameSite(v string) string {
-	switch strings.ToLower(strings.TrimSpace(v)) {
-	case "strict":
-		return "strict"
-	case "none":
-		return "none"
-	default:
-		return DefaultCookieSameSite
-	}
-}
-
-func NormalizeCookieSecure(v string) string {
-	switch strings.ToLower(strings.TrimSpace(v)) {
-	case "true", "1", "yes":
-		return "true"
-	case "false", "0", "no":
-		return "false"
-	default:
-		return DefaultCookieSecure
-	}
-}
-
-// SplitCORSOrigins splits a comma/semicolon/newline-separated CORS origin list,
-// trimming whitespace and trailing slashes.
-func SplitCORSOrigins(raw string) []string {
-	raw = strings.ReplaceAll(raw, "\r\n", ",")
-	raw = strings.ReplaceAll(raw, "\n", ",")
-	raw = strings.ReplaceAll(raw, ";", ",")
-	parts := strings.Split(raw, ",")
-	out := make([]string, 0, len(parts))
-	for _, p := range parts {
-		trimmed := strings.TrimRight(strings.TrimSpace(p), "/")
-		if trimmed != "" {
-			out = append(out, trimmed)
-		}
-	}
-	return out
-}
-
-// ValidateCORSOrigins checks that each entry is "*" or a valid http(s) origin
-// with a non-empty host and no query or fragment.
-func ValidateCORSOrigins(raw string) error {
-	for _, origin := range SplitCORSOrigins(raw) {
-		if origin == "*" {
-			continue
-		}
-		u, err := url.Parse(origin)
-		if err != nil {
-			return fmt.Errorf("invalid origin %q: %w", origin, err)
-		}
-		if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			return fmt.Errorf("invalid origin %q: must be \"*\" or an http(s) URL", origin)
-		}
-		if u.RawQuery != "" || u.Fragment != "" {
-			return fmt.Errorf("invalid origin %q: query and fragment are not allowed", origin)
-		}
-	}
-	return nil
 }
 
 func NormalizeLocale(loc string) string {
@@ -191,11 +122,6 @@ func (s *Store) GetSettings(ctx context.Context) (*Settings, error) {
 	} else {
 		cfg.DefaultLocale = NormalizeLocale(cfg.DefaultLocale)
 	}
-	if cfg.SessionTTLDays <= 0 {
-		cfg.SessionTTLDays = DefaultSessionDays
-	}
-	cfg.CookieSameSite = NormalizeCookieSameSite(cfg.CookieSameSite)
-	cfg.CookieSecure = NormalizeCookieSecure(cfg.CookieSecure)
 	s.cached.Store(cfg)
 	return cfg, nil
 }
@@ -224,18 +150,31 @@ func (s *Store) GetCachedSettings() *Settings {
 	return DefaultSettings()
 }
 
-// SaveSettings persists system settings.
+// SaveSettings persists basic system settings to "system_settings".
 func (s *Store) SaveSettings(ctx context.Context, in *Settings) error {
-	out := *in
+	if in == nil {
+		return errors.New("system settings cannot be nil")
+	}
+	// Preserve any legacy security fields embedded in "system_settings" before
+	// rewriting the record with the slim system-only schema.
+	if _, err := s.securityKV.Get(ctx, Namespace, securitySettingsKey); errors.Is(err, kvstore.ErrKeyNotFound) {
+		if migrated, mErr := s.migrateLegacySecurityIfNeeded(ctx); mErr != nil {
+			return mErr
+		} else if migrated != nil {
+			s.cachedSecurity.Store(migrated)
+		}
+	} else if err != nil {
+		return err
+	}
+
+	out := Settings{
+		ServerHost:    strings.TrimSpace(in.ServerHost),
+		DocsURL:       strings.TrimSpace(in.DocsURL),
+		DefaultLocale: NormalizeLocale(in.DefaultLocale),
+	}
 	if out.DocsURL == "" {
 		out.DocsURL = DefaultDocsURL
 	}
-	out.DefaultLocale = NormalizeLocale(out.DefaultLocale)
-	if out.SessionTTLDays <= 0 {
-		out.SessionTTLDays = DefaultSessionDays
-	}
-	out.CookieSameSite = NormalizeCookieSameSite(out.CookieSameSite)
-	out.CookieSecure = NormalizeCookieSecure(out.CookieSecure)
 	if err := s.settingsKV.Save(ctx, Namespace, settingsKey, &out); err != nil {
 		return err
 	}

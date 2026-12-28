@@ -91,11 +91,11 @@
    - 启动时 `migrate` init 容器自动执行数据库迁移（本地开发可运行 `cd backend && go run ./cmd/migrate`）；
    - 首次空库自动创建默认管理员：邮箱 `admin@newcoze.local`（通过 `INIT_ADMIN_EMAIL` / `INIT_ADMIN_PASSWORD` 配置，未设置密码时会在启动日志生成随机高强度密码）；
    - 访问 `http://localhost:8888/sign` 登录（已移除用户自主注册）；
-   - 从左下角「管理后台」（仅管理员可见）进入 `/admin`，创建用户、空间、分配成员角色（编辑/只读）、生成空间 API Key 并配置模型/知识库（Embedding 与 Rerank）/对象存储/代码沙箱/系统与安全（Server Host、CORS、Cookie、SSRF）；
+   - 从左下角「管理后台」（仅管理员可见）进入 `/admin`，创建用户、空间、分配成员角色（编辑/只读）、生成空间 API Key 并配置模型/知识库（Embedding 与 Rerank）/对象存储/代码沙箱/系统设置（Server Host、文档入口、默认语言）/安全设置（登录会话、Cookie、CORS、SSRF 与外部数据库白名单）；
    - 访问 `http://localhost:8888/` 开始使用 Newcoze（未加入空间的用户会进入「未加入空间」提示页）。
 
 > [!WARNING]
-> **企业生产部署安全建议**：部署到公网或企业内网前，请务必修改 `docker/.env` 中的 `CONFIG_ENCRYPT_KEY`（32 字节随机主密钥）、`INIT_ADMIN_PASSWORD` 与数据库默认密码；在 `/admin/system` 限制 CORS 白名单、配置 Cookie `SameSite`/`Secure` 与审查 SSRF 策略；在 `/admin/storage` 配置对象存储（本地存储首次启动会自动生成随机 HMAC 签名密钥并加密入库），并优先使用托管的高可用 PostgreSQL + Redis 与 HTTPS 反向代理。
+> **企业生产部署安全建议**：部署到公网或企业内网前，请务必修改 `docker/.env` 中的 `CONFIG_ENCRYPT_KEY`（32 字节随机主密钥）、`INIT_ADMIN_PASSWORD` 与数据库默认密码；在 `/admin/security` 限制 CORS 白名单、配置 Cookie `SameSite`/`Secure` 与审查 SSRF 策略；在 `/admin/storage` 配置对象存储（本地存储首次启动会自动生成随机 HMAC 签名密钥并加密入库），并优先使用托管的高可用 PostgreSQL + Redis 与 HTTPS 反向代理。
 
 ## 开发指南
 

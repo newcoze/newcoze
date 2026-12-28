@@ -64,7 +64,7 @@ func buildCORSHandler(raw string) app.HandlerFunc {
 	return cors.New(cfg)
 }
 
-// DynamicCORSMW applies CORS policy loaded from hot-reloadable system settings.
+// DynamicCORSMW applies CORS policy loaded from hot-reloadable security settings.
 func DynamicCORSMW() app.HandlerFunc {
 	var cache atomic.Pointer[compiledCORS]
 	initHandler := buildCORSHandler("")
@@ -73,7 +73,7 @@ func DynamicCORSMW() app.HandlerFunc {
 	return func(ctx context.Context, c *app.RequestContext) {
 		raw := ""
 		if sys := bizconf.System(); sys != nil {
-			raw = sys.GetCachedSettings().CORSAllowOrigins
+			raw = sys.GetCachedSecuritySettings().CORSAllowOrigins
 		}
 		cur := cache.Load()
 		if cur == nil || cur.raw != raw {

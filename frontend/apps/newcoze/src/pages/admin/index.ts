@@ -23,3 +23,4 @@ export { AdminKnowledgePage } from './knowledge-page';
 export { AdminStoragePage } from './storage-page';
 export { AdminSandboxPage } from './sandbox-page';
 export { AdminSystemPage } from './system-page';
+export { AdminSecurityPage } from './security-page';

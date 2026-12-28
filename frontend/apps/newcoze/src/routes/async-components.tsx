@@ -150,3 +150,6 @@ export const AdminSandboxPage = lazy(() =>
 export const AdminSystemPage = lazy(() =>
   import('../pages/admin').then(m => ({ default: m.AdminSystemPage })),
 );
+export const AdminSecurityPage = lazy(() =>
+  import('../pages/admin').then(m => ({ default: m.AdminSecurityPage })),
+);

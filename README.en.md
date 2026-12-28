@@ -91,11 +91,11 @@ Instead of operating MySQL, Elasticsearch, Milvus, MinIO, NSQ, and Etcd, Newcoze
    - The `migrate` init container automatically applies SQL migrations on startup (or run `cd backend && go run ./cmd/migrate` locally).
    - On an empty database, the backend initializes one default admin: `admin@newcoze.local` (configure via `INIT_ADMIN_EMAIL` / `INIT_ADMIN_PASSWORD`; when password is unset, a random password is generated and logged at startup).
    - Sign in at `http://localhost:8888/sign` (self-registration is disabled).
-   - Open the Admin Console at `/admin` (visible only to admins in the bottom-left rail) to create users, spaces, assign members (`editor`/`viewer`), generate space API keys, and configure models, knowledge (embedding & rerank), storage, sandbox, and system security (Server Host, CORS, Cookie, SSRF).
+   - Open the Admin Console at `/admin` (visible only to admins in the bottom-left rail) to create users, spaces, assign members (`editor`/`viewer`), generate space API keys, and configure models, knowledge (embedding & rerank), storage, sandbox, system settings (Server Host, docs link, default locale), and security settings (session, Cookie, CORS, SSRF & external DB allowlist).
    - Open Newcoze Studio at `http://localhost:8888/` (users with zero spaces see the `/no-space` prompt).
 
 > [!WARNING]
-> **Production Security Checklist**: Before exposing Newcoze on a corporate or public network, replace `CONFIG_ENCRYPT_KEY` (32-byte random master key), `INIT_ADMIN_PASSWORD`, and default database credentials in `docker/.env`; configure CORS allowlist, Cookie `SameSite`/`Secure`, and SSRF policies in `/admin/system`; manage object storage in `/admin/storage` (localfs auto-generates an encrypted random HMAC secret on first boot); and place TLS termination in front of the service.
+> **Production Security Checklist**: Before exposing Newcoze on a corporate or public network, replace `CONFIG_ENCRYPT_KEY` (32-byte random master key), `INIT_ADMIN_PASSWORD`, and default database credentials in `docker/.env`; configure CORS allowlist, Cookie `SameSite`/`Secure`, and SSRF policies in `/admin/security`; manage object storage in `/admin/storage` (localfs auto-generates an encrypted random HMAC secret on first boot); and place TLS termination in front of the service.
 
 ## Developer Guide
 

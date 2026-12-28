@@ -50,6 +50,7 @@ import {
   AdminStoragePage,
   AdminSandboxPage,
   AdminSystemPage,
+  AdminSecurityPage,
 } from './async-components';
 
 export const router: ReturnType<typeof createBrowserRouter> =
@@ -128,6 +129,7 @@ export const router: ReturnType<typeof createBrowserRouter> =
             { path: 'storage', Component: AdminStoragePage },
             { path: 'sandbox', Component: AdminSandboxPage },
             { path: 'system', Component: AdminSystemPage },
+            { path: 'security', Component: AdminSecurityPage },
           ],
         },
         // Workspace Routing (strictly separated resource lists)

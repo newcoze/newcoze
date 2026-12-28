@@ -36,9 +36,9 @@ import (
 )
 
 func sessionCookieMaxAge() int {
-	days := 30
-	if sys := config.System(); sys != nil && sys.GetCachedSettings().SessionTTLDays > 0 {
-		days = sys.GetCachedSettings().SessionTTLDays
+	days := system.DefaultSessionDays
+	if sys := config.System(); sys != nil && sys.GetCachedSecuritySettings().SessionTTLDays > 0 {
+		days = sys.GetCachedSecuritySettings().SessionTTLDays
 	}
 	return days * 24 * 60 * 60
 }
@@ -47,7 +47,7 @@ func sessionCookieAttrs(c *app.RequestContext) (protocol.CookieSameSite, bool) {
 	rawSameSite := system.DefaultCookieSameSite
 	rawSecure := system.DefaultCookieSecure
 	if sys := config.System(); sys != nil {
-		st := sys.GetCachedSettings()
+		st := sys.GetCachedSecuritySettings()
 		rawSameSite = system.NormalizeCookieSameSite(st.CookieSameSite)
 		rawSecure = system.NormalizeCookieSecure(st.CookieSecure)
 	}

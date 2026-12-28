@@ -214,12 +214,15 @@ func Init(ctx context.Context) (*AppDependencies, error) {
 		return nil, fmt.Errorf("init config failed, err=%w", err)
 	}
 
-	// Wire dynamic SSRF policy backed by system settings.
+	// Warm up system & security settings and wire dynamic SSRF policies.
 	if _, err := config.System().GetSettings(ctx); err != nil {
 		logs.CtxWarnf(ctx, "load system settings failed, err=%v", err)
 	}
+	if _, err := config.System().GetSecuritySettings(ctx); err != nil {
+		logs.CtxWarnf(ctx, "load security settings failed, err=%v", err)
+	}
 	ssrf.SetPolicyProvider(func() ssrf.SSRFPolicy {
-		st := config.System().GetCachedSettings()
+		st := config.System().GetCachedSecuritySettings()
 		return ssrf.SSRFPolicy{
 			AllowPrivateNetwork: st.SSRFAllowPrivateNetwork,
 			AllowHosts:          st.SSRFAllowHosts,
@@ -227,7 +230,7 @@ func Init(ctx context.Context) (*AppDependencies, error) {
 		}
 	})
 	ssrf.SetExtDBPolicyProvider(func() ssrf.SSRFPolicy {
-		st := config.System().GetCachedSettings()
+		st := config.System().GetCachedSecuritySettings()
 		return ssrf.SSRFPolicy{
 			AllowPrivateNetwork: st.ExtDBAllowPrivateNetwork,
 			AllowHosts:          st.ExtDBAllowHosts,
@@ -315,6 +318,9 @@ func ReloadDynamicComponents(ctx context.Context, deps *AppDependencies) error {
 	}
 
 	if _, err := config.System().GetSettings(ctx); err != nil {
+		return err
+	}
+	if _, err := config.System().GetSecuritySettings(ctx); err != nil {
 		return err
 	}
 	storageCfg, err := config.System().GetStorageConfig(ctx)

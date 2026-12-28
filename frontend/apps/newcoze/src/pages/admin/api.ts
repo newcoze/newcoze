@@ -145,6 +145,9 @@ export interface SystemSettings {
   server_host: string;
   docs_url: string;
   default_locale: string;
+}
+
+export interface SecuritySettings {
   session_ttl_days: number;
   cors_allow_origins: string;
   cookie_samesite: 'lax' | 'strict' | 'none';

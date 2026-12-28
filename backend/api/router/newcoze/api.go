@@ -97,6 +97,8 @@ func Register(r *server.Hertz) {
 				cfg.POST("/storage/test", newcoze.AdminTestStorageConfig)
 				cfg.GET("/system", newcoze.AdminGetSystemSettings)
 				cfg.POST("/system", newcoze.AdminSaveSystemSettings)
+				cfg.GET("/security", newcoze.AdminGetSecuritySettings)
+				cfg.POST("/security", newcoze.AdminSaveSecuritySettings)
 			}
 		}
 

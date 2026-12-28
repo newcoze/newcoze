@@ -42,7 +42,6 @@ import (
 	rerankhttp "github.com/newcoze/newcoze/backend/infra/document/rerank/impl/http"
 	storageimpl "github.com/newcoze/newcoze/backend/infra/storage/impl"
 	"github.com/newcoze/newcoze/backend/pkg/secretbox"
-	"github.com/newcoze/newcoze/backend/pkg/ssrf"
 )
 
 func okJSON(c *app.RequestContext, data any) {
@@ -614,7 +613,7 @@ func AdminSaveStorageConfig(ctx context.Context, c *app.RequestContext) {
 	okJSON(c, map[string]any{"reloaded": true})
 }
 
-// ---------------- System Settings & SSRF (Admin Only) ----------------
+// ---------------- System Settings (Admin Only) ----------------
 
 func AdminGetSystemSettings(ctx context.Context, c *app.RequestContext) {
 	st, err := config.System().GetSettings(ctx)
@@ -623,9 +622,44 @@ func AdminGetSystemSettings(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 	okJSON(c, map[string]any{
-		"server_host":                  st.ServerHost,
-		"docs_url":                     st.DocsURL,
-		"default_locale":               st.DefaultLocale,
+		"server_host":    st.ServerHost,
+		"docs_url":       st.DocsURL,
+		"default_locale": st.DefaultLocale,
+	})
+}
+
+func AdminSaveSystemSettings(ctx context.Context, c *app.RequestContext) {
+	var req struct {
+		ServerHost    string `json:"server_host"`
+		DocsURL       string `json:"docs_url"`
+		DefaultLocale string `json:"default_locale"`
+	}
+	if err := c.BindJSON(&req); err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	in := &system.Settings{
+		ServerHost:    req.ServerHost,
+		DocsURL:       req.DocsURL,
+		DefaultLocale: req.DefaultLocale,
+	}
+	if err := config.System().SaveSettings(ctx, in); err != nil {
+		errJSON(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	appinfra.NotifyConfigReload(ctx)
+	okJSON(c, map[string]any{"reloaded": true})
+}
+
+// ---------------- Security Settings (Admin Only) ----------------
+
+func AdminGetSecuritySettings(ctx context.Context, c *app.RequestContext) {
+	st, err := config.System().GetSecuritySettings(ctx)
+	if err != nil {
+		errJSON(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	okJSON(c, map[string]any{
 		"session_ttl_days":             st.SessionTTLDays,
 		"cors_allow_origins":           st.CORSAllowOrigins,
 		"cookie_samesite":              st.CookieSameSite,
@@ -639,11 +673,8 @@ func AdminGetSystemSettings(ctx context.Context, c *app.RequestContext) {
 	})
 }
 
-func AdminSaveSystemSettings(ctx context.Context, c *app.RequestContext) {
+func AdminSaveSecuritySettings(ctx context.Context, c *app.RequestContext) {
 	var req struct {
-		ServerHost               string `json:"server_host"`
-		DocsURL                  string `json:"docs_url"`
-		DefaultLocale            string `json:"default_locale"`
 		SessionTTLDays           int    `json:"session_ttl_days"`
 		CORSAllowOrigins         string `json:"cors_allow_origins"`
 		CookieSameSite           string `json:"cookie_samesite"`
@@ -659,42 +690,23 @@ func AdminSaveSystemSettings(ctx context.Context, c *app.RequestContext) {
 		errJSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := system.ValidateCORSOrigins(req.CORSAllowOrigins); err != nil {
-		errJSON(c, http.StatusBadRequest, "cors_allow_origins: "+err.Error())
-		return
-	}
-	sameSite := system.NormalizeCookieSameSite(req.CookieSameSite)
-	cookieSecure := system.NormalizeCookieSecure(req.CookieSecure)
-	if sameSite == "none" && cookieSecure == "false" {
-		errJSON(c, http.StatusBadRequest, "cookie_secure cannot be false when cookie_samesite is none")
-		return
-	}
-	if err := ssrf.ValidateCIDRs(req.SSRFAllowCIDRs); err != nil {
-		errJSON(c, http.StatusBadRequest, "ssrf_allow_cidrs: "+err.Error())
-		return
-	}
-	if err := ssrf.ValidateCIDRs(req.ExtDBAllowCIDRs); err != nil {
-		errJSON(c, http.StatusBadRequest, "ext_db_allow_cidrs: "+err.Error())
-		return
-	}
-	in := &system.Settings{
-		ServerHost:               strings.TrimSpace(req.ServerHost),
-		DocsURL:                  strings.TrimSpace(req.DocsURL),
-		DefaultLocale:            system.NormalizeLocale(req.DefaultLocale),
+	in, err := system.NormalizeAndValidateSecuritySettings(&system.SecuritySettings{
 		SessionTTLDays:           req.SessionTTLDays,
-		CORSAllowOrigins:         strings.TrimSpace(req.CORSAllowOrigins),
-		CookieSameSite:           sameSite,
-		CookieSecure:             cookieSecure,
+		CORSAllowOrigins:         req.CORSAllowOrigins,
+		CookieSameSite:           req.CookieSameSite,
+		CookieSecure:             req.CookieSecure,
 		SSRFAllowPrivateNetwork:  req.SSRFAllowPrivateNetwork,
-		SSRFAllowHosts:           strings.TrimSpace(req.SSRFAllowHosts),
-		SSRFAllowCIDRs:           strings.TrimSpace(req.SSRFAllowCIDRs),
+		SSRFAllowHosts:           req.SSRFAllowHosts,
+		SSRFAllowCIDRs:           req.SSRFAllowCIDRs,
 		ExtDBAllowPrivateNetwork: req.ExtDBAllowPrivateNetwork,
-		ExtDBAllowHosts:          strings.TrimSpace(req.ExtDBAllowHosts),
-		ExtDBAllowCIDRs:          strings.TrimSpace(req.ExtDBAllowCIDRs),
+		ExtDBAllowHosts:          req.ExtDBAllowHosts,
+		ExtDBAllowCIDRs:          req.ExtDBAllowCIDRs,
+	})
+	if err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
 	}
-	// The external plugin market configuration surface has been removed;
-	// settings are persisted without any market related fields.
-	if err := config.System().SaveSettings(ctx, in); err != nil {
+	if err := config.System().SaveSecuritySettings(ctx, in); err != nil {
 		errJSON(c, http.StatusInternalServerError, err.Error())
 		return
 	}

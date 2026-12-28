@@ -69,7 +69,7 @@ func normalizeEmail(email string) string {
 
 func sessionTTL() time.Duration {
 	if sys := config.System(); sys != nil {
-		if days := sys.GetCachedSettings().SessionTTLDays; days > 0 {
+		if days := sys.GetCachedSecuritySettings().SessionTTLDays; days > 0 {
 			return time.Duration(days) * 24 * time.Hour
 		}
 	}

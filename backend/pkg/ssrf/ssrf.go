@@ -82,7 +82,7 @@ func normalizeIP(ip net.IP) net.IP {
 	return ip
 }
 
-// SSRFPolicy holds outbound network access controls loaded from Admin UI (/admin/system).
+// SSRFPolicy holds outbound network access controls loaded from Admin UI (/admin/security).
 type SSRFPolicy struct {
 	AllowPrivateNetwork bool
 	AllowHosts          string
