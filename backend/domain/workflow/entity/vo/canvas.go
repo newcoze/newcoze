@@ -167,8 +167,6 @@ type AgentParam struct {
 	OutputFormat     string                  `json:"output_format,omitempty"` // text | markdown | json
 	Skills           []*AgentSkillRef        `json:"skills,omitempty"`
 	MCPTools         []*AgentMCPToolRef      `json:"mcp_tools,omitempty"`
-	Workflows        []*AgentWorkflowToolRef `json:"workflows,omitempty"`
-	HTTPTools        []*AgentHTTPToolRef     `json:"http_tools,omitempty"`
 	KnowledgeList    []*AgentKnowledgeRef    `json:"knowledge_list,omitempty"`
 	KnowledgeSetting *AgentKnowledgeStrategy `json:"knowledge_setting,omitempty"`
 	Control          *AgentExecutionControl  `json:"control,omitempty"`
@@ -186,24 +184,6 @@ type AgentMCPToolRef struct {
 	ServerName      string `json:"server_name,omitempty"`
 	ToolName        string `json:"tool_name,omitempty"`
 	RequireApproval bool   `json:"require_approval,omitempty"`
-}
-
-type AgentWorkflowToolRef struct {
-	WorkflowID      string `json:"workflow_id"`
-	WorkflowVersion string `json:"workflow_version,omitempty"`
-	WorkflowName    string `json:"workflow_name,omitempty"`
-	RequireApproval bool   `json:"require_approval,omitempty"`
-}
-
-type AgentHTTPToolRef struct {
-	Name            string            `json:"name"`
-	Description     string            `json:"description"`
-	Method          string            `json:"method"` // GET | POST | PUT | PATCH | DELETE
-	URL             string            `json:"url"`
-	Headers         map[string]string `json:"headers,omitempty"`
-	InputSchema     map[string]any    `json:"input_schema,omitempty"`
-	TimeoutMs       int               `json:"timeout_ms,omitempty"`
-	RequireApproval bool              `json:"require_approval,omitempty"`
 }
 
 type AgentKnowledgeRef struct {

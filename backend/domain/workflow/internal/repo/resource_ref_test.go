@@ -194,7 +194,6 @@ func TestExtractWorkflowResourceRefsAgentNode(t *testing.T) {
 						"agentParam": {
 							"skills": [{"skill_id": "9001", "version": "1.0.0"}],
 							"mcp_tools": [{"server_id": "8001", "tool_id": "8002"}],
-							"workflows": [{"workflow_id": "7001"}],
 							"knowledge_list": [{"knowledge_id": "6001", "version": "latest"}]
 						}
 					}
@@ -207,6 +206,5 @@ func TestExtractWorkflowResourceRefsAgentNode(t *testing.T) {
 	require.Contains(t, refs, ResourceRefItem{ResourceType: vo.ResourceRefSkill, ResourceID: 9001})
 	require.Contains(t, refs, ResourceRefItem{ResourceType: vo.ResourceRefMCPServer, ResourceID: 8001})
 	require.Contains(t, refs, ResourceRefItem{ResourceType: vo.ResourceRefMCPTool, ResourceID: 8002, ParentID: 8001})
-	require.Contains(t, refs, ResourceRefItem{ResourceType: vo.ResourceRefSubWorkflow, ResourceID: 7001})
 	require.Contains(t, refs, ResourceRefItem{ResourceType: vo.ResourceRefKnowledge, ResourceID: 6001})
 }

@@ -356,8 +356,6 @@ export const AGENT_FORM_META: FormMetaV2<AgentFormData> = {
         output_format: agentParam.output_format ?? 'text',
         skills: agentParam.skills ?? [],
         mcp_tools: agentParam.mcp_tools ?? [],
-        workflows: agentParam.workflows ?? [],
-        http_tools: agentParam.http_tools ?? [],
         knowledge_list: agentParam.knowledge_list ?? [],
         knowledge_setting: agentParam.knowledge_setting,
         control: {

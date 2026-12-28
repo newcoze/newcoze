@@ -29,10 +29,7 @@ export const AgentContent = () => {
   const { data } = useWorkflowNode();
   const agentParam = (data?.inputs?.agentParam ?? {}) as AgentParamDTO;
   const skillCount = agentParam.skills?.length ?? 0;
-  const toolCount =
-    (agentParam.mcp_tools?.length ?? 0) +
-    (agentParam.workflows?.length ?? 0) +
-    (agentParam.http_tools?.length ?? 0);
+  const toolCount = agentParam.mcp_tools?.length ?? 0;
   const kbCount = agentParam.knowledge_list?.length ?? 0;
   const maxIter = agentParam.control?.max_iterations ?? 10;
 

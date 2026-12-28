@@ -603,24 +603,6 @@ func canvasToRefs(referringID int64, canvasStr string) (map[entity.WorkflowRefer
 						}
 					}
 				}
-			} else if node.Type == entity.NodeTypeAgent.IDStr() {
-				if node.Data.Inputs.Agent != nil && node.Data.Inputs.AgentParam != nil {
-					for _, w := range node.Data.Inputs.AgentParam.Workflows {
-						if w == nil || w.WorkflowID == "" {
-							continue
-						}
-						referredID, err := strconv.ParseInt(w.WorkflowID, 10, 64)
-						if err != nil {
-							return vo.WrapError(errno.ErrSchemaConversionFail, err)
-						}
-						wfRefs[entity.WorkflowReferenceKey{
-							ReferredID:       referredID,
-							ReferringID:      referringID,
-							ReferType:        vo.ReferTypeTool,
-							ReferringBizType: vo.ReferringBizTypeWorkflow,
-						}] = struct{}{}
-					}
-				}
 			} else if len(node.Blocks) > 0 {
 				for _, subNode := range node.Blocks {
 					if err := getRefFn([]*vo.Node{subNode}); err != nil {

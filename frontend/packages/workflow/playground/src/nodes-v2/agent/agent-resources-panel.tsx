@@ -14,19 +14,15 @@
  * limitations under the License.
  */
 
-/* eslint-disable max-lines -- Agent resource binder panel with modals */
 import { useEffect, useState } from 'react';
 
 import {
   Button,
   Checkbox,
-  Input,
   InputNumber,
   Modal,
   Select,
   Tag,
-  TextArea,
-  Toast,
 } from '@coze-arch/coze-design';
 
 import { useGlobalState } from '@/hooks';
@@ -38,7 +34,6 @@ import {
 import { useMCPToolModal } from '@/components/mcp-tool-modal';
 
 import {
-  type AgentHTTPToolRefDTO,
   type AgentKnowledgeRefDTO,
   type AgentParamDTO,
   type AgentSkillRefDTO,
@@ -56,6 +51,9 @@ interface SimpleResourceOption {
   description: string;
 }
 
+const DEFAULT_TOP_K = 5;
+const DEFAULT_MIN_SCORE = 0.3;
+
 export const AgentResourcesPanel = ({
   value,
   readonly,
@@ -65,8 +63,6 @@ export const AgentResourcesPanel = ({
   const param: AgentParamDTO = value ?? {};
   const skills = param.skills ?? [];
   const mcpTools = param.mcp_tools ?? [];
-  const workflows = param.workflows ?? [];
-  const httpTools = param.http_tools ?? [];
   const knowledgeList = param.knowledge_list ?? [];
 
   const [skillModalOpen, setSkillModalOpen] = useState(false);
@@ -76,20 +72,6 @@ export const AgentResourcesPanel = ({
 
   const [kbModalOpen, setKbModalOpen] = useState(false);
   const [kbOptions, setKbOptions] = useState<SimpleResourceOption[]>([]);
-
-  const [wfModalOpen, setWfModalOpen] = useState(false);
-  const [wfOptions, setWfOptions] = useState<SimpleResourceOption[]>([]);
-
-  const [httpModalOpen, setHttpModalOpen] = useState(false);
-  const [httpName, setHttpName] = useState('');
-  const [httpDesc, setHttpDesc] = useState('');
-  const [httpMethod, setHttpMethod] =
-    useState<AgentHTTPToolRefDTO['method']>('GET');
-  const [httpUrl, setHttpUrl] = useState('');
-  const [httpSchemaStr, setHttpSchemaStr] = useState(
-    '{\n  "type": "object",\n  "properties": {}\n}',
-  );
-  const [httpRequireApproval, setHttpRequireApproval] = useState(false);
 
   const patch = (partial: Partial<AgentParamDTO>) => {
     onChange({ ...param, ...partial });
@@ -162,61 +144,6 @@ export const AgentResourcesPanel = ({
     } catch {
       setKbOptions([]);
     }
-  };
-
-  const openWorkflowPicker = async () => {
-    setWfModalOpen(true);
-    try {
-      const res = await fetch('/api/resources/list', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          space_id: spaceId,
-          kind: 'workflows',
-          page: 1,
-          page_size: 100,
-        }),
-      });
-      const json = await res.json();
-      setWfOptions((json.data?.list ?? []) as SimpleResourceOption[]);
-    } catch {
-      setWfOptions([]);
-    }
-  };
-
-  const handleSaveHttpTool = () => {
-    if (!httpName.trim() || !httpUrl.trim()) {
-      Toast.warning('请填写工具名称与 URL');
-      return;
-    }
-    let parsedSchema: Record<string, unknown> = {};
-    if (httpSchemaStr.trim()) {
-      try {
-        parsedSchema = JSON.parse(httpSchemaStr);
-      } catch {
-        Toast.error('Input Schema 不是合法 JSON');
-        return;
-      }
-    }
-    patch({
-      http_tools: [
-        ...httpTools,
-        {
-          name: httpName.trim(),
-          description: httpDesc.trim(),
-          method: httpMethod,
-          url: httpUrl.trim(),
-          input_schema: parsedSchema,
-          require_approval: httpRequireApproval,
-        },
-      ],
-    });
-    setHttpModalOpen(false);
-    setHttpName('');
-    setHttpDesc('');
-    setHttpUrl('');
-    setHttpRequireApproval(false);
   };
 
   const updateSkillRef = (idx: number, partial: Partial<AgentSkillRefDTO>) => {
@@ -321,39 +248,20 @@ export const AgentResourcesPanel = ({
         )}
       </FormCard>
 
-      {/* 2. Tools (MCP + Workflows + OpenAPI/HTTP) */}
+      {/* 2. Tools (MCP Only) */}
       <FormCard
-        header={`Tools (${mcpTools.length + workflows.length + httpTools.length})`}
+        header={`Tools (${mcpTools.length})`}
         actionButton={
           !readonly ? (
-            <div className="flex items-center gap-[4px]">
-              <Button size="small" theme="borderless" onClick={openMCPModal}>
-                + MCP
-              </Button>
-              <Button
-                size="small"
-                theme="borderless"
-                onClick={openWorkflowPicker}
-              >
-                + 工作流
-              </Button>
-              <Button
-                size="small"
-                theme="borderless"
-                onClick={() => setHttpModalOpen(true)}
-              >
-                + HTTP
-              </Button>
-            </div>
+            <Button size="small" theme="borderless" onClick={openMCPModal}>
+              + MCP
+            </Button>
           ) : null
         }
       >
-        {mcpTools.length === 0 &&
-        workflows.length === 0 &&
-        httpTools.length === 0 ? (
+        {mcpTools.length === 0 ? (
           <div className="text-[12px] coz-fg-dim">
-            未挂载外部工具。支持 MCP 工具、子工作流及 OpenAPI/HTTP 接口，由
-            Agent 自主决策调用。
+            未挂载 MCP 工具。添加后由 Agent 在多轮推理中自主决策调用。
           </div>
         ) : (
           <div className="flex flex-col gap-[6px]">
@@ -398,106 +306,6 @@ export const AgentResourcesPanel = ({
                           mcp_tools: mcpTools.filter(
                             it => it.tool_id !== t.tool_id,
                           ),
-                        })
-                      }
-                    >
-                      删
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-            ))}
-
-            {workflows.map((w, idx) => (
-              <div
-                key={`wf-${w.workflow_id}`}
-                className="p-[6px] rounded-[6px] border border-solid coz-stroke-primary flex items-center justify-between gap-[6px]"
-              >
-                <div className="flex items-center gap-[6px] min-w-0">
-                  <Tag size="small" color="green">
-                    工作流
-                  </Tag>
-                  <span className="text-[12px] truncate">
-                    {w.workflow_name || w.workflow_id}
-                  </span>
-                </div>
-                <div className="flex items-center gap-[6px] shrink-0">
-                  <Checkbox
-                    disabled={readonly}
-                    checked={Boolean(w.require_approval)}
-                    onChange={e => {
-                      const next = workflows.map((it, i) =>
-                        i === idx
-                          ? {
-                              ...it,
-                              require_approval: Boolean(e.target.checked),
-                            }
-                          : it,
-                      );
-                      patch({ workflows: next });
-                    }}
-                  >
-                    <span className="text-[11px]">需审批</span>
-                  </Checkbox>
-                  {!readonly ? (
-                    <Button
-                      size="small"
-                      theme="borderless"
-                      type="danger"
-                      onClick={() =>
-                        patch({
-                          workflows: workflows.filter(
-                            it => it.workflow_id !== w.workflow_id,
-                          ),
-                        })
-                      }
-                    >
-                      删
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-            ))}
-
-            {httpTools.map((h, idx) => (
-              <div
-                key={`http-${h.name}-${idx}`}
-                className="p-[6px] rounded-[6px] border border-solid coz-stroke-primary flex items-center justify-between gap-[6px]"
-              >
-                <div className="flex items-center gap-[6px] min-w-0">
-                  <Tag size="small" color="orange">
-                    {h.method}
-                  </Tag>
-                  <span className="text-[12px] truncate" title={h.url}>
-                    {h.name}
-                  </span>
-                </div>
-                <div className="flex items-center gap-[6px] shrink-0">
-                  <Checkbox
-                    disabled={readonly}
-                    checked={Boolean(h.require_approval)}
-                    onChange={e => {
-                      const next = httpTools.map((it, i) =>
-                        i === idx
-                          ? {
-                              ...it,
-                              require_approval: Boolean(e.target.checked),
-                            }
-                          : it,
-                      );
-                      patch({ http_tools: next });
-                    }}
-                  >
-                    <span className="text-[11px]">需审批</span>
-                  </Checkbox>
-                  {!readonly ? (
-                    <Button
-                      size="small"
-                      theme="borderless"
-                      type="danger"
-                      onClick={() =>
-                        patch({
-                          http_tools: httpTools.filter((_, i) => i !== idx),
                         })
                       }
                     >
@@ -567,12 +375,12 @@ export const AgentResourcesPanel = ({
                   min={1}
                   max={20}
                   disabled={readonly}
-                  value={param.knowledge_setting?.top_k ?? 5}
+                  value={param.knowledge_setting?.top_k ?? DEFAULT_TOP_K}
                   onChange={v =>
                     patch({
                       knowledge_setting: {
                         ...param.knowledge_setting,
-                        top_k: Number(v) || 5,
+                        top_k: Number(v) || DEFAULT_TOP_K,
                       },
                     })
                   }
@@ -589,7 +397,9 @@ export const AgentResourcesPanel = ({
                   max={1}
                   step={0.05}
                   disabled={readonly}
-                  value={param.knowledge_setting?.min_score ?? 0.3}
+                  value={
+                    param.knowledge_setting?.min_score ?? DEFAULT_MIN_SCORE
+                  }
                   onChange={v =>
                     patch({
                       knowledge_setting: {
@@ -684,121 +494,6 @@ export const AgentResourcesPanel = ({
               </div>
             );
           })}
-        </div>
-      </Modal>
-
-      {/* Workflow Tool Picker Modal */}
-      <Modal
-        visible={wfModalOpen}
-        title="关联子工作流工具"
-        footer={null}
-        onCancel={() => setWfModalOpen(false)}
-      >
-        <div className="flex flex-col gap-[8px] max-h-[360px] overflow-y-auto">
-          {wfOptions.map(wf => {
-            const added = workflows.some(w => w.workflow_id === wf.res_id);
-            return (
-              <div
-                key={wf.res_id}
-                className="p-[10px] rounded-[6px] border border-solid coz-stroke-primary flex items-center justify-between gap-[8px]"
-              >
-                <div className="min-w-0">
-                  <div className="text-[13px] font-medium truncate">
-                    {wf.name}
-                  </div>
-                  <div className="text-[12px] coz-fg-dim truncate">
-                    {wf.description || '暂无描述'}
-                  </div>
-                </div>
-                <Button
-                  size="small"
-                  theme={added ? 'light' : 'solid'}
-                  onClick={() => {
-                    if (added) {
-                      patch({
-                        workflows: workflows.filter(
-                          w => w.workflow_id !== wf.res_id,
-                        ),
-                      });
-                    } else {
-                      patch({
-                        workflows: [
-                          ...workflows,
-                          {
-                            workflow_id: wf.res_id,
-                            workflow_name: wf.name,
-                            require_approval: false,
-                          },
-                        ],
-                      });
-                    }
-                  }}
-                >
-                  {added ? '已添加' : '添加'}
-                </Button>
-              </div>
-            );
-          })}
-        </div>
-      </Modal>
-
-      {/* OpenAPI / HTTP Tool Modal */}
-      <Modal
-        visible={httpModalOpen}
-        title="添加 OpenAPI / HTTP 工具"
-        onOk={handleSaveHttpTool}
-        onCancel={() => setHttpModalOpen(false)}
-      >
-        <div className="flex flex-col gap-[10px]">
-          <div>
-            <div className="text-[12px] font-medium mb-[4px]">工具名</div>
-            <Input
-              value={httpName}
-              onChange={setHttpName}
-              placeholder="例如：get_order_status"
-            />
-          </div>
-          <div>
-            <div className="text-[12px] font-medium mb-[4px]">描述</div>
-            <Input
-              value={httpDesc}
-              onChange={setHttpDesc}
-              placeholder="告知 Agent 何时调用该接口"
-            />
-          </div>
-          <div className="flex gap-[8px]">
-            <Select
-              className="w-[110px]"
-              value={httpMethod}
-              onChange={v => setHttpMethod(v as AgentHTTPToolRefDTO['method'])}
-              optionList={['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map(m => ({
-                label: m,
-                value: m,
-              }))}
-            />
-            <Input
-              className="flex-1"
-              value={httpUrl}
-              onChange={setHttpUrl}
-              placeholder="https://api.example.com/orders/{order_id}"
-            />
-          </div>
-          <div>
-            <div className="text-[12px] font-medium mb-[4px]">
-              Input JSON Schema
-            </div>
-            <TextArea
-              rows={4}
-              value={httpSchemaStr}
-              onChange={setHttpSchemaStr}
-            />
-          </div>
-          <Checkbox
-            checked={httpRequireApproval}
-            onChange={e => setHttpRequireApproval(Boolean(e.target.checked))}
-          >
-            调用前需要人工审批（敏感操作）
-          </Checkbox>
         </div>
       </Modal>
     </div>

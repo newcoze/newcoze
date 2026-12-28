@@ -19,11 +19,9 @@ export { AgentContent } from './agent-content';
 export type {
   AgentExecutionControlDTO,
   AgentFormData,
-  AgentHTTPToolRefDTO,
   AgentKnowledgeRefDTO,
   AgentKnowledgeStrategyDTO,
   AgentMCPToolRefDTO,
   AgentParamDTO,
   AgentSkillRefDTO,
-  AgentWorkflowToolRefDTO,
 } from './types';

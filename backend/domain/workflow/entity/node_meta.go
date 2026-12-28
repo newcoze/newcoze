@@ -317,7 +317,7 @@ var NodeTypeMetas = map[NodeType]*NodeTypeMeta{
 		Category:     "",
 		Desc:         "自主规划与多轮执行的智能体节点，可按需调用 Skills、Tools 与知识库完成复杂任务",
 		Color:        "#7C3AED",
-		IconURI:      "default_icon/workflow_icon/icon-llm.jpg",
+		IconURI:      "default_icon/workflow_icon/icon-agent.jpg",
 		SupportBatch: false,
 		ExecutableMeta: ExecutableMeta{
 			PreFillZero:             true,

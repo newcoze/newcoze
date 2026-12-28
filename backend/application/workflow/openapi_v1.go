@@ -1706,6 +1706,8 @@ func (w *ApplicationService) convertChatFlowV1SSE(ctx context.Context, info conv
 					if err != nil {
 						return nil, err
 					}
+				} else if interruptEvent.EventType == entity.InterruptEventAgentApproval {
+					msgContent, contentType = renderAgentApprovalPrompt(interruptData)
 				} else {
 					return nil, fmt.Errorf("unsupported interrupt event type: %s", interruptEvent.EventType)
 				}
@@ -1953,4 +1955,21 @@ func (w *ApplicationService) OpenAPIClearChatFlowContextV1(ctx context.Context, 
 		},
 		Detail: openAPIDetailFromCtx(ctx),
 	}, nil
+}
+
+func renderAgentApprovalPrompt(interruptData string) (string, message.ContentType) {
+	var payload struct {
+		ToolName     string `json:"tool_name"`
+		ToolCategory string `json:"tool_category"`
+		Arguments    string `json:"arguments"`
+		Reason       string `json:"reason"`
+		Step         int    `json:"step"`
+	}
+	if err := sonic.UnmarshalString(interruptData, &payload); err == nil && payload.ToolName != "" {
+		return fmt.Sprintf(
+			"Agent 请求执行敏感操作，请审批：\n- 工具：%s (%s)\n- 参数：%s\n- 原因：%s\n\n请回复「同意」/「approve」或「拒绝」/「reject」（也可直接发送 JSON `{\"decision\":\"approve\"|\"reject\",\"comment\":\"...\"}`）。",
+			payload.ToolName, payload.ToolCategory, payload.Arguments, payload.Reason,
+		), message.ContentTypeText
+	}
+	return "Agent 请求执行敏感操作，请审批（回复 approve 或 reject）：\n" + interruptData, message.ContentTypeText
 }

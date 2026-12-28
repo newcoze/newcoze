@@ -535,21 +535,6 @@ func extractAgentParamRefs(agentParam map[string]any, add func(int16, int64, int
 			}
 		}
 	}
-	if rawWfs, ok := agentParam["workflows"].([]any); ok {
-		for _, rw := range rawWfs {
-			m, ok := rw.(map[string]any)
-			if !ok {
-				continue
-			}
-			wfID := parseAnyInt64(m["workflow_id"])
-			if wfID == 0 {
-				wfID = parseAnyInt64(m["workflowId"])
-			}
-			if wfID > 0 {
-				add(vo.ResourceRefSubWorkflow, wfID, 0)
-			}
-		}
-	}
 	if rawKBs, ok := agentParam["knowledge_list"].([]any); ok {
 		for _, rk := range rawKBs {
 			m, ok := rk.(map[string]any)

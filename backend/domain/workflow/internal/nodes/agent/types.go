@@ -48,9 +48,7 @@ const (
 
 	ToolCategorySkill     = "skill"
 	ToolCategoryMCP       = "mcp"
-	ToolCategoryWorkflow  = "workflow"
 	ToolCategoryKnowledge = "knowledge"
-	ToolCategoryHTTP      = "http"
 
 	ApprovalStatusNotRequired = "not_required"
 	ApprovalStatusApproved    = "approved"
@@ -159,7 +157,12 @@ type ApprovalDecision struct {
 
 func (d ApprovalDecision) IsApproved() bool {
 	v := strings.ToLower(strings.TrimSpace(d.Decision))
-	return v == "approve" || v == "approved" || v == "allow" || v == "yes" || v == "true"
+	switch v {
+	case "approve", "approved", "allow", "yes", "true", "批准", "同意", "确认", "通过", "允许":
+		return true
+	default:
+		return false
+	}
 }
 
 // CheckpointMessage is a JSON-serializable mirror of schema.Message for gob-safe checkpoint storage.

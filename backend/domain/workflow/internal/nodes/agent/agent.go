@@ -27,7 +27,6 @@ import (
 	"github.com/cloudwego/eino/callbacks"
 	"github.com/cloudwego/eino/components"
 	"github.com/cloudwego/eino/components/model"
-	"github.com/cloudwego/eino/components/tool"
 	"github.com/cloudwego/eino/compose"
 	einoschema "github.com/cloudwego/eino/schema"
 
@@ -774,83 +773,6 @@ func (a *AgentNode) buildRuntimeResources(
 				}
 			}
 		}
-	}
-
-	// 4. Bound Sub-Workflows as Tools.
-	if len(a.param.Workflows) > 0 {
-		for _, wfRef := range a.param.Workflows {
-			if wfRef == nil || strings.TrimSpace(wfRef.WorkflowID) == "" {
-				continue
-			}
-			wfID, err := strconv.ParseInt(strings.TrimSpace(wfRef.WorkflowID), 10, 64)
-			if err != nil || wfID <= 0 {
-				return nil, nil, nil, fmt.Errorf("invalid workflow_id %q", wfRef.WorkflowID)
-			}
-			locator := workflowModel.FromDraft
-			if strings.TrimSpace(wfRef.WorkflowVersion) != "" {
-				locator = workflowModel.FromSpecificVersion
-			}
-			wfTool, err := workflow.GetRepository().WorkflowAsTool(ctx, vo.GetPolicy{
-				ID:      wfID,
-				QType:   locator,
-				Version: strings.TrimSpace(wfRef.WorkflowVersion),
-			}, vo.WorkflowToolConfig{})
-			if err != nil {
-				return nil, nil, nil, fmt.Errorf("failed to load workflow tool %d: %w", wfID, err)
-			}
-			info, err := wfTool.Info(ctx)
-			if err != nil {
-				return nil, nil, nil, err
-			}
-			tName := uniqueToolName(toolsMap, info.Name)
-			infoCopy := *info
-			infoCopy.Name = tName
-			capturedWF := wfTool
-			toolsMap[tName] = RuntimeTool{
-				Name:            tName,
-				Category:        ToolCategoryWorkflow,
-				Sensitive:       wfRef.RequireApproval,
-				RequireApproval: wfRef.RequireApproval,
-				Info:            &infoCopy,
-				Execute: func(c context.Context, arguments string) (string, error) {
-					if inv, ok := capturedWF.(tool.InvokableTool); ok {
-						return inv.InvokableRun(c, arguments)
-					}
-					if st, ok := capturedWF.(tool.StreamableTool); ok {
-						sr, sErr := st.StreamableRun(c, arguments)
-						if sErr != nil {
-							return "", sErr
-						}
-						defer sr.Close()
-						var sb strings.Builder
-						for {
-							chunk, rErr := sr.Recv()
-							if rErr != nil {
-								break
-							}
-							sb.WriteString(chunk)
-						}
-						return sb.String(), nil
-					}
-					return "", fmt.Errorf("workflow tool %s is neither invokable nor streamable", tName)
-				},
-			}
-		}
-	}
-
-	// 5. Bound OpenAPI / HTTP Tools.
-	for _, httpSpec := range a.param.HTTPTools {
-		if httpSpec == nil || strings.TrimSpace(httpSpec.Name) == "" {
-			continue
-		}
-		rt, err := BuildHTTPTool(httpSpec)
-		if err != nil {
-			return nil, nil, nil, err
-		}
-		tName := uniqueToolName(toolsMap, rt.Name)
-		rt.Name = tName
-		rt.Info.Name = tName
-		toolsMap[tName] = rt
 	}
 
 	return skillsCatalog, knowledgeCatalog, toolsMap, nil

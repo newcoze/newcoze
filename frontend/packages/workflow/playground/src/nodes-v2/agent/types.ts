@@ -38,24 +38,6 @@ export interface AgentMCPToolRefDTO {
   require_approval?: boolean;
 }
 
-export interface AgentWorkflowToolRefDTO {
-  workflow_id: string;
-  workflow_version?: string;
-  workflow_name?: string;
-  require_approval?: boolean;
-}
-
-export interface AgentHTTPToolRefDTO {
-  name: string;
-  description: string;
-  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-  url: string;
-  headers?: Record<string, string>;
-  input_schema?: Record<string, unknown>;
-  timeout_ms?: number;
-  require_approval?: boolean;
-}
-
 export interface AgentKnowledgeRefDTO {
   knowledge_id: string;
   version?: string;
@@ -87,8 +69,6 @@ export interface AgentParamDTO {
   output_format?: 'text' | 'markdown' | 'json';
   skills?: AgentSkillRefDTO[];
   mcp_tools?: AgentMCPToolRefDTO[];
-  workflows?: AgentWorkflowToolRefDTO[];
-  http_tools?: AgentHTTPToolRefDTO[];
   knowledge_list?: AgentKnowledgeRefDTO[];
   knowledge_setting?: AgentKnowledgeStrategyDTO;
   control?: AgentExecutionControlDTO;
