@@ -140,7 +140,7 @@ export const NodeHeader: React.FC<NodeHeaderProps> = ({
 
   const meta = node.getNodeMeta<WorkflowNodeMeta>();
 
-  const { isNodeSideSheet } = useNodeRenderScene();
+  const { isNodeSideSheet, isNewNodeRender } = useNodeRenderScene();
 
   useEffect(() => {
     setEditableTitle(title);

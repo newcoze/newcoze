@@ -69,13 +69,24 @@ func validateCanvasSpaceReferences(ctx context.Context, spaceID int64, canvasJSO
 		).Scan(&rows).Error; err != nil {
 			return err
 		}
+		found := make(map[int64]bool, len(rows))
 		for _, r := range rows {
+			found[r.ID] = true
 			if r.SpaceID != spaceID {
 				if label == "knowledge" {
 					return errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", "referenced knowledge dataset not found in this space"))
 				}
 				return fmt.Errorf("%w: referenced %s %d belongs to another space", permission.ErrSpaceMismatch, label, r.ID)
 			}
+		}
+		for _, id := range ids {
+			if found[id] {
+				continue
+			}
+			if label == "knowledge" {
+				return errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", fmt.Sprintf("referenced knowledge dataset %d not found in this space", id)))
+			}
+			return fmt.Errorf("referenced %s %d not found in this space", label, id)
 		}
 		return nil
 	}

@@ -408,6 +408,11 @@ func (r *Repository) UpsertTools(ctx context.Context, spaceID, serverID int64, i
 			outJSON := marshalJSONOrDefault(item.OutputSchema, "{}")
 
 			if prev, ok := byName[item.Name]; ok {
+				if prev.Description == item.Description &&
+					marshalJSONOrDefault(prev.InputSchema, "{}") == inJSON &&
+					marshalJSONOrDefault(prev.OutputSchema, "{}") == outJSON {
+					continue
+				}
 				if err := tx.Model(&toolModel{}).
 					Where("id = ?", prev.ID).
 					Updates(map[string]any{

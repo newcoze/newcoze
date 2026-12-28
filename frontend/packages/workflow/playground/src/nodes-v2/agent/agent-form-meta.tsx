@@ -199,14 +199,26 @@ const Render = ({ form }: FormRenderProps<AgentFormData>) => {
         ) : null}
 
         {/* 3. Task Goal & Role Prompt */}
-        <Field name="$$prompt_decorator$$.systemPrompt">
+        <Field
+          name="$$prompt_decorator$$.systemPrompt"
+          deps={['$$input_decorator$$.inputParameters']}
+        >
           {({ field }: FieldRenderProps<string>) => (
-            <SystemPrompt {...field} readonly={readonly} />
+            <SystemPrompt
+              {...field}
+              readonly={readonly}
+              inputParameters={form.getValueIn(
+                '$$input_decorator$$.inputParameters',
+              )}
+            />
           )}
         </Field>
-        <Field name="$$prompt_decorator$$.taskPrompt">
-          {({ field }: FieldRenderProps<string>) => (
-            <UserPrompt {...field} readonly={readonly} />
+        <Field
+          name="$$prompt_decorator$$.taskPrompt"
+          deps={['$$input_decorator$$.inputParameters', 'model']}
+        >
+          {({ field, fieldState }: FieldRenderProps<string>) => (
+            <UserPrompt field={field} fieldState={fieldState} />
           )}
         </Field>
 
