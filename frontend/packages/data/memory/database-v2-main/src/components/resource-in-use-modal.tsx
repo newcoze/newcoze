@@ -18,6 +18,7 @@ import React from 'react';
 
 import { Button, Modal, Table, Tag } from '@coze-arch/coze-design';
 
+import { tr } from '../i18n';
 import type { ReferencingWorkflow } from '../types';
 
 export interface ResourceInUseModalProps {
@@ -35,15 +36,27 @@ export interface ResourceInUseModalProps {
  */
 export const ResourceInUseModal: React.FC<ResourceInUseModalProps> = ({
   visible,
-  title = '无法执行操作：资源仍被工作流引用',
-  description = '以下工作流仍引用该资源。请先在对应工作流中移除引用（若为「已发布」引用，移除后需重新发布），再重试本操作。',
+  title,
+  description,
   workflows,
   showSpaceColumn = false,
   onClose,
 }) => {
+  const resolvedTitle =
+    title ||
+    tr(
+      '无法执行操作：该资源仍被流程引用',
+      'Action Blocked: Resource Still Referenced by Flows',
+    );
+  const resolvedDesc =
+    description ||
+    tr(
+      '以下流程仍在引用该资源。请先打开对应流程移除引用——若包含「线上已发布版本引用」，移除后还需重新发布流程新版本，以防线上 SDK 调用中断。',
+      'The following flows still reference this resource. Open each flow to remove the reference—if referenced by a published version, publish a new flow version afterward so live SDK calls are not broken.',
+    );
   const columns = [
     {
-      title: '工作流名称',
+      title: tr('流程名称', 'Flow Name'),
       dataIndex: 'workflow_name',
       render: (name: string, row: ReferencingWorkflow) => (
         <a
@@ -52,33 +65,33 @@ export const ResourceInUseModal: React.FC<ResourceInUseModalProps> = ({
           rel="noreferrer"
           className="text-[#2B5CFF] hover:underline font-medium"
         >
-          {name || `工作流 #${row.workflow_id}`}
+          {name || tr(`流程 #${row.workflow_id}`, `Flow #${row.workflow_id}`)}
         </a>
       ),
     },
     ...(showSpaceColumn
       ? [
           {
-            title: '所属空间 ID',
+            title: tr('所属空间 ID', 'Workspace ID'),
             dataIndex: 'space_id',
             width: 160,
           },
         ]
       : []),
     {
-      title: '引用阶段',
+      title: tr('引用位置', 'Referenced In'),
       dataIndex: 'stages',
       width: 220,
       render: (stages: string[]) => (
         <div className="flex items-center gap-[6px] flex-wrap">
           {stages.includes('draft') ? (
             <Tag color="yellow" size="small">
-              草稿中引用
+              {tr('画布草稿', 'Draft')}
             </Tag>
           ) : null}
           {stages.includes('published') ? (
             <Tag color="red" size="small">
-              已发布版本引用
+              {tr('线上已发布版本', 'Published Version')}
             </Tag>
           ) : null}
         </div>
@@ -89,17 +102,17 @@ export const ResourceInUseModal: React.FC<ResourceInUseModalProps> = ({
   return (
     <Modal
       visible={visible}
-      title={title}
+      title={resolvedTitle}
       width={620}
       onCancel={onClose}
       footer={
         <Button theme="solid" color="hgltplus" onClick={onClose}>
-          知道了
+          {tr('知道了', 'Got It')}
         </Button>
       }
     >
       <p className="text-[13px] coz-fg-secondary mt-0 mb-[12px]">
-        {description}
+        {resolvedDesc}
       </p>
       <Table
         tableProps={{

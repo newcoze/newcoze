@@ -16,6 +16,7 @@
 
 import React, { useEffect, useState } from 'react';
 
+import { tr } from '@newcoze-arch/i18n';
 import { Select, Tag } from '@newcoze-arch/bot-semi';
 import { KnowledgeApi } from '@newcoze-arch/bot-api';
 
@@ -80,19 +81,37 @@ export const KnowledgeVersionSelect = ({
           {datasetName || datasetId}
         </span>
         <Tag size="small" color="purple">
-          外部知识库（实时检索）
+          {tr('外部知识库（实时检索）', 'External KB (Live Retrieval)')}
         </Tag>
       </div>
     );
   }
 
   const options = [
-    { label: '最新发布版 (发布时锁定)', value: 'latest' },
-    { label: '草稿 (仅调试，不可发布)', value: 'draft' },
+    {
+      label: tr(
+        '跟随最新发布版（流程发布时锁定）',
+        'Latest Published (Pinned on Flow Publish)',
+      ),
+      value: 'latest',
+    },
+    {
+      label: tr(
+        '当前草稿（仅调试，不可发布）',
+        'Current Draft (Studio Debug Only)',
+      ),
+      value: 'draft',
+    },
     ...Array.from(new Set(versions)).map(v => ({ label: v, value: v })),
   ];
   if (value && !options.some(o => o.value === value)) {
-    options.push({ label: `${value}（非 active）`, value });
+    options.push({
+      label: tr(
+        `${value}（未在线上生效列表）`,
+        `${value} (Not Currently Live)`,
+      ),
+      value,
+    });
   }
 
   return (
@@ -115,8 +134,10 @@ export const KnowledgeVersionSelect = ({
       value !== 'draft' &&
       !versions.includes(value) ? (
         <span className="text-xs text-red-500">
-          该锁定版本未出现在 active
-          列表中（可能已下架或版本列表拉取失败），发布前请确认
+          {tr(
+            '所选知识库版本当前不在「线上生效」列表中（可能已下架），正式发布流程或提供线上 SDK 调用前请切换至有效版本',
+            'This pinned knowledge version is not currently live (it may have been retired)—switch to an active version before publishing or serving SDK traffic',
+          )}
         </span>
       ) : null}
     </div>

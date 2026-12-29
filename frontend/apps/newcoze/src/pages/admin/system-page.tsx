@@ -17,6 +17,7 @@
 import { useEffect, useState } from 'react';
 
 import { useCommonConfigStore } from '@newcoze-foundation/global-store';
+import { tr } from '@newcoze-arch/i18n';
 import { Button, Input, Select, Toast } from '@coze-arch/coze-design';
 
 import { adminFetch, type SystemSettings } from './api';
@@ -38,14 +39,20 @@ const BasicSettingsSection = ({
   updateSettings,
 }: SystemSectionProps) => (
   <AdminFormSection
-    title="基础设置"
-    description="影响全站访问地址、文档入口与默认语言。"
+    title={tr('站点与界面设置', 'Site & UI Defaults')}
+    description={tr(
+      '控制对外链接拼装域名、控制台帮助文档入口及新成员默认界面语言。',
+      'Controls the base URL used in external links, the sidebar documentation link, and the default UI language for new console members.',
+    )}
     divided={false}
   >
     <AdminFieldGrid>
       <AdminField
-        label="Server Host"
-        hint="影响平台对外生成的回调地址、静态文件链接及分享链接的站点域名"
+        label={tr('站点外部访问地址 (Server Host)', 'Public Server URL (Server Host)')}
+        hint={tr(
+          '平台对外可访问的完整站点地址（含协议）。用于拼装 SDK 响应中返回的文件下载链接、排障调试链接（debug_url）及回调地址。',
+          'Publicly reachable base URL of this platform (including scheme). Used to build file download URLs, troubleshooting links (debug_url) returned in SDK responses, and callback URLs.',
+        )}
       >
         <Input
           className="w-full"
@@ -55,19 +62,28 @@ const BasicSettingsSection = ({
         />
       </AdminField>
       <AdminField
-        label="左下角「文档」链接地址"
-        hint="控制左侧导航栏左下角「文档」入口的跳转地址，留空则隐藏该入口"
+        label={tr('导航栏「文档」链接地址', 'Sidebar Documentation URL')}
+        hint={tr(
+          '点击左侧主导航栏左下角「文档」图标时打开的团队接入指南或帮助站点地址；留空则隐藏该入口',
+          'URL opened from the "Docs" shortcut in the bottom-left sidebar (such as your internal SDK onboarding guide); leave blank to hide',
+        )}
       >
         <Input
           className="w-full"
           value={settings.docs_url}
           onChange={v => updateSettings({ docs_url: v })}
-          placeholder="https://docs.example.com（留空则隐藏按钮）"
+          placeholder={tr(
+            'https://docs.example.com（留空则隐藏入口）',
+            'https://docs.example.com (leave blank to hide)',
+          )}
         />
       </AdminField>
       <AdminField
-        label="系统默认语言"
-        hint="决定新用户首次访问及未单独配置个人语言时的界面默认展示语言"
+        label={tr('系统默认界面语言', 'Default UI Language')}
+        hint={tr(
+          '新成员首次登录且未在个人资料中单独切换语言时的默认控制台语言',
+          'Default console language for new users before they set a personal language preference',
+        )}
       >
         <Select
           className="w-full"
@@ -113,7 +129,12 @@ export const AdminSystemPage = () => {
         docsUrl: settings.docs_url,
         defaultLocale: settings.default_locale,
       });
-      Toast.success('系统配置已保存并热重载');
+      Toast.success(
+        tr(
+          '系统设置已保存并立即生效',
+          'System settings saved and applied',
+        ),
+      );
     } catch (e) {
       Toast.error((e as Error).message);
     } finally {
@@ -127,8 +148,11 @@ export const AdminSystemPage = () => {
 
   return (
     <AdminPageShell
-      title="系统设置"
-      description="配置站点访问地址、文档入口与系统默认语言。"
+      title={tr('系统设置', 'System Settings')}
+      description={tr(
+        '配置平台对外访问域名、导航栏帮助文档入口及新成员默认界面语言。',
+        'Configure the public platform URL, sidebar documentation entry, and default UI language for console members.',
+      )}
     >
       <BasicSettingsSection
         settings={settings}
@@ -142,7 +166,7 @@ export const AdminSystemPage = () => {
           loading={saving}
           onClick={handleSave}
         >
-          保存系统设置
+          {tr('保存系统设置', 'Save System Settings')}
         </Button>
       </AdminFormActions>
     </AdminPageShell>

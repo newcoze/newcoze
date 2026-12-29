@@ -16,6 +16,7 @@
 
 import { useEffect, useState } from 'react';
 
+import { tr } from '@newcoze-arch/i18n';
 import { Button, Input, Modal, Typography } from '@coze-arch/coze-design';
 
 export interface IGroupNameModalProps {
@@ -78,8 +79,8 @@ export const GroupNameModal = ({
         onCancel();
       }}
       onOk={handleOk}
-      okText="确定"
-      cancelText="取消"
+      okText={tr('确定', 'OK')}
+      cancelText={tr('取消', 'Cancel')}
       footer={
         onDelete ? (
           <div className="flex items-center justify-between w-full gap-[12px]">
@@ -89,7 +90,7 @@ export const GroupNameModal = ({
               onClick={onDelete}
               data-testid="group-modal-delete"
             >
-              删除分组
+              {tr('删除分组', 'Delete Group')}
             </Button>
             <div className="flex items-center gap-[8px]">
               <Button
@@ -100,7 +101,7 @@ export const GroupNameModal = ({
                 }}
                 data-testid="group-modal-cancel"
               >
-                取消
+                {tr('取消', 'Cancel')}
               </Button>
               <Button
                 color="hgltplus"
@@ -109,7 +110,7 @@ export const GroupNameModal = ({
                 onClick={handleOk}
                 data-testid="group-modal-ok"
               >
-                确定
+                {tr('确定', 'OK')}
               </Button>
             </div>
           </div>
@@ -118,14 +119,17 @@ export const GroupNameModal = ({
     >
       <div className="flex flex-col gap-[8px]">
         <Typography.Text className="text-[13px] coz-fg-secondary">
-          分组名称最多 {maxLength} 个字符
+          {tr(
+            `分组名称最多 ${maxLength} 个字符，仅用于空间内归类检索`,
+            `Up to ${maxLength} characters; used for organizing resources within this workspace`,
+          )}
         </Typography.Text>
         <Input
           autoFocus
           value={name}
           maxLength={maxLength}
           showClear
-          placeholder="请输入分组名称"
+          placeholder={tr('输入分组名称，例如：核心业务线', 'Enter group name, e.g. Core Services')}
           onChange={setName}
           onEnterPress={handleOk}
         />
@@ -170,8 +174,8 @@ export const ConfirmModal = ({
       confirmLoading={submitting}
       onCancel={onCancel}
       onOk={handleOk}
-      okText="删除"
-      cancelText="取消"
+      okText={tr('删除', 'Delete')}
+      cancelText={tr('取消', 'Cancel')}
     >
       <Typography.Text className="text-[13px] coz-fg-primary">
         {content}
@@ -239,7 +243,7 @@ export const GroupPickerModal = ({
           ].join(' ')}
           data-testid="group-picker-ungrouped"
         >
-          <span className="text-[13px]">未分组</span>
+          <span className="text-[13px]">{tr('未分组', 'Ungrouped')}</span>
           {selected === '' ? <span>✓</span> : null}
         </div>
         {groups.map(g => (
@@ -267,7 +271,7 @@ export const GroupPickerModal = ({
               onClick={onCreate}
               data-testid="group-picker-create"
             >
-              新建分组
+              {tr('新建分组', 'New Group')}
             </Button>
           </div>
         ) : null}

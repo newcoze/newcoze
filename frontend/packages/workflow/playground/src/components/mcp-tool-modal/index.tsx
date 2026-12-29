@@ -16,6 +16,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
+import { tr } from '@newcoze-arch/i18n';
 import {
   RESOURCE_PICKER_CONDITIONS,
   UICompositionModal,
@@ -148,7 +149,7 @@ export const useMCPToolModalParts = ({
   const filter = (
     <div className="w-[260px]">
       <Input
-        placeholder="搜索 MCP 服务名称..."
+        placeholder={tr('搜索 MCP 服务名称...', 'Search MCP server name...')}
         value={keyword}
         onChange={setKeyword}
         showClear
@@ -163,8 +164,11 @@ export const useMCPToolModalParts = ({
   ) : servers.length === 0 ? (
     <div className="h-[320px] flex items-center justify-center">
       <Empty
-        title="暂无可用 MCP 工具"
-        description="请先在工作空间的「MCP」页面接入并启用 MCP 服务。"
+        title={tr('暂无可用 MCP 工具', 'No Enabled MCP Tools')}
+        description={tr(
+          '请先在当前工作空间的「MCP 服务」页面接入服务、同步工具列表并保持启用状态。',
+          'Connect an MCP server, sync its tools, and keep it enabled under the workspace "MCP Servers" page first.',
+        )}
       />
     </div>
   ) : (
@@ -200,13 +204,16 @@ export const useMCPToolModalParts = ({
               </div>
             </div>
             <span className="text-[12px] coz-fg-secondary shrink-0">
-              {srv.tools.length} 个工具
+              {tr(`${srv.tools.length} 个工具`, `${srv.tools.length} tools`)}
             </span>
           </div>
 
           {srv.tools.length === 0 ? (
             <div className="text-[12px] coz-fg-dim pl-[42px]">
-              该 MCP 服务暂无启用的工具
+              {tr(
+                '该 MCP 服务下暂无已启用的工具',
+                'No enabled tools under this MCP server',
+              )}
             </div>
           ) : (
             <div className="flex flex-col gap-[6px] pl-[42px]">
@@ -222,7 +229,7 @@ export const useMCPToolModalParts = ({
                         {tool.name}
                       </div>
                       <div className="text-[12px] coz-fg-secondary truncate">
-                        {tool.description || '暂无描述'}
+                        {tool.description || tr('暂无描述', 'No description')}
                       </div>
                     </div>
                     {added && onRemoveTool ? (
@@ -232,7 +239,7 @@ export const useMCPToolModalParts = ({
                         theme="light"
                         onClick={() => onRemoveTool(tool.id)}
                       >
-                        移除
+                        {tr('移除', 'Remove')}
                       </Button>
                     ) : (
                       <Button
@@ -251,7 +258,7 @@ export const useMCPToolModalParts = ({
                           })
                         }
                       >
-                        {added ? '已添加' : '添加'}
+                        {added ? tr('已添加', 'Added') : tr('添加', 'Add')}
                       </Button>
                     )}
                   </div>
@@ -294,7 +301,7 @@ export const useMCPToolModal = ({
   const node = (
     <UICompositionModal
       type="base-composition"
-      header="选择 MCP 工具"
+      header={tr('选择 MCP 工具', 'Select MCP Tools')}
       visible={visible}
       centered
       onCancel={handleClose}

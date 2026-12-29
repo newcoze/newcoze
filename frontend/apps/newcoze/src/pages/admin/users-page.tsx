@@ -16,6 +16,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
+import { tr } from '@newcoze-arch/i18n';
 import {
   Button,
   Input,
@@ -48,7 +49,7 @@ const buildUserColumns = ({
   onToggleStatus: (u: AdminUser) => void;
 }) => [
   {
-    title: '用户',
+    title: tr('用户', 'User'),
     render: (_: unknown, r: AdminUser) => (
       <div>
         <div className="font-medium">{r.name || r.email}</div>
@@ -57,12 +58,12 @@ const buildUserColumns = ({
     ),
   },
   {
-    title: '语言',
+    title: tr('语言', 'Language'),
     dataIndex: 'locale',
     width: 90,
   },
   {
-    title: '管理员',
+    title: tr('管理员', 'Admin'),
     width: 90,
     render: (_: unknown, r: AdminUser) => (
       <Switch
@@ -73,38 +74,44 @@ const buildUserColumns = ({
     ),
   },
   {
-    title: '所属工作空间',
+    title: tr('所属工作空间', 'Workspaces'),
     render: (_: unknown, r: AdminUser) =>
       r.spaces?.length ? (
         <div className="flex flex-wrap gap-[4px]">
           {r.spaces.map(sp => (
             <Tag key={sp.space_id} color="blue" size="small">
-              {sp.name} ({sp.role_type === 1 ? '编辑' : '只读'})
+              {sp.name} (
+              {sp.role_type === 1
+                ? tr('编辑', 'Editor')
+                : tr('只读', 'Viewer')}
+              )
             </Tag>
           ))}
         </div>
       ) : (
-        <span className="coz-fg-dim text-[12px]">未加入工作空间</span>
+        <span className="coz-fg-dim text-[12px]">
+          {tr('未加入工作空间', 'No workspace assigned')}
+        </span>
       ),
   },
   {
-    title: '状态',
-    width: 80,
+    title: tr('状态', 'Status'),
+    width: 85,
     render: (_: unknown, r: AdminUser) => (
       <Tag color={r.status === 1 ? 'green' : 'red'} size="small">
-        {r.status === 1 ? '正常' : '禁用'}
+        {r.status === 1 ? tr('正常', 'Active') : tr('禁用', 'Disabled')}
       </Tag>
     ),
   },
   {
-    title: '创建时间',
+    title: tr('创建时间', 'Created At'),
     width: 170,
     render: (_: unknown, r: AdminUser) => formatTimestamp(r.created_at),
   },
   {
-    title: '操作',
+    title: tr('操作', 'Actions'),
     align: 'left' as const,
-    width: 180,
+    width: 210,
     render: (_: unknown, r: AdminUser) => (
       <div className="flex items-center gap-[4px]">
         <Button
@@ -112,7 +119,7 @@ const buildUserColumns = ({
           theme="borderless"
           onClick={() => onResetPassword(r)}
         >
-          重置密码
+          {tr('重置密码', 'Reset Password')}
         </Button>
         <Button
           size="small"
@@ -120,7 +127,7 @@ const buildUserColumns = ({
           type={r.status === 1 ? 'danger' : undefined}
           onClick={() => onToggleStatus(r)}
         >
-          {r.status === 1 ? '禁用' : '启用'}
+          {r.status === 1 ? tr('禁用', 'Disable') : tr('启用', 'Enable')}
         </Button>
       </div>
     ),
@@ -143,15 +150,16 @@ const CreateUserModal = ({
   onOk: () => void;
 }) => (
   <Modal
-    title="新建用户"
+    title={tr('新建控制台用户', 'Create Console User')}
     visible={visible}
     onCancel={onCancel}
     onOk={onOk}
-    okText="创建"
+    okText={tr('创建', 'Create')}
+    cancelText={tr('取消', 'Cancel')}
   >
     <div className="flex flex-col gap-[12px]">
       <div>
-        <div className="text-[13px] mb-[4px]">邮箱 *</div>
+        <div className="text-[13px] mb-[4px]">{tr('登录邮箱 *', 'Email *')}</div>
         <Input
           value={form.email}
           onChange={v => onChange(f => ({ ...f, email: v }))}
@@ -159,25 +167,29 @@ const CreateUserModal = ({
         />
       </div>
       <div>
-        <div className="text-[13px] mb-[4px]">初始密码 *</div>
+        <div className="text-[13px] mb-[4px]">
+          {tr('初始密码 *', 'Initial Password *')}
+        </div>
         <Input
           mode="password"
           value={form.password}
           onChange={v => onChange(f => ({ ...f, password: v }))}
-          placeholder="至少 4 位字符"
+          placeholder={tr('至少 4 位字符', 'At least 4 characters')}
         />
       </div>
       <div>
-        <div className="text-[13px] mb-[4px]">昵称</div>
+        <div className="text-[13px] mb-[4px]">{tr('显示名称', 'Display Name')}</div>
         <Input
           value={form.name}
           onChange={v => onChange(f => ({ ...f, name: v }))}
-          placeholder="显示名称"
+          placeholder={tr('团队成员姓名或昵称', 'Member name')}
         />
       </div>
       <div className="flex items-center gap-[16px]">
         <div>
-          <div className="text-[13px] mb-[4px]">默认语言</div>
+          <div className="text-[13px] mb-[4px]">
+            {tr('默认界面语言', 'Default Language')}
+          </div>
           <Select
             value={form.locale}
             onChange={v => onChange(f => ({ ...f, locale: String(v) }))}
@@ -193,7 +205,9 @@ const CreateUserModal = ({
             checked={form.is_admin}
             onChange={v => onChange(f => ({ ...f, is_admin: v }))}
           />
-          <span className="text-[13px]">设为系统管理员</span>
+          <span className="text-[13px]">
+            {tr('设为系统管理员', 'Grant System Admin')}
+          </span>
         </div>
       </div>
     </div>
@@ -250,7 +264,7 @@ const useAdminUsers = () => {
         method: 'POST',
         body: JSON.stringify(form),
       });
-      Toast.success('用户已创建');
+      Toast.success(tr('用户已创建', 'User created'));
       setCreateOpen(false);
       setForm(EMPTY_USER_FORM);
       load();
@@ -265,7 +279,7 @@ const useAdminUsers = () => {
         method: 'PUT',
         body: JSON.stringify({ is_admin: next }),
       });
-      Toast.success('权限已更新');
+      Toast.success(tr('权限已更新', 'Permissions updated'));
       load();
     } catch (e) {
       Toast.error((e as Error).message);
@@ -279,7 +293,11 @@ const useAdminUsers = () => {
         method: 'POST',
         body: JSON.stringify({ status: next }),
       });
-      Toast.success(next === 1 ? '已启用用户' : '已禁用用户');
+      Toast.success(
+        next === 1
+          ? tr('已启用用户', 'User enabled')
+          : tr('已禁用用户', 'User disabled'),
+      );
       load();
     } catch (e) {
       Toast.error((e as Error).message);
@@ -298,7 +316,7 @@ const useAdminUsers = () => {
           body: JSON.stringify({ password: newPassword }),
         },
       );
-      Toast.success('密码已重置');
+      Toast.success(tr('密码已重置', 'Password reset'));
       setResetTarget(null);
       setNewPassword('');
     } catch (e) {
@@ -356,22 +374,25 @@ export const AdminUsersPage = () => {
 
   return (
     <AdminPageShell
-      title="用户"
-      description="创建与管理平台用户账号，配置管理员权限、启用状态及重置密码。"
+      title={tr('用户', 'Users')}
+      description={tr(
+        '管理登录控制台的内部研发与运营成员账号。创建后需在「工作空间」中将成员加入对应空间；终端业务用户通过应用后端的 SDK 调用能力，无需在此创建控制台账号。',
+        'Manage console accounts for internal builders and operators. Assign users to workspaces under "Workspaces" after creation; end users of your applications access capabilities via your backend SDK and do not need console accounts here.',
+      )}
       extra={
         <Button
           color="hgltplus"
           className="!bg-[#2B5CFF]"
           onClick={() => setCreateOpen(true)}
         >
-          新建用户
+          {tr('新建用户', 'Create User')}
         </Button>
       }
     >
       <div className="flex items-center gap-[8px]">
         <div className="w-[280px]">
           <Input
-            placeholder="搜索邮箱或昵称"
+            placeholder={tr('搜索邮箱或显示名称', 'Search email or name')}
             value={keyword}
             onChange={v => {
               setKeyword(v);
@@ -381,7 +402,7 @@ export const AdminUsersPage = () => {
           />
         </div>
         <Button theme="borderless" onClick={load}>
-          刷新
+          {tr('刷新', 'Refresh')}
         </Button>
       </div>
 
@@ -418,17 +439,24 @@ export const AdminUsersPage = () => {
       />
 
       <Modal
-        title={`重置密码：${resetTarget?.email ?? ''}`}
+        title={tr(
+          `重置密码：${resetTarget?.email ?? ''}`,
+          `Reset Password: ${resetTarget?.email ?? ''}`,
+        )}
         visible={Boolean(resetTarget)}
         onCancel={() => setResetTarget(null)}
         onOk={handleResetPassword}
-        okText="确认重置"
+        okText={tr('确认重置', 'Reset Password')}
+        cancelText={tr('取消', 'Cancel')}
       >
         <Input
           mode="password"
           value={newPassword}
           onChange={setNewPassword}
-          placeholder="输入新密码（至少 4 位）"
+          placeholder={tr(
+            '输入新密码（至少 4 位）',
+            'Enter new password (at least 4 characters)',
+          )}
         />
       </Modal>
     </AdminPageShell>

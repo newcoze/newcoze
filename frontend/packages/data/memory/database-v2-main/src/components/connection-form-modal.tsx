@@ -32,6 +32,7 @@ import {
   type DBType,
 } from '../types';
 import { datasourceApi } from '../api/datasource-api';
+import { tr } from '../i18n';
 
 export interface ConnectionFormModalProps {
   visible: boolean;
@@ -48,11 +49,11 @@ const DB_TYPE_OPTIONS: Array<{ label: string; value: DBType }> = [
   { label: 'Oracle 12c+', value: 'oracle' },
 ];
 
-const SSL_MODE_OPTIONS = [
-  { label: '默认 / 不加密 (disable)', value: 'disable' },
-  { label: '优先加密 (prefer)', value: 'preferred' },
-  { label: '强制加密校验 (require)', value: 'require' },
-  { label: '加密跳过证书校验 (skip-verify)', value: 'skip-verify' },
+const getSslModeOptions = () => [
+  { label: tr('默认 / 不加密 (disable)', 'Default / Unencrypted (disable)'), value: 'disable' },
+  { label: tr('优先加密 (prefer)', 'Prefer TLS (prefer)'), value: 'preferred' },
+  { label: tr('强制加密校验 (require)', 'Require TLS (require)'), value: 'require' },
+  { label: tr('加密但跳过证书校验 (skip-verify)', 'TLS without cert check (skip-verify)'), value: 'skip-verify' },
 ];
 
 export const ConnectionFormModal: React.FC<ConnectionFormModalProps> = ({
@@ -155,7 +156,7 @@ export const ConnectionFormModal: React.FC<ConnectionFormModalProps> = ({
         password: p.password,
         options: p.options,
       });
-      Toast.success('连接测试通过');
+      Toast.success(tr('连接测试通过', 'Connection test passed'));
     } catch (e) {
       const msg = (e as Error).message;
       setErrorMsg(msg);
@@ -169,7 +170,12 @@ export const ConnectionFormModal: React.FC<ConnectionFormModalProps> = ({
     setErrorMsg('');
     const p = buildPayload();
     if (!p.name || !p.host || !p.database_name || !p.username) {
-      setErrorMsg('请完整填写连接名称、主机、数据库名/服务名和用户名');
+      setErrorMsg(
+        tr(
+          '请完整填写连接名称、主机地址、数据库名/服务名与用户名',
+          'Please fill in Connection Name, Host, Database/Service Name, and Username',
+        ),
+      );
       return;
     }
     setSaving(true);
@@ -177,7 +183,11 @@ export const ConnectionFormModal: React.FC<ConnectionFormModalProps> = ({
       const resp = isEdit
         ? await datasourceApi.updateConnection({ id: initial!.id, ...p })
         : await datasourceApi.createConnection({ space_id: spaceId, ...p });
-      Toast.success(isEdit ? '连接已测试并更新' : '连接已测试并创建');
+      Toast.success(
+        isEdit
+          ? tr('连接已验证并更新', 'Connection verified and updated')
+          : tr('连接已验证并创建', 'Connection verified and created'),
+      );
       onSaved(resp.connection);
     } catch (e) {
       setErrorMsg((e as Error).message);
@@ -191,17 +201,21 @@ export const ConnectionFormModal: React.FC<ConnectionFormModalProps> = ({
   return (
     <Modal
       visible={visible}
-      title={isEdit ? '编辑外部数据库连接' : '新建外部数据库连接'}
+      title={
+        isEdit
+          ? tr('编辑业务数据库连接', 'Edit Business Database Connection')
+          : tr('新建业务数据库连接', 'New Business Database Connection')
+      }
       width={640}
       onCancel={onCancel}
       footer={
         <div className="flex items-center justify-between w-full">
           <Button loading={testing} disabled={saving} onClick={handleTest}>
-            测试连接
+            {tr('测试连接', 'Test Connection')}
           </Button>
           <div className="flex items-center gap-[8px]">
             <Button onClick={onCancel} disabled={saving}>
-              取消
+              {tr('取消', 'Cancel')}
             </Button>
             <Button
               color="hgltplus"
@@ -209,7 +223,7 @@ export const ConnectionFormModal: React.FC<ConnectionFormModalProps> = ({
               loading={saving}
               onClick={handleSave}
             >
-              测试并保存
+              {tr('验证并保存', 'Verify & Save')}
             </Button>
           </div>
         </div>
@@ -219,7 +233,10 @@ export const ConnectionFormModal: React.FC<ConnectionFormModalProps> = ({
         <Banner
           type="warning"
           closeIcon={null}
-          description="自定义 SQL 节点不限制可访问的表，访问范围由外部数据库账号的权限决定。请为该连接使用最小权限的数据库账号。"
+          description={tr(
+            '安全建议：工作流在处理线上 SDK 请求时将使用此数据库账号执行查询或写入，而「自定义 SQL」节点不受勾选表范围限制。请为此连接分配只读或最小业务表权限的专用账号。',
+            'Security tip: Workflows execute queries and writes using this database account when serving live SDK requests, and Custom SQL nodes are not restricted to selected tables. Use a dedicated read-only or least-privilege database user.',
+          )}
         />
         {errorMsg ? (
           <Banner type="danger" closeIcon={null} description={errorMsg} />
@@ -227,15 +244,15 @@ export const ConnectionFormModal: React.FC<ConnectionFormModalProps> = ({
 
         <div className="grid grid-cols-2 gap-[12px]">
           <label className="flex flex-col gap-[4px] text-[13px]">
-            <span>连接名称 *</span>
+            <span>{tr('连接名称 *', 'Connection Name *')}</span>
             <Input
               value={name}
               onChange={setName}
-              placeholder="例如：生产订单库"
+              placeholder={tr('例如：订单业务只读库', 'e.g. Orders Read-Only DB')}
             />
           </label>
           <label className="flex flex-col gap-[4px] text-[13px]">
-            <span>数据库类型 *</span>
+            <span>{tr('数据库类型 *', 'Database Type *')}</span>
             <Select
               value={dbType}
               onChange={v => handleDbTypeChange(v as DBType)}
@@ -246,17 +263,20 @@ export const ConnectionFormModal: React.FC<ConnectionFormModalProps> = ({
         </div>
 
         <label className="flex flex-col gap-[4px] text-[13px]">
-          <span>备注说明</span>
+          <span>{tr('业务用途说明', 'Business Purpose')}</span>
           <Input
             value={description}
             onChange={setDescription}
-            placeholder="可选，说明该连接用途与数据范围"
+            placeholder={tr(
+              '可选，说明该库对应的业务系统与读写范围',
+              'Optional: describe which business system and data scope this covers',
+            )}
           />
         </label>
 
         <div className="grid grid-cols-3 gap-[12px]">
           <label className="col-span-2 flex flex-col gap-[4px] text-[13px]">
-            <span>主机地址 (Host) *</span>
+            <span>{tr('主机地址 (Host) *', 'Host *')}</span>
             <Input
               value={host}
               onChange={setHost}
@@ -264,7 +284,7 @@ export const ConnectionFormModal: React.FC<ConnectionFormModalProps> = ({
             />
           </label>
           <label className="flex flex-col gap-[4px] text-[13px]">
-            <span>端口 (Port) *</span>
+            <span>{tr('端口 (Port) *', 'Port *')}</span>
             <InputNumber
               value={port}
               min={1}
@@ -285,7 +305,7 @@ export const ConnectionFormModal: React.FC<ConnectionFormModalProps> = ({
             />
           </label>
           <label className="flex flex-col gap-[4px] text-[13px]">
-            <span>默认 Schema</span>
+            <span>{tr('默认 Schema', 'Default Schema')}</span>
             <Input
               value={defaultSchema}
               onChange={setDefaultSchema}
@@ -294,7 +314,7 @@ export const ConnectionFormModal: React.FC<ConnectionFormModalProps> = ({
                   ? 'public'
                   : dbType === 'sqlserver'
                     ? 'dbo'
-                    : '可选'
+                    : tr('可选', 'Optional')
               }
             />
           </label>
@@ -302,32 +322,40 @@ export const ConnectionFormModal: React.FC<ConnectionFormModalProps> = ({
 
         <div className="grid grid-cols-2 gap-[12px]">
           <label className="flex flex-col gap-[4px] text-[13px]">
-            <span>用户名 *</span>
+            <span>{tr('用户名 *', 'Username *')}</span>
             <Input value={username} onChange={setUsername} placeholder="ro_user" />
           </label>
           <label className="flex flex-col gap-[4px] text-[13px]">
-            <span>{isEdit ? '密码（留空保持原密码）' : '密码'}</span>
+            <span>
+              {isEdit
+                ? tr('密码（留空保留原密码）', 'Password (leave blank to keep)')
+                : tr('密码', 'Password')}
+            </span>
             <Input
               mode="password"
               value={password}
               onChange={setPassword}
-              placeholder={isEdit ? '••••••••' : '请输入密码'}
+              placeholder={
+                isEdit
+                  ? '••••••••'
+                  : tr('请输入密码', 'Enter password')
+              }
             />
           </label>
         </div>
 
         <div className="grid grid-cols-3 gap-[12px]">
           <label className="flex flex-col gap-[4px] text-[13px]">
-            <span>SSL 模式</span>
+            <span>{tr('SSL 模式', 'SSL Mode')}</span>
             <Select
               value={sslMode}
               onChange={v => setSslMode(String(v))}
-              optionList={SSL_MODE_OPTIONS}
+              optionList={getSslModeOptions()}
               className="w-full"
             />
           </label>
           <label className="flex flex-col gap-[4px] text-[13px]">
-            <span>最大连接数</span>
+            <span>{tr('连接池上限', 'Max Connections')}</span>
             <InputNumber
               value={maxOpenConns}
               min={1}
@@ -337,7 +365,7 @@ export const ConnectionFormModal: React.FC<ConnectionFormModalProps> = ({
             />
           </label>
           <label className="flex flex-col gap-[4px] text-[13px]">
-            <span>单次最大行数</span>
+            <span>{tr('单次查询行数上限', 'Max Rows per Query')}</span>
             <InputNumber
               value={maxRows}
               min={1}

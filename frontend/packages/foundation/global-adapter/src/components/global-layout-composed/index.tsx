@@ -22,6 +22,7 @@ import { useSpaceStore } from '@newcoze-foundation/space-store';
 import { GlobalLayout, type LayoutMenuItem } from '@newcoze-foundation/layout';
 import { useCommonConfigStore } from '@newcoze-foundation/global-store';
 import { RequireAuthContainer } from '@newcoze-foundation/account-ui-adapter';
+import { tr } from '@newcoze-arch/i18n';
 import { useIsSettled, useUserInfo } from '@newcoze-arch/foundation-sdk';
 import { useRouteConfig } from '@newcoze-arch/bot-hooks';
 import {
@@ -79,7 +80,10 @@ export const GlobalLayoutComposed: FC<PropsWithChildren> = ({ children }) => {
   const handleNoSpaceNav = () => {
     if (userInfo?.is_admin) {
       Toast.warning(
-        '当前账号未加入任何工作空间。请在管理后台「工作空间」中将自己添加为成员。',
+        tr(
+          '当前账号尚未加入任何工作空间。请先在管理后台「工作空间」中将自己添加为成员，再进入空间编排资源。',
+          'Your account has not joined any workspace yet. Add yourself as a member under Admin > Workspaces before editing resources.',
+        ),
       );
       navigate('/admin/spaces');
       return true;
@@ -92,7 +96,7 @@ export const GlobalLayoutComposed: FC<PropsWithChildren> = ({ children }) => {
   // 对话流 → 工作流 → 知识库 → MCP → 数据库.
   const menus: LayoutMenuItem[] = [
     {
-      title: '对话流',
+      title: tr('对话流', 'Chatflows'),
       icon: <IconCozChat />,
       activeIcon: <IconCozChat className="text-[#2B5CFF]" />,
       path: spaceTarget('chatflows'),
@@ -101,7 +105,7 @@ export const GlobalLayoutComposed: FC<PropsWithChildren> = ({ children }) => {
       ...noSpaceNavProps,
     },
     {
-      title: '工作流',
+      title: tr('工作流', 'Workflows'),
       icon: <IconCozWorkflow />,
       activeIcon: <IconCozWorkflow className="text-[#2B5CFF]" />,
       path: spaceTarget('workflows'),
@@ -110,7 +114,7 @@ export const GlobalLayoutComposed: FC<PropsWithChildren> = ({ children }) => {
       ...noSpaceNavProps,
     },
     {
-      title: '知识库',
+      title: tr('知识库', 'Knowledge'),
       icon: <IconCozKnowledge />,
       activeIcon: <IconCozKnowledgeFill className="text-[#2B5CFF]" />,
       path: spaceTarget('knowledge'),
@@ -137,7 +141,7 @@ export const GlobalLayoutComposed: FC<PropsWithChildren> = ({ children }) => {
       ...noSpaceNavProps,
     },
     {
-      title: '文件库',
+      title: tr('文件库', 'Files'),
       icon: <IconCozFolder />,
       activeIcon: <IconCozFolderFill className="text-[#2B5CFF]" />,
       path: spaceTarget('files'),
@@ -146,7 +150,7 @@ export const GlobalLayoutComposed: FC<PropsWithChildren> = ({ children }) => {
       ...noSpaceNavProps,
     },
     {
-      title: '数据库',
+      title: tr('数据库', 'Databases'),
       icon: <IconCozDatabase />,
       activeIcon: <IconCozDatabase className="text-[#2B5CFF]" />,
       path: spaceTarget('databases'),
@@ -160,7 +164,7 @@ export const GlobalLayoutComposed: FC<PropsWithChildren> = ({ children }) => {
   // navigation so the whole product surface is reachable from a single column.
   if (docsUrl) {
     menus.push({
-      title: '文档',
+      title: tr('文档', 'Docs'),
       icon: <IconCozDocument />,
       activeIcon: <IconCozDocument className="text-[#2B5CFF]" />,
       path: docsUrl,
@@ -173,7 +177,7 @@ export const GlobalLayoutComposed: FC<PropsWithChildren> = ({ children }) => {
   }
   if (userInfo?.is_admin) {
     menus.push({
-      title: '管理',
+      title: tr('管理', 'Admin'),
       icon: <IconCozSetting />,
       activeIcon: <IconCozSetting className="text-[#2B5CFF]" />,
       path: '/admin',

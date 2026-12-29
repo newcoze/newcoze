@@ -24,6 +24,7 @@ import {
 } from 'react';
 
 import classNames from 'classnames';
+import { tr } from '@newcoze-arch/i18n';
 import {
   IconArchive,
   IconBook,
@@ -123,15 +124,34 @@ const KIND_HAS_PUBLISH_FILTER: ResourcePickerKind[] = [
  */
 const KIND_HAS_SUB_TYPE_FILTER: ResourcePickerKind[] = ['knowledge'];
 
-const KNOWLEDGE_SOURCE_OPTIONS = [
+const getPickerKindTitle = (kind: ResourcePickerKind): string => {
+  switch (kind) {
+    case 'workflows':
+      return tr('工作流', 'Workflows');
+    case 'chatflows':
+      return tr('对话流', 'Chatflows');
+    case 'knowledge':
+      return tr('知识库', 'Knowledge Bases');
+    case 'mcp':
+      return 'MCP';
+    case 'skills':
+      return 'Skills';
+    case 'databases':
+      return tr('数据库', 'Databases');
+    default:
+      return tr('资源', 'Resources');
+  }
+};
+
+const getKnowledgeSourceOptions = () => [
   {
-    label: '自建知识库',
+    label: tr('自建知识库', 'Built-in'),
     value: 0,
     icon: <IconBookStroked />,
     activeIcon: <IconBook />,
   },
   {
-    label: '外部知识库',
+    label: tr('外部知识库', 'External'),
     value: 1,
     icon: <IconGlobeStroked />,
     activeIcon: <IconGlobe />,
@@ -162,7 +182,9 @@ const post = async <T,>(
   });
   const json = (await res.json()) as IApiResult<T>;
   if (!res.ok || json.code !== 0) {
-    throw new Error(json.msg || `请求失败 (${res.status})`);
+    throw new Error(
+      json.msg || tr(`请求失败 (${res.status})`, `Request failed (${res.status})`),
+    );
   }
   return json.data as T;
 };
@@ -370,17 +392,17 @@ export const UIResourcePickerSider: FC<{
   const { groups } = useResourcePickerGroups(spaceId, kind);
 
   const viewMenus = useMemo<PickerNavItem[]>(() => {
-    const kindTitle = RESOURCE_PICKER_KIND_TITLES[kind] ?? '资源';
+    const kindTitle = getPickerKindTitle(kind);
     const menus: PickerNavItem[] = [
       {
         key: RESOURCE_PICKER_CONDITIONS.ALL,
-        label: `所有${kindTitle}`,
+        label: tr(`所有${kindTitle}`, `All ${kindTitle}`),
         icon: ALL_ICON,
         activeIcon: ALL_ICON,
       },
       {
         key: RESOURCE_PICKER_CONDITIONS.STARRED,
-        label: '收藏',
+        label: tr('收藏', 'Starred'),
         icon: STAR_ICON,
         activeIcon: STAR_ICON,
       },
@@ -390,13 +412,13 @@ export const UIResourcePickerSider: FC<{
       menus.push(
         {
           key: RESOURCE_PICKER_CONDITIONS.PUBLISHED,
-          label: '已发布',
+          label: tr('已发布', 'Published'),
           icon: PUBLISHED_ICON,
           activeIcon: PUBLISHED_ICON,
         },
         {
           key: RESOURCE_PICKER_CONDITIONS.UNPUBLISHED,
-          label: '未发布',
+          label: tr('未发布', 'Drafts'),
           icon: UNPUBLISHED_ICON,
           activeIcon: UNPUBLISHED_ICON,
         },
@@ -405,7 +427,7 @@ export const UIResourcePickerSider: FC<{
 
     menus.push({
       key: RESOURCE_PICKER_CONDITIONS.UNGROUPED,
-      label: '未分组',
+      label: tr('未分组', 'Ungrouped'),
       icon: UNGROUPED_ICON,
       activeIcon: <IconFolderOpen />,
     });
@@ -417,7 +439,7 @@ export const UIResourcePickerSider: FC<{
     if (!KIND_HAS_SUB_TYPE_FILTER.includes(kind)) {
       return [];
     }
-    return KNOWLEDGE_SOURCE_OPTIONS.map(option => ({
+    return getKnowledgeSourceOptions().map(option => ({
       key: buildResourcePickerSubTypeValue(option.value),
       label: option.label,
       icon: option.icon,
@@ -446,20 +468,22 @@ export const UIResourcePickerSider: FC<{
   return (
     <div className="flex flex-col gap-[12px]">
       <div>
-        <div className={groupLabelClass}>筛选视图</div>
+        <div className={groupLabelClass}>{tr('筛选视图', 'Views')}</div>
         {viewMenus.map(renderItem)}
       </div>
       {subTypeMenus.length > 0 ? (
         <div>
-          <div className={groupLabelClass}>来源类型</div>
+          <div className={groupLabelClass}>{tr('来源类型', 'Source')}</div>
           {subTypeMenus.map(renderItem)}
         </div>
       ) : null}
       <div>
-        <div className={groupLabelClass}>自定义分组</div>
+        <div className={groupLabelClass}>
+          {tr('自定义分组', 'Custom Groups')}
+        </div>
         {groups.length === 0 ? (
           <div className="mx-[4px] px-[8px] py-[7px] text-[13px] coz-fg-dim">
-            暂无自定义分组
+            {tr('暂无自定义分组', 'No custom groups yet')}
           </div>
         ) : (
           groups.map(group => {

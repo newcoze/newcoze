@@ -19,6 +19,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useSpaceStore } from '@newcoze-foundation/space-store';
+import { tr } from '@newcoze-arch/i18n';
 import {
   Button,
   Empty,
@@ -177,7 +178,12 @@ export const FileBoxDetailPage = () => {
         files: Array.from(fileList),
         dir: currentDir,
       });
-      Toast.success(`已上传 ${fileList.length} 个文件`);
+      Toast.success(
+        tr(
+          `已上传 ${fileList.length} 个文件`,
+          `Uploaded ${fileList.length} files`,
+        ),
+      );
       await loadDetail();
     } catch (e) {
       Toast.error((e as Error).message);
@@ -202,7 +208,12 @@ export const FileBoxDetailPage = () => {
         file: f,
         dir: currentDir,
       });
-      Toast.success(`已从 ZIP 安全导入 ${resp.count} 个文件`);
+      Toast.success(
+        tr(
+          `已从 ZIP 导入 ${resp.count} 个文件`,
+          `Imported ${resp.count} files from ZIP`,
+        ),
+      );
       await loadDetail();
     } catch (e) {
       Toast.error((e as Error).message);
@@ -217,7 +228,12 @@ export const FileBoxDetailPage = () => {
   const handleCreateTextFile = async () => {
     const clean = newFilePath.trim().replace(/^\/+/, '');
     if (!clean) {
-      Toast.warning('请填写相对文件路径，例如 rules/guide.md');
+      Toast.warning(
+        tr(
+          '请填写相对文件路径，例如 rules/guide.md',
+          'Please enter a relative file path, e.g. rules/guide.md',
+        ),
+      );
       return;
     }
     const targetPath =
@@ -229,7 +245,7 @@ export const FileBoxDetailPage = () => {
         path: targetPath,
         content: newFileContent,
       });
-      Toast.success('文件已创建');
+      Toast.success(tr('文件已创建', 'File created'));
       setNewFileOpen(false);
       setNewFilePath('');
       setNewFileContent('');
@@ -256,7 +272,12 @@ export const FileBoxDetailPage = () => {
       });
       setSelectedEntry(resp.entry);
       setContentDirty(false);
-      Toast.success('已保存为新的不可变快照版本');
+      Toast.success(
+        tr(
+          '文件已保存（运行中的调用不受影响，新发起的调用将读取最新内容）',
+          'Saved (in-flight calls remain unaffected; new runs will read the updated file)',
+        ),
+      );
       await loadDetail();
     } catch (e) {
       Toast.error((e as Error).message);
@@ -277,7 +298,7 @@ export const FileBoxDetailPage = () => {
         newPath: renameNext.trim(),
         isFolder: renameTarget.isFolder,
       });
-      Toast.success('重命名成功');
+      Toast.success(tr('重命名成功', 'Renamed'));
       if (selectedPath === renameTarget.path) {
         setSelectedPath(renameNext.trim());
       }
@@ -290,11 +311,19 @@ export const FileBoxDetailPage = () => {
 
   const handleDeletePath = (targetPath: string, isFolder: boolean) => {
     Modal.confirm({
-      title: `确认删除${isFolder ? '目录' : '文件'}「${targetPath}」？`,
+      title: isFolder
+        ? tr(`确认删除目录「${targetPath}」？`, `Delete folder "${targetPath}"?`)
+        : tr(`确认删除文件「${targetPath}」？`, `Delete file "${targetPath}"?`),
       content: isFolder
-        ? '将移除该目录下的所有文件条目（不影响正在运行中的 Agent 快照）。'
-        : '删除后该文件将从后续 Agent 只读快照中移除。',
-      okText: '删除',
+        ? tr(
+            '将移除该目录下的所有文件（正在执行中的线上调用不受影响，后续新调用将不再看到这些文件）。',
+            'Removes all files under this folder. Currently running requests remain unaffected; subsequent calls will no longer see these files.',
+          )
+        : tr(
+            '删除后后续新发起的 Agent 与脚本调用将不再读取到该文件，正在执行中的请求不受影响。',
+            'Subsequent Agent and script runs will no longer see this file; in-flight calls remain unaffected.',
+          ),
+      okText: tr('删除', 'Delete'),
       okButtonProps: { type: 'danger' },
       onOk: async () => {
         try {
@@ -304,7 +333,7 @@ export const FileBoxDetailPage = () => {
             path: targetPath,
             isFolder,
           });
-          Toast.success('已删除');
+          Toast.success(tr('已删除', 'Deleted'));
           if (
             selectedPath === targetPath ||
             (isFolder && selectedPath.startsWith(`${targetPath}/`))
@@ -343,7 +372,7 @@ export const FileBoxDetailPage = () => {
         description: editDesc.trim(),
         quota_bytes: Math.max(10, editQuotaMB) * 1024 * 1024,
       });
-      Toast.success('文件库设置已更新');
+      Toast.success(tr('文件库设置已更新', 'File library settings updated'));
       setSettingsOpen(false);
       await loadDetail();
     } catch (e) {
@@ -369,20 +398,26 @@ export const FileBoxDetailPage = () => {
             theme="borderless"
             onClick={() => navigate(`/space/${space_id}/files`)}
           >
-            ← 返回文件库
+            {tr('← 返回文件库', '← Back to Files')}
           </Button>
           <div className="min-w-0">
             <div className="flex items-center gap-[8px]">
               <span className="text-[16px] font-semibold truncate">
-                {box?.name || (loading ? '加载中...' : '文件库')}
+                {box?.name ||
+                  (loading
+                    ? tr('加载中...', 'Loading...')
+                    : tr('文件库', 'File Library'))}
               </span>
               {box?.slug ? (
                 <Tag color="blue" size="small">
-                  /workspace/{box.slug} (只读)
+                  /workspace/{box.slug} ({tr('只读', 'Read-only')})
                 </Tag>
               ) : null}
               <Tag color="grey" size="small">
-                {box?.file_count ?? 0} 个文件
+                {tr(
+                  `${box?.file_count ?? 0} 个文件`,
+                  `${box?.file_count ?? 0} files`,
+                )}
               </Tag>
             </div>
             {box?.description ? (
@@ -397,13 +432,19 @@ export const FileBoxDetailPage = () => {
           {box ? (
             <div className="w-[180px]">
               <div className="flex justify-between text-[11px] coz-fg-dim mb-[2px]">
-                <span>已用 {formatFileSize(box.used_bytes)}</span>
-                <span>配额 {formatFileSize(box.quota_bytes)}</span>
+                <span>
+                  {tr('已用', 'Used')} {formatFileSize(box.used_bytes)}
+                </span>
+                <span>
+                  {tr('配额', 'Quota')} {formatFileSize(box.quota_bytes)}
+                </span>
               </div>
               <Progress percent={usedPercent} size="small" showInfo={false} />
             </div>
           ) : null}
-          {canEdit ? <Button onClick={openSettings}>设置</Button> : null}
+          {canEdit ? (
+            <Button onClick={openSettings}>{tr('设置', 'Settings')}</Button>
+          ) : null}
         </div>
       </div>
 
@@ -413,7 +454,7 @@ export const FileBoxDetailPage = () => {
         <div className="w-[360px] shrink-0 border-r border-solid coz-stroke-primary coz-bg-max flex flex-col">
           <div className="p-[12px] border-b border-solid coz-stroke-primary flex flex-col gap-[8px]">
             <Input
-              placeholder="搜索文件路径..."
+              placeholder={tr('搜索文件路径...', 'Search file path...')}
               value={search}
               onChange={setSearch}
               showClear
@@ -427,14 +468,14 @@ export const FileBoxDetailPage = () => {
                   loading={uploading}
                   onClick={() => fileInputRef.current?.click()}
                 >
-                  上传文件
+                  {tr('上传文件', 'Upload Files')}
                 </Button>
                 <Button
                   size="small"
                   loading={uploading}
                   onClick={() => zipInputRef.current?.click()}
                 >
-                  导入 ZIP
+                  {tr('导入 ZIP', 'Import ZIP')}
                 </Button>
                 <Button
                   size="small"
@@ -444,7 +485,7 @@ export const FileBoxDetailPage = () => {
                     setNewFileOpen(true);
                   }}
                 >
-                  新建文本
+                  {tr('新建文本', 'New Text File')}
                 </Button>
                 <input
                   ref={fileInputRef}
@@ -472,7 +513,7 @@ export const FileBoxDetailPage = () => {
                 className="border-0 bg-transparent cursor-pointer text-[#2B5CFF] p-0"
                 onClick={() => setCurrentDir('')}
               >
-                根目录
+                {tr('根目录', 'Root')}
               </button>
               {breadcrumbs.map((seg, idx) => {
                 const target = breadcrumbs.slice(0, idx + 1).join('/');
@@ -523,7 +564,7 @@ export const FileBoxDetailPage = () => {
                           setRenameNext(fullFolder);
                         }}
                       >
-                        重命名
+                        {tr('重命名', 'Rename')}
                       </Button>
                       <Button
                         size="mini"
@@ -531,7 +572,7 @@ export const FileBoxDetailPage = () => {
                         type="danger"
                         onClick={() => handleDeletePath(fullFolder, true)}
                       >
-                        删除
+                        {tr('删除', 'Delete')}
                       </Button>
                     </div>
                   ) : null}
@@ -580,7 +621,7 @@ export const FileBoxDetailPage = () => {
                           setRenameNext(entry.path);
                         }}
                       >
-                        移动
+                        {tr('移动', 'Move')}
                       </Button>
                       <Button
                         size="mini"
@@ -588,7 +629,7 @@ export const FileBoxDetailPage = () => {
                         type="danger"
                         onClick={() => handleDeletePath(entry.path, false)}
                       >
-                        删除
+                        {tr('删除', 'Delete')}
                       </Button>
                     </div>
                   ) : null}
@@ -598,7 +639,12 @@ export const FileBoxDetailPage = () => {
 
             {!loading && folders.length === 0 && files.length === 0 ? (
               <div className="py-[48px] text-center text-[13px] coz-fg-dim">
-                {search ? '无匹配文件' : '当前目录为空，请上传文件或导入 ZIP'}
+                {search
+                  ? tr('无匹配文件', 'No matching files')
+                  : tr(
+                      '当前目录为空，可上传业务模板、规则文件或导入 ZIP',
+                      'Directory is empty. Upload files or import a ZIP archive.',
+                    )}
               </div>
             ) : null}
           </div>
@@ -615,7 +661,7 @@ export const FileBoxDetailPage = () => {
                   </div>
                   <div className="text-[12px] coz-fg-dim mt-[2px] flex items-center gap-[10px] flex-wrap">
                     <span>
-                      沙箱只读路径：
+                      {tr('脚本读取路径：', 'Read-only mount path: ')}
                       <Typography.Text
                         copyable
                         className="font-mono text-[12px]"
@@ -624,10 +670,8 @@ export const FileBoxDetailPage = () => {
                       </Typography.Text>
                     </span>
                     <span>
-                      大小：{formatFileSize(selectedEntry.size_bytes)}
-                    </span>
-                    <span className="font-mono">
-                      SHA256: {selectedEntry.sha256.slice(0, 12)}…
+                      {tr('大小：', 'Size: ')}
+                      {formatFileSize(selectedEntry.size_bytes)}
                     </span>
                   </div>
                 </div>
@@ -645,7 +689,7 @@ export const FileBoxDetailPage = () => {
                       );
                     }}
                   >
-                    下载文件
+                    {tr('下载文件', 'Download')}
                   </Button>
                   {selectedEntry.is_text && canEdit ? (
                     <Button
@@ -656,7 +700,7 @@ export const FileBoxDetailPage = () => {
                       loading={savingContent}
                       onClick={handleSaveTextContent}
                     >
-                      保存修改
+                      {tr('保存修改', 'Save Changes')}
                     </Button>
                   ) : null}
                 </div>
@@ -667,7 +711,11 @@ export const FileBoxDetailPage = () => {
                   className="flex-1 font-mono text-[13px]"
                   rows={24}
                   disabled={!canEdit || contentLoading}
-                  value={contentLoading ? '加载中...' : fileContent}
+                  value={
+                    contentLoading
+                      ? tr('加载中...', 'Loading...')
+                      : fileContent
+                  }
                   onChange={v => {
                     setFileContent(v);
                     setContentDirty(true);
@@ -676,8 +724,11 @@ export const FileBoxDetailPage = () => {
               ) : (
                 <div className="flex-1 flex items-center justify-center">
                   <Empty
-                    title="二进制文件"
-                    description={`类型：${selectedEntry.content_type}，大小：${formatFileSize(selectedEntry.size_bytes)}。Agent 可在沙箱脚本中通过 /workspace/${box?.slug}/${selectedEntry.path} 只读访问此文件。`}
+                    title={tr('非文本文件', 'Binary File')}
+                    description={tr(
+                      `类型：${selectedEntry.content_type}，大小：${formatFileSize(selectedEntry.size_bytes)}。Agent 与代码脚本可在运行时通过 /workspace/${box?.slug}/${selectedEntry.path} 只读读取该文件。`,
+                      `Type: ${selectedEntry.content_type}, Size: ${formatFileSize(selectedEntry.size_bytes)}. Agents and scripts can read this file at runtime via /workspace/${box?.slug}/${selectedEntry.path}.`,
+                    )}
                   />
                 </div>
               )}
@@ -685,8 +736,14 @@ export const FileBoxDetailPage = () => {
           ) : (
             <div className="flex-1 flex items-center justify-center">
               <Empty
-                title="选择左侧文件查看或编辑"
-                description="文件库对 Agent 只读：文件按 SHA-256 存储为不可变快照，Agent 启动时锁定当时的快照，运行期间文件不会被修改或删除。"
+                title={tr(
+                  '选择左侧文件查看或在线编辑',
+                  'Select a File on the Left to View or Edit',
+                )}
+                description={tr(
+                  '在此维护业务模板、规范手册或参考数据表。Agent 与代码脚本在运行期间仅能只读访问：即使团队在后台更新文件，正在处理的线上调用仍保持启动时的内容一致，也不会误改或误删共享文件。',
+                  'Maintain shared business templates, guidelines, or reference datasets here. Agents and scripts have read-only access at runtime: even if files are updated while live calls are running, in-flight tasks keep a consistent file view and cannot modify or delete shared files.',
+                )}
               />
             </div>
           )}
@@ -695,32 +752,42 @@ export const FileBoxDetailPage = () => {
 
       {/* Create Text File Modal */}
       <Modal
-        title="新建文本文件"
+        title={tr('新建文本文件', 'New Text File')}
         visible={newFileOpen}
         onCancel={() => setNewFileOpen(false)}
         onOk={handleCreateTextFile}
-        okText="创建"
+        okText={tr('创建', 'Create')}
       >
         <div className="flex flex-col gap-[12px]">
           <div>
-            <div className="text-[13px] mb-[4px]">相对文件路径 *</div>
+            <div className="text-[13px] mb-[4px]">
+              {tr('相对文件路径 *', 'Relative File Path *')}
+            </div>
             <Input
               value={newFilePath}
               onChange={setNewFilePath}
               placeholder={
                 currentDir
-                  ? `例如 rules.md（将创建在 ${currentDir}/ 下）`
-                  : '例如 templates/report.md'
+                  ? tr(
+                      `例如 rules.md（将创建在 ${currentDir}/ 下）`,
+                      `e.g. rules.md (created under ${currentDir}/)`,
+                    )
+                  : tr('例如 templates/report.md', 'e.g. templates/report.md')
               }
             />
           </div>
           <div>
-            <div className="text-[13px] mb-[4px]">文件内容</div>
+            <div className="text-[13px] mb-[4px]">
+              {tr('文件内容', 'File Content')}
+            </div>
             <TextArea
               rows={8}
               value={newFileContent}
               onChange={setNewFileContent}
-              placeholder="输入文本、JSON、CSV 或 Markdown 内容..."
+              placeholder={tr(
+                '输入文本、JSON、CSV 或 Markdown 内容...',
+                'Enter plain text, JSON, CSV, or Markdown content...',
+              )}
             />
           </div>
         </div>
@@ -728,44 +795,55 @@ export const FileBoxDetailPage = () => {
 
       {/* Rename / Move Modal */}
       <Modal
-        title={renameTarget?.isFolder ? '重命名目录' : '移动 / 重命名文件'}
+        title={
+          renameTarget?.isFolder
+            ? tr('重命名目录', 'Rename Folder')
+            : tr('移动 / 重命名文件', 'Move / Rename File')
+        }
         visible={Boolean(renameTarget)}
         onCancel={() => setRenameTarget(null)}
         onOk={handleRenameConfirm}
-        okText="确认"
+        okText={tr('确认', 'Confirm')}
       >
         <div className="flex flex-col gap-[8px]">
           <div className="text-[12px] coz-fg-dim">
-            原路径：{renameTarget?.path}
+            {tr('原路径：', 'Current path: ')}
+            {renameTarget?.path}
           </div>
           <Input
             value={renameNext}
             onChange={setRenameNext}
-            placeholder="输入新的相对路径"
+            placeholder={tr('输入新的相对路径', 'Enter new relative path')}
           />
         </div>
       </Modal>
 
       {/* Settings Modal */}
       <Modal
-        title="文件库设置"
+        title={tr('文件库设置', 'File Library Settings')}
         visible={settingsOpen}
         confirmLoading={savingSettings}
         onCancel={() => setSettingsOpen(false)}
         onOk={handleSaveSettings}
-        okText="保存"
+        okText={tr('保存', 'Save')}
       >
         <div className="flex flex-col gap-[12px]">
           <div>
-            <div className="text-[13px] mb-[4px]">名称 *</div>
+            <div className="text-[13px] mb-[4px]">
+              {tr('名称 *', 'Name *')}
+            </div>
             <Input value={editName} onChange={setEditName} />
           </div>
           <div>
-            <div className="text-[13px] mb-[4px]">目录标识 (Slug) *</div>
+            <div className="text-[13px] mb-[4px]">
+              {tr('挂载目录标识 (Slug) *', 'Mount Slug *')}
+            </div>
             <Input value={editSlug} onChange={setEditSlug} />
           </div>
           <div>
-            <div className="text-[13px] mb-[4px]">用途说明</div>
+            <div className="text-[13px] mb-[4px]">
+              {tr('内容与用途说明', 'Purpose & Contents')}
+            </div>
             <TextArea
               autosize={{ minRows: 2, maxRows: 4 }}
               value={editDesc}
@@ -773,7 +851,9 @@ export const FileBoxDetailPage = () => {
             />
           </div>
           <div>
-            <div className="text-[13px] mb-[4px]">容量配额（MB）</div>
+            <div className="text-[13px] mb-[4px]">
+              {tr('容量配额（MB）', 'Storage Quota (MB)')}
+            </div>
             <InputNumber
               className="w-full"
               min={10}

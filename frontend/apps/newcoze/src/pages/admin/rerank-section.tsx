@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
+import { tr } from '@newcoze-arch/i18n';
 import {
   Banner,
   Button,
@@ -30,10 +31,10 @@ import {
   DEFAULT_RERANK_TIMEOUT_SECONDS,
   MAX_RERANK_TIMEOUT_SECONDS,
   MIN_RERANK_TIMEOUT_SECONDS,
-  RERANK_PRESET_GROUPS,
-  RERANK_PRESETS,
-  RERANK_PROVIDER_MAP,
-  RERANK_PROVIDERS,
+  getRerankPresetGroups,
+  getRerankPresets,
+  getRerankProviderMap,
+  getRerankProviders,
   normalizeRerankProvider,
   type RerankProvider,
   type RerankProviderMeta,
@@ -93,22 +94,36 @@ const RerankTestResultBar = ({ result }: { result: RerankTestResp | null }) => {
         type="danger"
         fullMode={false}
         closeIcon={null}
-        description={`连通性测试失败：${result.error || '未知错误'}`}
+        description={tr(
+          `连通性测试失败：${result.error || '未知错误'}`,
+          `Connection test failed: ${result.error || 'Unknown error'}`,
+        )}
       />
     );
   }
   const scoreText =
     typeof result.top_score === 'number'
-      ? `，最高相关分 ${result.top_score.toFixed(SCORE_DECIMALS)}`
+      ? tr(
+          `，最高相关度得分 ${result.top_score.toFixed(SCORE_DECIMALS)}`,
+          `, top relevance score ${result.top_score.toFixed(SCORE_DECIMALS)}`,
+        )
       : '';
   const matchText =
-    result.top_match === false ? '（样例文档的排序结果与预期首条不一致）' : '';
+    result.top_match === false
+      ? tr(
+          '（测试样例的首条排序结果与预期不完全一致，请确认模型标识是否正确）',
+          ' (sample top result differed from expected—verify the model ID)',
+        )
+      : '';
   return (
     <Banner
       type="success"
       fullMode={false}
       closeIcon={null}
-      description={`连接成功，耗时 ${result.latency_ms}ms，返回 ${result.count ?? 0} 条结果${scoreText}${matchText}`}
+      description={tr(
+        `连接成功，耗时 ${result.latency_ms}ms，返回 ${result.count ?? 0} 条精排结果${scoreText}${matchText}`,
+        `Connected in ${result.latency_ms}ms — returned ${result.count ?? 0} reranked items${scoreText}${matchText}`,
+      )}
     />
   );
 };
@@ -119,25 +134,34 @@ const RerankPresetSelector = ({
 }: {
   selectedKey: string;
   onSelect: (key: string) => void;
-}) => (
-  <Select
-    className="w-full"
-    placeholder="选择供应商后自动填充协议、地址与模型标识，填充后仍可修改"
-    value={selectedKey || undefined}
-    showClear
-    onChange={v => onSelect(v ? String(v) : '')}
-  >
-    {RERANK_PRESET_GROUPS.map(group => (
-      <Select.OptGroup key={group} label={group}>
-        {RERANK_PRESETS.filter(p => p.group === group).map(preset => (
-          <Select.Option key={preset.key} value={preset.key}>
-            {preset.label}
-          </Select.Option>
-        ))}
-      </Select.OptGroup>
-    ))}
-  </Select>
-);
+}) => {
+  const groups = getRerankPresetGroups();
+  const presets = getRerankPresets();
+  return (
+    <Select
+      className="w-full"
+      placeholder={tr(
+        '选择供应商后自动预填接口格式、地址与推荐模型',
+        'Select a provider to pre-fill format, base URL, and model ID',
+      )}
+      value={selectedKey || undefined}
+      showClear
+      onChange={v => onSelect(v ? String(v) : '')}
+    >
+      {groups.map(group => (
+        <Select.OptGroup key={group.key} label={group.label}>
+          {presets
+            .filter(p => p.groupKey === group.key)
+            .map(preset => (
+              <Select.Option key={preset.key} value={preset.key}>
+                {preset.label}
+              </Select.Option>
+            ))}
+        </Select.OptGroup>
+      ))}
+    </Select>
+  );
+};
 
 const RerankApiKeyControl = ({
   state,
@@ -157,9 +181,9 @@ const RerankApiKeyControl = ({
       onChange={onApiKeyChange}
       placeholder={
         state.clearApiKey
-          ? '保存后将清空已存密钥'
+          ? tr('保存后将清空已存密钥', 'Saved key will be cleared upon saving')
           : state.apiKeyMasked
-            ? '留空保留原密钥，填写则替换'
+            ? tr('留空保留原密钥，填写新值则替换', 'Leave blank to keep current key, or enter new key')
             : 'sk-...'
       }
     />
@@ -168,7 +192,9 @@ const RerankApiKeyControl = ({
         type={state.clearApiKey ? 'primary' : 'tertiary'}
         onClick={onToggleClear}
       >
-        {state.clearApiKey ? '取消清空' : '清空密钥'}
+        {state.clearApiKey
+          ? tr('取消清空', 'Keep Key')
+          : tr('清空密钥', 'Clear Key')}
       </Button>
     ) : null}
   </div>
@@ -179,10 +205,16 @@ const getApiKeyHint = (
   meta: RerankProviderMeta,
 ): string => {
   if (state.clearApiKey) {
-    return '已标记清空，点击「保存重排配置」后生效';
+    return tr(
+      '已标记清空，点击下方「保存重排配置」后生效',
+      'Marked for removal—click "Save Rerank Settings" below to apply',
+    );
   }
   if (state.apiKeyMasked) {
-    return `当前已保存 ${state.apiKeyMasked}，留空保留原密钥；${meta.apiKeyHint}`;
+    return tr(
+      `当前已保存 ${state.apiKeyMasked}，留空保留原密钥；${meta.apiKeyHint}`,
+      `Saved (${state.apiKeyMasked}) — leave blank to keep; ${meta.apiKeyHint}`,
+    );
   }
   return meta.apiKeyHint;
 };
@@ -225,7 +257,7 @@ const useRerankFormState = () => {
   const applyPreset = useCallback((key: string) => {
     setPresetKey(key);
     setTestResult(null);
-    const preset = RERANK_PRESETS.find(p => p.key === key);
+    const preset = getRerankPresets().find(p => p.key === key);
     if (!preset) {
       return;
     }
@@ -268,7 +300,12 @@ const useRerankFormState = () => {
         body: JSON.stringify(buildRerankPayload(state)),
       });
       await loadRerank();
-      Toast.success('重排模型配置已保存并热重载');
+      Toast.success(
+        tr(
+          '精排模型配置已保存并立即生效',
+          'Rerank settings saved and applied',
+        ),
+      );
     } catch (e) {
       Toast.error((e as Error).message);
     } finally {
@@ -290,10 +327,6 @@ const useRerankFormState = () => {
   };
 };
 
-const RERANK_TIMEOUT_HINT =
-  `单次重排请求超时时间（${MIN_RERANK_TIMEOUT_SECONDS} ~ ` +
-  `${MAX_RERANK_TIMEOUT_SECONDS} 秒，默认 ${DEFAULT_RERANK_TIMEOUT_SECONDS} 秒）`;
-
 const RerankAdvancedFields = ({
   state,
   onUpdate,
@@ -302,7 +335,13 @@ const RerankAdvancedFields = ({
   onUpdate: (patch: Partial<RerankFormState>) => void;
 }) => (
   <>
-    <AdminField label="请求超时（秒）" hint={RERANK_TIMEOUT_HINT}>
+    <AdminField
+      label={tr('请求超时（秒）', 'Request Timeout (sec)')}
+      hint={tr(
+        `单次精排调用超时上限（${MIN_RERANK_TIMEOUT_SECONDS} ~ ${MAX_RERANK_TIMEOUT_SECONDS} 秒，默认 ${DEFAULT_RERANK_TIMEOUT_SECONDS} 秒）`,
+        `Per-request timeout for rerank calls (${MIN_RERANK_TIMEOUT_SECONDS} ~ ${MAX_RERANK_TIMEOUT_SECONDS} sec, default ${DEFAULT_RERANK_TIMEOUT_SECONDS} sec)`,
+      )}
+    >
       <InputNumber
         className="w-[180px]"
         min={MIN_RERANK_TIMEOUT_SECONDS}
@@ -317,8 +356,11 @@ const RerankAdvancedFields = ({
     </AdminField>
 
     <AdminField
-      label="跳过 TLS 证书校验"
-      hint="仅在私有化部署使用自签名 HTTPS 证书时开启"
+      label={tr('跳过 HTTPS 证书校验', 'Skip TLS Certificate Verification')}
+      hint={tr(
+        '仅在对接使用自签名证书的内网私有化服务时开启',
+        'Enable only for internal self-hosted services using self-signed HTTPS certificates',
+      )}
     >
       <Switch
         checked={state.skipTlsVerify}
@@ -342,22 +384,27 @@ export const RerankConfigSection = () => {
     handleSave,
   } = useRerankFormState();
 
-  const providerMeta = useMemo(
-    () => RERANK_PROVIDER_MAP[state.provider] || RERANK_PROVIDERS[0],
-    [state.provider],
-  );
+  const providers = getRerankProviders();
+  const providerMeta =
+    getRerankProviderMap()[state.provider] || providers[0];
 
   return (
     <>
       <AdminFormSection
-        title="重排模型（Cross-Encoder Rerank）"
-        description="支持 Cohere 兼容（Cohere / Jina / 硅基流动 / 千帆 / 百炼兼容 / vLLM / Xinference）、阿里云百炼原生、Voyage AI 与 HuggingFace TEI 协议。API Key 加密存储，保存后热重载生效。"
+        title={tr('检索精排模型（Rerank）', 'Retrieval Rerank Model')}
+        description={tr(
+          '在知识库初筛召回候选片段后，结合用户提问与片段全文进行二次相关性精排，把最契合的参考内容排到前列，提升工作流回答与 SDK 检索的准确度。支持主流云厂商与私有推理服务，保存后立即生效。',
+          'Re-scores candidate chunks against the full query after initial recall so the most relevant passages rank first—improving answer accuracy across workflows and SDK retrieval calls. Supports cloud and self-hosted endpoints and takes effect immediately upon saving.',
+        )}
         divided={false}
       >
         <AdminFieldGrid>
           <AdminField
-            label="启用 Cross-Encoder 重排"
-            hint="开启后，对知识库召回的候选片段按语义相关性重新排序"
+            label={tr('启用检索二次精排', 'Enable Retrieval Reranking')}
+            hint={tr(
+              '开启后，知识库召回结果将经过精排模型按语义契合度重新排序后再交给大模型或返回给调用方',
+              'When enabled, recalled knowledge chunks are re-ordered by relevance before being passed to LLMs or returned to SDK callers',
+            )}
           >
             <Switch
               checked={state.enabled}
@@ -366,8 +413,11 @@ export const RerankConfigSection = () => {
           </AdminField>
 
           <AdminField
-            label="快速套用供应商模板"
-            hint="可选，选择后自动填充协议、地址与模型标识"
+            label={tr('快速套用供应商模板', 'Quick-Fill Provider Template')}
+            hint={tr(
+              '可选，选择后自动预填接口格式、地址与推荐模型标识',
+              'Optional: pre-fills API format, base URL, and recommended model ID',
+            )}
           >
             <RerankPresetSelector
               selectedKey={presetKey}
@@ -375,14 +425,18 @@ export const RerankConfigSection = () => {
             />
           </AdminField>
 
-          <AdminField label="接口协议" hint={providerMeta.description} required>
+          <AdminField
+            label={tr('接口格式', 'API Format')}
+            hint={providerMeta.description}
+            required
+          >
             <Select
               className="w-full"
               value={state.provider}
               onChange={v =>
                 updateState({ provider: normalizeRerankProvider(String(v)) })
               }
-              optionList={RERANK_PROVIDERS.map(p => ({
+              optionList={providers.map(p => ({
                 label: p.label,
                 value: p.value,
               }))}
@@ -408,8 +462,11 @@ export const RerankConfigSection = () => {
 
           {providerMeta.modelRequired ? (
             <AdminField
-              label="模型标识 (Model)"
-              hint="传给上游重排接口的实际模型 ID"
+              label={tr('模型标识 (Model)', 'Model ID')}
+              hint={tr(
+                '请求上游精排服务时传入的实际模型名称',
+                'Exact model identifier sent to the upstream rerank service',
+              )}
               required={state.enabled}
             >
               <Input
@@ -453,10 +510,10 @@ export const RerankConfigSection = () => {
           loading={saving || loading}
           onClick={handleSave}
         >
-          保存重排配置
+          {tr('保存重排配置', 'Save Rerank Settings')}
         </Button>
         <Button loading={testing} disabled={loading} onClick={handleTest}>
-          测试连通性
+          {tr('测试连通性', 'Test Connection')}
         </Button>
       </AdminFormActions>
     </>

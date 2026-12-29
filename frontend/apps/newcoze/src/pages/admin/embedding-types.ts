@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { tr } from '@newcoze-arch/i18n';
+
 import type { EmbeddingProfileConfig, EmbeddingProfileRecord } from './api';
 
 export const DEFAULT_DIM = 1024;
@@ -36,73 +38,121 @@ export interface EmbeddingProviderMeta {
 /**
  * 6 种标准接口协议，按通用性从高到低排序。
  */
-export const EMBEDDING_PROVIDERS: EmbeddingProviderMeta[] = [
+export const getEmbeddingProviders = (): EmbeddingProviderMeta[] => [
   {
     value: 'openai',
-    label:
-      'OpenAI 兼容协议（覆盖 OpenAI / 百炼 / 千帆 / 智谱 / 硅基流动 / vLLM / TEI）',
-    shortLabel: 'OpenAI 兼容',
-    description:
-      '支持 OpenAI、Azure OpenAI、阿里云百炼、硅基流动、百度千帆、智谱、Jina、Voyage、OneAPI、vLLM、TEI、Xinference 等',
+    label: tr(
+      'OpenAI 兼容格式（覆盖 OpenAI / 百炼 / 千帆 / 智谱 / 硅基流动 / vLLM / TEI）',
+      'OpenAI-Compatible (OpenAI / Bailian / Qianfan / Zhipu / SiliconFlow / vLLM / TEI)',
+    ),
+    shortLabel: tr('OpenAI 兼容', 'OpenAI-Compat'),
+    description: tr(
+      '兼容 OpenAI、Azure OpenAI、阿里云百炼、硅基流动、百度千帆、智谱、Jina、Voyage、OneAPI、vLLM、TEI、Xinference 等服务',
+      'Works with OpenAI, Azure OpenAI, Alibaba Bailian, SiliconFlow, Qianfan, Zhipu, Jina, Voyage, LiteLLM/OneAPI, vLLM, TEI, and Xinference',
+    ),
     baseUrlPlaceholder: 'https://api.openai.com/v1',
     modelPlaceholder: 'text-embedding-3-small',
     tagColor: 'blue',
   },
   {
     value: 'ollama',
-    label: 'Ollama 协议（本地 / 私有化部署）',
+    label: tr(
+      'Ollama 格式（本地 / 内网私有部署）',
+      'Ollama (Local / Self-Hosted)',
+    ),
     shortLabel: 'Ollama',
-    description: '本地或内网 Ollama 原生向量接口，无需 API Key',
+    description: tr(
+      '对接本地或内网部署的 Ollama 向量服务，无需配置 API Key',
+      'Connects to local or intranet Ollama embedding endpoints without requiring an API key',
+    ),
     baseUrlPlaceholder: 'http://localhost:11434',
     modelPlaceholder: 'bge-m3',
     tagColor: 'cyan',
   },
   {
     value: 'cohere',
-    label: 'Cohere 协议（Cohere / Azure AI Foundry）',
+    label: tr(
+      'Cohere 格式（Cohere / Azure AI Foundry）',
+      'Cohere (Cohere / Azure AI Foundry)',
+    ),
     shortLabel: 'Cohere',
-    description:
-      '支持 Cohere v2/v1 /embed 接口，自动区分入库文档与检索查询用途',
+    description: tr(
+      '对接 Cohere /embed 接口，自动区分文档入库与用户查询场景以优化匹配效果',
+      'Connects to Cohere /embed endpoints and automatically distinguishes document indexing from search queries',
+    ),
     baseUrlPlaceholder: 'https://api.cohere.com/v2',
     modelPlaceholder: 'embed-multilingual-v3.0',
     tagColor: 'purple',
   },
   {
     value: 'gemini',
-    label: 'Google Gemini 协议（AI Studio / Vertex AI）',
+    label: tr(
+      'Google Gemini 格式（AI Studio / Vertex AI）',
+      'Google Gemini (AI Studio / Vertex AI)',
+    ),
     shortLabel: 'Google Gemini',
-    description: '支持 Google AI Studio 与 Vertex AI 原生向量接口',
-    baseUrlPlaceholder: 'https://generativelanguage.googleapis.com（可选）',
+    description: tr(
+      '支持 Google AI Studio 与 Google Cloud Vertex AI 原生向量服务',
+      'Supports Google AI Studio and Google Cloud Vertex AI native embedding endpoints',
+    ),
+    baseUrlPlaceholder: tr(
+      'https://generativelanguage.googleapis.com（可选）',
+      'https://generativelanguage.googleapis.com (optional)',
+    ),
     modelPlaceholder: 'gemini-embedding-001',
     tagColor: 'green',
   },
   {
     value: 'ark',
-    label: '火山方舟 ARK 协议（支持多模态与截断降维）',
-    shortLabel: '火山方舟 ARK',
-    description:
-      '火山方舟原生接口，支持文本/多模态向量与截断 L2 归一化（纯文本亦可用 OpenAI 兼容）',
+    label: tr(
+      '火山方舟 ARK 格式（支持图文与按需裁剪维度）',
+      'Volcengine ARK (Text / Multimodal & Custom Dimensions)',
+    ),
+    shortLabel: tr('火山方舟 ARK', 'Volcengine ARK'),
+    description: tr(
+      '火山方舟原生接口，支持文本与图文向量及按配置维度裁剪标准化（纯文本也可直接使用 OpenAI 兼容格式）',
+      'Volcengine ARK native endpoint supporting text/multimodal embeddings and dimension trimming (OpenAI-Compatible also works for text)',
+    ),
     baseUrlPlaceholder: 'https://ark.cn-beijing.volces.com/api/v3',
     modelPlaceholder: 'ep-xxxxxxxx',
     tagColor: 'orange',
   },
   {
     value: 'http',
-    label: '自定义 HTTP 协议（对接自研向量服务）',
-    shortLabel: '自定义 HTTP',
-    description: '对接自研 HTTP 向量服务（POST {base_url}/embedding）',
+    label: tr(
+      '自定义 HTTP 接口（对接自研向量服务）',
+      'Custom HTTP Service (In-House Embedding API)',
+    ),
+    shortLabel: tr('自定义 HTTP', 'Custom HTTP'),
+    description: tr(
+      '对接团队自研的 HTTP 向量服务（POST {base_url}/embedding）',
+      'Connects to an in-house HTTP embedding endpoint (POST {base_url}/embedding)',
+    ),
     baseUrlPlaceholder: 'http://127.0.0.1:8080',
-    modelPlaceholder: '可选，用于管理识别',
+    modelPlaceholder: tr('可选，用于控制台标识', 'Optional identifier'),
     tagColor: 'grey',
   },
 ];
 
-export const EMBEDDING_PROVIDER_MAP: Record<string, EmbeddingProviderMeta> =
-  Object.fromEntries(EMBEDDING_PROVIDERS.map(p => [p.value, p]));
+export const getEmbeddingProviderMap = (): Record<
+  string,
+  EmbeddingProviderMeta
+> => Object.fromEntries(getEmbeddingProviders().map(p => [p.value, p]));
+
+export type EmbeddingPresetGroupKey = 'global' | 'cn' | 'private';
+
+export const getEmbeddingPresetGroups = (): Array<{
+  key: EmbeddingPresetGroupKey;
+  label: string;
+}> => [
+  { key: 'global', label: tr('通用 / 国际云', 'Global Cloud') },
+  { key: 'cn', label: tr('国内主流云', 'China Cloud Providers') },
+  { key: 'private', label: tr('私有化 / 统一网关', 'Self-Hosted & Gateways') },
+];
 
 export interface EmbeddingPreset {
   key: string;
-  group: '通用 / 国际' | '国内主流云' | '私有化 / 网关';
+  groupKey: EmbeddingPresetGroupKey;
   label: string;
   provider: EmbeddingProvider;
   base_url: string;
@@ -115,11 +165,10 @@ export interface EmbeddingPreset {
   backend?: number;
 }
 
-export const EMBEDDING_PRESETS: EmbeddingPreset[] = [
-  // 通用 / 国际
+export const getEmbeddingPresets = (): EmbeddingPreset[] => [
   {
     key: 'openai',
-    group: '通用 / 国际',
+    groupKey: 'global',
     label: 'OpenAI',
     provider: 'openai',
     base_url: 'https://api.openai.com/v1',
@@ -129,7 +178,7 @@ export const EMBEDDING_PRESETS: EmbeddingPreset[] = [
   },
   {
     key: 'azure-openai',
-    group: '通用 / 国际',
+    groupKey: 'global',
     label: 'Azure OpenAI',
     provider: 'openai',
     base_url: 'https://YOUR-RESOURCE.openai.azure.com',
@@ -141,7 +190,7 @@ export const EMBEDDING_PRESETS: EmbeddingPreset[] = [
   },
   {
     key: 'jina',
-    group: '通用 / 国际',
+    groupKey: 'global',
     label: 'Jina AI',
     provider: 'openai',
     base_url: 'https://api.jina.ai/v1',
@@ -151,7 +200,7 @@ export const EMBEDDING_PRESETS: EmbeddingPreset[] = [
   },
   {
     key: 'voyage',
-    group: '通用 / 国际',
+    groupKey: 'global',
     label: 'Voyage AI',
     provider: 'openai',
     base_url: 'https://api.voyageai.com/v1',
@@ -161,7 +210,7 @@ export const EMBEDDING_PRESETS: EmbeddingPreset[] = [
   },
   {
     key: 'cohere',
-    group: '通用 / 国际',
+    groupKey: 'global',
     label: 'Cohere',
     provider: 'cohere',
     base_url: 'https://api.cohere.com/v2',
@@ -171,7 +220,7 @@ export const EMBEDDING_PRESETS: EmbeddingPreset[] = [
   },
   {
     key: 'gemini',
-    group: '通用 / 国际',
+    groupKey: 'global',
     label: 'Google Gemini (AI Studio)',
     provider: 'gemini',
     base_url: '',
@@ -180,11 +229,10 @@ export const EMBEDDING_PRESETS: EmbeddingPreset[] = [
     send_dimensions: true,
     backend: 1,
   },
-  // 国内主流云
   {
     key: 'dashscope',
-    group: '国内主流云',
-    label: '阿里云百炼 (DashScope)',
+    groupKey: 'cn',
+    label: tr('阿里云百炼 (DashScope)', 'Alibaba Cloud Bailian (DashScope)'),
     provider: 'openai',
     base_url: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
     model: 'text-embedding-v4',
@@ -193,8 +241,8 @@ export const EMBEDDING_PRESETS: EmbeddingPreset[] = [
   },
   {
     key: 'siliconflow',
-    group: '国内主流云',
-    label: '硅基流动 (SiliconFlow)',
+    groupKey: 'cn',
+    label: tr('硅基流动 (SiliconFlow)', 'SiliconFlow'),
     provider: 'openai',
     base_url: 'https://api.siliconflow.cn/v1',
     model: 'BAAI/bge-m3',
@@ -203,8 +251,8 @@ export const EMBEDDING_PRESETS: EmbeddingPreset[] = [
   },
   {
     key: 'qianfan',
-    group: '国内主流云',
-    label: '百度千帆 v2',
+    groupKey: 'cn',
+    label: tr('百度千帆 v2', 'Baidu Qianfan v2'),
     provider: 'openai',
     base_url: 'https://qianfan.baidubce.com/v2',
     model: 'qwen3-embedding-8b',
@@ -213,8 +261,8 @@ export const EMBEDDING_PRESETS: EmbeddingPreset[] = [
   },
   {
     key: 'zhipu',
-    group: '国内主流云',
-    label: '智谱 BigModel',
+    groupKey: 'cn',
+    label: tr('智谱 BigModel', 'Zhipu BigModel'),
     provider: 'openai',
     base_url: 'https://open.bigmodel.cn/api/paas/v4',
     model: 'embedding-3',
@@ -223,8 +271,8 @@ export const EMBEDDING_PRESETS: EmbeddingPreset[] = [
   },
   {
     key: 'ark',
-    group: '国内主流云',
-    label: '火山方舟 (ARK)',
+    groupKey: 'cn',
+    label: tr('火山方舟 (ARK)', 'Volcengine ARK'),
     provider: 'ark',
     base_url: 'https://ark.cn-beijing.volces.com/api/v3',
     model: '',
@@ -232,11 +280,10 @@ export const EMBEDDING_PRESETS: EmbeddingPreset[] = [
     send_dimensions: false,
     api_type: 'text_api',
   },
-  // 私有化 / 网关
   {
     key: 'ollama',
-    group: '私有化 / 网关',
-    label: 'Ollama（本地 / 内网）',
+    groupKey: 'private',
+    label: tr('Ollama（本地 / 内网）', 'Ollama (Local / Intranet)'),
     provider: 'ollama',
     base_url: 'http://localhost:11434',
     model: 'bge-m3',
@@ -245,7 +292,7 @@ export const EMBEDDING_PRESETS: EmbeddingPreset[] = [
   },
   {
     key: 'vllm-tei',
-    group: '私有化 / 网关',
+    groupKey: 'private',
     label: 'vLLM / TEI / Xinference',
     provider: 'openai',
     base_url: 'http://127.0.0.1:8000/v1',
@@ -255,7 +302,7 @@ export const EMBEDDING_PRESETS: EmbeddingPreset[] = [
   },
   {
     key: 'oneapi',
-    group: '私有化 / 网关',
+    groupKey: 'private',
     label: 'OneAPI / NewAPI / LiteLLM',
     provider: 'openai',
     base_url: 'http://127.0.0.1:3000/v1',
@@ -265,8 +312,8 @@ export const EMBEDDING_PRESETS: EmbeddingPreset[] = [
   },
   {
     key: 'http',
-    group: '私有化 / 网关',
-    label: '自定义 HTTP 服务',
+    groupKey: 'private',
+    label: tr('自定义 HTTP 服务', 'Custom HTTP Service'),
     provider: 'http',
     base_url: 'http://127.0.0.1:8080',
     model: '',
@@ -275,23 +322,41 @@ export const EMBEDDING_PRESETS: EmbeddingPreset[] = [
   },
 ];
 
-export const COHERE_INPUT_TYPE_OPTIONS = [
+export const getCohereInputTypeOptions = () => [
   {
-    label: '自动区分（入库用 search_document，检索用 search_query）',
+    label: tr(
+      '自动按场景区分（文档入库用 search_document，检索提问用 search_query）',
+      'Auto by scenario (search_document for indexing, search_query for retrieval)',
+    ),
     value: '',
   },
-  { label: '固定 search_document', value: 'search_document' },
-  { label: '固定 search_query', value: 'search_query' },
-  { label: '固定 classification', value: 'classification' },
-  { label: '固定 clustering', value: 'clustering' },
+  {
+    label: tr('固定为 search_document', 'Fixed: search_document'),
+    value: 'search_document',
+  },
+  {
+    label: tr('固定为 search_query', 'Fixed: search_query'),
+    value: 'search_query',
+  },
+  {
+    label: tr('固定为 classification', 'Fixed: classification'),
+    value: 'classification',
+  },
+  {
+    label: tr('固定为 clustering', 'Fixed: clustering'),
+    value: 'clustering',
+  },
 ];
 
-export const ARK_API_TYPE_OPTIONS = [
-  { label: '文本向量 (text_api)', value: 'text_api' },
-  { label: '多模态向量 (multimodal)', value: 'multimodal' },
+export const getArkApiTypeOptions = () => [
+  { label: tr('纯文本向量 (text_api)', 'Text Embedding (text_api)'), value: 'text_api' },
+  {
+    label: tr('图文多模态向量 (multimodal)', 'Multimodal Embedding (multimodal)'),
+    value: 'multimodal',
+  },
 ];
 
-export const GEMINI_EMBEDDING_BACKEND_OPTIONS = [
+export const getGeminiEmbeddingBackendOptions = () => [
   { label: 'Google AI Studio (Gemini API)', value: 1 },
   { label: 'Google Cloud Vertex AI', value: 2 },
 ];

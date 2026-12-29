@@ -16,6 +16,7 @@
 
 import { useEffect, useState } from 'react';
 
+import { tr } from '@newcoze-arch/i18n';
 import {
   Banner,
   Button,
@@ -62,14 +63,20 @@ const LocalFsConfigSection = ({
   onSecretChange: (v: string) => void;
 }) => (
   <AdminFormSection
-    title="本地目录配置"
-    description="文件将保存在服务器磁盘上，并通过签名 URL 前缀对外访问。"
+    title={tr('本地磁盘目录配置', 'Local Directory Settings')}
+    description={tr(
+      '文件直接保存在服务器挂载的磁盘路径上，并通过带时效签名的地址对外提供下载与预览（适合单机部署或共享存储卷）。',
+      'Files are stored directly on a mounted server disk path and served via time-limited signed URLs (suited for single-node or shared-volume deployments).',
+    )}
     divided={false}
   >
     <AdminFieldGrid>
       <AdminField
-        label="本地存储根目录"
-        hint="本地模式下知识库文件、图标与附件在服务器磁盘上的存储路径"
+        label={tr('本地存储根目录', 'Local Storage Root')}
+        hint={tr(
+          '知识库原始文档、文件库及流程产物在服务器磁盘上的存放目录',
+          'Server filesystem directory storing knowledge documents, file libraries, and flow artifacts',
+        )}
         required
       >
         <Input
@@ -80,8 +87,11 @@ const LocalFsConfigSection = ({
         />
       </AdminField>
       <AdminField
-        label="文件访问 URL 前缀"
-        hint="浏览器与工作流访问本地静态文件时拼接的路由前缀"
+        label={tr('文件访问路径前缀', 'File Access URL Prefix')}
+        hint={tr(
+          '控制台与 SDK 下载签名链接中拼接的路由前缀（通常保持 /api/static）',
+          'Route prefix appended to signed download URLs for console users and SDK callers (typically /api/static)',
+        )}
       >
         <Input
           className="w-full"
@@ -91,11 +101,17 @@ const LocalFsConfigSection = ({
         />
       </AdminField>
       <AdminField
-        label="HMAC 签名密钥"
+        label={tr('下载链接防篡改密钥', 'Signed URL Secret')}
         hint={
           form.has_localfs_secret
-            ? '用于校验本地文件签名 URL 合法性；当前已配置，留空保留'
-            : '用于校验本地文件访问签名 URL 合法性，防止未授权下载'
+            ? tr(
+                '当前已配置（留空保留原密钥）；用于保护对外返回的文件下载链接不被未授权访问',
+                'Configured (leave blank to keep current secret); protects signed file download links from unauthorized access',
+              )
+            : tr(
+                '用于为文件下载链接生成防篡改签名，防止外部请求猜测路径下载私有文件',
+                'Signs generated file download URLs so unauthorized callers cannot guess paths or download private files',
+              )
         }
       >
         <Input
@@ -121,26 +137,38 @@ const S3ConfigSection = ({
   onSecretChange: (v: string) => void;
 }) => (
   <AdminFormSection
-    title="S3 连接配置"
-    description="兼容 AWS S3、MinIO、RustFS 以及支持 S3 协议的 OSS 服务。"
+    title={tr('S3 对象存储连接配置', 'S3 Object Storage Connection')}
+    description={tr(
+      '兼容 AWS S3、MinIO、RustFS 及主流云厂商对象存储（OSS / COS / OBS），适合多实例高可用部署。',
+      'Compatible with AWS S3, MinIO, RustFS, and S3-compatible cloud object stores—recommended for multi-replica production deployments.',
+    )}
     divided={false}
   >
     <AdminFieldGrid>
       <AdminField
         label="S3 Endpoint"
-        hint="对象存储服务访问地址，影响文件上传、知识库解析与附件下载"
+        hint={tr(
+          '对象存储服务地址，用于上传知识库文档、托管文件库及签发附件下载链接',
+          'Object storage endpoint used for uploading documents, hosting file libraries, and signing download URLs',
+        )}
         required
       >
         <Input
           className="w-full"
           value={form.s3_endpoint}
           onChange={v => onFormChange(f => ({ ...f, s3_endpoint: v }))}
-          placeholder="https://s3.amazonaws.com 或 http://minio:9000"
+          placeholder={tr(
+            'https://s3.amazonaws.com 或 http://minio:9000',
+            'https://s3.amazonaws.com or http://minio:9000',
+          )}
         />
       </AdminField>
       <AdminField
         label="Region"
-        hint="S3 签名计算使用的区域标识，影响对象存储请求鉴权"
+        hint={tr(
+          '存储桶所在地域标识（如 us-east-1、cn-beijing）',
+          'Bucket region identifier (e.g. us-east-1)',
+        )}
       >
         <Input
           className="w-full"
@@ -150,7 +178,10 @@ const S3ConfigSection = ({
       </AdminField>
       <AdminField
         label="Bucket"
-        hint="存放知识库文档、头像图标与工作流附件的目标存储桶名称"
+        hint={tr(
+          '存放平台知识库文件、空间文件库与流程产物的目标存储桶名称',
+          'Target bucket storing knowledge documents, workspace file libraries, and flow artifacts',
+        )}
         required
       >
         <Input
@@ -161,7 +192,10 @@ const S3ConfigSection = ({
       </AdminField>
       <AdminField
         label="Access Key"
-        hint="访问 S3 存储桶的身份凭证，影响文件读写与预签名 URL 生成"
+        hint={tr(
+          '读写存储桶及生成预签名下载链接的访问账号标识',
+          'Access key ID used to read/write objects and issue pre-signed download URLs',
+        )}
         required
       >
         <Input
@@ -174,8 +208,14 @@ const S3ConfigSection = ({
         label="Secret Key"
         hint={
           form.has_s3_secret
-            ? '与 Access Key 配对的签名密钥；当前已配置，留空保留'
-            : '与 Access Key 配对的签名密钥，用于服务端对象存储鉴权'
+            ? tr(
+                '与 Access Key 配对的密钥；当前已保存，留空保持不变',
+                'Secret key paired with Access Key; configured (leave blank to keep current key)',
+              )
+            : tr(
+                '与 Access Key 配对的密钥，由服务端加密保存',
+                'Secret key paired with Access Key, stored encrypted on the server',
+              )
         }
       >
         <Input
@@ -188,8 +228,11 @@ const S3ConfigSection = ({
     </AdminFieldGrid>
     <AdminFieldGrid>
       <AdminField
-        label="Force Path Style"
-        hint="开启后按路径样式访问桶（适配 MinIO/RustFS），关闭后按虚拟主机域名访问"
+        label={tr('路径样式访问 (Path-Style)', 'Path-Style Addressing')}
+        hint={tr(
+          '按 endpoint/bucket 路径格式访问存储桶（自建 MinIO / RustFS 通常需开启；公有云对象存储通常关闭）',
+          'Access buckets via endpoint/bucket paths (typically required for self-hosted MinIO/RustFS; usually off for cloud S3/OSS)',
+        )}
       >
         <Switch
           checked={form.s3_force_path_style}
@@ -197,8 +240,11 @@ const S3ConfigSection = ({
         />
       </AdminField>
       <AdminField
-        label="跳过 Bucket 检查"
-        hint="开启后启动与保存时不再自动检查或创建存储桶，适用于只读权限凭证"
+        label={tr('跳过存储桶存在性检查', 'Skip Bucket Existence Check')}
+        hint={tr(
+          '保存或启动时不自动检查及创建存储桶，适用于仅授予对象读写权限的受限账号',
+          'Do not check or auto-create the bucket on startup/save; useful when using credentials scoped strictly to object read/write',
+        )}
       >
         <Switch
           checked={form.s3_skip_bucket_check}
@@ -217,13 +263,19 @@ const StorageBackendSection = ({
   onFormChange: (updater: (prev: StorageConfig) => StorageConfig) => void;
 }) => (
   <AdminFormSection
-    title="存储后端"
-    description="选择文件实际落盘的位置。切换后端前请确认历史文件迁移方案。"
+    title={tr('存储方式与下载协议', 'Storage Backend & URL Scheme')}
+    description={tr(
+      '决定平台文件实际落盘的位置及生成对外下载链接时的协议。切换存储后端前请先规划历史文件迁移。',
+      'Choose where files are persisted and which URL scheme is used for signed download links. Plan historical file migration before switching backends.',
+    )}
   >
     <AdminFieldGrid>
       <AdminField
-        label="存储后端"
-        hint="决定知识库文档、头像、图标及工作流上传附件的实际存储位置"
+        label={tr('存储后端', 'Storage Backend')}
+        hint={tr(
+          '存放知识库文档、文件库、技能包与流程输出附件的底层存储服务',
+          'Underlying storage service for knowledge documents, file libraries, skill packages, and flow attachments',
+        )}
       >
         <RadioGroup
           type="button"
@@ -235,14 +287,21 @@ const StorageBackendSection = ({
             }))
           }
         >
-          <Radio value="localfs">服务器本地目录 (LocalFS)</Radio>
-          <Radio value="s3">S3 兼容对象存储</Radio>
+          <Radio value="localfs">
+            {tr('服务器本地目录 (LocalFS)', 'Local Directory (LocalFS)')}
+          </Radio>
+          <Radio value="s3">
+            {tr('S3 兼容对象存储', 'S3-Compatible Object Storage')}
+          </Radio>
         </RadioGroup>
       </AdminField>
 
       <AdminField
-        label="签名 URL 协议"
-        hint="控制生成文件下载与预览签名链接时使用的 HTTP/HTTPS 协议"
+        label={tr('对外下载链接协议', 'Signed URL Scheme')}
+        hint={tr(
+          '控制台预览及 SDK 返回的文件下载链接所使用的 HTTP / HTTPS 协议',
+          'HTTP or HTTPS scheme used when generating signed file download/preview URLs for console users and SDK responses',
+        )}
       >
         <Select
           value={form.upload_http_scheme}
@@ -290,7 +349,7 @@ export const AdminStoragePage = () => {
         method: 'POST',
         body: JSON.stringify(buildPayload()),
       });
-      Toast.success('存储连通性测试通过');
+      Toast.success(tr('存储连通性测试通过', 'Storage connectivity check passed'));
     } catch (e) {
       Toast.error((e as Error).message);
     } finally {
@@ -308,7 +367,12 @@ export const AdminStoragePage = () => {
       setOriginalType(form.type);
       setLocalSecret('');
       setS3Secret('');
-      Toast.success('对象存储配置已保存并热重载');
+      Toast.success(
+        tr(
+          '对象存储配置已保存并立即生效',
+          'Object storage settings saved and applied',
+        ),
+      );
     } catch (e) {
       Toast.error((e as Error).message);
     } finally {
@@ -320,12 +384,19 @@ export const AdminStoragePage = () => {
     const switchingBackend = form.type !== originalType;
     Modal.confirm({
       title: switchingBackend
-        ? '确认切换对象存储后端？'
-        : '确认保存对象存储配置？',
+        ? tr('确认切换对象存储后端？', 'Switch object storage backend?')
+        : tr('确认保存对象存储配置？', 'Save object storage settings?'),
       content: switchingBackend
-        ? '切换对象存储（本地目录 ↔ S3）不会自动迁移历史文件。切换前已上传的知识库文档、图标、附件等历史文件将无法在新存储中读取，请确认已知晓风险或已自行完成文件同步。'
-        : '保存前系统将自动测试连通性，通过后热重载生效。修改目录/Bucket 同样不会自动迁移历史文件。',
-      okText: '确认并保存',
+        ? tr(
+            '切换存储后端（本地目录 ↔ S3）不会自动搬迁历史文件。切换前已上传的知识库文档、文件库及流程附件需提前同步至新存储，否则将无法读取。',
+            'Switching storage backends (LocalFS ↔ S3) does not automatically migrate existing files. Previously uploaded knowledge documents, file libraries, and attachments must be synced to the new backend beforehand to remain accessible.',
+          )
+        : tr(
+            '保存前系统会自动校验存储读写连通性，通过后立即生效。若修改了根目录或存储桶，历史已存文件同样不会自动迁移。',
+            'Connectivity will be verified before saving and applied immediately without restart. Changing the root directory or bucket does not migrate existing files automatically.',
+          ),
+      okText: tr('确认并保存', 'Confirm & Save'),
+      cancelText: tr('取消', 'Cancel'),
       okButtonProps: switchingBackend ? { type: 'danger' } : undefined,
       onOk: doSave,
     });
@@ -333,12 +404,18 @@ export const AdminStoragePage = () => {
 
   return (
     <AdminPageShell
-      title="对象存储"
-      description="配置平台文件存储后端（本地目录或 S3 兼容对象存储）及访问签名参数。"
+      title={tr('对象存储', 'Object Storage')}
+      description={tr(
+        '配置文件库、知识库原始文档及流程运行产物的存储位置，并管理返回给控制台与 SDK 调用方的文件下载签名链接。',
+        'Configure where file libraries, raw knowledge documents, and flow artifacts are stored, and manage signed download URLs returned to console users and SDK callers.',
+      )}
     >
       <Banner
         type="warning"
-        description="切换存储类型或修改 Bucket / 根目录不会自动迁移历史文件。"
+        description={tr(
+          '切换存储后端或变更 Bucket / 根目录不会自动搬迁已上传的历史文件，变更前请先完成数据同步。',
+          'Switching storage backends or changing the bucket / root directory does not migrate existing files automatically—sync historical data before switching.',
+        )}
       />
 
       <StorageBackendSection form={form} onFormChange={setForm} />
@@ -361,7 +438,7 @@ export const AdminStoragePage = () => {
 
       <AdminFormActions>
         <Button loading={testing} onClick={handleTest}>
-          测试连通性
+          {tr('测试连通性', 'Test Connection')}
         </Button>
         <Button
           color="hgltplus"
@@ -369,7 +446,7 @@ export const AdminStoragePage = () => {
           loading={saving}
           onClick={handleSaveClick}
         >
-          保存并生效
+          {tr('保存并生效', 'Save & Apply')}
         </Button>
       </AdminFormActions>
     </AdminPageShell>

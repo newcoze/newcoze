@@ -19,6 +19,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { type ReferencingWorkflow } from '@newcoze/workspace-base';
+import { isEnLocale, tr } from '@newcoze-arch/i18n';
 import {
   Button,
   Input,
@@ -196,7 +197,7 @@ export const MCPDetailPage = () => {
           .filter(Boolean),
         timeout_ms: timeoutMs || DEFAULT_TIMEOUT_MS,
       });
-      Toast.success('配置已保存');
+      Toast.success(tr('配置已保存', 'Configuration saved'));
       await loadDetail();
     } catch (e) {
       Toast.error((e as Error).message);
@@ -212,7 +213,11 @@ export const MCPDetailPage = () => {
     try {
       const res = await mcpApi.toggleServer(server.id, checked);
       setServer(res.server);
-      Toast.success(checked ? '已启用 MCP 服务' : '已停用 MCP 服务');
+      Toast.success(
+        checked
+          ? tr('已启用 MCP 服务，关联流程现可正常调用', 'MCP service enabled for referencing flows')
+          : tr('已停用 MCP 服务，关联流程调用时将跳过或报错', 'MCP service disabled'),
+      );
     } catch (e) {
       Toast.error((e as Error).message);
     }
@@ -227,7 +232,10 @@ export const MCPDetailPage = () => {
       const res = await mcpApi.syncTools(server.id);
       setTools(res.tools || []);
       Toast.success(
-        `同步完成：新增 ${res.added}，更新 ${res.updated}，移除 ${res.removed}（共 ${res.total} 个工具）`,
+        tr(
+          `同步完成：新增 ${res.added}，更新 ${res.updated}，移除 ${res.removed}（共 ${res.total} 个工具）`,
+          `Sync complete: +${res.added} added, ${res.updated} updated, -${res.removed} removed (${res.total} tools total)`,
+        ),
       );
       if (res.warnings?.length) {
         res.warnings.forEach(w => Toast.warning(w));
@@ -256,10 +264,13 @@ export const MCPDetailPage = () => {
       });
       if (res.ok) {
         Toast.success(
-          `连接正常（${res.latency_ms}ms，发现 ${res.tool_count} 个工具）`,
+          tr(
+            `连接正常（${res.latency_ms}ms，发现 ${res.tool_count} 个工具）`,
+            `Connected (${res.latency_ms}ms, ${res.tool_count} tools discovered)`,
+          ),
         );
       } else {
-        Toast.error(res.error || '连接失败');
+        Toast.error(res.error || tr('连接失败', 'Connection failed'));
       }
     } catch (e) {
       Toast.error((e as Error).message);
@@ -272,7 +283,11 @@ export const MCPDetailPage = () => {
     try {
       const res = await mcpApi.toggleTool(tool.id, checked);
       setTools(prev => prev.map(t => (t.id === tool.id ? res.tool : t)));
-      Toast.success(checked ? `已启用 ${tool.name}` : `已停用 ${tool.name}`);
+      Toast.success(
+        checked
+          ? tr(`已启用 ${tool.name}`, `Enabled ${tool.name}`)
+          : tr(`已停用 ${tool.name}`, `Disabled ${tool.name}`),
+      );
     } catch (e) {
       Toast.error((e as Error).message);
     }
@@ -287,7 +302,7 @@ export const MCPDetailPage = () => {
       const raw = argsText.trim();
       parsed = raw ? JSON.parse(raw) : {};
     } catch {
-      Toast.warning('参数 JSON 格式不正确');
+      Toast.warning(tr('参数 JSON 格式不正确，请检查语法', 'Invalid JSON format in arguments'));
       return;
     }
     setDebugging(true);
@@ -312,9 +327,11 @@ export const MCPDetailPage = () => {
   if (!server) {
     return (
       <div className="h-full w-full flex flex-col items-center justify-center gap-[12px]">
-        <div className="text-[14px] coz-fg-secondary">未找到该 MCP 服务</div>
+        <div className="text-[14px] coz-fg-secondary">
+          {tr('未找到该 MCP 服务', 'MCP service not found')}
+        </div>
         <Button onClick={() => navigate(`/space/${space_id}/mcp`)}>
-          返回 MCP 列表
+          {tr('返回 MCP 列表', 'Back to MCP List')}
         </Button>
       </div>
     );
@@ -330,7 +347,7 @@ export const MCPDetailPage = () => {
             theme="borderless"
             onClick={() => navigate(`/space/${space_id}/mcp`)}
           >
-            ← 返回 MCP
+            {tr('← 返回 MCP', '← Back to MCP')}
           </Button>
           <h1 className="text-[20px] font-semibold coz-fg-plus m-0 truncate">
             {server.name}
@@ -339,13 +356,13 @@ export const MCPDetailPage = () => {
             {server.transport === 'sse' ? 'SSE' : 'Streamable HTTP'}
           </Tag>
           <Tag color={enabled ? 'green' : 'red'}>
-            {enabled ? '已启用' : '已停用'}
+            {enabled ? tr('已启用', 'Enabled') : tr('已停用', 'Disabled')}
           </Tag>
         </div>
 
         <div className="flex items-center gap-[12px]">
           <div className="flex items-center gap-[6px] text-[13px]">
-            <span>启用</span>
+            <span>{tr('启用服务', 'Enabled')}</span>
             <Switch
               checked={enabled}
               disabled={!canEdit}
@@ -355,7 +372,7 @@ export const MCPDetailPage = () => {
           {canEdit ? (
             <>
               <Button loading={syncing} onClick={handleSyncTools}>
-                同步工具
+                {tr('同步工具列表', 'Sync Tools')}
               </Button>
               <Button
                 color="hgltplus"
@@ -363,7 +380,7 @@ export const MCPDetailPage = () => {
                 loading={saving}
                 onClick={handleSave}
               >
-                保存配置
+                {tr('保存配置', 'Save Changes')}
               </Button>
             </>
           ) : null}
@@ -375,28 +392,40 @@ export const MCPDetailPage = () => {
         <div className="lg:col-span-5 flex flex-col gap-[16px]">
           <div className="coz-bg-max rounded-[12px] border border-solid coz-stroke-primary p-[20px] flex flex-col gap-[14px]">
             <div className="flex items-center justify-between">
-              <span className="text-[15px] font-semibold">连接与鉴权配置</span>
+              <span className="text-[15px] font-semibold">
+                {tr('服务连接与鉴权', 'Connection & Authentication')}
+              </span>
               <Button size="small" loading={testing} onClick={handleTest}>
-                测试连接
+                {tr('测试连接', 'Test Connection')}
               </Button>
             </div>
 
             <div>
-              <div className="text-[13px] mb-[4px]">服务名称 *</div>
+              <div className="text-[13px] mb-[4px]">
+                {tr('服务名称 *', 'Service Name *')}
+              </div>
               <Input value={name} disabled={!canEdit} onChange={setName} />
             </div>
 
             <div>
-              <div className="text-[13px] mb-[4px]">描述</div>
+              <div className="text-[13px] mb-[4px]">
+                {tr('业务能力说明', 'Business Capabilities')}
+              </div>
               <Input
                 value={description}
                 disabled={!canEdit}
                 onChange={setDescription}
+                placeholder={tr(
+                  '说明该服务涵盖的业务系统与操作范围，便于编排时识别',
+                  'Describe what business systems or operations this service exposes',
+                )}
               />
             </div>
 
             <div>
-              <div className="text-[13px] mb-[4px]">传输协议</div>
+              <div className="text-[13px] mb-[4px]">
+                {tr('通信方式', 'Transport Protocol')}
+              </div>
               <RadioGroup
                 type="button"
                 disabled={!canEdit}
@@ -409,7 +438,9 @@ export const MCPDetailPage = () => {
             </div>
 
             <div>
-              <div className="text-[13px] mb-[4px]">Endpoint URL *</div>
+              <div className="text-[13px] mb-[4px]">
+                {tr('服务地址 (Endpoint URL) *', 'Endpoint URL *')}
+              </div>
               <Input
                 value={endpoint}
                 disabled={!canEdit}
@@ -418,16 +449,20 @@ export const MCPDetailPage = () => {
             </div>
 
             <div>
-              <div className="text-[13px] mb-[4px]">鉴权方式</div>
+              <div className="text-[13px] mb-[4px]">
+                {tr('访问鉴权', 'Authentication')}
+              </div>
               <RadioGroup
                 type="button"
                 disabled={!canEdit}
                 value={authType}
                 onChange={e => setAuthType(e.target.value as MCPAuthType)}
               >
-                <Radio value="none">无鉴权</Radio>
+                <Radio value="none">{tr('免鉴权', 'None')}</Radio>
                 <Radio value="bearer">Bearer Token</Radio>
-                <Radio value="headers">自定义请求头</Radio>
+                <Radio value="headers">
+                  {tr('自定义请求头', 'Custom Headers')}
+                </Radio>
               </RadioGroup>
             </div>
 
@@ -437,7 +472,10 @@ export const MCPDetailPage = () => {
                   Bearer Token{' '}
                   {server.has_secret && server.bearer_masked ? (
                     <span className="text-[12px] coz-fg-dim">
-                      （当前：{server.bearer_masked}，留空保留原值）
+                      {tr(
+                        `（当前：${server.bearer_masked}，留空保留原值）`,
+                        `(Saved: ${server.bearer_masked}; leave blank to keep)`,
+                      )}
                     </span>
                   ) : null}
                 </div>
@@ -446,7 +484,10 @@ export const MCPDetailPage = () => {
                   disabled={!canEdit}
                   value={bearerToken}
                   onChange={setBearerToken}
-                  placeholder="输入新 Token 以替换，留空保持不变"
+                  placeholder={tr(
+                    '填写新密钥后保存即替换，留空保持不变',
+                    'Enter a new token to rotate, or leave blank to keep existing',
+                  )}
                 />
               </div>
             ) : null}
@@ -455,7 +496,10 @@ export const MCPDetailPage = () => {
               <div className="flex flex-col gap-[8px]">
                 <div className="flex items-center justify-between">
                   <span className="text-[13px]">
-                    自定义请求头（留空值则保持原加密凭据）
+                    {tr(
+                      '固定鉴权请求头（值留空则保留原加密凭据）',
+                      'Static Auth Headers (leave value blank to keep saved secret)',
+                    )}
                   </span>
                   {canEdit ? (
                     <Button
@@ -465,7 +509,7 @@ export const MCPDetailPage = () => {
                         setHeaderRows(prev => [...prev, { key: '', value: '' }])
                       }
                     >
-                      + 添加
+                      {tr('+ 添加', '+ Add')}
                     </Button>
                   ) : null}
                 </div>
@@ -474,7 +518,7 @@ export const MCPDetailPage = () => {
                     <Input
                       disabled={!canEdit}
                       value={row.key}
-                      placeholder="Header 名称"
+                      placeholder={tr('请求头名称', 'Header name')}
                       onChange={v =>
                         setHeaderRows(prev =>
                           prev.map((item, i) =>
@@ -487,7 +531,7 @@ export const MCPDetailPage = () => {
                       mode="password"
                       disabled={!canEdit}
                       value={row.value}
-                      placeholder="输入新值"
+                      placeholder={tr('输入新值', 'New secret value')}
                       onChange={v =>
                         setHeaderRows(prev =>
                           prev.map((item, i) =>
@@ -503,7 +547,9 @@ export const MCPDetailPage = () => {
 
             <div className="grid grid-cols-2 gap-[12px]">
               <div>
-                <div className="text-[13px] mb-[4px]">超时（ms）</div>
+                <div className="text-[13px] mb-[4px]">
+                  {tr('单次调用超时（ms）', 'Call Timeout (ms)')}
+                </div>
                 <InputNumber
                   disabled={!canEdit}
                   value={timeoutMs}
@@ -515,35 +561,55 @@ export const MCPDetailPage = () => {
                 />
               </div>
               <div>
-                <div className="text-[13px] mb-[4px]">透传请求头白名单</div>
+                <div className="text-[13px] mb-[4px]">
+                  {tr('SDK 调用请求头透传', 'Forward SDK Caller Headers')}
+                </div>
                 <Input
                   disabled={!canEdit}
                   value={passthroughRaw}
                   onChange={setPassthroughRaw}
-                  placeholder="逗号分隔"
+                  placeholder={tr(
+                    '如 X-End-User-Id, X-Tenant-Id',
+                    'e.g. X-End-User-Id, X-Tenant-Id',
+                  )}
                 />
               </div>
+            </div>
+            <div className="text-[12px] coz-fg-secondary">
+              {tr(
+                '提示：配置「SDK 调用请求头透传」后，业务系统通过 SDK 调用工作流/对话流时附带的指定请求头（如终端用户 ID、租户标识）将原样转发给此 MCP 服务，方便下游业务接口识别当前请求上下文。',
+                'Tip: Headers listed in "Forward SDK Caller Headers" (such as end-user or tenant IDs sent by your application when calling the SDK) are forwarded verbatim to this MCP service so downstream APIs know who initiated the request.',
+              )}
             </div>
 
             {server.last_sync_error ? (
               <div className="text-[12px] text-red-500">
-                最近同步异常：{server.last_sync_error}
+                {tr('最近同步异常：', 'Last sync error: ')}
+                {server.last_sync_error}
               </div>
             ) : server.last_synced_at > 0 ? (
               <div className="text-[12px] coz-fg-dim">
-                最近同步时间：
-                {new Date(server.last_synced_at).toLocaleString('zh-CN')}
+                {tr('最近同步时间：', 'Last synced: ')}
+                {new Date(server.last_synced_at).toLocaleString(
+                  isEnLocale() ? 'en-US' : 'zh-CN',
+                )}
               </div>
             ) : null}
           </div>
 
           <div className="coz-bg-max rounded-[12px] border border-solid coz-stroke-primary p-[20px] flex flex-col gap-[10px]">
             <div className="text-[15px] font-semibold">
-              引用该 MCP 的工作流（{refs.length}）
+              {tr(
+                `正在引用此服务的流程（${refs.length}）`,
+                `Referencing Flows (${refs.length})`,
+              )}
             </div>
             {refs.length === 0 ? (
               <div className="text-[13px] coz-fg-dim">
-                暂无工作流或对话流引用该 MCP 服务。
+                {tr(
+                  '暂无工作流或对话流引用该 MCP 服务。',
+                  'No workflows or chatflows reference this MCP service yet.',
+                )}
               </div>
             ) : (
               <div className="flex flex-col gap-[8px]">
@@ -561,7 +627,7 @@ export const MCPDetailPage = () => {
                       {wf.workflow_name || wf.workflow_id}
                     </span>
                     <Tag size="small" color="blue">
-                      打开工作流
+                      {tr('查看流程', 'Open Flow')}
                     </Tag>
                   </div>
                 ))}
@@ -575,16 +641,22 @@ export const MCPDetailPage = () => {
           <div className="coz-bg-max rounded-[12px] border border-solid coz-stroke-primary p-[20px] flex flex-col gap-[12px]">
             <div className="flex items-center justify-between">
               <span className="text-[15px] font-semibold">
-                已同步工具（{tools.length}）
+                {tr(`可用业务工具（${tools.length}）`, `Synced Tools (${tools.length})`)}
               </span>
               <span className="text-[12px] coz-fg-dim">
-                点击任意工具可在下方调试台直接调用
+                {tr(
+                  '可按需启停单个工具；点击工具即可在下方调试台模拟真实入参试调',
+                  'Toggle individual tools on or off; click any tool to test it with sample inputs below',
+                )}
               </span>
             </div>
 
             {tools.length === 0 ? (
               <div className="text-[13px] coz-fg-dim py-[20px] text-center">
-                暂未发现可用工具，请点击右上角「同步工具」。
+                {tr(
+                  '暂未同步到工具，请点击右上角「同步工具列表」从业务服务端拉取。',
+                  'No tools synced yet. Click "Sync Tools" in the top right to fetch tools from the server.',
+                )}
               </div>
             ) : (
               <div className="flex flex-col gap-[8px] max-h-[340px] overflow-y-auto pr-[4px]">
@@ -615,7 +687,7 @@ export const MCPDetailPage = () => {
                           </span>
                           {hasOutputSchema ? (
                             <Tag size="small" color="cyan">
-                              结构化出参
+                              {tr('结构化返回', 'Structured Output')}
                             </Tag>
                           ) : null}
                         </div>
@@ -632,7 +704,11 @@ export const MCPDetailPage = () => {
                         </div>
                       </div>
                       <div className="text-[12px] coz-fg-secondary mt-[4px]">
-                        {t.description || '暂无工具描述'}
+                        {t.description ||
+                          tr(
+                            '服务端未提供描述（建议在服务端补充描述，便于模型准确判断调用时机）',
+                            'No description provided by server (adding one helps models decide when to invoke this tool)',
+                          )}
                       </div>
                     </div>
                   );
@@ -645,7 +721,7 @@ export const MCPDetailPage = () => {
           <div className="coz-bg-max rounded-[12px] border border-solid coz-stroke-primary p-[20px] flex flex-col gap-[12px]">
             <div className="flex items-center justify-between">
               <span className="text-[15px] font-semibold">
-                在线调试台
+                {tr('工具联调测试台', 'Live Tool Test Bench')}
                 {selectedTool ? ` · ${selectedTool.name}` : ''}
               </span>
               <Button
@@ -655,14 +731,17 @@ export const MCPDetailPage = () => {
                 loading={debugging}
                 onClick={handleRunDebug}
               >
-                执行调用
+                {tr('发起测试调用', 'Run Tool Call')}
               </Button>
             </div>
 
             {selectedTool ? (
               <>
                 <div className="text-[12px] coz-fg-dim">
-                  入参 JSON（自动根据 MCP inputSchema 生成模板）
+                  {tr(
+                    '请求入参 JSON（已按该工具的参数定义自动生成示例结构，可直接修改验证下游接口返回）',
+                    'Input JSON (pre-filled from the tool schema—edit values to verify downstream API responses before wiring into flows)',
+                  )}
                 </div>
                 <TextArea
                   rows={5}
@@ -677,11 +756,16 @@ export const MCPDetailPage = () => {
                         color={debugResult.ok ? 'green' : 'red'}
                         size="small"
                       >
-                        {debugResult.ok ? '调用成功' : '调用失败'}
+                        {debugResult.ok
+                          ? tr('调用成功', 'Succeeded')
+                          : tr('调用失败', 'Failed')}
                       </Tag>
                       {typeof debugResult.latency_ms === 'number' ? (
                         <span className="coz-fg-dim">
-                          耗时 {debugResult.latency_ms}ms
+                          {tr(
+                            `耗时 ${debugResult.latency_ms}ms`,
+                            `${debugResult.latency_ms}ms`,
+                          )}
                         </span>
                       ) : null}
                     </div>
@@ -694,14 +778,17 @@ export const MCPDetailPage = () => {
                               null,
                               2,
                             )
-                          : debugResult.text || '(空响应)'}
+                          : debugResult.text || tr('(空响应)', '(Empty response)')}
                     </pre>
                   </div>
                 ) : null}
               </>
             ) : (
               <div className="text-[13px] coz-fg-dim">
-                请先在上方选择一个工具进行调试。
+                {tr(
+                  '请先在上方列表中选择一个工具进行联调验证。',
+                  'Select a tool from the list above to test it.',
+                )}
               </div>
             )}
           </div>

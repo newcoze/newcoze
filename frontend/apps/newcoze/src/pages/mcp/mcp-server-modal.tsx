@@ -17,6 +17,7 @@
 /* eslint-disable @newcoze-arch/max-line-per-function */
 import { useState } from 'react';
 
+import { tr } from '@newcoze-arch/i18n';
 import {
   Button,
   Input,
@@ -110,7 +111,9 @@ export const CreateMCPServerModal = ({
 
   const handleTest = async () => {
     if (!endpoint.trim()) {
-      Toast.warning('请先填写 MCP Endpoint URL');
+      Toast.warning(
+        tr('请先填写 MCP 服务地址 (Endpoint URL)', 'Please enter the MCP Endpoint URL first'),
+      );
       return;
     }
     setTesting(true);
@@ -128,9 +131,14 @@ export const CreateMCPServerModal = ({
       });
       setTestResult(res);
       if (res.ok) {
-        Toast.success(`连接成功，发现 ${res.tool_count} 个工具`);
+        Toast.success(
+          tr(
+            `连接成功，发现 ${res.tool_count} 个业务工具`,
+            `Connected: ${res.tool_count} tools discovered`,
+          ),
+        );
       } else {
-        Toast.error(res.error || '连接失败');
+        Toast.error(res.error || tr('连接失败', 'Connection failed'));
       }
     } catch (e) {
       const msg = (e as Error).message;
@@ -143,11 +151,15 @@ export const CreateMCPServerModal = ({
 
   const handleCreate = async () => {
     if (!name.trim()) {
-      Toast.warning('请填写 MCP 服务名称');
+      Toast.warning(
+        tr('请填写 MCP 服务名称', 'Please enter a service name'),
+      );
       return;
     }
     if (!endpoint.trim()) {
-      Toast.warning('请填写 MCP Endpoint URL');
+      Toast.warning(
+        tr('请填写 MCP 服务地址 (Endpoint URL)', 'Please enter the MCP Endpoint URL'),
+      );
       return;
     }
     setSubmitting(true);
@@ -164,7 +176,12 @@ export const CreateMCPServerModal = ({
         passthrough_headers: parsePassthroughList(passthroughRaw),
         timeout_ms: timeoutMs || DEFAULT_TIMEOUT_MS,
       });
-      Toast.success(`接入成功，已同步 ${res.tools.length} 个工具`);
+      Toast.success(
+        tr(
+          `接入成功，已同步 ${res.tools.length} 个可用工具`,
+          `Connected and synced ${res.tools.length} tools`,
+        ),
+      );
       const serverId = res.server?.id || '';
       reset();
       onCreated(serverId);
@@ -177,43 +194,63 @@ export const CreateMCPServerModal = ({
 
   return (
     <Modal
-      title="接入 MCP 服务"
+      title={tr('接入业务 MCP 服务', 'Connect MCP Service')}
       visible={visible}
       width={620}
       confirmLoading={submitting}
       onCancel={handleClose}
       onOk={handleCreate}
-      okText="接入并同步工具"
+      okText={tr('接入并同步工具', 'Connect & Sync Tools')}
     >
       <div className="flex flex-col gap-[12px] max-h-[68vh] overflow-y-auto pr-[4px]">
+        <div className="text-[12px] coz-fg-secondary">
+          {tr(
+            '将企业内部业务接口或第三方系统暴露的 MCP 服务接入当前空间，同步后即可在工作流和 Agent 节点中直接调用其业务工具。',
+            'Connect an internal business API or third-party MCP server to this workspace so workflows and Agents can invoke its tools directly.',
+          )}
+        </div>
         <div>
-          <div className="text-[13px] mb-[4px]">服务名称 *</div>
+          <div className="text-[13px] mb-[4px]">
+            {tr('服务名称 *', 'Service Name *')}
+          </div>
           <Input
             value={name}
             onChange={setName}
-            placeholder="例如：订单中心 MCP / CRM 工具服务"
+            placeholder={tr(
+              '例如：订单中心工具集 / CRM 客户服务',
+              'e.g. Order Center Tools / CRM Service',
+            )}
           />
         </div>
 
         <div>
-          <div className="text-[13px] mb-[4px]">描述</div>
+          <div className="text-[13px] mb-[4px]">
+            {tr('业务能力说明', 'Business Capabilities')}
+          </div>
           <Input
             value={description}
             onChange={setDescription}
-            placeholder="简要描述该 MCP 服务提供的业务能力"
+            placeholder={tr(
+              '说明该服务涵盖的业务系统与操作范围，方便团队在编排时选择',
+              'Describe what business systems and actions this service provides',
+            )}
           />
         </div>
 
         <div className="flex flex-col gap-[12px] p-[12px] rounded-[8px] border border-solid coz-stroke-primary coz-bg-plus">
           <div className="flex items-center justify-between">
-            <span className="text-[13px] font-medium">远程连接配置</span>
+            <span className="text-[13px] font-medium">
+              {tr('服务端连接与鉴权', 'Connection & Authentication')}
+            </span>
             <Tag size="small" color="blue">
-              MCP Remote Protocol
+              MCP
             </Tag>
           </div>
 
           <div>
-            <div className="text-[13px] mb-[4px]">传输协议</div>
+            <div className="text-[13px] mb-[4px]">
+              {tr('通信方式', 'Transport Protocol')}
+            </div>
             <RadioGroup
               type="button"
               value={transport}
@@ -222,13 +259,19 @@ export const CreateMCPServerModal = ({
                 setTestResult(null);
               }}
             >
-              <Radio value="streamable_http">Streamable HTTP（推荐）</Radio>
-              <Radio value="sse">SSE（兼容旧版）</Radio>
+              <Radio value="streamable_http">
+                {tr('Streamable HTTP（推荐）', 'Streamable HTTP (Recommended)')}
+              </Radio>
+              <Radio value="sse">
+                {tr('SSE（兼容旧版服务）', 'SSE (Legacy compatibility)')}
+              </Radio>
             </RadioGroup>
           </div>
 
           <div>
-            <div className="text-[13px] mb-[4px]">Endpoint URL *</div>
+            <div className="text-[13px] mb-[4px]">
+              {tr('服务地址 (Endpoint URL) *', 'Endpoint URL *')}
+            </div>
             <Input
               value={endpoint}
               onChange={v => {
@@ -237,22 +280,26 @@ export const CreateMCPServerModal = ({
               }}
               placeholder={
                 transport === 'sse'
-                  ? '例如：https://mcp.example.com/sse'
-                  : '例如：https://mcp.example.com/mcp'
+                  ? tr('例如：https://mcp.example.com/sse', 'e.g. https://mcp.example.com/sse')
+                  : tr('例如：https://mcp.example.com/mcp', 'e.g. https://mcp.example.com/mcp')
               }
             />
           </div>
 
           <div>
-            <div className="text-[13px] mb-[4px]">鉴权方式</div>
+            <div className="text-[13px] mb-[4px]">
+              {tr('访问鉴权', 'Authentication')}
+            </div>
             <RadioGroup
               type="button"
               value={authType}
               onChange={e => setAuthType(e.target.value as MCPAuthType)}
             >
-              <Radio value="none">无鉴权</Radio>
+              <Radio value="none">{tr('免鉴权', 'None')}</Radio>
               <Radio value="bearer">Bearer Token</Radio>
-              <Radio value="headers">自定义请求头</Radio>
+              <Radio value="headers">
+                {tr('自定义请求头', 'Custom Headers')}
+              </Radio>
             </RadioGroup>
           </div>
 
@@ -263,7 +310,10 @@ export const CreateMCPServerModal = ({
                 mode="password"
                 value={bearerToken}
                 onChange={setBearerToken}
-                placeholder="加密存储，请求时注入 Authorization: Bearer ..."
+                placeholder={tr(
+                  '服务端加密保存，调用业务工具时自动附带 Authorization 请求头',
+                  'Stored encrypted; sent automatically as Authorization: Bearer ...',
+                )}
               />
             </div>
           ) : null}
@@ -271,7 +321,9 @@ export const CreateMCPServerModal = ({
           {authType === 'headers' ? (
             <div className="flex flex-col gap-[8px]">
               <div className="flex items-center justify-between">
-                <span className="text-[13px]">自定义请求头（加密存储）</span>
+                <span className="text-[13px]">
+                  {tr('固定鉴权请求头（服务端加密保存）', 'Static Auth Headers (stored encrypted)')}
+                </span>
                 <Button
                   size="small"
                   theme="borderless"
@@ -279,14 +331,14 @@ export const CreateMCPServerModal = ({
                     setHeaderRows(prev => [...prev, { key: '', value: '' }])
                   }
                 >
-                  + 添加请求头
+                  {tr('+ 添加请求头', '+ Add Header')}
                 </Button>
               </div>
               {headerRows.map((row, idx) => (
                 <div key={idx} className="flex items-center gap-[8px]">
                   <Input
                     value={row.key}
-                    placeholder="Header 名称，如 X-API-Key"
+                    placeholder={tr('请求头名称，如 X-API-Key', 'Header name, e.g. X-API-Key')}
                     onChange={v =>
                       setHeaderRows(prev =>
                         prev.map((item, i) =>
@@ -298,7 +350,7 @@ export const CreateMCPServerModal = ({
                   <Input
                     mode="password"
                     value={row.value}
-                    placeholder="Header 值"
+                    placeholder={tr('请求头密钥值', 'Header secret value')}
                     onChange={v =>
                       setHeaderRows(prev =>
                         prev.map((item, i) =>
@@ -316,7 +368,7 @@ export const CreateMCPServerModal = ({
                         setHeaderRows(prev => prev.filter((_, i) => i !== idx))
                       }
                     >
-                      删除
+                      {tr('删除', 'Remove')}
                     </Button>
                   ) : null}
                 </div>
@@ -326,7 +378,9 @@ export const CreateMCPServerModal = ({
 
           <div className="grid grid-cols-2 gap-[12px]">
             <div>
-              <div className="text-[13px] mb-[4px]">请求超时（ms）</div>
+              <div className="text-[13px] mb-[4px]">
+                {tr('单次调用超时（ms）', 'Call Timeout (ms)')}
+              </div>
               <InputNumber
                 value={timeoutMs}
                 min={MIN_TIMEOUT_MS}
@@ -338,27 +392,42 @@ export const CreateMCPServerModal = ({
             </div>
             <div>
               <div className="text-[13px] mb-[4px]">
-                运行时透传请求头（逗号分隔，可选）
+                {tr('SDK 调用请求头透传（可选）', 'Forward SDK Caller Headers (Optional)')}
               </div>
               <Input
                 value={passthroughRaw}
                 onChange={setPassthroughRaw}
-                placeholder="例如：X-End-User-Id, X-Tenant-Id"
+                placeholder={tr(
+                  '例如：X-End-User-Id, X-Tenant-Id',
+                  'e.g. X-End-User-Id, X-Tenant-Id',
+                )}
               />
             </div>
+          </div>
+          <div className="text-[12px] coz-fg-secondary">
+            {tr(
+              '填写透传请求头名称（逗号分隔）后，业务端通过 SDK 调用流程时携带的同名请求头会一并转发给该 MCP 服务，便于下游识别终端用户或租户身份。',
+              'Specify comma-separated header names to forward matching HTTP headers from incoming SDK calls directly to this MCP service (for example, end-user or tenant context).',
+            )}
           </div>
 
           <div className="flex items-center justify-between pt-[4px]">
             <Button loading={testing} onClick={handleTest}>
-              测试连接并预览工具
+              {tr('测试连接并预览工具', 'Test Connection & Preview Tools')}
             </Button>
             {testResult ? (
               <span
                 className={`text-[12px] ${testResult.ok ? 'text-emerald-600' : 'text-red-500'}`}
               >
                 {testResult.ok
-                  ? `连接正常（${testResult.latency_ms}ms，发现 ${testResult.tool_count} 个工具）`
-                  : `连接失败：${testResult.error || '未知错误'}`}
+                  ? tr(
+                      `连接正常（${testResult.latency_ms}ms，发现 ${testResult.tool_count} 个工具）`,
+                      `Connected (${testResult.latency_ms}ms, ${testResult.tool_count} tools discovered)`,
+                    )
+                  : tr(
+                      `连接失败：${testResult.error || '未知错误'}`,
+                      `Connection failed: ${testResult.error || 'Unknown error'}`,
+                    )}
               </span>
             ) : null}
           </div>
@@ -372,7 +441,10 @@ export const CreateMCPServerModal = ({
               ))}
               {(testResult.tools?.length ?? 0) > 12 ? (
                 <Tag size="small" color="grey">
-                  +{(testResult.tools?.length ?? 0) - 12} 个更多
+                  {tr(
+                    `+${(testResult.tools?.length ?? 0) - 12} 个更多`,
+                    `+${(testResult.tools?.length ?? 0) - 12} more`,
+                  )}
                 </Tag>
               ) : null}
             </div>

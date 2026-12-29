@@ -35,11 +35,11 @@ import (
 var sysVariableConf []*kvmemory.VariableInfo = []*kvmemory.VariableInfo{
 	{
 		Key:                  "sys_uuid",
-		Description:          "用户唯一ID",
+		Description:          "调用方会话或终端用户唯一标识",
 		DefaultValue:         "",
 		Example:              "",
 		ExtDesc:              "",
-		GroupDesc:            "用户请求/授权后系统自动获取的相关数据",
+		GroupDesc:            "流程运行时由系统自动注入的请求上下文信息",
 		GroupExtDesc:         "",
 		GroupName:            "用户信息",
 		Sensitive:            "false",
@@ -52,17 +52,17 @@ var sysVariableConf []*kvmemory.VariableInfo = []*kvmemory.VariableInfo{
 var sysVariableConfEN []*kvmemory.VariableInfo = []*kvmemory.VariableInfo{
 	{
 		Key:                  "sys_uuid",
-		Description:          "User uniq ID",
+		Description:          "Unique caller session or end-user ID",
 		DefaultValue:         "",
 		Example:              "",
 		ExtDesc:              "",
-		GroupDesc:            "Data automatically retrieved by the system after user request or authorization.",
+		GroupDesc:            "Request context identifiers automatically injected by the runtime during execution.",
 		GroupExtDesc:         "",
-		GroupName:            "User information",
+		GroupName:            "User Information",
 		Sensitive:            "false",
 		CanWrite:             "false",
 		MustNotUseInPrompt:   "false",
-		EffectiveChannelList: []string{"All publication channels"},
+		EffectiveChannelList: []string{"All channels"},
 	},
 }
 

@@ -753,7 +753,7 @@ const defaultZhCNInitCanvasJsonSchema = `{
    },
    "data": {
     "nodeMeta": {
-     "description": "工作流的起始节点，用于设定启动工作流需要的信息",
+     "description": "定义流程启动所需的输入参数，对应 SDK 与 OpenAPI 调用时传入的请求入参",
      "icon": "/api/default_icon/workflow_icon/icon-start.jpg",
      "subTitle": "",
      "title": "开始"
@@ -785,7 +785,7 @@ const defaultZhCNInitCanvasJsonSchema = `{
    },
    "data": {
     "nodeMeta": {
-     "description": "工作流的最终节点，用于返回工作流运行后的结果信息",
+     "description": "定义流程执行完成后的返回数据或最终回复，作为 SDK 与 OpenAPI 调用的响应结果输出",
      "icon": "/api/default_icon/workflow_icon/icon-end.jpg",
      "subTitle": "",
      "title": "结束"
@@ -836,7 +836,7 @@ const defaultEnUSInitCanvasJsonSchema = `{
    },
    "data": {
     "nodeMeta": {
-     "description": "The starting node of the workflow, used to set the information needed to initiate the workflow.",
+     "description": "Defines the input parameters required to start the flow, matching the request parameters passed by SDK and OpenAPI callers.",
      "icon": "/api/default_icon/workflow_icon/icon-start.jpg",
      "subTitle": "",
      "title": "Start"
@@ -868,7 +868,7 @@ const defaultEnUSInitCanvasJsonSchema = `{
    },
    "data": {
     "nodeMeta": {
-     "description": "The final node of the workflow, used to return the result information after the workflow runs.",
+     "description": "Defines the structured output variables or final reply returned to SDK and OpenAPI callers when the flow finishes.",
      "icon": "/api/default_icon/workflow_icon/icon-end.jpg",
      "subTitle": "",
      "title": "End"
@@ -931,7 +931,7 @@ const defaultZhCNInitCanvasJsonSchemaChat = `{
 			"nodeMeta": {
 				"title": "开始",
 				"icon": "/api/default_icon/workflow_icon/icon-start.jpg",
-				"description": "工作流的起始节点，用于设定启动工作流需要的信息",
+				"description": "定义流程启动所需的输入参数，对应 SDK 与 OpenAPI 调用时传入的请求入参",
 				"subTitle": ""
 			}
 		}
@@ -948,7 +948,7 @@ const defaultZhCNInitCanvasJsonSchemaChat = `{
 			"nodeMeta": {
 				"title": "结束",
 				"icon": "/api/default_icon/workflow_icon/icon-end.jpg",
-				"description": "工作流的最终节点，用于返回工作流运行后的结果信息",
+				"description": "定义流程执行完成后的返回数据或最终回复，作为 SDK 与 OpenAPI 调用的响应结果输出",
 				"subTitle": ""
 			},
 			"inputs": {
@@ -1008,7 +1008,7 @@ const defaultEnUSInitCanvasJsonSchemaChat = `{
 			"nodeMeta": {
 				"title": "Start",
 				"icon": "/api/default_icon/workflow_icon/icon-start.jpg",
-				"description": "The starting node of the workflow, used to set the information needed to initiate the workflow.",
+				"description": "Defines the input parameters required to start the flow, matching the request parameters passed by SDK and OpenAPI callers.",
 				"subTitle": ""
 			}
 		}
@@ -1025,7 +1025,7 @@ const defaultEnUSInitCanvasJsonSchemaChat = `{
 			"nodeMeta": {
 				"title": "End",
 				"icon": "/api/default_icon/workflow_icon/icon-end.jpg",
-				"description": "The final node of the workflow, used to return the result information after the workflow runs.",
+				"description": "Defines the structured output variables or final reply returned to SDK and OpenAPI callers when the flow finishes.",
 				"subTitle": ""
 			},
 			"inputs": {

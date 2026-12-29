@@ -58,7 +58,7 @@ export const GlobalLayout: FC = () => {
           changeBySystem={IS_BOE}
         >
           <BrowserUpgradeWrap>
-            <GlobalLayoutComposed>
+            <GlobalLayoutComposed key={I18n.language}>
               <Outlet />
             </GlobalLayoutComposed>
           </BrowserUpgradeWrap>

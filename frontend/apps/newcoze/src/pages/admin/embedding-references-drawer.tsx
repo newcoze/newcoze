@@ -16,6 +16,7 @@
 
 import { useEffect, useState } from 'react';
 
+import { tr } from '@newcoze-arch/i18n';
 import { Banner, SideSheet, Table, Tag, Toast } from '@coze-arch/coze-design';
 
 import { getProfileDisplayName } from './embedding-types';
@@ -31,13 +32,19 @@ interface EmbeddingReferencesDrawerProps {
   onClose: () => void;
 }
 
-const RELEASE_STATUS_LABEL: Record<
-  number,
-  { text: string; color: 'amber' | 'green' | 'grey' }
-> = {
-  1: { text: 'building', color: 'amber' },
-  2: { text: 'active', color: 'green' },
-  3: { text: 'revoked', color: 'grey' },
+const getReleaseStatusMeta = (
+  status: number,
+): { text: string; color: 'amber' | 'green' | 'grey' } => {
+  if (status === 1) {
+    return { text: tr('构建中', 'Building'), color: 'amber' };
+  }
+  if (status === 2) {
+    return { text: tr('线上生效', 'Live'), color: 'green' };
+  }
+  if (status === 3) {
+    return { text: tr('已下架待清理', 'Retired'), color: 'grey' };
+  }
+  return { text: String(status), color: 'grey' };
 };
 
 const SummaryStat = ({
@@ -61,16 +68,16 @@ const SummaryStat = ({
   </div>
 );
 
-const REFERENCE_COLUMNS = [
+const buildReferenceColumns = () => [
   {
-    title: '工作空间',
+    title: tr('工作空间', 'Workspace'),
     width: 150,
     render: (_: unknown, r: EmbeddingProfileRefKnowledge) => (
       <span className="text-[13px]">{r.space_name || r.space_id}</span>
     ),
   },
   {
-    title: '知识库',
+    title: tr('知识库', 'Knowledge Base'),
     width: 170,
     render: (_: unknown, r: EmbeddingProfileRefKnowledge) => (
       <span className="font-medium coz-fg-plus">
@@ -79,36 +86,37 @@ const REFERENCE_COLUMNS = [
     ),
   },
   {
-    title: '草稿绑定',
-    width: 100,
+    title: tr('草稿状态', 'Draft Binding'),
+    width: 110,
     render: (_: unknown, r: EmbeddingProfileRefKnowledge) =>
       r.draft_bound ? (
         <Tag color="blue" size="small">
-          当前绑定
+          {tr('当前绑定', 'Bound')}
         </Tag>
       ) : (
         <Tag color="grey" size="small">
-          已迁出
+          {tr('已切换新模型', 'Migrated')}
         </Tag>
       ),
   },
   {
-    title: '关联发布版本',
+    title: tr('关联发布版本', 'Published Versions'),
     render: (_: unknown, r: EmbeddingProfileRefKnowledge) => {
       if (!r.releases || r.releases.length === 0) {
-        return <span className="text-[12px] coz-fg-dim">无历史版本</span>;
+        return (
+          <span className="text-[12px] coz-fg-dim">
+            {tr('无关联版本', 'No versions')}
+          </span>
+        );
       }
       return (
         <div className="flex flex-wrap gap-[6px]">
           {r.releases.map(rel => {
-            const meta = RELEASE_STATUS_LABEL[rel.status] || {
-              text: String(rel.status),
-              color: 'grey' as const,
-            };
+            const meta = getReleaseStatusMeta(rel.status);
             return (
               <Tag key={rel.release_id} size="small" color={meta.color}>
                 {rel.version} · {meta.text}
-                {rel.is_latest ? ' (latest)' : ''}
+                {rel.is_latest ? tr('（最新）', ' (latest)') : ''}
               </Tag>
             );
           })}
@@ -117,12 +125,12 @@ const REFERENCE_COLUMNS = [
     },
   },
   {
-    title: '工作流依赖',
+    title: tr('关联流程', 'Flows'),
     width: 96,
     render: (_: unknown, r: EmbeddingProfileRefKnowledge) =>
       r.workflow_dep_count > 0 ? (
         <Tag color="orange" size="small">
-          {r.workflow_dep_count} 个
+          {tr(`${r.workflow_dep_count} 个`, `${r.workflow_dep_count}`)}
         </Tag>
       ) : (
         <span className="text-[12px] coz-fg-dim">0</span>
@@ -180,28 +188,33 @@ export const EmbeddingReferencesDrawer = ({
       visible={Boolean(profile)}
       onCancel={onClose}
       title={
-        profile ? `「${getProfileDisplayName(profile)}」引用详情` : '引用详情'
+        profile
+          ? tr(
+              `「${getProfileDisplayName(profile)}」引用明细`,
+              `References for "${getProfileDisplayName(profile)}"`,
+            )
+          : tr('引用明细', 'References')
       }
       width={780}
     >
       <div className="flex flex-col gap-[16px]">
         <div className="flex items-center gap-[10px]">
           <SummaryStat
-            label="草稿绑定知识库"
+            label={tr('绑定草稿数', 'Bound Drafts')}
             value={summary.knowledge_count}
             highlight
           />
           <SummaryStat
-            label="生效版本 (active)"
+            label={tr('线上生效版本', 'Live Versions')}
             value={summary.active_release_count}
             highlight
           />
           <SummaryStat
-            label="构建中 (building)"
+            label={tr('构建中版本', 'Building Versions')}
             value={summary.building_release_count}
           />
           <SummaryStat
-            label="已下架未清除 (revoked)"
+            label={tr('已下架待清理', 'Retired Versions')}
             value={summary.revoked_release_count}
           />
         </div>
@@ -210,7 +223,10 @@ export const EmbeddingReferencesDrawer = ({
           type="info"
           fullMode={false}
           closeIcon={null}
-          description="更换全局默认向量模型后，需要对下表中的知识库发布新版本（系统会用新默认模型全量重建向量），并清除不再使用的旧版本。引用数归零后，才可以删除此向量模型。"
+          description={tr(
+            '切换全局默认向量模型后，前往下表知识库发布新版本即可平滑升级到新模型；待不再使用的旧版本下架并清理索引、所有引用数归零后，即可安全删除此旧向量模型。',
+            'After switching the global default Embedding model, publish new versions for the knowledge bases below to migrate smoothly; once retired versions are cleaned up and all reference counts reach zero, this model can be safely deleted.',
+          )}
         />
 
         <Table
@@ -221,10 +237,13 @@ export const EmbeddingReferencesDrawer = ({
             pagination: false,
             empty: (
               <div className="py-[24px] text-center text-[13px] coz-fg-secondary">
-                当前未被任何知识库或历史发布版本引用，可安全删除。
+                {tr(
+                  '当前未被任何知识库草稿或历史版本引用，可安全删除。',
+                  'Not referenced by any knowledge draft or version—safe to delete.',
+                )}
               </div>
             ),
-            columns: REFERENCE_COLUMNS,
+            columns: buildReferenceColumns(),
           }}
         />
       </div>

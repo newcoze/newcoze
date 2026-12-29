@@ -16,6 +16,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { isEnLocale, tr } from '@newcoze-arch/i18n';
 import { Banner, Button, Modal, Toast } from '@coze-arch/coze-design';
 
 import {
@@ -52,11 +53,14 @@ const toModelRecord = (
 const flattenProviderModels = (
   groups: ProviderModelGroupResp[],
 ): ModelRecord[] => {
+  const en = isEnLocale();
   const list: ModelRecord[] = [];
   for (const g of groups) {
     const providerClass = g.provider?.model_class ?? 1;
     const providerName =
-      g.provider?.name?.zh_cn || g.provider?.name?.en_us || '';
+      (en
+        ? g.provider?.name?.en_us || g.provider?.name?.zh_cn
+        : g.provider?.name?.zh_cn || g.provider?.name?.en_us) || '';
     for (const m of g.model_list || []) {
       list.push(toModelRecord(m, providerClass, providerName));
     }
@@ -104,14 +108,19 @@ const saveModelRequest = async (editing: EditingModelState) => {
       method: 'PUT',
       body: JSON.stringify(payload),
     });
-    Toast.success('模型配置已更新');
+    Toast.success(tr('模型配置已更新', 'Model configuration updated'));
     return;
   }
   await adminFetch('/api/admin/config/model/create', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
-  Toast.success('模型已创建并通过连通性测试');
+  Toast.success(
+    tr(
+      '模型已创建并通过连通性测试',
+      'Model created and passed connectivity check',
+    ),
+  );
 };
 
 const saveGroupRequest = async (editing: EditingGroupState) => {
@@ -125,14 +134,14 @@ const saveGroupRequest = async (editing: EditingGroupState) => {
       method: 'PUT',
       body: JSON.stringify(payload),
     });
-    Toast.success('模型分组已更新');
+    Toast.success(tr('模型分组已更新', 'Model group updated'));
     return;
   }
   await adminFetch('/api/admin/config/model_group/create', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
-  Toast.success('模型分组已创建');
+  Toast.success(tr('模型分组已创建', 'Model group created'));
 };
 
 const useAdminModelsData = () => {
@@ -228,7 +237,8 @@ const confirmDelete = (opts: {
   Modal.confirm({
     title: opts.title,
     content: opts.content,
-    okText: '删除',
+    okText: tr('删除', 'Delete'),
+    cancelText: tr('取消', 'Cancel'),
     okButtonProps: { type: 'danger' },
     onOk: async () => {
       try {
@@ -236,7 +246,7 @@ const confirmDelete = (opts: {
           method: 'POST',
           body: JSON.stringify({ id: opts.id }),
         });
-        Toast.success('已删除');
+        Toast.success(tr('已删除', 'Deleted'));
         opts.reload();
       } catch (e) {
         Toast.error((e as Error).message);
@@ -260,7 +270,7 @@ const useAdminModelsEditors = (loadGroups: () => void, loadAll: () => void) => {
       return;
     }
     if (!editingModel.model_name.trim()) {
-      Toast.warning('请填写模型显示名称');
+      Toast.warning(tr('请填写模型显示名称', 'Please enter a display name'));
       return;
     }
     setSavingModel(true);
@@ -280,11 +290,13 @@ const useAdminModelsEditors = (loadGroups: () => void, loadAll: () => void) => {
       return;
     }
     if (!editingGroup.name.trim()) {
-      Toast.warning('请填写分组名称');
+      Toast.warning(tr('请填写分组名称', 'Please enter a group name'));
       return;
     }
     if (editingGroup.model_ids.length === 0) {
-      Toast.warning('请至少添加一个底层模型');
+      Toast.warning(
+        tr('请至少添加一个底层模型', 'Please add at least one underlying model'),
+      );
       return;
     }
     setSavingGroup(true);
@@ -363,7 +375,12 @@ export const AdminModelsPage = () => {
   const openPrimaryAction = () => {
     if (activeTab === 'groups') {
       if (modelRows.length === 0) {
-        Toast.warning('请先在「底层模型」中添加至少一个具体模型');
+        Toast.warning(
+          tr(
+            '请先在「底层模型」中添加至少一个具体模型',
+            'Please add at least one model under "Underlying Models" first',
+          ),
+        );
         setActiveTab('models');
         return;
       }
@@ -375,15 +392,20 @@ export const AdminModelsPage = () => {
 
   return (
     <AdminPageShell
-      title="模型"
-      description="配置大语言模型的接入参数，并定义模型分组。分组内的模型按主备顺序调用，主模型调用失败时自动切换到备用模型。"
+      title={tr('模型', 'Models')}
+      description={tr(
+        '统一接入大语言模型并编排「模型分组」。工作流与智能体节点绑定模型分组而非单个模型：线上 SDK 调用遇到主模型限流或故障时会自动无缝切换至备用模型，管理员调整底层模型也无需逐个重发业务流程。',
+        'Connect underlying LLMs and organize them into Model Groups. Workflow and Agent nodes bind to Model Groups rather than a single model: live SDK traffic automatically fails over to backup models on rate limits or outages, and admins can swap models centrally without republishing individual flows.',
+      )}
       extra={
         <Button
           color="hgltplus"
           className="!bg-[#2B5CFF]"
           onClick={openPrimaryAction}
         >
-          {activeTab === 'groups' ? '新增模型分组' : '新增模型'}
+          {activeTab === 'groups'
+            ? tr('新增模型分组', 'New Model Group')
+            : tr('新增底层模型', 'New Model')}
         </Button>
       }
     >
@@ -394,7 +416,10 @@ export const AdminModelsPage = () => {
           className={activeTab === 'groups' ? '!bg-[#2B5CFF]' : ''}
           onClick={() => setActiveTab('groups')}
         >
-          模型分组 ({modelGroups.length})
+          {tr(
+            `模型分组 (${modelGroups.length})`,
+            `Model Groups (${modelGroups.length})`,
+          )}
         </Button>
         <Button
           color={activeTab === 'models' ? 'hgltplus' : 'primary'}
@@ -402,7 +427,10 @@ export const AdminModelsPage = () => {
           className={activeTab === 'models' ? '!bg-[#2B5CFF]' : ''}
           onClick={() => setActiveTab('models')}
         >
-          底层模型 ({modelRows.length})
+          {tr(
+            `底层模型 (${modelRows.length})`,
+            `Underlying Models (${modelRows.length})`,
+          )}
         </Button>
       </div>
 
@@ -415,8 +443,14 @@ export const AdminModelsPage = () => {
               closeIcon={null}
               description={
                 modelRows.length === 0
-                  ? '尚未配置底层模型。请先切换到「底层模型」添加具体的大模型，再创建模型分组供工作流调用。'
-                  : '尚未创建模型分组。工作流节点只能选择模型分组，请点击右上角「新增模型分组」绑定底层模型并设置主备顺序。'
+                  ? tr(
+                      '尚未接入底层模型。请先切换到「底层模型」添加至少一个模型服务，再创建模型分组供工作流与智能体节点选用。',
+                      'No underlying models connected yet. Switch to "Underlying Models" to add at least one LLM service, then create a Model Group for workflow and Agent nodes.',
+                    )
+                  : tr(
+                      '尚未创建模型分组。工作流与智能体节点统一绑定模型分组，请点击右上角「新增模型分组」组合底层模型并设置主备容灾顺序。',
+                      'No Model Groups created yet. Workflow and Agent nodes bind to Model Groups—click "New Model Group" in the top right to bundle models and set their primary/backup failover order.',
+                    )
               }
             />
           ) : null}
@@ -433,8 +467,14 @@ export const AdminModelsPage = () => {
             }
             onDelete={g =>
               confirmDelete({
-                title: `删除模型分组「${g.name}」？`,
-                content: '已引用该分组的工作流节点将需要重新选择模型分组。',
+                title: tr(
+                  `删除模型分组「${g.name}」？`,
+                  `Delete model group "${g.name}"?`,
+                ),
+                content: tr(
+                  '删除后，已绑定该分组的工作流与智能体节点需要重新选择其他模型分组才能正常调用。',
+                  'Workflow and Agent nodes bound to this group will need to select another Model Group before running.',
+                ),
                 url: '/api/admin/config/model_group/delete',
                 id: g.id,
                 reload: loadGroups,
@@ -450,8 +490,14 @@ export const AdminModelsPage = () => {
           onEdit={r => editors.setEditingModel(toEditingModel(r))}
           onDelete={r =>
             confirmDelete({
-              title: `删除模型「${r.name}」？`,
-              content: '如果该模型仍被模型分组引用，需先从对应分组中移除。',
+              title: tr(
+                `删除底层模型「${r.name}」？`,
+                `Delete underlying model "${r.name}"?`,
+              ),
+              content: tr(
+                '如果该模型仍被某个模型分组包含，请先从对应分组中移除，以免影响线上主备调用。',
+                'If this model is still included in any Model Group, remove it from those groups first to avoid disrupting live failover routing.',
+              ),
               url: '/api/admin/config/model/delete',
               id: r.id,
               reload: loadAll,

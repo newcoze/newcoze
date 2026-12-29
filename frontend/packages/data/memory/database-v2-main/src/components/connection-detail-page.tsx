@@ -34,6 +34,7 @@ import {
   type ReferencingWorkflow,
 } from '../types';
 import { datasourceApi, DatasourceInUseError } from '../api/datasource-api';
+import { tr } from '../i18n';
 import { TableSchemaDrawer } from './table-schema-drawer';
 import { ResourceInUseModal } from './resource-in-use-modal';
 import { ConnectionFormModal } from './connection-form-modal';
@@ -91,7 +92,7 @@ export const ConnectionDetailPage: React.FC<ConnectionDetailPageProps> = ({
     setTesting(true);
     try {
       await datasourceApi.testConnection({ connection_id: connectionId });
-      Toast.success('连接测试通过');
+      Toast.success(tr('连接测试通过', 'Connection test passed'));
     } catch (e) {
       Toast.error((e as Error).message);
     } finally {
@@ -102,14 +103,17 @@ export const ConnectionDetailPage: React.FC<ConnectionDetailPageProps> = ({
   const handleUnselect = (tbl: DatasourceTable) => {
     const label = `${tbl.schema_name ? `${tbl.schema_name}.` : ''}${tbl.table_name}`;
     Modal.confirm({
-      title: `取消勾选「${label}」？`,
-      content: '仅从本平台可用表列表中移除，不会影响外部数据库中的真实数据表。',
-      okText: '确认取消勾选',
+      title: tr(`移出授权表「${label}」？`, `Remove authorized table "${label}"?`),
+      content: tr(
+        '仅从本空间的可用表范围中移除，不会影响外部业务数据库中的真实数据表。若仍有流程引用该表，系统将拦截移除。',
+        'Removes this table from the workspace authorized list without touching the external database. Blocked if any flow still references it.',
+      ),
+      okText: tr('确认移出', 'Remove'),
       okButtonProps: { type: 'danger' },
       onOk: async () => {
         try {
           await datasourceApi.unselectTable(tbl.id);
-          Toast.success('已取消勾选');
+          Toast.success(tr('已移出授权表', 'Table removed from authorized list'));
           loadAll();
         } catch (e) {
           if (e instanceof DatasourceInUseError) {
@@ -130,12 +134,12 @@ export const ConnectionDetailPage: React.FC<ConnectionDetailPageProps> = ({
       <div className="flex items-center justify-between gap-[16px]">
         <div className="flex items-center gap-[12px] min-w-0">
           <Button onClick={() => navigate(`/space/${spaceId}/databases`)}>
-            返回
+            {tr('← 返回', '← Back')}
           </Button>
           <div className="min-w-0">
             <div className="flex items-center gap-[8px]">
               <h1 className="text-[20px] font-semibold coz-fg-plus m-0 truncate">
-                {conn?.name || '数据库连接详情'}
+                {conn?.name || tr('数据库连接详情', 'Database Connection Details')}
               </h1>
               {dbMeta ? (
                 <Tag color={dbMeta.color as 'blue'}>{dbMeta.label}</Tag>
@@ -143,7 +147,8 @@ export const ConnectionDetailPage: React.FC<ConnectionDetailPageProps> = ({
             </div>
             {conn ? (
               <div className="text-[12px] font-mono coz-fg-secondary mt-[2px]">
-                {conn.host}:{conn.port}/{conn.database_name}（账号：
+                {conn.host}:{conn.port}/{conn.database_name}（
+                {tr('账号：', 'User: ')}
                 {conn.username}）
               </div>
             ) : null}
@@ -152,10 +157,10 @@ export const ConnectionDetailPage: React.FC<ConnectionDetailPageProps> = ({
 
         <div className="flex items-center gap-[8px] shrink-0">
           <Button loading={testing} onClick={handleTest}>
-            测试连接
+            {tr('测试连接', 'Test Connection')}
           </Button>
           <Button onClick={() => setEditOpen(true)} disabled={!conn}>
-            编辑连接
+            {tr('编辑连接', 'Edit Connection')}
           </Button>
           <Button
             color="hgltplus"
@@ -163,7 +168,7 @@ export const ConnectionDetailPage: React.FC<ConnectionDetailPageProps> = ({
             onClick={() => setBrowseOpen(true)}
             disabled={!conn}
           >
-            添加表
+            {tr('授权数据表', 'Authorize Tables')}
           </Button>
         </div>
       </div>
@@ -171,14 +176,20 @@ export const ConnectionDetailPage: React.FC<ConnectionDetailPageProps> = ({
       <Banner
         type="info"
         closeIcon={null}
-        description="平台不保存列结构快照、不修改外部表结构。工作流「查询 / 新增 / 更新 / 删除」节点仅能选择下方已勾选的表；「自定义 SQL」节点只需选此连接，访问范围由外部数据库账号权限控制。"
+        description={tr(
+          '平台实时读取外部数据库结构，不落盘副本、也不改动业务表结构。工作流中的「查询 / 新增 / 更新 / 删除」节点仅可操作下方已授权的表；「自定义 SQL」节点直接复用此连接账号权限，建议配置最小权限的业务数据库账号。',
+          'Newcoze reads table schemas in real time without storing copies or altering your external database. Query / Insert / Update / Delete workflow nodes can only access tables authorized below; Custom SQL nodes inherit the database user’s permissions directly, so use a least-privilege account.',
+        )}
       />
 
       <div className="coz-bg-max rounded-[12px] border border-solid coz-stroke-primary p-[12px]">
         {tables.length === 0 && !loading ? (
           <Empty
-            title="尚未勾选任何表"
-            description="点击右上角「添加表」从外部数据库中选择允许在工作流中使用的表。"
+            title={tr('尚未授权可用数据表', 'No Tables Authorized Yet')}
+            description={tr(
+              '点击右上角「授权数据表」，从业务数据库中勾选允许工作流读写的数据表或视图。',
+              'Click "Authorize Tables" in the top right to select tables or views that workflows are allowed to access.',
+            )}
           />
         ) : (
           <Table
@@ -189,7 +200,7 @@ export const ConnectionDetailPage: React.FC<ConnectionDetailPageProps> = ({
               pagination: false,
               columns: [
                 {
-                  title: '表名',
+                  title: tr('表名', 'Table'),
                   render: (_: unknown, r: DatasourceTable) => (
                     <span className="font-mono text-[13px] font-medium">
                       {r.schema_name ? `${r.schema_name}.` : ''}
@@ -198,12 +209,12 @@ export const ConnectionDetailPage: React.FC<ConnectionDetailPageProps> = ({
                   ),
                 },
                 {
-                  title: '说明',
+                  title: tr('说明', 'Description'),
                   dataIndex: 'description',
                   render: (v?: string) => v || '-',
                 },
                 {
-                  title: '操作',
+                  title: tr('操作', 'Actions'),
                   width: 220,
                   render: (_: unknown, r: DatasourceTable) => (
                     <div className="flex items-center gap-[8px]">
@@ -211,14 +222,14 @@ export const ConnectionDetailPage: React.FC<ConnectionDetailPageProps> = ({
                         size="small"
                         onClick={() => setSchemaTable(r)}
                       >
-                        查看列结构
+                        {tr('查看字段', 'View Columns')}
                       </Button>
                       <Button
                         size="small"
                         color="red"
                         onClick={() => handleUnselect(r)}
                       >
-                        取消勾选
+                        {tr('移出授权', 'Unauthorize')}
                       </Button>
                     </div>
                   ),
@@ -256,7 +267,10 @@ export const ConnectionDetailPage: React.FC<ConnectionDetailPageProps> = ({
 
       <ResourceInUseModal
         visible={blockedOpen}
-        title="无法取消勾选：数据表仍被工作流引用"
+        title={tr(
+          '无法移出授权：该数据表仍被流程引用',
+          'Cannot Unauthorize: Table Still Referenced by Flows',
+        )}
         workflows={blockedRefs}
         onClose={() => setBlockedOpen(false)}
       />

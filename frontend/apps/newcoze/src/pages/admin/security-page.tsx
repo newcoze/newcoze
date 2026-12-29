@@ -16,6 +16,7 @@
 
 import { useEffect, useState } from 'react';
 
+import { tr } from '@newcoze-arch/i18n';
 import {
   Button,
   Input,
@@ -46,13 +47,19 @@ const SessionCorsSection = ({
   updateSettings,
 }: SecuritySectionProps) => (
   <AdminFormSection
-    title="会话与跨域安全"
-    description="配置登录会话有效期、Cookie 安全属性及允许跨域访问的前端来源。"
+    title={tr('控制台会话与浏览器跨域', 'Console Sessions & Browser CORS')}
+    description={tr(
+      '管理控制台成员的登录保持时长、Cookie 传输策略，以及允许直接从浏览器前端跨域调用平台接口的域名。',
+      'Manage console login session duration, cookie transport security, and web frontend origins allowed to call platform endpoints across origins.',
+    )}
   >
     <AdminFieldGrid>
       <AdminField
-        label="登录会话有效期（天）"
-        hint="决定用户登录后 Session Cookie 的免密保持时长，过期需重新登录"
+        label={tr('控制台登录保持时长（天）', 'Login Session Duration (Days)')}
+        hint={tr(
+          '成员登录控制台后的免密保持天数（1–90 天），到期后需重新登录',
+          'Number of days a console login session stays valid (1–90 days) before requiring re-authentication',
+        )}
       >
         <InputNumber
           className="w-full"
@@ -68,7 +75,10 @@ const SessionCorsSection = ({
       </AdminField>
       <AdminField
         label="Cookie SameSite"
-        hint="控制跨站请求是否携带登录 Cookie；设为 none 时浏览器要求同时启用 Secure（HTTPS）"
+        hint={tr(
+          '控制跨站页面跳转或嵌入时是否携带控制台登录态；设为 None 时必须启用 HTTPS',
+          'Controls whether console login cookies are sent on cross-site requests; setting None requires HTTPS',
+        )}
       >
         <Select
           className="w-full"
@@ -79,15 +89,21 @@ const SessionCorsSection = ({
             })
           }
           optionList={[
-            { label: 'Lax（推荐）', value: 'lax' },
-            { label: 'Strict（严格）', value: 'strict' },
-            { label: 'None（跨站，需 HTTPS）', value: 'none' },
+            { label: tr('Lax（推荐）', 'Lax (Recommended)'), value: 'lax' },
+            { label: tr('Strict（严格同站）', 'Strict'), value: 'strict' },
+            {
+              label: tr('None（允许跨站嵌入，需 HTTPS）', 'None (Cross-site, requires HTTPS)'),
+              value: 'none',
+            },
           ]}
         />
       </AdminField>
       <AdminField
         label="Cookie Secure"
-        hint="控制登录 Cookie 是否仅在 HTTPS 下传输；auto 将根据 USE_SSL 与 X-Forwarded-Proto 自动判定"
+        hint={tr(
+          '限制登录 Cookie 仅在加密 HTTPS 连接中传输；选择「自动」时按实际访问协议与反向代理头判定',
+          'Restricts login cookies to HTTPS connections; "Auto" detects HTTPS automatically from connection and reverse-proxy headers',
+        )}
       >
         <Select
           className="w-full"
@@ -98,15 +114,18 @@ const SessionCorsSection = ({
             })
           }
           optionList={[
-            { label: '自动 (auto)', value: 'auto' },
-            { label: '始终开启 (true)', value: 'true' },
-            { label: '始终关闭 (false)', value: 'false' },
+            { label: tr('自动识别 (auto)', 'Auto (auto)'), value: 'auto' },
+            { label: tr('始终开启 (true)', 'Always On (true)'), value: 'true' },
+            { label: tr('始终关闭 (false)', 'Always Off (false)'), value: 'false' },
           ]}
         />
       </AdminField>
       <AdminField
-        label="CORS 允许的来源"
-        hint="控制允许跨域调用平台 API 的前端来源域名，逗号或换行分隔（留空则允许所有来源）"
+        label={tr('允许跨域调用的前端域名 (CORS)', 'Allowed Web Origins (CORS)')}
+        hint={tr(
+          '允许在浏览器中直接跨域调用平台接口的前端域名（逗号或换行分隔；业务后端使用 SDK 调用不受浏览器跨域限制）。留空表示不限制来源。',
+          'Browser origins permitted to make cross-origin requests to platform endpoints (comma or newline separated; backend SDK calls are not subject to browser CORS). Leave blank to allow all origins.',
+        )}
       >
         <Input
           className="w-full"
@@ -125,13 +144,22 @@ const NetworkPolicySections = ({
 }: SecuritySectionProps) => (
   <>
     <AdminFormSection
-      title="出网 SSRF 安全策略"
-      description="限制工作流 HTTP 请求、插件等能力访问内网与特殊地址。"
+      title={tr(
+        '流程外部请求网络边界（防内网探测）',
+        'Workflow Outbound Network Boundary (SSRF Protection)',
+      )}
+      description={tr(
+        '限制工作流 HTTP 请求节点、MCP 服务及外部知识库连接可访问的内网范围，防止编排流程意外探测或访问未授权的内部服务。',
+        'Restrict which internal addresses workflow HTTP nodes, MCP servers, and external knowledge connectors can reach, preventing flows from accessing unauthorized intranet services.',
+      )}
     >
       <AdminFieldGrid>
         <AdminField
-          label="允许访问内网地址"
-          hint="控制工作流 HTTP 节点与自定义插件是否可请求内网 IP；云元数据 169.254.169.254 始终拦截"
+          label={tr('允许请求全部内网地址', 'Allow All Private Network Addresses')}
+          hint={tr(
+            '开启后允许 HTTP 节点与外部工具连接任意内网服务（云服务器元数据地址 169.254.169.254 始终拦截）；生产环境建议关闭并改用下方白名单按需放行',
+            'When enabled, HTTP nodes and external connectors can reach any private network IP (cloud metadata 169.254.169.254 is always blocked). In production, keep this off and allowlist specific hosts below.',
+          )}
         >
           <Switch
             checked={settings.ssrf_allow_private_network}
@@ -139,8 +167,11 @@ const NetworkPolicySections = ({
           />
         </AdminField>
         <AdminField
-          label="允许的主机白名单（逗号分隔）"
-          hint="允许工作流 HTTP 节点与插件访问的特定内网域名，逗号分隔"
+          label={tr('放行的内网域名白名单', 'Allowed Internal Hostnames')}
+          hint={tr(
+            '在关闭全量内网访问时，单独允许流程调用的内部业务接口域名（逗号分隔）',
+            'Specific internal service hostnames that workflows are allowed to call when full private-network access is off (comma-separated)',
+          )}
         >
           <Input
             className="w-full"
@@ -150,8 +181,11 @@ const NetworkPolicySections = ({
           />
         </AdminField>
         <AdminField
-          label="允许的 CIDR 白名单（逗号分隔）"
-          hint="允许工作流 HTTP 节点与插件访问的特定内网网段，逗号分隔"
+          label={tr('放行的内网网段白名单 (CIDR)', 'Allowed Internal Subnets (CIDR)')}
+          hint={tr(
+            '在关闭全量内网访问时，单独允许流程调用的内部 IP 网段（逗号分隔）',
+            'Specific internal IP subnets that workflows are allowed to call (comma-separated CIDR blocks)',
+          )}
         >
           <Input
             className="w-full"
@@ -164,14 +198,20 @@ const NetworkPolicySections = ({
     </AdminFormSection>
 
     <AdminFormSection
-      title="外部数据库连接内网白名单"
-      description="独立于 HTTP / 插件的出网策略，用于控制外部关系型数据库（PostgreSQL / MySQL / SQL Server / Oracle）连接是否允许访问内网地址。"
+      title={tr('外部业务数据库连接白名单', 'External Database Network Allowlist')}
+      description={tr(
+        '独立于上方 HTTP 出网策略，单独控制空间「数据库」模块连接内网业务数据库（PostgreSQL / MySQL / SQL Server / Oracle）的访问范围。',
+        'Managed separately from HTTP outbound rules: controls which internal database hosts workspace Database connections (PostgreSQL / MySQL / SQL Server / Oracle) may reach.',
+      )}
       divided={false}
     >
       <AdminFieldGrid>
         <AdminField
-          label="允许连接内网数据库"
-          hint="控制空间「数据库」模块与工作流 SQL 节点是否可直连内网数据库；云元数据地址始终拦截"
+          label={tr('允许直连全部内网数据库', 'Allow All Private Network Databases')}
+          hint={tr(
+            '控制工作空间数据库资源与工作流 SQL 节点是否可直连任意内网数据库地址（云元数据地址始终拦截）',
+            'Controls whether workspace database resources and SQL nodes can connect to any private-network database address (cloud metadata IPs remain blocked)',
+          )}
         >
           <Switch
             checked={settings.ext_db_allow_private_network}
@@ -179,8 +219,11 @@ const NetworkPolicySections = ({
           />
         </AdminField>
         <AdminField
-          label="允许的数据库主机（逗号或换行分隔）"
-          hint="允许外部数据库连接访问的特定内网主机名，支持通配符"
+          label={tr('放行的数据库主机白名单', 'Allowed Database Hostnames')}
+          hint={tr(
+            '允许接入的特定内网数据库域名，支持通配符（逗号或换行分隔）',
+            'Specific internal database hostnames permitted for connection; wildcards supported (comma or newline separated)',
+          )}
         >
           <Input
             className="w-full"
@@ -190,8 +233,11 @@ const NetworkPolicySections = ({
           />
         </AdminField>
         <AdminField
-          label="允许的数据库 CIDR（逗号或换行分隔）"
-          hint="允许外部数据库连接访问的特定内网网段"
+          label={tr('放行的数据库网段白名单 (CIDR)', 'Allowed Database Subnets (CIDR)')}
+          hint={tr(
+            '允许接入的特定内网数据库 IP 或网段（逗号或换行分隔）',
+            'Specific internal database IPs or CIDR ranges permitted for connection (comma or newline separated)',
+          )}
         >
           <Input
             className="w-full"
@@ -229,7 +275,12 @@ export const AdminSecurityPage = () => {
         method: 'POST',
         body: JSON.stringify(settings),
       });
-      Toast.success('安全配置已保存并热重载');
+      Toast.success(
+        tr(
+          '安全设置已保存并立即生效',
+          'Security settings saved and applied',
+        ),
+      );
     } catch (e) {
       Toast.error((e as Error).message);
     } finally {
@@ -243,8 +294,11 @@ export const AdminSecurityPage = () => {
 
   return (
     <AdminPageShell
-      title="安全设置"
-      description="配置登录会话与 Cookie 安全属性、跨域访问来源，以及出网 SSRF 与外部数据库内网白名单。"
+      title={tr('安全设置', 'Security')}
+      description={tr(
+        '管理控制台登录会话、允许跨域调用的前端域名，以及工作流节点和外部数据库访问内网服务的网络白名单。',
+        'Manage console login sessions, allowed web origins for cross-origin calls, and internal network allowlists for workflow nodes and external database connections.',
+      )}
     >
       <SessionCorsSection settings={settings} updateSettings={updateSettings} />
       <NetworkPolicySections
@@ -259,7 +313,7 @@ export const AdminSecurityPage = () => {
           loading={saving}
           onClick={handleSave}
         >
-          保存安全设置
+          {tr('保存安全设置', 'Save Security Settings')}
         </Button>
       </AdminFormActions>
     </AdminPageShell>

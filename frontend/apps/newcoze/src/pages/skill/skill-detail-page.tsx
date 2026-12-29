@@ -19,6 +19,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useSpaceStore } from '@newcoze-foundation/space-store';
+import { isEnLocale, tr } from '@newcoze-arch/i18n';
 import {
   Button,
   Empty,
@@ -39,26 +40,32 @@ import {
   type SkillVersionItem,
 } from './skill-api';
 
-const CATEGORY_ORDER: Array<{ key: SkillFileItem['category']; label: string }> =
-  [
-    { key: 'skill_md', label: '核心指令' },
-    { key: 'references', label: 'references/ 参考文档' },
-    { key: 'scripts', label: 'scripts/ 辅助脚本' },
-    { key: 'assets', label: 'assets/ 模板资源' },
-    { key: 'other', label: '其他文件' },
-  ];
+const getCategoryOrder = (): Array<{
+  key: SkillFileItem['category'];
+  label: string;
+}> => [
+  { key: 'skill_md', label: tr('核心作业指令', 'Core Instructions') },
+  { key: 'references', label: tr('references/ 参考资料', 'references/ Docs') },
+  { key: 'scripts', label: tr('scripts/ 辅助脚本', 'scripts/ Scripts') },
+  { key: 'assets', label: tr('assets/ 模板资源', 'assets/ Templates') },
+  { key: 'other', label: tr('其他文件', 'Other Files') },
+];
 
-const STATUS_TAG: Record<
-  number,
-  { text: string; color: 'grey' | 'green' | 'orange' }
-> = {
-  1: { text: '草稿', color: 'grey' },
-  2: { text: '已发布', color: 'green' },
-  3: { text: '已下架', color: 'orange' },
+const getStatusTag = (
+  status: number,
+): { text: string; color: 'grey' | 'green' | 'orange' } => {
+  switch (status) {
+    case 2:
+      return { text: tr('已发布', 'Published'), color: 'green' };
+    case 3:
+      return { text: tr('已下架', 'Unlisted'), color: 'orange' };
+    default:
+      return { text: tr('草稿', 'Draft'), color: 'grey' };
+  }
 };
 
 const formatDateTime = (ms: number) =>
-  ms ? new Date(ms).toLocaleString('zh-CN') : '-';
+  ms ? new Date(ms).toLocaleString(isEnLocale() ? 'en-US' : 'zh-CN') : '-';
 
 export const SkillDetailPage = () => {
   const { space_id = '', skill_id = '' } = useParams();
@@ -161,8 +168,11 @@ export const SkillDetailPage = () => {
     }
     if (dirty) {
       Modal.confirm({
-        title: '当前文件有未保存的修改',
-        content: '切换文件将丢失未保存的内容，确定继续吗？',
+        title: tr('当前文件有未保存的修改', 'Unsaved Changes'),
+        content: tr(
+          '切换文件将丢失当前未保存的草稿内容，确定继续吗？',
+          'Switching files will discard your unsaved draft edits. Continue?',
+        ),
         onOk: () => setSelectedPath(path),
       });
       return;
@@ -183,7 +193,12 @@ export const SkillDetailPage = () => {
         content,
       });
       setSavedContent(content);
-      Toast.success(`已保存 ${selectedPath}`);
+      Toast.success(
+        tr(
+          `已保存至草稿：${selectedPath}（发布新版本后对线上调用生效）`,
+          `Saved to draft: ${selectedPath} (publish a new version to apply to live calls)`,
+        ),
+      );
       await loadDetail();
     } catch (e) {
       Toast.error((e as Error).message);
@@ -195,7 +210,7 @@ export const SkillDetailPage = () => {
   const handleCreateFile = async () => {
     const cleanName = newFileName.trim().replace(/^\/+/, '');
     if (!cleanName) {
-      Toast.warning('请填写文件名');
+      Toast.warning(tr('请填写文件名', 'Please enter a file name'));
       return;
     }
     const fullPath =
@@ -213,7 +228,7 @@ export const SkillDetailPage = () => {
         path: fullPath,
         content: initialContent,
       });
-      Toast.success(`已创建 ${fullPath}`);
+      Toast.success(tr(`已创建 ${fullPath}`, `Created ${fullPath}`));
       setNewFileOpen(false);
       setNewFileName('');
       await loadDetail();
@@ -227,17 +242,25 @@ export const SkillDetailPage = () => {
 
   const handleDeleteFile = (path: string) => {
     if (path === 'SKILL.md') {
-      Toast.warning('SKILL.md 为必需文件，不能删除');
+      Toast.warning(
+        tr(
+          'SKILL.md 为核心作业指令入口，不能删除',
+          'SKILL.md is the required instruction entry file and cannot be deleted',
+        ),
+      );
       return;
     }
     Modal.confirm({
-      title: `确认删除文件「${path}」？`,
-      content: '删除后不可恢复。',
+      title: tr(`确认删除文件「${path}」？`, `Delete "${path}"?`),
+      content: tr(
+        '仅从当前草稿中移除该文件，不影响已发布的历史版本；删除后不可恢复。',
+        'Removes this file from the current draft without affecting published versions. This cannot be undone.',
+      ),
       okButtonProps: { type: 'danger' },
       onOk: async () => {
         try {
           await skillApi.deleteFile(space_id, skill_id, path);
-          Toast.success('文件已删除');
+          Toast.success(tr('文件已删除', 'File deleted'));
           await loadDetail();
           if (selectedPath === path) {
             setSelectedPath('SKILL.md');
@@ -251,7 +274,7 @@ export const SkillDetailPage = () => {
 
   const handleRenameFile = async () => {
     if (!renameNewPath.trim()) {
-      Toast.warning('请填写新路径');
+      Toast.warning(tr('请填写新路径', 'Please enter a new path'));
       return;
     }
     try {
@@ -261,7 +284,7 @@ export const SkillDetailPage = () => {
         old_path: renameTarget,
         new_path: renameNewPath.trim(),
       });
-      Toast.success('已重命名');
+      Toast.success(tr('已重命名', 'Renamed'));
       setRenameOpen(false);
       await loadDetail();
       if (selectedPath === renameTarget) {
@@ -281,7 +304,12 @@ export const SkillDetailPage = () => {
         slug: editSlug.trim(),
         description: editDesc.trim(),
       });
-      Toast.success('元数据已更新并同步至 SKILL.md');
+      Toast.success(
+        tr(
+          '基本信息已更新并同步至 SKILL.md',
+          'Skill details updated and synced to SKILL.md',
+        ),
+      );
       setMetaOpen(false);
       await loadDetail();
       if (selectedPath === 'SKILL.md') {
@@ -294,7 +322,12 @@ export const SkillDetailPage = () => {
 
   const handlePublish = async () => {
     if (dirty) {
-      Toast.warning('请先保存当前文件的修改再发布');
+      Toast.warning(
+        tr(
+          '请先保存当前文件的修改再发布版本',
+          'Save your current file edits before publishing a version',
+        ),
+      );
       return;
     }
     setPublishing(true);
@@ -305,7 +338,12 @@ export const SkillDetailPage = () => {
         version: pubVersion.trim() || undefined,
         release_note: pubNote.trim(),
       });
-      Toast.success(`已发布版本 ${resp.version.version}`);
+      Toast.success(
+        tr(
+          `已发布版本 ${resp.version.version}，关联该最新版本的线上调用已同步更新`,
+          `Published version ${resp.version.version}; live flows tracking latest will use it automatically`,
+        ),
+      );
       setPublishOpen(false);
       setPubVersion('');
       setPubNote('');
@@ -319,14 +357,16 @@ export const SkillDetailPage = () => {
 
   const handleUnpublish = () => {
     Modal.confirm({
-      title: '确认下架该 Skill？',
-      content:
-        '下架后未固定版本号的 Agent 节点将无法继续加载该 Skill，历史版本快照保留。',
+      title: tr('确认下架该 Skill？', 'Unlist this Skill?'),
+      content: tr(
+        '下架后，跟踪「最新已发布」版本的线上 Agent 节点将不再加载该 Skill；已指定具体历史版本号的节点仍可正常运行。',
+        'Once unlisted, live Agent nodes tracking "Latest published" will stop loading this Skill; nodes pinned to a specific version remain unaffected.',
+      ),
       okButtonProps: { type: 'danger' },
       onOk: async () => {
         try {
           await skillApi.unpublishSkill(space_id, skill_id);
-          Toast.success('Skill 已下架');
+          Toast.success(tr('Skill 已下架', 'Skill unlisted'));
           await loadDetail();
         } catch (e) {
           Toast.error((e as Error).message);
@@ -337,12 +377,23 @@ export const SkillDetailPage = () => {
 
   const handleRestoreVersion = (ver: string) => {
     Modal.confirm({
-      title: `恢复版本 ${ver} 到当前草稿？`,
-      content: '当前草稿目录下的文件将被该版本快照覆盖。',
+      title: tr(
+        `将历史版本 ${ver} 恢复到当前草稿？`,
+        `Restore version ${ver} into current draft?`,
+      ),
+      content: tr(
+        '当前草稿中的文件将被该历史版本内容覆盖；重新发布前不会影响线上调用。',
+        'Current draft files will be overwritten with this version. Live calls are unaffected until you publish a new version.',
+      ),
       onOk: async () => {
         try {
           await skillApi.restoreVersion(space_id, skill_id, ver);
-          Toast.success(`已恢复版本 ${ver} 到草稿`);
+          Toast.success(
+            tr(
+              `已恢复版本 ${ver} 到草稿`,
+              `Restored version ${ver} to draft`,
+            ),
+          );
           setVersionsOpen(false);
           await loadDetail();
           await loadFile(selectedPath);
@@ -360,7 +411,7 @@ export const SkillDetailPage = () => {
       arr.push(f);
       map.set(f.category, arr);
     }
-    return CATEGORY_ORDER.map(c => ({
+    return getCategoryOrder().map(c => ({
       ...c,
       items: map.get(c.key) ?? [],
     }));
@@ -377,12 +428,17 @@ export const SkillDetailPage = () => {
   if (!skill) {
     return (
       <div className="h-full w-full flex items-center justify-center">
-        <Empty title="Skill 不存在或无访问权限" />
+        <Empty
+          title={tr(
+            'Skill 不存在或无访问权限',
+            'Skill not found or access denied',
+          )}
+        />
       </div>
     );
   }
 
-  const statusMeta = STATUS_TAG[skill.status] ?? STATUS_TAG[1];
+  const statusMeta = getStatusTag(skill.status);
 
   return (
     <div className="h-full w-full flex flex-col coz-bg-primary overflow-hidden">
@@ -393,7 +449,7 @@ export const SkillDetailPage = () => {
             theme="borderless"
             onClick={() => navigate(`/space/${space_id}/skills`)}
           >
-            ← 返回
+            {tr('← 返回', '← Back')}
           </Button>
           <div className="min-w-0">
             <div className="flex items-center gap-[8px]">
@@ -413,12 +469,15 @@ export const SkillDetailPage = () => {
               ) : null}
               {(skill.referencing_workflows?.length ?? 0) > 0 ? (
                 <Tag size="small" color="purple">
-                  被 {skill.referencing_workflows?.length} 个工作流引用
+                  {tr(
+                    `被 ${skill.referencing_workflows?.length} 个流程引用`,
+                    `Used by ${skill.referencing_workflows?.length} flows`,
+                  )}
                 </Tag>
               ) : null}
             </div>
             <div className="text-[12px] coz-fg-dim truncate mt-[2px]">
-              {skill.description || '暂无描述'}
+              {skill.description || tr('暂无描述', 'No description')}
             </div>
           </div>
         </div>
@@ -434,11 +493,14 @@ export const SkillDetailPage = () => {
                 setMetaOpen(true);
               }}
             >
-              编辑信息
+              {tr('编辑信息', 'Edit Info')}
             </Button>
           ) : null}
           <Button size="small" onClick={() => setVersionsOpen(true)}>
-            版本历史 ({versions.length})
+            {tr(
+              `版本历史 (${versions.length})`,
+              `Versions (${versions.length})`,
+            )}
           </Button>
           <Button
             size="small"
@@ -449,11 +511,11 @@ export const SkillDetailPage = () => {
               );
             }}
           >
-            导出 .zip
+            {tr('导出 .zip', 'Export .zip')}
           </Button>
           {canEdit && skill.status === 2 ? (
             <Button size="small" type="warning" onClick={handleUnpublish}>
-              下架
+              {tr('下架', 'Unlist')}
             </Button>
           ) : null}
           {canEdit ? (
@@ -463,7 +525,7 @@ export const SkillDetailPage = () => {
               className="!bg-[#2B5CFF]"
               onClick={() => setPublishOpen(true)}
             >
-              发布版本
+              {tr('发布版本', 'Publish Version')}
             </Button>
           ) : null}
         </div>
@@ -475,7 +537,7 @@ export const SkillDetailPage = () => {
         <div className="w-[260px] shrink-0 border-r border-solid coz-stroke-primary coz-bg-max flex flex-col overflow-hidden">
           <div className="px-[12px] py-[10px] border-b border-solid coz-stroke-primary flex items-center justify-between">
             <span className="text-[13px] font-medium">
-              目录文件 ({files.length})
+              {tr(`目录文件 (${files.length})`, `Files (${files.length})`)}
             </span>
             {canEdit ? (
               <Button
@@ -487,7 +549,7 @@ export const SkillDetailPage = () => {
                   setNewFileOpen(true);
                 }}
               >
-                + 新建文件
+                {tr('+ 新建文件', '+ New File')}
               </Button>
             ) : null}
           </div>
@@ -500,7 +562,7 @@ export const SkillDetailPage = () => {
                   </div>
                   {group.items.length === 0 ? (
                     <div className="text-[12px] coz-fg-dim px-[8px] py-[2px]">
-                      暂无文件
+                      {tr('暂无文件', 'Empty')}
                     </div>
                   ) : (
                     group.items.map(f => {
@@ -533,14 +595,14 @@ export const SkillDetailPage = () => {
                                   setRenameOpen(true);
                                 }}
                               >
-                                改名
+                                {tr('改名', 'Rename')}
                               </button>
                               <button
                                 type="button"
                                 className="text-[11px] px-[4px] border-0 bg-transparent cursor-pointer text-red-500"
                                 onClick={() => handleDeleteFile(f.path)}
                               >
-                                删
+                                {tr('删', 'Del')}
                               </button>
                             </div>
                           ) : null}
@@ -563,7 +625,7 @@ export const SkillDetailPage = () => {
               </span>
               {dirty ? (
                 <Tag size="small" color="orange">
-                  未保存
+                  {tr('未保存', 'Unsaved')}
                 </Tag>
               ) : null}
             </div>
@@ -573,14 +635,14 @@ export const SkillDetailPage = () => {
                 theme={viewMode === 'edit' ? 'solid' : 'borderless'}
                 onClick={() => setViewMode('edit')}
               >
-                编辑
+                {tr('编辑', 'Edit')}
               </Button>
               <Button
                 size="small"
                 theme={viewMode === 'preview' ? 'solid' : 'borderless'}
                 onClick={() => setViewMode('preview')}
               >
-                预览
+                {tr('预览', 'Preview')}
               </Button>
               {canEdit && !isBinaryFile ? (
                 <Button
@@ -591,7 +653,7 @@ export const SkillDetailPage = () => {
                   loading={saving}
                   onClick={handleSaveFile}
                 >
-                  保存
+                  {tr('保存', 'Save')}
                 </Button>
               ) : null}
             </div>
@@ -600,7 +662,7 @@ export const SkillDetailPage = () => {
           {selectedPath === 'SKILL.md' && skill.frontmatter ? (
             <div className="px-[16px] py-[8px] border-b border-solid coz-stroke-primary coz-bg-secondary flex flex-wrap items-center gap-[8px] text-[12px]">
               <span className="font-medium coz-fg-secondary">
-                Frontmatter 元数据：
+                {tr('配置摘要：', 'Header Metadata:')}
               </span>
               <Tag size="small">name: {skill.frontmatter.name}</Tag>
               {skill.frontmatter.license ? (
@@ -628,8 +690,11 @@ export const SkillDetailPage = () => {
               </div>
             ) : isBinaryFile ? (
               <Empty
-                title="二进制资源文件"
-                description="二进制资产不支持在线文本编辑，可通过「导出 .zip」下载查看。"
+                title={tr('非文本资源文件', 'Binary Asset')}
+                description={tr(
+                  '该文件不支持在线文本编辑，可通过右上角「导出 .zip」下载查看。',
+                  'Binary assets cannot be edited inline as text. Click "Export .zip" above to download and inspect.',
+                )}
               />
             ) : viewMode === 'preview' ? (
               <div className="max-w-[860px] mx-auto coz-bg-max rounded-[10px] border border-solid coz-stroke-primary p-[20px]">
@@ -661,32 +726,57 @@ export const SkillDetailPage = () => {
       {/* New File Modal */}
       <Modal
         visible={newFileOpen}
-        title="新建文件"
+        title={tr('新建文件', 'New File')}
         confirmLoading={creatingFile}
         onOk={handleCreateFile}
         onCancel={() => setNewFileOpen(false)}
       >
         <div className="flex flex-col gap-[12px]">
           <div>
-            <div className="text-[13px] font-medium mb-[4px]">目录</div>
+            <div className="text-[13px] font-medium mb-[4px]">
+              {tr('所在目录', 'Directory')}
+            </div>
             <Select
               className="w-full"
               value={newFileDir}
               onChange={v => setNewFileDir(String(v))}
               optionList={[
-                { label: 'references/（参考文档）', value: 'references/' },
-                { label: 'scripts/（辅助脚本）', value: 'scripts/' },
-                { label: 'assets/（模板与资源）', value: 'assets/' },
-                { label: '根目录', value: '' },
+                {
+                  label: tr(
+                    'references/（业务规范与参考资料）',
+                    'references/ (Guidelines & reference docs)',
+                  ),
+                  value: 'references/',
+                },
+                {
+                  label: tr(
+                    'scripts/（在沙箱中执行的辅助脚本）',
+                    'scripts/ (Helper scripts run in sandbox)',
+                  ),
+                  value: 'scripts/',
+                },
+                {
+                  label: tr(
+                    'assets/（输出模板与静态资源）',
+                    'assets/ (Templates & static assets)',
+                  ),
+                  value: 'assets/',
+                },
+                { label: tr('根目录', 'Root directory'), value: '' },
               ]}
             />
           </div>
           <div>
-            <div className="text-[13px] font-medium mb-[4px]">文件名</div>
+            <div className="text-[13px] font-medium mb-[4px]">
+              {tr('文件名', 'File Name')}
+            </div>
             <Input
               value={newFileName}
               onChange={setNewFileName}
-              placeholder="例如：checklist.md 或 validate.py"
+              placeholder={tr(
+                '例如：checklist.md 或 validate.py',
+                'e.g. checklist.md or validate.py',
+              )}
             />
           </div>
         </div>
@@ -695,12 +785,14 @@ export const SkillDetailPage = () => {
       {/* Rename File Modal */}
       <Modal
         visible={renameOpen}
-        title="重命名 / 移动文件"
+        title={tr('重命名 / 移动文件', 'Rename / Move File')}
         onOk={handleRenameFile}
         onCancel={() => setRenameOpen(false)}
       >
         <div>
-          <div className="text-[13px] font-medium mb-[4px]">新相对路径</div>
+          <div className="text-[13px] font-medium mb-[4px]">
+            {tr('新相对路径', 'New Relative Path')}
+          </div>
           <Input value={renameNewPath} onChange={setRenameNewPath} />
         </div>
       </Modal>
@@ -708,22 +800,36 @@ export const SkillDetailPage = () => {
       {/* Edit Metadata Modal */}
       <Modal
         visible={metaOpen}
-        title="编辑 Skill 元数据"
+        title={tr('编辑 Skill 基本信息', 'Edit Skill Info')}
         onOk={handleSaveMeta}
         onCancel={() => setMetaOpen(false)}
       >
         <div className="flex flex-col gap-[12px]">
           <div>
-            <div className="text-[13px] font-medium mb-[4px]">名称</div>
+            <div className="text-[13px] font-medium mb-[4px]">
+              {tr('名称', 'Name')}
+            </div>
             <Input value={editName} onChange={setEditName} />
           </div>
           <div>
-            <div className="text-[13px] font-medium mb-[4px]">Slug</div>
+            <div className="text-[13px] font-medium mb-[4px]">
+              {tr('标识 (Slug)', 'Identifier (Slug)')}
+            </div>
             <Input value={editSlug} onChange={setEditSlug} />
           </div>
           <div>
-            <div className="text-[13px] font-medium mb-[4px]">描述</div>
-            <TextArea rows={3} value={editDesc} onChange={setEditDesc} />
+            <div className="text-[13px] font-medium mb-[4px]">
+              {tr('触发场景与能力说明', 'Trigger Scenarios & Capabilities')}
+            </div>
+            <TextArea
+              rows={3}
+              value={editDesc}
+              onChange={setEditDesc}
+              placeholder={tr(
+                'Agent 依据此说明判断在处理哪类请求时加载该 Skill',
+                'Agents use this summary to decide when to load this Skill during a request',
+              )}
+            />
           </div>
         </div>
       </Modal>
@@ -731,34 +837,48 @@ export const SkillDetailPage = () => {
       {/* Publish Version Modal */}
       <Modal
         visible={publishOpen}
-        title="发布 Skill 版本"
-        okText="发布"
+        title={tr('发布 Skill 新版本', 'Publish New Skill Version')}
+        okText={tr('发布', 'Publish')}
         confirmLoading={publishing}
         onOk={handlePublish}
         onCancel={() => setPublishOpen(false)}
       >
         <div className="flex flex-col gap-[12px]">
+          <div className="text-[12px] coz-fg-secondary">
+            {tr(
+              '发布后将锁定当前目录内容为正式版本，供线上工作流与对话流中的 Agent 节点稳定调用；后续继续修改草稿不会影响已发布版本。',
+              'Publishing locks the current files into a stable version for live Agent calls. Subsequent draft edits will not affect published versions.',
+            )}
+          </div>
           <div>
             <div className="text-[13px] font-medium mb-[4px]">
-              版本号（SemVer，留空自动递增）
+              {tr('版本号（留空自动递增）', 'Version (SemVer, leave blank to auto-increment)')}
             </div>
             <Input
               value={pubVersion}
               onChange={setPubVersion}
               placeholder={
                 skill.latest_version
-                  ? `当前最新 ${skill.latest_version}，留空自动递增`
+                  ? tr(
+                      `当前最新 ${skill.latest_version}，留空自动递增`,
+                      `Latest: ${skill.latest_version}; leave blank to auto-increment`,
+                    )
                   : '1.0.0'
               }
             />
           </div>
           <div>
-            <div className="text-[13px] font-medium mb-[4px]">发布说明</div>
+            <div className="text-[13px] font-medium mb-[4px]">
+              {tr('变更说明', 'Release Notes')}
+            </div>
             <TextArea
               rows={3}
               value={pubNote}
               onChange={setPubNote}
-              placeholder="记录本次版本变更内容"
+              placeholder={tr(
+                '记录本次作业规则或脚本的调整点，便于回溯与协同',
+                'Summarize rule or script updates in this version',
+              )}
             />
           </div>
         </div>
@@ -767,15 +887,18 @@ export const SkillDetailPage = () => {
       {/* Version History Modal */}
       <Modal
         visible={versionsOpen}
-        title="版本历史"
+        title={tr('版本历史', 'Version History')}
         width={640}
         footer={null}
         onCancel={() => setVersionsOpen(false)}
       >
         {versions.length === 0 ? (
           <Empty
-            title="暂无已发布版本"
-            description="点击右上角「发布版本」即可创建不可变快照供 Agent 节点引用。"
+            title={tr('暂无已发布版本', 'No Published Versions Yet')}
+            description={tr(
+              '点击右上角「发布版本」后，线上工作流中的 Agent 节点即可稳定加载该版本的作业规范与脚本。',
+              'Click "Publish Version" in the top right so live Agent nodes can load a stable version of these instructions and scripts.',
+            )}
           />
         ) : (
           <div className="flex flex-col gap-[10px] max-h-[420px] overflow-y-auto">
@@ -790,11 +913,14 @@ export const SkillDetailPage = () => {
                       {v.version}
                     </Tag>
                     <span className="text-[12px] coz-fg-dim">
-                      {v.file_count} 个文件 · {formatDateTime(v.created_at)}
+                      {tr(
+                        `${v.file_count} 个文件 · ${formatDateTime(v.created_at)}`,
+                        `${v.file_count} files · ${formatDateTime(v.created_at)}`,
+                      )}
                     </span>
                   </div>
                   <div className="text-[13px] mt-[4px]">
-                    {v.release_note || '无发布说明'}
+                    {v.release_note || tr('无变更说明', 'No release notes')}
                   </div>
                 </div>
                 <div className="flex items-center gap-[6px] shrink-0">
@@ -807,7 +933,7 @@ export const SkillDetailPage = () => {
                       )
                     }
                   >
-                    导出
+                    {tr('导出', 'Export')}
                   </Button>
                   {canEdit ? (
                     <Button
@@ -815,7 +941,7 @@ export const SkillDetailPage = () => {
                       theme="light"
                       onClick={() => handleRestoreVersion(v.version)}
                     >
-                      恢复到草稿
+                      {tr('恢复到草稿', 'Restore to Draft')}
                     </Button>
                   ) : null}
                 </div>

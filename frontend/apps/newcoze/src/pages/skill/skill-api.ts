@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { tr } from '@newcoze-arch/i18n';
+
 export interface SkillFrontmatter {
   name: string;
   description: string;
@@ -104,12 +106,19 @@ async function postJSON<T>(
   const json = await res.json();
   if (json.code === ERR_SKILL_IN_USE) {
     throw new SkillInUseError(
-      json.msg || 'Skill 仍被工作流引用，无法删除',
+      json.msg ||
+        tr(
+          'Skill 仍被工作流引用，无法删除',
+          'Skill is still referenced by workflows and cannot be deleted',
+        ),
       json.data?.referencing_workflows ?? [],
     );
   }
   if (!res.ok || (typeof json.code === 'number' && json.code !== 0)) {
-    throw new Error(json.msg || `请求失败 (${res.status})`);
+    throw new Error(
+      json.msg ||
+        tr(`请求失败 (${res.status})`, `Request failed (${res.status})`),
+    );
   }
   return json.data as T;
 }
@@ -141,7 +150,10 @@ export const skillApi = {
     });
     const json = await res.json();
     if (!res.ok || (typeof json.code === 'number' && json.code !== 0)) {
-      throw new Error(json.msg || `导入失败 (${res.status})`);
+      throw new Error(
+        json.msg ||
+          tr(`导入失败 (${res.status})`, `Import failed (${res.status})`),
+      );
     }
     return json.data as { skill: SkillItem };
   },

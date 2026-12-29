@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 
+import { tr } from '@newcoze-arch/i18n';
 import {
   Banner,
   Button,
@@ -29,11 +30,11 @@ import {
 
 import {
   DEFAULT_BATCH_SIZE,
-  EMBEDDING_PRESETS,
-  EMBEDDING_PROVIDER_MAP,
-  EMBEDDING_PROVIDERS,
   applyPresetToEditingState,
   buildConfigFromEditing,
+  getEmbeddingPresets,
+  getEmbeddingProviderMap,
+  getEmbeddingProviders,
   getTotalRefCount,
   type EditingEmbeddingState,
   type EmbeddingProvider,
@@ -65,11 +66,14 @@ const getApiKeyLabelSuffix = (
 ): string => {
   if (isEdit) {
     return editing.api_key_masked
-      ? `（已保存 ${editing.api_key_masked}，留空保留原密钥）`
-      : '（留空保留原密钥）';
+      ? tr(
+          `（已保存 ${editing.api_key_masked}，留空保留原密钥）`,
+          ` (saved ${editing.api_key_masked}; leave blank to keep)`,
+        )
+      : tr('（留空保留原密钥）', ' (leave blank to keep current key)');
   }
   if (editing.provider === 'openai' || editing.provider === 'http') {
-    return '（私有化免鉴权服务可留空）';
+    return tr('（内网免鉴权服务可留空）', ' (optional for unauthenticated intranet services)');
   }
   return ' *';
 };
@@ -89,7 +93,9 @@ const EmbeddingCoreFields = ({
 }) => (
   <>
     <div>
-      <div className="text-[13px] mb-[4px]">接口协议 *</div>
+      <div className="text-[13px] mb-[4px]">
+        {tr('接口格式 *', 'API Format *')}
+      </div>
       <Select
         className="w-full"
         value={editing.provider}
@@ -107,7 +113,7 @@ const EmbeddingCoreFields = ({
               : p,
           );
         }}
-        optionList={EMBEDDING_PROVIDERS.map(p => ({
+        optionList={getEmbeddingProviders().map(p => ({
           label: p.label,
           value: p.value,
         }))}
@@ -119,19 +125,28 @@ const EmbeddingCoreFields = ({
 
     <div className="grid grid-cols-2 gap-[12px]">
       <div>
-        <div className="text-[13px] mb-[4px]">显示名称</div>
+        <div className="text-[13px] mb-[4px]">
+          {tr('显示名称', 'Display Name')}
+        </div>
         <Input
           value={editing.name}
           onChange={v => onChange(p => (p ? { ...p, name: v } : p))}
-          placeholder="如：百炼 text-embedding-v4 生产"
+          placeholder={tr(
+            '如：百炼 text-embedding-v4 生产',
+            'e.g. OpenAI Embedding v3 (Prod)',
+          )}
         />
         <div className="text-[12px] coz-fg-secondary mt-[4px]">
-          留空默认展示模型标识
+          {tr(
+            '留空时默认展示模型标识',
+            'Defaults to the Model ID if left blank',
+          )}
         </div>
       </div>
       <div>
         <div className="text-[13px] mb-[4px]">
-          模型标识 (Model){editing.provider === 'http' ? '' : ' *'}
+          {tr('模型标识 (Model)', 'Model ID')}
+          {editing.provider === 'http' ? '' : ' *'}
         </div>
         <Input
           value={editing.model}
@@ -142,7 +157,10 @@ const EmbeddingCoreFields = ({
           placeholder={providerMeta.modelPlaceholder}
         />
         <div className="text-[12px] coz-fg-secondary mt-[4px]">
-          传给上游接口的实际模型 ID
+          {tr(
+            '请求上游向量服务时传入的模型名称',
+            'Exact model name passed to the upstream embedding endpoint',
+          )}
         </div>
       </div>
     </div>
@@ -173,21 +191,34 @@ const EmbeddingCoreFields = ({
             onResetTest();
             onChange(p => (p ? { ...p, api_key: v } : p));
           }}
-          placeholder={isEdit ? '填写新密钥后，保存即替换原密钥' : 'sk-...'}
+          placeholder={
+            isEdit
+              ? tr('填写新密钥后保存即替换原密钥', 'Enter new key to replace existing one')
+              : 'sk-...'
+          }
         />
       </div>
     ) : null}
 
     <div>
       <div className="text-[13px] mb-[4px]">
-        向量维度 (1 ~ 4000){isEdit ? ' *' : '（留空时保存/测试自动探测）'}
+        {tr('向量维度 (1 ~ 4000)', 'Vector Dimension (1 ~ 4000)')}
+        {isEdit
+          ? ' *'
+          : tr(
+              '（留空可在测试或保存时自动识别）',
+              ' (leave blank to auto-detect on test/save)',
+            )}
       </div>
       <InputNumber
         className="w-full"
         min={1}
         max={4000}
         value={editing.dim ?? undefined}
-        placeholder="留空自动识别，或填写如 1024 / 1536"
+        placeholder={tr(
+          '留空自动识别，或填写如 1024 / 1536',
+          'Leave blank to auto-detect, or enter e.g. 1024 / 1536',
+        )}
         onChange={v => {
           const n = Number(v);
           onChange(p =>
@@ -196,7 +227,10 @@ const EmbeddingCoreFields = ({
         }}
       />
       <div className="text-[12px] coz-fg-secondary mt-[4px]">
-        须与上游模型实际输出维度一致，可点击左下角「测试连通性」自动识别
+        {tr(
+          '需与该模型实际输出的向量长度一致；不确定时可留空并点击左下角「测试连通性」自动识别',
+          'Must match the actual vector length returned by the model; click "Test Connection" below to detect automatically',
+        )}
       </div>
     </div>
   </>
@@ -219,10 +253,19 @@ const EmbeddingDefaultAndAdvanced = ({
 }) => {
   const defaultHint =
     !isEdit && isFirstProfile
-      ? '首个向量模型将自动设为全局默认。'
+      ? tr(
+          '首个接入的向量模型将自动设为全局默认。',
+          'The first embedding model is automatically set as the global default.',
+        )
       : editing.original?.is_default
-        ? '当前已是全局默认模型；如需切换，请在列表中将其他模型「设为默认」。'
-        : '开启后，新建知识库及后续发布的知识库新版本将自动使用此模型，已发布的历史版本不受影响。';
+        ? tr(
+            '当前已是全局默认模型；如需切换，请在列表中将其他模型「设为默认」。',
+            'Already the global default; to switch, click "Set Default" on another model in the list.',
+          )
+        : tr(
+            '开启后，新建知识库及后续新发布的知识库版本将采用此模型，线上已发布版本不受影响。',
+            'When enabled, new knowledge bases and future published versions will use this model; live versions remain unaffected.',
+          );
 
   return (
     <>
@@ -236,7 +279,9 @@ const EmbeddingDefaultAndAdvanced = ({
             }
             onChange={v => onChange(p => (p ? { ...p, is_default: v } : p))}
           />
-          <span className="text-[13px]">设为全局默认向量模型</span>
+          <span className="text-[13px]">
+            {tr('设为全局默认向量模型', 'Set as Global Default Embedding Model')}
+          </span>
         </div>
         <div className="text-[12px] coz-fg-secondary">{defaultHint}</div>
       </div>
@@ -249,14 +294,20 @@ const EmbeddingDefaultAndAdvanced = ({
           onClick={onToggleAdvanced}
         >
           {advancedOpen
-            ? '收起高级选项 ▲'
-            : '展开高级选项（批大小 / TLS 校验）▼'}
+            ? tr('收起高级选项 ▲', 'Hide Advanced Options ▲')
+            : tr(
+                '展开高级选项（单批条数 / HTTPS 证书校验）▼',
+                'Show Advanced Options (Batch Size / TLS Verification) ▼',
+              )}
         </Button>
         <Collapsible isOpen={advancedOpen}>
           <div className="mt-[8px] flex flex-col gap-[10px] rounded-[8px] border border-solid coz-stroke-primary p-[12px]">
             <div>
               <div className="text-[13px] mb-[4px]">
-                单批条数 (Max Batch Size, 1 ~ 2048)
+                {tr(
+                  '文档入库单批条数 (Max Batch Size, 1 ~ 2048)',
+                  'Indexing Batch Size (1 ~ 2048)',
+                )}
               </div>
               <InputNumber
                 min={1}
@@ -282,10 +333,15 @@ const EmbeddingDefaultAndAdvanced = ({
                     onChange(p => (p ? { ...p, skip_tls_verify: v } : p))
                   }
                 />
-                <span className="text-[13px]">跳过 TLS 证书校验</span>
+                <span className="text-[13px]">
+                  {tr('跳过 HTTPS 证书校验', 'Skip TLS Certificate Verification')}
+                </span>
               </div>
               <div className="text-[12px] coz-fg-secondary">
-                仅建议在私有部署自签名 HTTPS 证书场景下开启
+                {tr(
+                  '仅在对接使用自签名证书的内网私有化服务时开启',
+                  'Enable only for internal self-hosted services using self-signed HTTPS certificates',
+                )}
               </div>
             </div>
           </div>
@@ -335,12 +391,10 @@ export const EmbeddingEditModal = ({
     setTestRes(null);
   }, [editingProfileId, visible]);
 
-  const providerMeta = useMemo(
-    () =>
-      (editing && EMBEDDING_PROVIDER_MAP[editing.provider]) ||
-      EMBEDDING_PROVIDERS[0],
-    [editing],
-  );
+  const providers = getEmbeddingProviders();
+  const providerMap = getEmbeddingProviderMap();
+  const providerMeta =
+    (editing && providerMap[editing.provider]) || providers[0];
 
   const isEdit = Boolean(editingProfileId);
   const refCount = getTotalRefCount(editing?.original);
@@ -372,7 +426,12 @@ export const EmbeddingEditModal = ({
   return (
     <Modal
       title={
-        isEdit ? '编辑向量模型' : '新增向量模型（保存前自动校验连通性与维度）'
+        isEdit
+          ? tr('编辑向量模型', 'Edit Embedding Model')
+          : tr(
+              '新增向量模型（保存前自动校验连通性与维度）',
+              'New Embedding Model (Auto-Checks Connectivity & Dimension)',
+            )
       }
       visible={visible}
       onCancel={onCancel}
@@ -380,17 +439,17 @@ export const EmbeddingEditModal = ({
       footer={
         <div className="flex items-center justify-between w-full">
           <Button loading={testing} onClick={handleTest}>
-            测试连通性
+            {tr('测试连通性', 'Test Connection')}
           </Button>
           <div className="flex items-center gap-[8px]">
-            <Button onClick={onCancel}>取消</Button>
+            <Button onClick={onCancel}>{tr('取消', 'Cancel')}</Button>
             <Button
               color="hgltplus"
               className="!bg-[#2B5CFF]"
               loading={saving}
               onClick={onSave}
             >
-              保存
+              {tr('保存', 'Save')}
             </Button>
           </div>
         </div>
@@ -404,7 +463,7 @@ export const EmbeddingEditModal = ({
               onSelect={key => {
                 setPresetKey(key);
                 setTestRes(null);
-                const preset = EMBEDDING_PRESETS.find(p => p.key === key);
+                const preset = getEmbeddingPresets().find(p => p.key === key);
                 if (preset) {
                   onChange(prev =>
                     prev ? applyPresetToEditingState(prev, preset) : prev,
@@ -419,11 +478,10 @@ export const EmbeddingEditModal = ({
               type="info"
               fullMode={false}
               closeIcon={null}
-              description={
-                `该模型正被 ${editing.original?.knowledge_count || 0} 个知识库草稿、` +
-                `${editing.original?.active_release_count || 0} 个生效版本引用。` +
-                '仅修改名称、API Key、批大小或 TLS 设置不会影响历史版本；修改协议、模型标识、地址或维度需二次风险确认。'
-              }
+              description={tr(
+                `该模型正被 ${editing.original?.knowledge_count || 0} 个知识库草稿、${editing.original?.active_release_count || 0} 个线上生效版本使用。仅更新显示名称、密钥、单批条数或证书选项不会影响线上检索；变更接口格式、模型标识、地址或维度需二次风险确认。`,
+                `Currently used by ${editing.original?.knowledge_count || 0} knowledge drafts and ${editing.original?.active_release_count || 0} live versions. Updating only the display name, API key, batch size, or TLS setting is safe for live retrieval; changing the format, model ID, URL, or dimension requires confirmation.`,
+              )}
             />
           ) : null}
 

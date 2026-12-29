@@ -21,7 +21,7 @@ import {
   datasourceApi,
   type DatasourceTable,
 } from '@newcoze-data/database-v2';
-import { I18n } from '@newcoze-arch/i18n';
+import { I18n, tr } from '@newcoze-arch/i18n';
 import { Banner, Button, Select, Tag } from '@coze-arch/coze-design';
 
 import { ExpressionEditor } from '@/nodes-v2/components/expression-editor';
@@ -84,14 +84,22 @@ const Sql = () => {
               theme="borderless"
               onClick={() => setHelperOpen(v => !v)}
             >
-              {helperOpen ? '收起参考表结构' : '参考表结构（实时只读，不限制 SQL 访问表）'}
+              {helperOpen
+                ? tr('收起表结构速查', 'Hide Table Schema Reference')
+                : tr(
+                    '查看表结构与字段速查（点击列名可快捷插入）',
+                    'Browse Table & Column Reference (Click Column to Insert)',
+                  )}
             </Button>
           </div>
           {helperOpen ? (
             <div className="border border-solid coz-stroke-primary rounded-[6px] p-[8px] flex flex-col gap-[6px]">
               <Select
                 size="small"
-                placeholder="选择已勾选的表查看列名..."
+                placeholder={tr(
+                  '选择已勾选的表查看字段名与类型...',
+                  'Select an enabled table to inspect columns...',
+                )}
                 value={selectedTableId || undefined}
                 onChange={v => setSelectedTableId(String(v || ''))}
                 optionList={tables.map(t => ({
@@ -104,7 +112,9 @@ const Sql = () => {
                 <div className="text-[12px] text-red-500">{colError}</div>
               ) : null}
               {loadingCols ? (
-                <div className="text-[12px] coz-fg-secondary">加载列结构中...</div>
+                <div className="text-[12px] coz-fg-secondary">
+                  {tr('加载列结构中...', 'Loading columns...')}
+                </div>
               ) : columns.length > 0 ? (
                 <div className="flex flex-wrap gap-[4px]">
                   {columns.map(c => (
@@ -137,7 +147,10 @@ const Sql = () => {
         className="mt-[8px]"
         type="info"
         closeIcon={null}
-        description="SQL 中的所有 {{变量名}} 都会转为参数化绑定，以避免 SQL 注入。自定义 SQL 不限制可访问的表，实际权限由所选连接的外部数据库账号决定。"
+        description={tr(
+          'SQL 中的 {{变量名}} 在执行时会自动转为数据库参数化绑定，防止拼接注入风险。自定义 SQL 可访问所选数据库连接账号权限范围内的任意表与视图。',
+          'All {{variable}} references in SQL are bound as parameterized placeholders at runtime to prevent SQL injection. Custom SQL can access any table or view permitted by the database connection credentials.',
+        )}
       />
     </div>
   );

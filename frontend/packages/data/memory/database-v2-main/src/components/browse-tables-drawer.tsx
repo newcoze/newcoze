@@ -28,6 +28,7 @@ import {
 
 import type { BrowseTableItem } from '../types';
 import { datasourceApi } from '../api/datasource-api';
+import { tr } from '../i18n';
 
 export interface BrowseTablesDrawerProps {
   visible: boolean;
@@ -116,7 +117,12 @@ export const BrowseTablesDrawer: React.FC<BrowseTablesDrawerProps> = ({
           description: t.comment || '',
         })),
       });
-      Toast.success(`已添加 ${chosen.length} 张表`);
+      Toast.success(
+        tr(
+          `已授权 ${chosen.length} 张表`,
+          `Authorized ${chosen.length} tables`,
+        ),
+      );
       onAdded();
       onClose();
     } catch (e) {
@@ -129,12 +135,12 @@ export const BrowseTablesDrawer: React.FC<BrowseTablesDrawerProps> = ({
   return (
     <SideSheet
       visible={visible}
-      title="从外部库勾选表 / 视图"
+      title={tr('从业务库勾选授权表 / 视图', 'Authorize Tables / Views from External DB')}
       width={720}
       onCancel={onClose}
       footer={
         <div className="flex items-center justify-end gap-[8px]">
-          <Button onClick={onClose}>取消</Button>
+          <Button onClick={onClose}>{tr('取消', 'Cancel')}</Button>
           <Button
             color="hgltplus"
             className="!bg-[#2B5CFF]"
@@ -142,7 +148,8 @@ export const BrowseTablesDrawer: React.FC<BrowseTablesDrawerProps> = ({
             disabled={selectedKeys.length === 0}
             onClick={handleConfirm}
           >
-            确认添加{selectedKeys.length > 0 ? ` (${selectedKeys.length})` : ''}
+            {tr('确认授权', 'Authorize')}
+            {selectedKeys.length > 0 ? ` (${selectedKeys.length})` : ''}
           </Button>
         </div>
       }
@@ -152,16 +159,16 @@ export const BrowseTablesDrawer: React.FC<BrowseTablesDrawerProps> = ({
           <Input
             value={schema}
             onChange={setSchema}
-            placeholder="Schema（留空使用默认）"
+            placeholder={tr('Schema（留空使用默认）', 'Schema (blank for default)')}
             className="w-[200px]"
           />
           <Button loading={loading} onClick={load}>
-            加载表列表
+            {tr('读取表列表', 'Load Tables')}
           </Button>
           <Input
             value={keyword}
             onChange={setKeyword}
-            placeholder="过滤表名..."
+            placeholder={tr('按表名过滤...', 'Filter table names...')}
             className="flex-1"
             showClear
           />
@@ -187,7 +194,7 @@ export const BrowseTablesDrawer: React.FC<BrowseTablesDrawerProps> = ({
             },
             columns: [
               {
-                title: '表名',
+                title: tr('表名', 'Table'),
                 render: (_: unknown, r: BrowseTableItem) => (
                   <div className="flex items-center gap-[8px]">
                     <span className="font-mono text-[13px]">
@@ -197,14 +204,14 @@ export const BrowseTablesDrawer: React.FC<BrowseTablesDrawerProps> = ({
                     <Tag size="small">{r.table_type}</Tag>
                     {r.is_selected ? (
                       <Tag size="small" color="green">
-                        已勾选
+                        {tr('已授权', 'Authorized')}
                       </Tag>
                     ) : null}
                   </div>
                 ),
               },
               {
-                title: '备注',
+                title: tr('备注', 'Comment'),
                 dataIndex: 'comment',
                 render: (v?: string) => v || '-',
               },

@@ -26,6 +26,7 @@ import {
 
 import type { ColumnInfo, DatasourceTable } from '../types';
 import { datasourceApi } from '../api/datasource-api';
+import { tr } from '../i18n';
 
 export interface TableSchemaDrawerProps {
   visible: boolean;
@@ -82,16 +83,18 @@ export const TableSchemaDrawer: React.FC<TableSchemaDrawerProps> = ({
     title ||
     (table
       ? `${table.schema_name ? `${table.schema_name}.` : ''}${table.table_name}`
-      : '表列结构');
+      : tr('表字段结构', 'Table Columns'));
 
   return (
     <SideSheet
       visible={visible}
       title={
         <div className="flex items-center justify-between w-full pr-[24px]">
-          <span>{headerTitle}（实时只读）</span>
+          <span>
+            {headerTitle}（{tr('实时读取自业务库', 'Live from external DB')}）
+          </span>
           <Button size="small" loading={loading} onClick={() => load(true)}>
-            刷新
+            {tr('刷新', 'Refresh')}
           </Button>
         </div>
       }
@@ -105,9 +108,12 @@ export const TableSchemaDrawer: React.FC<TableSchemaDrawerProps> = ({
             closeIcon={null}
             description={
               <div className="flex items-center justify-between gap-[12px]">
-                <span>获取实时表结构失败：{errorMsg}</span>
+                <span>
+                  {tr('获取实时表结构失败：', 'Failed to read live schema: ')}
+                  {errorMsg}
+                </span>
                 <Button size="small" onClick={() => load(true)}>
-                  重试
+                  {tr('重试', 'Retry')}
                 </Button>
               </div>
             }
@@ -122,7 +128,7 @@ export const TableSchemaDrawer: React.FC<TableSchemaDrawerProps> = ({
             dataSource: columns,
             columns: [
               {
-                title: '列名',
+                title: tr('字段名', 'Column'),
                 dataIndex: 'name',
                 render: (val: string, row: ColumnInfo) => (
                   <div className="flex items-center gap-[6px]">
@@ -136,26 +142,26 @@ export const TableSchemaDrawer: React.FC<TableSchemaDrawerProps> = ({
                 ),
               },
               {
-                title: '数据库类型',
+                title: tr('数据库原类型', 'DB Type'),
                 dataIndex: 'raw_type',
                 width: 150,
               },
               {
-                title: '工作流类型',
+                title: tr('流程变量类型', 'Flow Type'),
                 dataIndex: 'normalized_type',
-                width: 110,
+                width: 120,
                 render: (val: string) => <Tag size="small">{val}</Tag>,
               },
               {
-                title: '可空',
+                title: tr('可空', 'Nullable'),
                 dataIndex: 'nullable',
                 width: 72,
-                render: (val: boolean) => (val ? '是' : '否'),
+                render: (val: boolean) => (val ? tr('是', 'Yes') : tr('否', 'No')),
               },
               {
-                title: '注释',
+                title: tr('说明', 'Comment'),
                 dataIndex: 'comment',
-                render: (val?: string) => val || '-',
+                render: (val?: string) => vOrDash(val),
               },
             ],
           }}
@@ -164,3 +170,5 @@ export const TableSchemaDrawer: React.FC<TableSchemaDrawerProps> = ({
     </SideSheet>
   );
 };
+
+const vOrDash = (val?: string) => val || '-';

@@ -23,7 +23,7 @@ import {
   type ValueExpression,
   ValueExpressionType,
 } from '@newcoze-workflow/base';
-import { I18n } from '@newcoze-arch/i18n';
+import { I18n, tr } from '@newcoze-arch/i18n';
 import {
   Field,
   FieldArray,
@@ -83,8 +83,11 @@ const Render = ({ form }: FormRenderProps<AgentFormData>) => {
         <Field name={'model'}>
           {({ field }: FieldRenderProps<IModelValue | undefined>) => (
             <FormCard
-              header="模型"
-              tooltip="选择驱动 Agent 自主规划与多轮工具调用的大语言模型"
+              header={tr('模型分组', 'Model Group')}
+              tooltip={tr(
+                '选择驱动 Agent 自主拆解步骤与多轮工具调用的模型分组（线上遇到限流或故障时按分组主备自动接力）',
+                'Select the Model Group powering autonomous step planning and multi-turn tool calls (with automatic primary/backup failover)',
+              )}
             >
               <ModelSelect {...field} readonly={readonly} />
             </FormCard>
@@ -106,7 +109,10 @@ const Render = ({ form }: FormRenderProps<AgentFormData>) => {
           }>) => (
             <FormCard
               header={I18n.t('workflow_detail_node_parameter_input')}
-              tooltip="传入给 Agent 任务提示词使用的上下文变量（使用 {{变量名}} 引用）"
+              tooltip={tr(
+                '传入给 Agent 角色设定与任务指令引用的业务上下文变量（在提示词中通过 {{变量名}} 引用）',
+                'Context variables passed into the Agent system and task prompts (referenced via {{variable_name}})',
+              )}
             >
               <ColumnsTitleWithAction
                 columns={[
@@ -238,7 +244,10 @@ const Render = ({ form }: FormRenderProps<AgentFormData>) => {
                   field.onChange({ ...(field.value ?? {}), control: ctrl })
                 }
               />
-              <FormCard header="输出格式" defaultExpand={false}>
+              <FormCard
+                header={tr('输出格式', 'Output Format')}
+                defaultExpand={false}
+              >
                 <Select
                   size="small"
                   className="w-full"
@@ -251,9 +260,15 @@ const Render = ({ form }: FormRenderProps<AgentFormData>) => {
                     })
                   }
                   optionList={[
-                    { label: '文本 (Text)', value: 'text' },
+                    { label: tr('纯文本 (Text)', 'Plain Text'), value: 'text' },
                     { label: 'Markdown', value: 'markdown' },
-                    { label: '结构化 JSON', value: 'json' },
+                    {
+                      label: tr(
+                        '结构化 JSON（便于后续节点或 SDK 解析）',
+                        'Structured JSON (for downstream / SDK parsing)',
+                      ),
+                      value: 'json',
+                    },
                   ]}
                 />
               </FormCard>

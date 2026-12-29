@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { tr } from '@newcoze-arch/i18n';
 import { Input, InputNumber, Select } from '@coze-arch/coze-design';
 
 import { FormCard } from '@/form-extensions/components/form-card';
@@ -46,12 +47,19 @@ export const AgentControlPanel = ({
   };
 
   return (
-    <FormCard header="执行控制" defaultExpand={false}>
+    <FormCard
+      header={tr('执行限制与操作审批', 'Execution Limits & Approvals')}
+      tooltip={tr(
+        '限制单次运行的最大推理轮数、超时与 Token 消耗，并配置触发工具调用审批中断（由试运行面板或业务侧 SDK 确认后继续）的规则',
+        'Bound per-run reasoning turns, timeout, and token usage, and configure when tool calls pause with an approval interrupt for the test panel or SDK caller to review and resume',
+      )}
+      defaultExpand={false}
+    >
       <div className="flex flex-col gap-[10px]">
         <div className="grid grid-cols-2 gap-[8px]">
           <div>
             <div className="text-[12px] coz-fg-secondary mb-[4px]">
-              最大执行轮数 (1-50)
+              {tr('最大推理轮数 (1–50)', 'Max Turns (1–50)')}
             </div>
             <InputNumber
               size="small"
@@ -65,7 +73,7 @@ export const AgentControlPanel = ({
           </div>
           <div>
             <div className="text-[12px] coz-fg-secondary mb-[4px]">
-              执行超时 (毫秒)
+              {tr('单次运行超时 (毫秒)', 'Timeout (ms)')}
             </div>
             <InputNumber
               size="small"
@@ -83,7 +91,7 @@ export const AgentControlPanel = ({
         <div className="grid grid-cols-2 gap-[8px]">
           <div>
             <div className="text-[12px] coz-fg-secondary mb-[4px]">
-              Token 上限 (0 = 不限)
+              {tr('累计 Token 上限 (0 = 不限)', 'Max Total Tokens (0 = unlimited)')}
             </div>
             <InputNumber
               size="small"
@@ -97,7 +105,7 @@ export const AgentControlPanel = ({
           </div>
           <div>
             <div className="text-[12px] coz-fg-secondary mb-[4px]">
-              达到最大轮数策略
+              {tr('达到最大轮数处理', 'When Max Turns Reached')}
             </div>
             <Select
               size="small"
@@ -110,8 +118,11 @@ export const AgentControlPanel = ({
                 })
               }
               optionList={[
-                { label: '强制汇总结果', value: 'force_summary' },
-                { label: '报错终止', value: 'fail' },
+                {
+                  label: tr('汇总当前进展并返回', 'Summarize progress & return'),
+                  value: 'force_summary',
+                },
+                { label: tr('直接报错终止', 'Fail execution'), value: 'fail' },
               ]}
             />
           </div>
@@ -120,7 +131,7 @@ export const AgentControlPanel = ({
         <div className="grid grid-cols-2 gap-[8px]">
           <div>
             <div className="text-[12px] coz-fg-secondary mb-[4px]">
-              工具调用权限
+              {tr('工具调用范围', 'Tool Access')}
             </div>
             <Select
               size="small"
@@ -134,15 +145,24 @@ export const AgentControlPanel = ({
                 })
               }
               optionList={[
-                { label: '允许已挂载工具', value: 'allow_all' },
-                { label: '仅允许白名单工具', value: 'allow_list' },
-                { label: '禁止调用外部工具', value: 'deny_all' },
+                {
+                  label: tr('允许全部已挂载工具', 'Allow all mounted tools'),
+                  value: 'allow_all',
+                },
+                {
+                  label: tr('仅允许白名单内工具', 'Allowlisted tools only'),
+                  value: 'allow_list',
+                },
+                {
+                  label: tr('禁止调用任何工具', 'Disable all tool calls'),
+                  value: 'deny_all',
+                },
               ]}
             />
           </div>
           <div>
             <div className="text-[12px] coz-fg-secondary mb-[4px]">
-              敏感操作审批策略
+              {tr('工具执行审批（中断）', 'Approval Interrupt Policy')}
             </div>
             <Select
               size="small"
@@ -155,9 +175,18 @@ export const AgentControlPanel = ({
                 })
               }
               optionList={[
-                { label: '仅敏感操作需审批', value: 'sensitive_only' },
-                { label: '所有工具调用均审批', value: 'always' },
-                { label: '不审批（自动执行）', value: 'never' },
+                {
+                  label: tr('仅敏感操作需调用方审批', 'Sensitive tools only'),
+                  value: 'sensitive_only',
+                },
+                {
+                  label: tr('每次工具调用均需审批', 'Approve every tool call'),
+                  value: 'always',
+                },
+                {
+                  label: tr('不审批（全自动执行）', 'Never (auto-execute)'),
+                  value: 'never',
+                },
               ]}
             />
           </div>
@@ -166,7 +195,10 @@ export const AgentControlPanel = ({
         {ctrl.tool_permission_mode === 'allow_list' ? (
           <div>
             <div className="text-[12px] coz-fg-secondary mb-[4px]">
-              允许工具白名单（逗号分隔工具名）
+              {tr(
+                '允许调用的工具名白名单（逗号分隔）',
+                'Allowed Tool Names (comma-separated)',
+              )}
             </div>
             <Input
               size="small"
@@ -180,7 +212,10 @@ export const AgentControlPanel = ({
                     .filter(Boolean),
                 })
               }
-              placeholder="例如：search_docs, get_weather"
+              placeholder={tr(
+                '例如：search_docs, get_order_status',
+                'e.g. search_docs, get_order_status',
+              )}
             />
           </div>
         ) : null}
@@ -188,7 +223,10 @@ export const AgentControlPanel = ({
         {ctrl.approval_policy !== 'never' ? (
           <div>
             <div className="text-[12px] coz-fg-secondary mb-[4px]">
-              额外指定需审批的工具名（逗号分隔，可选）
+              {tr(
+                '额外指定需暂停审批的工具名（逗号分隔，可选）',
+                'Additional Tools Requiring Approval (comma-separated, optional)',
+              )}
             </div>
             <Input
               size="small"
@@ -202,7 +240,10 @@ export const AgentControlPanel = ({
                     .filter(Boolean),
                 })
               }
-              placeholder="例如：run_skill_script, deploy_release"
+              placeholder={tr(
+                '例如：run_skill_script, refund_order',
+                'e.g. run_skill_script, refund_order',
+              )}
             />
           </div>
         ) : null}

@@ -22,6 +22,7 @@ import {
   type IWorkspaceMenuGroup,
 } from '@newcoze-foundation/space-ui-base';
 import { useSpaceStore } from '@newcoze-foundation/space-store';
+import { tr } from '@newcoze-arch/i18n';
 import { useRouteConfig } from '@newcoze-arch/bot-hooks';
 import {
   IconCozArchive,
@@ -39,7 +40,7 @@ import {
   IconCozStarFill,
 } from '@coze-arch/coze-design/icons';
 
-import { RESOURCE_KIND_TITLES, SpaceSubModuleEnum } from '@/const';
+import { getResourceKindTitle, SpaceSubModuleEnum } from '@/const';
 
 import { SpaceSwitcher } from '../space-switcher';
 import { ConfirmModal, GroupNameModal } from '../resource-group/modals';
@@ -99,15 +100,15 @@ const KIND_HAS_PUBLISH_FILTER: GroupableKind[] = [
 /** Resource types that expose a source/sub-type filter. */
 const KIND_HAS_SUB_TYPE_FILTER: GroupableKind[] = ['knowledge'];
 
-const KNOWLEDGE_SOURCE_OPTIONS = [
+const getKnowledgeSourceOptions = () => [
   {
-    label: '自建知识库',
+    label: tr('自建知识库', 'Built-in'),
     value: 0,
     icon: <IconCozKnowledge />,
     activeIcon: <IconCozKnowledgeFill className="text-[#2B5CFF]" />,
   },
   {
-    label: '外部知识库',
+    label: tr('外部知识库', 'External'),
     value: 1,
     icon: <IconCozLink />,
     activeIcon: <IconCozLinkFill className="text-[#2B5CFF]" />,
@@ -125,7 +126,7 @@ const resolveActiveSubMenu = (
   const rawSubType = searchParams.get('sub');
   const validSubType =
     KIND_HAS_SUB_TYPE_FILTER.includes(currentKind) &&
-    KNOWLEDGE_SOURCE_OPTIONS.some(
+    getKnowledgeSourceOptions().some(
       option => String(option.value) === rawSubType,
     );
   if (validSubType && rawSubType !== null) {
@@ -161,7 +162,7 @@ const buildWorkspaceMenuGroups = ({
     {
       icon: <IconCozList />,
       activeIcon: <IconCozList className="text-[#2B5CFF]" />,
-      title: () => `所有${kindTitle}`,
+      title: () => tr(`所有${kindTitle}`, `All ${kindTitle}`),
       path: currentKind,
       activeKey: 'view:all',
       onClick: () => goTo({}),
@@ -170,7 +171,7 @@ const buildWorkspaceMenuGroups = ({
     {
       icon: <IconCozStar />,
       activeIcon: <IconCozStarFill className="text-[#2B5CFF]" />,
-      title: () => '收藏',
+      title: () => tr('收藏', 'Starred'),
       path: currentKind,
       activeKey: 'view:starred',
       onClick: () => goTo({ view: 'starred' }),
@@ -183,7 +184,7 @@ const buildWorkspaceMenuGroups = ({
       {
         icon: <IconCozArchive />,
         activeIcon: <IconCozArchive className="text-[#2B5CFF]" />,
-        title: () => '已发布',
+        title: () => tr('已发布', 'Published'),
         path: currentKind,
         activeKey: 'view:published',
         onClick: () => goTo({ view: 'published' }),
@@ -192,7 +193,7 @@ const buildWorkspaceMenuGroups = ({
       {
         icon: <IconCozDocument />,
         activeIcon: <IconCozDocument className="text-[#2B5CFF]" />,
-        title: () => '未发布',
+        title: () => tr('未发布', 'Drafts'),
         path: currentKind,
         activeKey: 'view:unpublished',
         onClick: () => goTo({ view: 'unpublished' }),
@@ -204,7 +205,7 @@ const buildWorkspaceMenuGroups = ({
   viewMenus.push({
     icon: <IconCozFolder />,
     activeIcon: <IconCozFolderFill className="text-[#2B5CFF]" />,
-    title: () => '未分组',
+    title: () => tr('未分组', 'Ungrouped'),
     path: currentKind,
     activeKey: 'group:ungrouped',
     onClick: () => goTo({ group: 'ungrouped' }),
@@ -213,15 +214,15 @@ const buildWorkspaceMenuGroups = ({
 
   const groups: IWorkspaceMenuGroup[] = [
     {
-      label: '筛选视图',
+      label: tr('筛选视图', 'Views'),
       menus: viewMenus,
     },
   ];
 
   if (KIND_HAS_SUB_TYPE_FILTER.includes(currentKind)) {
     groups.push({
-      label: '来源类型',
-      menus: KNOWLEDGE_SOURCE_OPTIONS.map(option => ({
+      label: tr('来源类型', 'Source'),
+      menus: getKnowledgeSourceOptions().map(option => ({
         icon: option.icon,
         activeIcon: option.activeIcon,
         title: () => option.label,
@@ -234,7 +235,7 @@ const buildWorkspaceMenuGroups = ({
   }
 
   groups.push({
-    label: '自定义分组',
+    label: tr('自定义分组', 'Custom Groups'),
     menus: [
       ...customGroups.map(g => ({
         icon: <IconCozFolder />,
@@ -252,7 +253,7 @@ const buildWorkspaceMenuGroups = ({
             }}
             className="w-[20px] h-[20px] rounded-[4px] flex items-center justify-center text-[14px] coz-fg-dim hover:coz-mg-secondary-hovered hover:coz-fg-primary cursor-pointer"
             data-testid={`navigation_workspace_group-action-${g.group_id}`}
-            title="修改分组"
+            title={tr('修改分组', 'Edit group')}
           >
             <IconCozMore />
           </span>
@@ -260,7 +261,7 @@ const buildWorkspaceMenuGroups = ({
       })),
       {
         icon: <IconCozPlus />,
-        title: () => '新建分组',
+        title: () => tr('新建分组', 'New Group'),
         path: currentKind,
         activeKey: 'action:create-group',
         disabled: !canCreate,
@@ -280,7 +281,7 @@ export const WorkspaceSubMenu = () => {
   const spaceId = useSpaceStore(state => state.space.id);
 
   const currentKind = (subMenuKey || DEFAULT_KIND) as GroupableKind;
-  const kindTitle = RESOURCE_KIND_TITLES[currentKind] ?? '资源';
+  const kindTitle = getResourceKindTitle(currentKind);
 
   const {
     groups: customGroups,
@@ -333,7 +334,7 @@ export const WorkspaceSubMenu = () => {
       />
       <GroupNameModal
         visible={createOpen}
-        title="新建分组"
+        title={tr('新建分组', 'New Group')}
         onCancel={() => setCreateOpen(false)}
         onOk={async name => {
           const ok = await create(name);
@@ -345,7 +346,7 @@ export const WorkspaceSubMenu = () => {
       />
       <GroupNameModal
         visible={Boolean(renameTarget)}
-        title="修改分组"
+        title={tr('修改分组', 'Edit Group')}
         initialName={renameTarget?.name ?? ''}
         onCancel={() => setRenameTarget(null)}
         onOk={async name => {
@@ -368,8 +369,14 @@ export const WorkspaceSubMenu = () => {
       />
       <ConfirmModal
         visible={Boolean(deleteTarget)}
-        title={`确认删除「${deleteTarget?.name ?? ''}」？`}
-        content="删除后该分组内的资源将变为未分组，资源本身不会被删除。"
+        title={tr(
+          `确认删除「${deleteTarget?.name ?? ''}」？`,
+          `Delete group "${deleteTarget?.name ?? ''}"?`,
+        )}
+        content={tr(
+          '删除后该分组内的资源将恢复为未分组状态，资源本身与线上调用不受影响。',
+          'Resources in this group will return to Ungrouped. The resources themselves and live integrations remain unaffected.',
+        )}
         onCancel={() => setDeleteTarget(null)}
         onOk={async () => {
           if (!deleteTarget) {

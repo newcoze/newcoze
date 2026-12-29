@@ -17,6 +17,7 @@
 /* eslint-disable @newcoze-arch/max-line-per-function -- admin form page */
 import { useEffect, useState } from 'react';
 
+import { tr } from '@newcoze-arch/i18n';
 import {
   Button,
   Input,
@@ -145,10 +146,18 @@ export const AdminSandboxPage = () => {
       );
       setHealthResults(res.endpoints ?? []);
       if (res.healthy_count === res.total_count && res.total_count > 0) {
-        Toast.success(`全部 ${res.total_count} 个沙箱节点健康可用`);
+        Toast.success(
+          tr(
+            `全部 ${res.total_count} 个沙箱节点健康可用`,
+            `All ${res.total_count} sandbox nodes are healthy`,
+          ),
+        );
       } else {
         Toast.warning(
-          `${res.healthy_count}/${res.total_count} 个沙箱节点可用，请检查异常节点`,
+          tr(
+            `${res.healthy_count}/${res.total_count} 个沙箱节点可用，请检查异常节点`,
+            `${res.healthy_count}/${res.total_count} sandbox nodes healthy—please inspect failing nodes`,
+          ),
         );
       }
     } catch (e) {
@@ -170,7 +179,12 @@ export const AdminSandboxPage = () => {
       );
       setHasAuthToken(Boolean(res.has_auth_token));
       setAuthToken('');
-      Toast.success('独立沙箱集群配置已保存并热重载');
+      Toast.success(
+        tr(
+          '代码沙箱集群配置已保存并立即生效',
+          'Sandbox cluster settings saved and applied',
+        ),
+      );
     } catch (e) {
       Toast.error((e as Error).message);
     } finally {
@@ -180,17 +194,26 @@ export const AdminSandboxPage = () => {
 
   return (
     <AdminPageShell
-      title="代码沙箱"
-      description="配置独立的沙箱服务集群（newcoze-sandbox），用于执行工作流的 Python / JavaScript 代码节点与 Agent Skill 脚本，并挂载只读文件库。代码不在主服务进程内执行。"
+      title={tr('代码沙箱', 'Code Sandbox')}
+      description={tr(
+        '管理独立隔离的代码执行集群（newcoze-sandbox），用于安全运行工作流中的 Python / JavaScript 代码节点与智能体技能脚本，并按只读方式挂载空间文件库，避免自定义脚本异常影响主服务。',
+        'Manage the isolated code execution cluster (newcoze-sandbox) that safely runs workflow Python / JavaScript code nodes and Agent skill scripts with read-only workspace file libraries mounted—protecting the main platform service.',
+      )}
     >
       <AdminFormSection
-        title="独立沙箱集群"
-        description="可配置一个或多个沙箱节点，用逗号或换行分隔。请求按工作空间 ID 做一致性哈希路由到固定节点，以提高只读文件缓存命中率；节点繁忙或不可用时自动切换到其他节点。"
+        title={tr('沙箱节点与调度', 'Sandbox Cluster & Routing')}
+        description={tr(
+          '可填写一个或多个沙箱节点地址（逗号或换行分隔）。同一工作空间的执行请求会优先分配到同一节点以复用已缓存的文件库资源、降低执行延迟；当节点繁忙或不可达时自动切换至其他健康节点。',
+          'Enter one or more sandbox node URLs (comma or newline separated). Executions from the same workspace prefer the same node to reuse cached file-library assets and reduce latency, automatically failing over to healthy nodes when busy or unreachable.',
+        )}
       >
         <AdminFieldGrid cols={1}>
           <AdminField
-            label="沙箱节点地址列表"
-            hint="例如 http://newcoze-sandbox:9000；多机扩容时用逗号或换行填写多个节点地址"
+            label={tr('沙箱节点地址列表', 'Sandbox Node Endpoints')}
+            hint={tr(
+              '例如 http://newcoze-sandbox:9000；多机横向扩容时用逗号或换行填写多个节点地址',
+              'e.g. http://newcoze-sandbox:9000; list multiple endpoints separated by commas or newlines to scale horizontally',
+            )}
           >
             <TextArea
               autosize={{ minRows: 2, maxRows: 5 }}
@@ -203,23 +226,36 @@ export const AdminSandboxPage = () => {
 
         <AdminFieldGrid>
           <AdminField
-            label="沙箱认证令牌（可选）"
+            label={tr('节点调用认证令牌（可选）', 'Sandbox Auth Token (Optional)')}
             hint={
               hasAuthToken
-                ? '已配置令牌（留空保存将保留原值）'
-                : '需与沙箱容器的环境变量 SANDBOX_AUTH_TOKEN 保持一致；多节点部署时建议配置'
+                ? tr(
+                    '已配置令牌（留空保存将保留原值）',
+                    'Configured (leave blank to keep current token)',
+                  )
+                : tr(
+                    '需与沙箱服务环境变量 SANDBOX_AUTH_TOKEN 一致；跨机器部署时建议开启以防未授权调用',
+                    'Must match SANDBOX_AUTH_TOKEN on sandbox containers; recommended for multi-host deployments',
+                  )
             }
           >
             <Input
               mode="password"
               value={authToken}
               onChange={setAuthToken}
-              placeholder={hasAuthToken ? '••••••••（留空保持不变）' : '未设置'}
+              placeholder={
+                hasAuthToken
+                  ? tr('••••••••（留空保持不变）', '•••••••• (leave blank to keep)')
+                  : tr('未设置', 'Not set')
+              }
             />
           </AdminField>
           <AdminField
-            label="内部只读文件回调地址"
-            hint="沙箱节点拉取签名只读文件库对象时访问的主服务内网地址（如 http://newcoze-server:8888）"
+            label={tr('文件库拉取回调地址', 'Internal File Callback URL')}
+            hint={tr(
+              '沙箱运行脚本前按需拉取空间只读文件库时访问的主服务内网地址（如 http://newcoze-server:8888）',
+              'Internal server URL used by sandbox nodes to fetch read-only file library assets before execution (e.g. http://newcoze-server:8888)',
+            )}
           >
             <Input
               value={callbackBaseUrl}
@@ -238,7 +274,9 @@ export const AdminSandboxPage = () => {
               >
                 <div className="flex items-center gap-[8px] min-w-0">
                   <Tag color={item.healthy ? 'green' : 'red'} size="small">
-                    {item.healthy ? '健康' : '异常'}
+                    {item.healthy
+                      ? tr('健康', 'Healthy')
+                      : tr('异常', 'Unhealthy')}
                   </Tag>
                   <span className="font-mono text-[12px] truncate">
                     {item.endpoint}
@@ -247,7 +285,7 @@ export const AdminSandboxPage = () => {
                 {item.healthy && item.info ? (
                   <div className="flex items-center gap-[6px] flex-wrap text-[12px] coz-fg-secondary">
                     <Tag size="small" color="blue">
-                      隔离: {item.info.isolation_mode}
+                      {tr('隔离', 'Isolation')}: {item.info.isolation_mode}
                     </Tag>
                     <Tag
                       size="small"
@@ -262,16 +300,19 @@ export const AdminSandboxPage = () => {
                       Node.js {item.info.node_available ? '✓' : '✗'}
                     </Tag>
                     <span>
-                      并发 {item.info.active_runs}/{item.info.max_concurrency}
+                      {tr('并发', 'Active')} {item.info.active_runs}/
+                      {item.info.max_concurrency}
                     </span>
                     <span>
-                      缓存 {item.info.cache_blobs} 文件 (
-                      {formatBytes(item.info.cache_bytes)})
+                      {tr(
+                        `缓存 ${item.info.cache_blobs} 文件 (${formatBytes(item.info.cache_bytes)})`,
+                        `Cached ${item.info.cache_blobs} files (${formatBytes(item.info.cache_bytes)})`,
+                      )}
                     </span>
                   </div>
                 ) : (
                   <span className="text-[12px] text-red-500">
-                    {item.error || '连接失败'}
+                    {item.error || tr('连接失败', 'Connection failed')}
                   </span>
                 )}
               </div>
@@ -281,14 +322,20 @@ export const AdminSandboxPage = () => {
       </AdminFormSection>
 
       <AdminFormSection
-        title="资源与网络隔离"
-        description="限制单次代码/脚本执行的时长、内存、输出大小与网络出站权限。"
+        title={tr('运行配额与网络边界', 'Execution Quotas & Network Isolation')}
+        description={tr(
+          '控制单次代码节点或技能脚本执行的超时时间、内存上限与网络访问边界，保障线上并发稳定。',
+          'Bound per-execution runtime, memory, output size, and network access for code nodes and skill scripts to keep live workloads predictable.',
+        )}
         divided={false}
       >
         <AdminFieldGrid>
           <AdminField
-            label="执行超时（秒）"
-            hint="单次运行最大耗时（1–300 秒），超时将立即终止整个进程组"
+            label={tr('单次执行超时（秒）', 'Execution Timeout (sec)')}
+            hint={tr(
+              '单次脚本允许运行的最长时间（1–300 秒），超时后立即终止该次调用',
+              'Maximum duration per script run (1–300 sec); timed-out runs are terminated immediately',
+            )}
           >
             <InputNumber
               className="w-full"
@@ -299,8 +346,11 @@ export const AdminSandboxPage = () => {
             />
           </AdminField>
           <AdminField
-            label="内存上限（MB）"
-            hint="单次运行可占用的最大内存（64–4096 MB），超限将被强制回收"
+            label={tr('单次内存上限（MB）', 'Memory Limit (MB)')}
+            hint={tr(
+              '单次脚本运行可使用的最大内存（64–4096 MB），防止大文件处理耗尽节点资源',
+              'Maximum memory per script execution (64–4096 MB) to prevent runaway tasks from exhausting node memory',
+            )}
           >
             <InputNumber
               className="w-full"
@@ -311,8 +361,11 @@ export const AdminSandboxPage = () => {
             />
           </AdminField>
           <AdminField
-            label="输出截断上限（KB）"
-            hint="单次执行的 stdout / stderr 最大采集大小（16–4096 KB）"
+            label={tr('返回输出大小上限（KB）', 'Max Output Size (KB)')}
+            hint={tr(
+              '单次执行可返回给后续节点的标准输出与日志上限（16–4096 KB），超出部分自动截断',
+              'Maximum stdout/stderr size returned to downstream workflow nodes (16–4096 KB); excess output is truncated',
+            )}
           >
             <InputNumber
               className="w-full"
@@ -323,8 +376,11 @@ export const AdminSandboxPage = () => {
             />
           </AdminField>
           <AdminField
-            label="允许沙箱内脚本访问网络"
-            hint="默认关闭。关闭时沙箱在独立网络命名空间中运行，无法访问内网数据库与外部网络。"
+            label={tr('允许沙箱脚本访问网络', 'Allow Outbound Network in Scripts')}
+            hint={tr(
+              '默认关闭。关闭后脚本仅能处理传入参数与只读文件库，无法连接内网数据库或请求外部接口；生产环境建议保持关闭（外部调用请改用 HTTP 节点或 MCP 工具）。',
+              'Disabled by default. When off, scripts can only process input parameters and mounted read-only files and cannot reach internal databases or external APIs—recommended for production (use HTTP nodes or MCP tools for external requests).',
+            )}
           >
             <div className="pt-[6px]">
               <Switch checked={allowNet} onChange={setAllowNet} />
@@ -335,7 +391,7 @@ export const AdminSandboxPage = () => {
 
       <AdminFormActions>
         <Button loading={testing} onClick={handleTest}>
-          检测节点连通性
+          {tr('检测节点连通性', 'Check Node Health')}
         </Button>
         <Button
           color="hgltplus"
@@ -343,7 +399,7 @@ export const AdminSandboxPage = () => {
           loading={saving}
           onClick={handleSave}
         >
-          保存配置
+          {tr('保存配置', 'Save Settings')}
         </Button>
       </AdminFormActions>
     </AdminPageShell>

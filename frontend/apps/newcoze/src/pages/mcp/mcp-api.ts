@@ -15,6 +15,7 @@
  */
 
 import { type ReferencingWorkflow } from '@newcoze/workspace-base';
+import { tr } from '@newcoze-arch/i18n';
 
 export const MCP_IN_USE_CODE = 109000003;
 
@@ -115,12 +116,19 @@ async function postJSON<T>(
   const json = await res.json();
   if (json.code === MCP_IN_USE_CODE) {
     throw new MCPInUseError(
-      json.msg || 'MCP 服务仍被工作流引用，无法删除',
+      json.msg ||
+        tr(
+          'MCP 服务仍被工作流引用，无法删除',
+          'MCP server is still referenced by workflows and cannot be deleted',
+        ),
       json.data?.referencing_workflows || [],
     );
   }
   if (!res.ok || (typeof json.code === 'number' && json.code !== 0)) {
-    throw new Error(json.msg || `请求失败 (${res.status})`);
+    throw new Error(
+      json.msg ||
+        tr(`请求失败 (${res.status})`, `Request failed (${res.status})`),
+    );
   }
   return (json.data ?? json) as T;
 }

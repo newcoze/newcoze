@@ -15,6 +15,7 @@
  */
 
 import { type ReferencingWorkflow } from '@newcoze/workspace-base';
+import { tr } from '@newcoze-arch/i18n';
 
 export const FILEBOX_IN_USE_CODE = 109200003;
 
@@ -87,10 +88,17 @@ async function postJson<T>(url: string, body: unknown): Promise<T> {
         json.data as
           { referencing_workflows?: ReferencingWorkflow[] } | undefined
       )?.referencing_workflows ?? [];
-    throw new FileBoxInUseError(json.msg || '文件库仍被工作流引用', refs);
+    throw new FileBoxInUseError(
+      json.msg ||
+        tr('文件库仍被工作流引用', 'File library is still referenced by workflows'),
+      refs,
+    );
   }
   if (!res.ok || json.code !== 0) {
-    throw new Error(json.msg || `请求失败 (${res.status})`);
+    throw new Error(
+      json.msg ||
+        tr(`请求失败 (${res.status})`, `Request failed (${res.status})`),
+    );
   }
   return json.data as T;
 }
@@ -103,7 +111,10 @@ async function postForm<T>(url: string, formData: FormData): Promise<T> {
   });
   const json = (await res.json()) as ApiEnvelope<T>;
   if (!res.ok || json.code !== 0) {
-    throw new Error(json.msg || `上传失败 (${res.status})`);
+    throw new Error(
+      json.msg ||
+        tr(`上传失败 (${res.status})`, `Upload failed (${res.status})`),
+    );
   }
   return json.data as T;
 }

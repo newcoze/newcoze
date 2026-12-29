@@ -16,6 +16,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
+import { tr } from '@newcoze-arch/i18n';
 import { Banner, Button, Toast } from '@coze-arch/coze-design';
 
 import { RerankConfigSection } from './rerank-section';
@@ -88,14 +89,19 @@ const saveProfileRequest = async (
         body: JSON.stringify({ ...body, force }),
       },
     );
-    Toast.success('向量模型已更新');
+    Toast.success(tr('向量模型配置已更新', 'Embedding model updated'));
     return;
   }
   await adminFetch('/api/admin/config/embedding_profiles', {
     method: 'POST',
     body: JSON.stringify(body),
   });
-  Toast.success('向量模型已创建并通过连通性测试');
+  Toast.success(
+    tr(
+      '向量模型已创建并通过连通性校验',
+      'Embedding model created and verified',
+    ),
+  );
 };
 
 const useEmbeddingProfilesManager = () => {
@@ -135,7 +141,9 @@ const useEmbeddingProfilesManager = () => {
       return;
     }
     if (editing.provider !== 'http' && !editing.model.trim()) {
-      Toast.warning('请填写模型标识 (Model)');
+      Toast.warning(
+        tr('请填写模型标识 (Model)', 'Please enter the model identifier'),
+      );
       return;
     }
     setSaving(true);
@@ -180,7 +188,12 @@ const useEmbeddingProfilesManager = () => {
         `/api/admin/config/embedding_profiles/${p.profile_id}/set_default`,
         { method: 'POST', body: '{}' },
       );
-      Toast.success(`已将「${getProfileDisplayName(p)}」设为全局默认`);
+      Toast.success(
+        tr(
+          `已将「${getProfileDisplayName(p)}」设为全局默认`,
+          `"${getProfileDisplayName(p)}" is now the global default`,
+        ),
+      );
       await loadProfiles();
     } catch (e) {
       Toast.error((e as Error).message);
@@ -208,7 +221,7 @@ const useEmbeddingProfilesManager = () => {
           }),
         },
       );
-      Toast.success('向量模型已删除');
+      Toast.success(tr('向量模型已删除', 'Embedding model deleted'));
       setDeleteTarget(null);
       await loadProfiles();
     } catch (e) {
@@ -243,8 +256,11 @@ export const AdminKnowledgePage = () => {
 
   return (
     <AdminPageShell
-      title="知识库"
-      description="管理平台全局的向量模型与检索重排模型。向量模型用于知识库文档的向量化与语义检索；切换默认向量模型不影响已发布的历史知识库版本。"
+      title={tr('知识库检索', 'Knowledge & Retrieval')}
+      description={tr(
+        '统一配置支撑知识库语义检索的向量模型（Embedding）与提升召回准确度的精排模型（Rerank）。切换全局默认向量模型仅作用于新建知识库与后续新发布的版本，不会中断线上 SDK 与工作流正在调用的已发布版本。',
+        'Configure global Embedding models for semantic indexing and Rerank models for precision re-ordering. Switching the default Embedding model applies only to new knowledge bases and future published versions—never disrupting live versions serving SDK and workflow traffic.',
+      )}
       extra={
         <Button
           color="hgltplus"
@@ -255,7 +271,7 @@ export const AdminKnowledgePage = () => {
             )
           }
         >
-          新增向量模型
+          {tr('新增向量模型', 'New Embedding Model')}
         </Button>
       }
     >
@@ -264,7 +280,10 @@ export const AdminKnowledgePage = () => {
           type="warning"
           fullMode={false}
           closeIcon={null}
-          description="平台尚未配置向量模型，工作空间无法新建知识库或发布版本。请先点击右上角「新增向量模型」完成配置。"
+          description={tr(
+            '平台尚未配置向量模型，各工作空间暂无法新建内置知识库或发布知识库版本。请先点击右上角「新增向量模型」完成接入。',
+            'No Embedding model is configured yet—workspaces cannot create built-in knowledge bases or publish versions until you add one via "New Embedding Model".',
+          )}
         />
       ) : null}
 

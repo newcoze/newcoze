@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { tr } from './i18n';
+
 export type DBType = 'postgres' | 'mysql' | 'sqlserver' | 'oracle';
 
 export const DB_TYPE_META: Record<
@@ -24,25 +26,33 @@ export const DB_TYPE_META: Record<
     label: 'PostgreSQL',
     defaultPort: 5432,
     color: 'blue',
-    dbNameLabel: '数据库名 (Database)',
+    get dbNameLabel() {
+      return tr('数据库名 (Database)', 'Database Name');
+    },
   },
   mysql: {
     label: 'MySQL',
     defaultPort: 3306,
     color: 'cyan',
-    dbNameLabel: '数据库名 (Database)',
+    get dbNameLabel() {
+      return tr('数据库名 (Database)', 'Database Name');
+    },
   },
   sqlserver: {
     label: 'SQL Server',
     defaultPort: 1433,
     color: 'indigo',
-    dbNameLabel: '数据库名 (Database)',
+    get dbNameLabel() {
+      return tr('数据库名 (Database)', 'Database Name');
+    },
   },
   oracle: {
     label: 'Oracle',
     defaultPort: 1521,
     color: 'orange',
-    dbNameLabel: '服务名 (Service Name)',
+    get dbNameLabel() {
+      return tr('服务名 (Service Name)', 'Service Name');
+    },
   },
 };
 

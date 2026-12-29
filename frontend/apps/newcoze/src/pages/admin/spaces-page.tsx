@@ -16,6 +16,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { tr } from '@newcoze-arch/i18n';
 import {
   Button,
   Input,
@@ -56,7 +57,7 @@ const buildSpaceColumns = ({
   onDelete: (sp: AdminSpace) => void;
 }) => [
   {
-    title: '工作空间名称',
+    title: tr('工作空间名称', 'Workspace Name'),
     render: (_: unknown, r: AdminSpace) => (
       <div>
         <div className="font-medium">{r.name}</div>
@@ -64,29 +65,29 @@ const buildSpaceColumns = ({
       </div>
     ),
   },
-  { title: '描述', dataIndex: 'description' },
+  { title: tr('描述', 'Description'), dataIndex: 'description' },
   {
-    title: '成员数',
-    width: 90,
+    title: tr('成员数', 'Members'),
+    width: 100,
     render: (_: unknown, r: AdminSpace) => (
       <Tag color="blue" size="small">
-        {r.member_count} 人
+        {tr(`${r.member_count} 人`, `${r.member_count}`)}
       </Tag>
     ),
   },
   {
-    title: '创建时间',
+    title: tr('创建时间', 'Created At'),
     width: 170,
     render: (_: unknown, r: AdminSpace) => formatTimestamp(r.created_at),
   },
   {
-    title: '操作',
+    title: tr('操作', 'Actions'),
     align: 'left' as const,
-    width: 240,
+    width: 260,
     render: (_: unknown, r: AdminSpace) => (
       <div className="flex items-center gap-[8px]">
         <Button size="small" onClick={() => onManageMembers(r)}>
-          管理成员
+          {tr('管理成员', 'Members')}
         </Button>
         <Button
           size="small"
@@ -98,7 +99,7 @@ const buildSpaceColumns = ({
             })
           }
         >
-          编辑
+          {tr('编辑', 'Edit')}
         </Button>
         <Button
           size="small"
@@ -106,7 +107,7 @@ const buildSpaceColumns = ({
           type="danger"
           onClick={() => onDelete(r)}
         >
-          删除
+          {tr('删除', 'Delete')}
         </Button>
       </div>
     ),
@@ -127,24 +128,39 @@ const SpaceEditModal = ({
   onOk: () => void;
 }) => (
   <Modal
-    title={editSpace?.id ? '编辑工作空间' : '创建工作空间'}
+    title={
+      editSpace?.id
+        ? tr('编辑工作空间', 'Edit Workspace')
+        : tr('创建工作空间', 'Create Workspace')
+    }
     visible={Boolean(editSpace)}
     onCancel={onCancel}
     onOk={onOk}
-    okText="保存"
+    okText={tr('保存', 'Save')}
+    cancelText={tr('取消', 'Cancel')}
   >
     <div className="flex flex-col gap-[12px]">
       <div>
-        <div className="text-[13px] mb-[4px]">工作空间名称 *</div>
+        <div className="text-[13px] mb-[4px]">
+          {tr('工作空间名称 *', 'Workspace Name *')}
+        </div>
         <Input
           value={editSpace?.name ?? ''}
+          placeholder={tr(
+            '例如：订单客服（生产）、内部知识助手（测试）',
+            'e.g. Order Support (Prod), Internal Assistant (Staging)',
+          )}
           onChange={v => onChange(prev => (prev ? { ...prev, name: v } : null))}
         />
       </div>
       <div>
-        <div className="text-[13px] mb-[4px]">描述</div>
+        <div className="text-[13px] mb-[4px]">{tr('描述', 'Description')}</div>
         <Input
           value={editSpace?.description ?? ''}
+          placeholder={tr(
+            '说明该空间对应的业务系统、团队或环境边界',
+            'Describe the business application, team, or environment scope',
+          )}
           onChange={v =>
             onChange(prev => (prev ? { ...prev, description: v } : null))
           }
@@ -177,16 +193,26 @@ const SpaceMembersModal = ({
   onPushMembers: (next: MemberDraft[]) => Promise<boolean>;
   onClose: () => void;
 }) => {
+  const roleOptions = [
+    { label: tr('编辑权限', 'Editor'), value: 1 },
+    { label: tr('只读权限', 'Viewer'), value: 2 },
+  ];
+
   const memberOptions = allUsers
     .filter(u => !members.some(m => m.user_id === u.user_id))
     .map(u => ({
-      label: `${u.name || u.email} (${u.email})${u.is_admin ? ' · 管理员' : ''}`,
+      label: `${u.name || u.email} (${u.email})${
+        u.is_admin ? tr(' · 管理员', ' · Admin') : ''
+      }`,
       value: u.user_id,
     }));
 
   return (
     <Modal
-      title={`管理成员：${memberSpace?.name ?? ''}`}
+      title={tr(
+        `管理成员：${memberSpace?.name ?? ''}`,
+        `Manage Members: ${memberSpace?.name ?? ''}`,
+      )}
       visible={Boolean(memberSpace)}
       width={680}
       onCancel={onClose}
@@ -194,11 +220,14 @@ const SpaceMembersModal = ({
     >
       <div className="flex flex-col gap-[12px]">
         <div className="text-[12px] coz-fg-secondary">
-          添加、移除成员，或者调整成员的权限
+          {tr(
+            '配置可进入此空间的控制台成员：编辑权限可编排并发布流程与资源；只读权限仅可查看配置与试运行，适合线上巡检与排查。',
+            'Configure console access for this workspace: Editors can build and publish flows and resources; Viewers can inspect configurations and run tests without modifying live resources.',
+          )}
         </div>
         <div className="flex items-center gap-[8px]">
           <Select
-            placeholder="选择要加入的用户"
+            placeholder={tr('选择要加入的用户', 'Select user to add')}
             filter
             value={addUserId || undefined}
             onChange={v => onAddUserChange(String(v))}
@@ -208,11 +237,8 @@ const SpaceMembersModal = ({
           <Select
             value={addRole}
             onChange={v => onAddRoleChange(Number(v))}
-            optionList={[
-              { label: '编辑权限', value: 1 },
-              { label: '只读权限', value: 2 },
-            ]}
-            className="w-[120px]"
+            optionList={roleOptions}
+            className="w-[130px]"
           />
           <Button
             disabled={!addUserId || memberBusy}
@@ -230,7 +256,7 @@ const SpaceMembersModal = ({
               }
             }}
           >
-            添加
+            {tr('添加', 'Add')}
           </Button>
         </div>
         <Table
@@ -240,14 +266,14 @@ const SpaceMembersModal = ({
             dataSource: members,
             columns: [
               {
-                title: '成员',
+                title: tr('成员', 'Member'),
                 render: (_: unknown, r: MemberDraft) => {
                   const u = allUsers.find(x => x.user_id === r.user_id);
                   return u ? `${u.name || u.email} (${u.email})` : r.user_id;
                 },
               },
               {
-                title: '权限',
+                title: tr('权限', 'Role'),
                 width: 150,
                 render: (_: unknown, r: MemberDraft) => (
                   <Select
@@ -263,17 +289,14 @@ const SpaceMembersModal = ({
                         ),
                       )
                     }
-                    optionList={[
-                      { label: '编辑权限', value: 1 },
-                      { label: '只读权限', value: 2 },
-                    ]}
+                    optionList={roleOptions}
                   />
                 ),
               },
               {
-                title: '操作',
+                title: tr('操作', 'Actions'),
                 align: 'left',
-                width: 80,
+                width: 90,
                 render: (_: unknown, r: { user_id: string }) => (
                   <Button
                     size="small"
@@ -286,7 +309,7 @@ const SpaceMembersModal = ({
                       )
                     }
                   >
-                    移除
+                    {tr('移除', 'Remove')}
                   </Button>
                 ),
               },
@@ -300,15 +323,21 @@ const SpaceMembersModal = ({
 
 const confirmDeleteSpace = (sp: AdminSpace, onDeleted: () => void) => {
   Modal.confirm({
-    title: `删除工作空间「${sp.name}」？`,
-    content:
-      '删除工作空间会同时移除所有成员关联，并吊销该工作空间下的全部 API Key。删除前请确认相关资源已备份。',
-    okText: '确认删除',
+    title: tr(
+      `删除工作空间「${sp.name}」？`,
+      `Delete workspace "${sp.name}"?`,
+    ),
+    content: tr(
+      '删除后将移除所有成员关联，并立即吊销绑定该空间的全部 API Key（线上 SDK 调用将返回 401）。请先确认线上流量已迁移且相关资源已备份。',
+      'Deleting this workspace removes all member associations and immediately revokes every API key bound to it (live SDK calls will return HTTP 401). Confirm that traffic has been migrated and resources backed up first.',
+    ),
+    okText: tr('确认删除', 'Delete'),
+    cancelText: tr('取消', 'Cancel'),
     okButtonProps: { type: 'danger' },
     onOk: async () => {
       try {
         await adminFetch(`/api/admin/spaces/${sp.id}`, { method: 'DELETE' });
-        Toast.success('工作空间已删除');
+        Toast.success(tr('工作空间已删除', 'Workspace deleted'));
         onDeleted();
       } catch (e) {
         Toast.error((e as Error).message);
@@ -366,7 +395,7 @@ const useSpaceMembers = (onUpdated: () => void) => {
         return false;
       }
       setMembers(next);
-      Toast.success('工作空间成员已更新');
+      Toast.success(tr('工作空间成员已更新', 'Workspace members updated'));
       onUpdated();
       return true;
     } catch (e) {
@@ -443,7 +472,11 @@ export const AdminSpacesPage = () => {
           description: editSpace.description,
         }),
       });
-      Toast.success(editSpace.id ? '工作空间已更新' : '工作空间已创建');
+      Toast.success(
+        editSpace.id
+          ? tr('工作空间已更新', 'Workspace updated')
+          : tr('工作空间已创建', 'Workspace created'),
+      );
       setEditSpace(null);
       load();
     } catch (e) {
@@ -453,22 +486,25 @@ export const AdminSpacesPage = () => {
 
   return (
     <AdminPageShell
-      title="工作空间"
-      description="创建与管理工作空间，配置空间成员及其编辑或只读权限。"
+      title={tr('工作空间', 'Workspaces')}
+      description={tr(
+        '按业务线、项目或环境（如开发 / 生产）隔离工作流、知识库、工具资源与 SDK API Key 的访问边界，并为团队成员分配编辑或只读权限。',
+        'Isolate workflows, knowledge bases, tools, and SDK API key boundaries by business line, project, or environment (such as dev / prod), and assign Editor or Viewer roles to team members.',
+      )}
       extra={
         <Button
           color="hgltplus"
           className="!bg-[#2B5CFF]"
           onClick={() => setEditSpace({ name: '', description: '' })}
         >
-          创建工作空间
+          {tr('创建工作空间', 'Create Workspace')}
         </Button>
       }
     >
       <div className="flex items-center gap-[8px]">
         <div className="w-[280px]">
           <Input
-            placeholder="搜索工作空间名称"
+            placeholder={tr('搜索工作空间名称', 'Search workspace name')}
             value={keyword}
             onChange={v => {
               setKeyword(v);
@@ -478,7 +514,7 @@ export const AdminSpacesPage = () => {
           />
         </div>
         <Button theme="borderless" onClick={load}>
-          刷新
+          {tr('刷新', 'Refresh')}
         </Button>
       </div>
 

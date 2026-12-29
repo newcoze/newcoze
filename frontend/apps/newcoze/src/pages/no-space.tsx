@@ -19,6 +19,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { Button, Empty } from '@coze-arch/coze-design';
 import { IconCozIllusAdd } from '@coze-arch/coze-design/illustrations';
+import { tr } from '@newcoze-arch/i18n';
 import { useIsSettled, useUserInfo } from '@newcoze-arch/foundation-sdk';
 import { useSpaceStore } from '@newcoze-foundation/space-store';
 import { buildDefaultSpacePath } from '@newcoze-foundation/space-ui-adapter';
@@ -53,11 +54,17 @@ export const NoSpacePage = () => {
     <div className="h-full w-full flex items-center justify-center p-[24px]">
       <Empty
         image={<IconCozIllusAdd width="160" height="160" />}
-        title="未加入工作空间"
+        title={tr('未加入工作空间', 'No Workspace Assigned')}
         description={
           userInfo?.is_admin
-            ? '管理员不会自动加入所有工作空间。请在管理后台创建工作空间，并将自己或成员加入该工作空间。'
-            : '当前账号未加入任何工作空间，请联系系统管理员将账号添加到目标工作空间。'
+            ? tr(
+                '工作空间用于按业务线或项目隔离流程、知识库与 SDK API Key。管理员账号不会自动加入所有空间，请先在管理后台创建工作空间并将自己或团队成员加入。',
+                'Workspaces isolate flows, knowledge bases, and SDK API keys by project or business line. System admins are not automatically added to workspaces—create one in the Admin Console and add yourself or your team.',
+              )
+            : tr(
+                '当前账号尚未加入任何工作空间。请联系系统管理员将你添加到对应业务空间后再进入编排或调试。',
+                'Your account has not been added to any workspace yet. Contact a system administrator to join a workspace before building or testing resources.',
+              )
         }
       >
         <div className="flex items-center justify-center gap-[12px] mt-[16px]">
@@ -74,14 +81,14 @@ export const NoSpacePage = () => {
                 .catch(() => undefined);
             }}
           >
-            刷新工作空间列表
+            {tr('刷新工作空间列表', 'Refresh Workspaces')}
           </Button>
           {userInfo?.is_admin ? (
             <Button
               color="hgltplus"
               onClick={() => navigate('/admin/spaces')}
             >
-              前往管理后台
+              {tr('前往管理后台', 'Go to Admin Console')}
             </Button>
           ) : null}
         </div>

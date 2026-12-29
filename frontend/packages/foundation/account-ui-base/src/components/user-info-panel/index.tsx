@@ -32,7 +32,7 @@ import {
 } from '@newcoze-foundation/account-adapter';
 import { UpdateUserAvatar } from '@newcoze-common/biz-components';
 import { REPORT_EVENTS, createReportEvent } from '@newcoze-arch/report-events';
-import { I18n } from '@newcoze-arch/i18n';
+import { I18n, tr } from '@newcoze-arch/i18n';
 import { refreshUserInfo } from '@newcoze-arch/foundation-sdk';
 import { Form, type Upload } from '@newcoze-arch/bot-semi';
 import { isApiError } from '@newcoze-arch/bot-http';
@@ -96,7 +96,7 @@ const WrappedPasswordInput: React.FC<
         mode="password"
         value={oldPassword}
         onChange={val => setOldPassword(val ?? '')}
-        placeholder="当前密码"
+        placeholder={tr('当前密码', 'Current password')}
         autoFocus
       />
       <Input
@@ -104,7 +104,7 @@ const WrappedPasswordInput: React.FC<
         value={value}
         onChange={onChange}
         onEnterPress={onEnterPress}
-        placeholder="新密码"
+        placeholder={tr('新密码', 'New password')}
       />
     </div>
   );

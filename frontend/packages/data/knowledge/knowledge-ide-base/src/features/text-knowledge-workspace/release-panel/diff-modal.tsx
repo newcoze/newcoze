@@ -16,6 +16,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
+import { tr } from '@newcoze-arch/i18n';
 import { KnowledgeApi } from '@newcoze-arch/bot-api';
 import {
   Banner,
@@ -33,12 +34,12 @@ import type { ReleaseInfo, ReleaseSliceItem, SliceDiffItem } from '@newcoze-arch
 
 const changeTag = (t?: number) => {
   if (t === 1) {
-    return <Tag color="green">新增</Tag>;
+    return <Tag color="green">{tr('新增', 'Added')}</Tag>;
   }
   if (t === 2) {
-    return <Tag color="red">删除</Tag>;
+    return <Tag color="red">{tr('删除', 'Removed')}</Tag>;
   }
-  return <Tag color="yellow">修改</Tag>;
+  return <Tag color="yellow">{tr('修改', 'Modified')}</Tag>;
 };
 
 export interface DiffModalProps {
@@ -90,7 +91,7 @@ export const DiffModal = ({
           size: 50,
         });
         if (res?.code !== 0) {
-          Toast.error(res?.msg || '对比失败');
+          Toast.error(res?.msg || tr('对比失败', 'Comparison failed'));
           return;
         }
         setChanges(res.changes ?? []);
@@ -102,7 +103,7 @@ export const DiffModal = ({
           deleted: s?.deleted_count ?? 0,
         });
       } catch (e) {
-        Toast.error('对比请求网络异常');
+        Toast.error(tr('对比请求网络异常', 'Network error while comparing versions'));
       } finally {
         setLoading(false);
       }
@@ -123,11 +124,13 @@ export const DiffModal = ({
   }, [visible, initialBaseId, initialTargetId, query]);
 
   const options = [
-    { label: '当前草稿 (draft)', value: '0' },
+    { label: tr('当前草稿', 'Current Draft'), value: '0' },
     ...releases
       .filter(r => r.status === 2 || r.status === 3)
       .map(r => ({
-        label: `${r.version || ''}${r.status === 3 ? ' (revoked)' : ''}`,
+        label: `${r.version || ''}${
+          r.status === 3 ? tr('（已下架）', ' (unlisted)') : ''
+        }`,
         value: r.release_id || '',
       })),
   ];
@@ -137,12 +140,12 @@ export const DiffModal = ({
       visible={visible}
       onCancel={onClose}
       footer={null}
-      title="版本切片对比"
+      title={tr('知识库版本内容对比', 'Compare Knowledge Base Versions')}
       width={960}
     >
       <div className="mb-[12px] flex items-center gap-[12px]">
         <div className="flex items-center gap-[6px]">
-          <span className="text-sm">基准：</span>
+          <span className="text-sm">{tr('基准版本：', 'Base:')}</span>
           <Select
             style={{ width: 200 }}
             optionList={options}
@@ -151,7 +154,7 @@ export const DiffModal = ({
           />
         </div>
         <div className="flex items-center gap-[6px]">
-          <span className="text-sm">目标：</span>
+          <span className="text-sm">{tr('对比版本：', 'Target:')}</span>
           <Select
             style={{ width: 200 }}
             optionList={options}
@@ -165,45 +168,57 @@ export const DiffModal = ({
           disabled={baseId === '0' && targetId === '0'}
           onClick={() => query(baseId, targetId)}
         >
-          对比
+          {tr('开始对比', 'Compare')}
         </Button>
         <span className="text-xs text-[var(--semi-color-text-2)]">
-          草稿为 target=0（不能两侧同时为草稿）
+          {tr(
+            '可在发版前核对草稿与线上版本的内容差异，避免误删或误改重要片段',
+            'Review chunk-level changes between the draft and live versions before rollout',
+          )}
         </span>
       </div>
       {baseId === '0' && targetId === '0' ? (
         <Banner
           type="warning"
           bordered={false}
-          description="基准与目标不能同时为当前草稿，请选择至少一个已发布 Release。"
+          description={tr(
+            '基准版本与对比版本不能同时选择「当前草稿」，请至少在一侧选择一个历史发布版本。',
+            'Base and Target cannot both be "Current Draft". Select at least one published version.',
+          )}
         />
       ) : null}
       {summary ? (
         <div className="mb-[12px] flex gap-[12px]">
           <Card bodyStyle={{ padding: 12 }} className="flex-1">
-            <div className="text-xs text-[var(--semi-color-text-2)]">新增切片</div>
+            <div className="text-xs text-[var(--semi-color-text-2)]">
+              {tr('新增片段', 'Added Chunks')}
+            </div>
             <div className="text-xl font-semibold text-green-600">
               +{summary.added}
             </div>
           </Card>
           <Card bodyStyle={{ padding: 12 }} className="flex-1">
-            <div className="text-xs text-[var(--semi-color-text-2)]">修改切片</div>
+            <div className="text-xs text-[var(--semi-color-text-2)]">
+              {tr('修改片段', 'Modified Chunks')}
+            </div>
             <div className="text-xl font-semibold text-orange-500">
               ~{summary.modified}
             </div>
           </Card>
           <Card bodyStyle={{ padding: 12 }} className="flex-1">
-            <div className="text-xs text-[var(--semi-color-text-2)]">删除切片</div>
+            <div className="text-xs text-[var(--semi-color-text-2)]">
+              {tr('移除片段', 'Removed Chunks')}
+            </div>
             <div className="text-xl font-semibold text-red-500">
               -{summary.deleted}
             </div>
           </Card>
           <Card bodyStyle={{ padding: 12 }} className="flex-1">
             <div className="text-xs text-[var(--semi-color-text-2)]">
-              切片变更总数 {total}
+              {tr(`变更总数 ${total}`, `Total Changes: ${total}`)}
             </div>
             <div className="text-sm text-[var(--semi-color-text-2)]">
-              展示前 {changes.length} 条
+              {tr(`展示前 ${changes.length} 条`, `Showing top ${changes.length}`)}
             </div>
           </Card>
         </div>
@@ -229,22 +244,26 @@ export const DiffModal = ({
                     {c.document_name || c.document_id}
                   </span>
                   <span className="text-xs text-[var(--semi-color-text-2)]">
-                    slice: {c.slice_id}
+                    #{c.slice_id}
                   </span>
                 </div>
                 <Button size="small" theme="borderless">
-                  {open ? '收起' : '展开对比'}
+                  {open ? tr('收起', 'Collapse') : tr('展开对比', 'View Diff')}
                 </Button>
               </div>
               <Collapsible isOpen={open}>
                 <div className="grid grid-cols-2 gap-[8px] border-0 border-t border-solid border-[var(--semi-color-border)] p-[8px]">
                   <div className="max-h-[240px] overflow-auto whitespace-pre-wrap rounded-[4px] bg-[var(--semi-color-fill-0)] p-[8px] text-xs">
-                    <div className="mb-[4px] font-medium text-red-500">旧内容</div>
-                    {c.old_content || '(空)'}
+                    <div className="mb-[4px] font-medium text-red-500">
+                      {tr('原内容', 'Before')}
+                    </div>
+                    {c.old_content || tr('(空)', '(Empty)')}
                   </div>
                   <div className="max-h-[240px] overflow-auto whitespace-pre-wrap rounded-[4px] bg-[var(--semi-color-fill-0)] p-[8px] text-xs">
-                    <div className="mb-[4px] font-medium text-green-600">新内容</div>
-                    {c.new_content || '(空)'}
+                    <div className="mb-[4px] font-medium text-green-600">
+                      {tr('新内容', 'After')}
+                    </div>
+                    {c.new_content || tr('(空)', '(Empty)')}
                   </div>
                 </div>
               </Collapsible>
@@ -291,7 +310,7 @@ export const SlicesDrawer = ({
           size,
         });
         if (res?.code !== 0) {
-          Toast.error(res?.msg || '加载切片失败');
+          Toast.error(res?.msg || tr('加载内容片段失败', 'Failed to load chunks'));
           setList([]);
           return;
         }
@@ -299,7 +318,7 @@ export const SlicesDrawer = ({
         setTotal(Number(res.total || 0));
         setPage(p);
       } catch (e) {
-        Toast.error('加载切片网络异常');
+        Toast.error(tr('加载内容片段时网络异常', 'Network error while loading chunks'));
       } finally {
         setLoading(false);
       }
@@ -317,7 +336,10 @@ export const SlicesDrawer = ({
     <SideSheet
       visible={visible}
       onCancel={onClose}
-      title={`快照切片 · ${versionLabel || ''}`}
+      title={tr(
+        `版本收录片段 · ${versionLabel || ''}`,
+        `Version Chunks · ${versionLabel || ''}`,
+      )}
       width={880}
     >
       <Table<ReleaseSliceItem>
@@ -326,11 +348,11 @@ export const SlicesDrawer = ({
         loading={loading}
         dataSource={list}
         columns={[
-          { title: '文档', dataIndex: 'document_name', width: 180 },
-          { title: '类型', dataIndex: 'block_type', width: 80 },
-          { title: '字符数', dataIndex: 'char_count', width: 80 },
+          { title: tr('所属文档', 'Document'), dataIndex: 'document_name', width: 180 },
+          { title: tr('类型', 'Type'), dataIndex: 'block_type', width: 80 },
+          { title: tr('字符数', 'Chars'), dataIndex: 'char_count', width: 80 },
           {
-            title: '切片正文（自包含快照）',
+            title: tr('该版本锁定的线上检索文本', 'Indexed Content in This Version'),
             dataIndex: 'content',
             render: (text: string) => (
               <div className="max-h-[120px] overflow-auto whitespace-pre-wrap text-xs">

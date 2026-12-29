@@ -17,6 +17,7 @@
 /* eslint-disable max-lines -- multi-resource configuration panel */
 import { useEffect, useState } from 'react';
 
+import { tr } from '@newcoze-arch/i18n';
 import {
   Button,
   Checkbox,
@@ -186,7 +187,7 @@ export const AgentResourcesPanel = ({
     <div className="flex flex-col gap-[8px]">
       {/* 1. Skills (Progressive Disclosure) */}
       <FormCard
-        header={`Skills (${skills.length})`}
+        header={tr(`技能 Skills (${skills.length})`, `Skills (${skills.length})`)}
         actionButton={
           !readonly ? (
             <Button
@@ -194,23 +195,28 @@ export const AgentResourcesPanel = ({
               theme="borderless"
               onClick={() => setSkillModalOpen(true)}
             >
-              + 添加
+              {tr('+ 添加', '+ Add')}
             </Button>
           ) : null
         }
       >
         {skills.length === 0 ? (
           <div className="text-[12px] coz-fg-dim">
-            未关联 Skill。关联后 Agent
-            将在初始化时仅加载名称与描述，按需渐进式读取 SKILL.md 与参考文档。
+            {tr(
+              '未关联技能（Skill）。关联后 Agent 启动时仅注入技能摘要以节省上下文，仅在命中具体场景时按需读取完整的作业规范（SKILL.md）与脚本。',
+              'No Skills linked. At startup, the Agent loads only concise skill summaries to save context, reading the full SKILL.md playbook and scripts on demand when relevant.',
+            )}
           </div>
         ) : (
           <div className="flex flex-col gap-[8px]">
             {skills.map((sk, idx) => {
               const meta = skillMetaMap[sk.skill_id];
               const versionOptions = [
-                { label: '最新已发布', value: '' },
-                { label: '草稿 (仅调试)', value: 'draft' },
+                { label: tr('最新已发布版', 'Latest Published'), value: '' },
+                {
+                  label: tr('当前草稿（仅调试）', 'Current Draft (Debug Only)'),
+                  value: 'draft',
+                },
                 ...(meta?.versions ?? []).map(v => ({
                   label: v.version,
                   value: v.version,
@@ -245,7 +251,7 @@ export const AgentResourcesPanel = ({
                           })
                         }
                       >
-                        移除
+                        {tr('移除', 'Remove')}
                       </Button>
                     ) : null}
                   </div>
@@ -253,7 +259,7 @@ export const AgentResourcesPanel = ({
                     <Select
                       size="small"
                       disabled={readonly}
-                      className="w-[150px]"
+                      className="w-[155px]"
                       value={sk.version ?? ''}
                       optionList={versionOptions}
                       onChange={v =>
@@ -269,7 +275,9 @@ export const AgentResourcesPanel = ({
                         })
                       }
                     >
-                      <span className="text-[12px]">允许执行 scripts/</span>
+                      <span className="text-[12px]">
+                        {tr('允许运行 scripts/', 'Allow scripts/')}
+                      </span>
                     </Checkbox>
                   </div>
                 </div>
@@ -281,19 +289,24 @@ export const AgentResourcesPanel = ({
 
       {/* 1.5 Workspace File Libraries (Strictly Read-Only) */}
       <FormCard
-        header={`文件库（只读） (${fileboxes.length})`}
+        header={tr(
+          `文件库（只读） (${fileboxes.length})`,
+          `File Libraries (Read-Only) (${fileboxes.length})`,
+        )}
         actionButton={
           !readonly ? (
             <Button size="small" theme="borderless" onClick={openFileBoxPicker}>
-              + 添加文件库
+              {tr('+ 添加文件库', '+ Add Library')}
             </Button>
           ) : null
         }
       >
         {fileboxes.length === 0 ? (
           <div className="text-[12px] coz-fg-dim">
-            未绑定工作空间文件库。绑定后 Agent 可只读浏览文件内容，Skill
-            脚本可从 /workspace/&lt;slug&gt; 读取文件。
+            {tr(
+              '未绑定空间文件库。绑定后 Agent 可按只读方式浏览模板、配置与参考数据，技能脚本也可在沙箱 /workspace/<标识> 目录下直接读取。',
+              'No File Libraries mounted. Mounted libraries give the Agent read-only access to templates, configs, and reference data—also accessible to skill scripts under /workspace/<slug>.',
+            )}
           </div>
         ) : (
           <div className="flex flex-col gap-[8px]">
@@ -305,7 +318,7 @@ export const AgentResourcesPanel = ({
                 <div className="flex items-center justify-between gap-[6px]">
                   <div className="flex items-center gap-[6px] min-w-0">
                     <Tag size="small" color="green">
-                      只读
+                      {tr('只读', 'Read-Only')}
                     </Tag>
                     <span className="text-[12px] font-medium truncate">
                       {fb.name || fb.filebox_id}
@@ -329,7 +342,7 @@ export const AgentResourcesPanel = ({
                         })
                       }
                     >
-                      移除
+                      {tr('移除', 'Remove')}
                     </Button>
                   ) : null}
                 </div>
@@ -337,7 +350,10 @@ export const AgentResourcesPanel = ({
                   size="small"
                   disabled={readonly}
                   value={fb.sub_path ?? ''}
-                  placeholder="可选：限定只读子目录前缀，如 reports/2026"
+                  placeholder={tr(
+                    '可选：限定可见子目录前缀，如 reports/2026',
+                    'Optional: restrict to sub-folder prefix, e.g. reports/2026',
+                  )}
                   onChange={v => {
                     const next = fileboxes.map((it, i) =>
                       i === idx ? { ...it, sub_path: v } : it,
@@ -353,7 +369,7 @@ export const AgentResourcesPanel = ({
 
       {/* 2. Tools (MCP Only) */}
       <FormCard
-        header={`Tools (${mcpTools.length})`}
+        header={tr(`MCP 工具 (${mcpTools.length})`, `MCP Tools (${mcpTools.length})`)}
         actionButton={
           !readonly ? (
             <Button size="small" theme="borderless" onClick={openMCPModal}>
@@ -364,7 +380,10 @@ export const AgentResourcesPanel = ({
       >
         {mcpTools.length === 0 ? (
           <div className="text-[12px] coz-fg-dim">
-            未挂载 MCP 工具。添加后由 Agent 在多轮推理中自主决策调用。
+            {tr(
+              '未挂载 MCP 工具。添加后 Agent 可在推理中按需查询外部系统或执行业务操作；勾选「需审批」可在调用前暂停并交由调用方确认。',
+              'No MCP tools mounted. Mounted tools let the Agent query external systems or trigger business actions; check "Approval" to pause and request caller confirmation before running.',
+            )}
           </div>
         ) : (
           <div className="flex flex-col gap-[6px]">
@@ -397,7 +416,9 @@ export const AgentResourcesPanel = ({
                       patch({ mcp_tools: next });
                     }}
                   >
-                    <span className="text-[11px]">需审批</span>
+                    <span className="text-[11px]">
+                      {tr('需审批', 'Approval')}
+                    </span>
                   </Checkbox>
                   {!readonly ? (
                     <Button
@@ -412,7 +433,7 @@ export const AgentResourcesPanel = ({
                         })
                       }
                     >
-                      删
+                      {tr('移除', 'Remove')}
                     </Button>
                   ) : null}
                 </div>
@@ -424,7 +445,10 @@ export const AgentResourcesPanel = ({
 
       {/* 3. Knowledge Bases (Autonomous Retrieval) */}
       <FormCard
-        header={`知识库 (${knowledgeList.length})`}
+        header={tr(
+          `知识库 (${knowledgeList.length})`,
+          `Knowledge Bases (${knowledgeList.length})`,
+        )}
         actionButton={
           !readonly ? (
             <Button
@@ -432,14 +456,17 @@ export const AgentResourcesPanel = ({
               theme="borderless"
               onClick={openKnowledgePicker}
             >
-              + 添加
+              {tr('+ 添加', '+ Add')}
             </Button>
           ) : null
         }
       >
         {knowledgeList.length === 0 ? (
           <div className="text-[12px] coz-fg-dim">
-            未关联知识库。关联后 Agent 将自主决定是否以及如何检索知识库。
+            {tr(
+              '未关联知识库。关联后 Agent 会根据任务需要自主组织查询词并检索匹配的业务文档片段作为回答依据。',
+              'No Knowledge Bases linked. Linked knowledge bases let the Agent formulate queries autonomously to ground its answers in your documents.',
+            )}
           </div>
         ) : (
           <div className="flex flex-col gap-[8px]">
@@ -464,14 +491,16 @@ export const AgentResourcesPanel = ({
                       })
                     }
                   >
-                    移除
+                    {tr('移除', 'Remove')}
                   </Button>
                 ) : null}
               </div>
             ))}
             <div className="grid grid-cols-2 gap-[8px] pt-[4px]">
               <div>
-                <div className="text-[11px] coz-fg-dim mb-[2px]">默认 TopK</div>
+                <div className="text-[11px] coz-fg-dim mb-[2px]">
+                  {tr('单次召回条数 (TopK)', 'Default TopK')}
+                </div>
                 <InputNumber
                   size="small"
                   className="w-full"
@@ -491,7 +520,7 @@ export const AgentResourcesPanel = ({
               </div>
               <div>
                 <div className="text-[11px] coz-fg-dim mb-[2px]">
-                  最低相似度
+                  {tr('最低相关度阈值', 'Min Relevance Score')}
                 </div>
                 <InputNumber
                   size="small"
@@ -546,17 +575,23 @@ export const AgentResourcesPanel = ({
 
       {mcpModalNode}
 
-      {/* Knowledge Picker Modal */}
+      {/* File Library Picker Modal */}
       <Modal
         visible={fileBoxModalOpen}
-        title="绑定工作空间文件库（只读）"
+        title={tr(
+          '绑定工作空间文件库（只读挂载）',
+          'Mount Workspace File Libraries (Read-Only)',
+        )}
         footer={null}
         onCancel={() => setFileBoxModalOpen(false)}
       >
         <div className="flex flex-col gap-[8px] max-h-[360px] overflow-y-auto">
           {fileBoxOptions.length === 0 ? (
             <div className="text-[12px] coz-fg-dim py-[20px] text-center">
-              当前工作空间暂无文件库，请先在左侧「文件库」页面创建并上传文件。
+              {tr(
+                '当前工作空间暂无文件库，请先在空间左侧「文件库」页面创建并上传参考文件。',
+                'No File Libraries in this workspace yet. Create one and upload files under the workspace "File Libraries" page first.',
+              )}
             </div>
           ) : (
             fileBoxOptions.map(fb => {
@@ -575,11 +610,12 @@ export const AgentResourcesPanel = ({
                         /workspace/{fb.slug}
                       </Tag>
                       <Tag size="small" color="grey">
-                        {fb.file_count} 文件
+                        {tr(`${fb.file_count} 文件`, `${fb.file_count} files`)}
                       </Tag>
                     </div>
                     <div className="text-[12px] coz-fg-dim truncate mt-[2px]">
-                      {fb.description || '只读文件存储资源'}
+                      {fb.description ||
+                        tr('只读文件库资源', 'Read-only file library')}
                     </div>
                   </div>
                   <Button
@@ -603,7 +639,7 @@ export const AgentResourcesPanel = ({
                       }
                     }}
                   >
-                    {added ? '已添加' : '添加'}
+                    {added ? tr('已添加', 'Added') : tr('添加', 'Add')}
                   </Button>
                 </div>
               );
@@ -615,54 +651,65 @@ export const AgentResourcesPanel = ({
       {/* Knowledge Picker Modal */}
       <Modal
         visible={kbModalOpen}
-        title="关联知识库"
+        title={tr('关联知识库', 'Link Knowledge Bases')}
         footer={null}
         onCancel={() => setKbModalOpen(false)}
       >
         <div className="flex flex-col gap-[8px] max-h-[360px] overflow-y-auto">
-          {kbOptions.map(kb => {
-            const added = knowledgeList.some(k => k.knowledge_id === kb.res_id);
-            return (
-              <div
-                key={kb.res_id}
-                className="p-[10px] rounded-[6px] border border-solid coz-stroke-primary flex items-center justify-between gap-[8px]"
-              >
-                <div className="min-w-0">
-                  <div className="text-[13px] font-medium truncate">
-                    {kb.name}
-                  </div>
-                  <div className="text-[12px] coz-fg-dim truncate">
-                    {kb.description || '暂无描述'}
-                  </div>
-                </div>
-                <Button
-                  size="small"
-                  theme={added ? 'light' : 'solid'}
-                  onClick={() => {
-                    if (added) {
-                      patch({
-                        knowledge_list: knowledgeList.filter(
-                          k => k.knowledge_id !== kb.res_id,
-                        ),
-                      });
-                    } else {
-                      const nextItem: AgentKnowledgeRefDTO = {
-                        knowledge_id: kb.res_id,
-                        version: 'latest',
-                        name: kb.name,
-                        description: kb.description,
-                      };
-                      patch({
-                        knowledge_list: [...knowledgeList, nextItem],
-                      });
-                    }
-                  }}
+          {kbOptions.length === 0 ? (
+            <div className="text-[12px] coz-fg-dim py-[20px] text-center">
+              {tr(
+                '当前工作空间暂无知识库，请先在空间左侧「知识库」页面创建并发布。',
+                'No Knowledge Bases in this workspace yet. Create and publish one under the workspace "Knowledge" page first.',
+              )}
+            </div>
+          ) : (
+            kbOptions.map(kb => {
+              const added = knowledgeList.some(
+                k => k.knowledge_id === kb.res_id,
+              );
+              return (
+                <div
+                  key={kb.res_id}
+                  className="p-[10px] rounded-[6px] border border-solid coz-stroke-primary flex items-center justify-between gap-[8px]"
                 >
-                  {added ? '已添加' : '添加'}
-                </Button>
-              </div>
-            );
-          })}
+                  <div className="min-w-0">
+                    <div className="text-[13px] font-medium truncate">
+                      {kb.name}
+                    </div>
+                    <div className="text-[12px] coz-fg-dim truncate">
+                      {kb.description || tr('暂无描述', 'No description')}
+                    </div>
+                  </div>
+                  <Button
+                    size="small"
+                    theme={added ? 'light' : 'solid'}
+                    onClick={() => {
+                      if (added) {
+                        patch({
+                          knowledge_list: knowledgeList.filter(
+                            k => k.knowledge_id !== kb.res_id,
+                          ),
+                        });
+                      } else {
+                        const nextItem: AgentKnowledgeRefDTO = {
+                          knowledge_id: kb.res_id,
+                          version: 'latest',
+                          name: kb.name,
+                          description: kb.description,
+                        };
+                        patch({
+                          knowledge_list: [...knowledgeList, nextItem],
+                        });
+                      }
+                    }}
+                  >
+                    {added ? tr('已添加', 'Added') : tr('添加', 'Add')}
+                  </Button>
+                </div>
+              );
+            })
+          )}
         </div>
       </Modal>
     </div>

@@ -113,4 +113,16 @@ class FlowIntl {
 export const getUnReactiveLanguage = () => _I18n.language;
 export const I18n = new FlowIntl();
 
+export const isEnLocale = (): boolean => {
+  const lang =
+    _I18n.language ||
+    (typeof localStorage !== 'undefined'
+      ? localStorage.getItem('i18next')
+      : '') ||
+    '';
+  return lang.toLowerCase().startsWith('en');
+};
+
+export const tr = <T = string>(zh: T, en: T): T => (isEnLocale() ? en : zh);
+
 export { type I18nKeysNoOptionsType, type I18nKeysHasOptionsType };

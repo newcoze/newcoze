@@ -16,6 +16,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
+import { tr } from '@newcoze-arch/i18n';
 import { Toast } from '@coze-arch/coze-design';
 
 /** Resource kinds that can own custom groups. Mirrors SpaceSubModuleEnum. */
@@ -78,7 +79,9 @@ const post = async <T>(
   });
   const json = (await res.json()) as IApiResult<T>;
   if (!res.ok || json.code !== 0) {
-    throw new Error(json.msg || `请求失败 (${res.status})`);
+    throw new Error(
+      json.msg || tr(`请求失败 (${res.status})`, `Request failed (${res.status})`),
+    );
   }
   return json.data as T;
 };
@@ -266,20 +269,30 @@ export const useResourceGroups = (
     async (name: string) => {
       const trimmed = name.trim();
       if (!trimmed) {
-        Toast.warning('请填写分组名称');
+        Toast.warning(tr('请填写分组名称', 'Please enter a group name'));
         return false;
       }
       if (trimmed.length > MAX_GROUP_NAME_LENGTH) {
-        Toast.warning(`分组名称最多 ${MAX_GROUP_NAME_LENGTH} 个字符`);
+        Toast.warning(
+          tr(
+            `分组名称最多 ${MAX_GROUP_NAME_LENGTH} 个字符`,
+            `Group name cannot exceed ${MAX_GROUP_NAME_LENGTH} characters`,
+          ),
+        );
         return false;
       }
       if ((cache.get(key)?.length ?? 0) >= MAX_GROUPS_PER_SCOPE) {
-        Toast.warning(`最多只能创建 ${MAX_GROUPS_PER_SCOPE} 个分组`);
+        Toast.warning(
+          tr(
+            `最多只能创建 ${MAX_GROUPS_PER_SCOPE} 个分组`,
+            `You can create up to ${MAX_GROUPS_PER_SCOPE} groups`,
+          ),
+        );
         return false;
       }
       try {
         await createGroup(spaceId, resType, trimmed);
-        Toast.success('分组已创建');
+        Toast.success(tr('分组已创建', 'Group created'));
         await loadGroups(spaceId, resType);
         return true;
       } catch (e) {
@@ -294,16 +307,21 @@ export const useResourceGroups = (
     async (groupId: string, name: string) => {
       const trimmed = name.trim();
       if (!trimmed) {
-        Toast.warning('请填写分组名称');
+        Toast.warning(tr('请填写分组名称', 'Please enter a group name'));
         return false;
       }
       if (trimmed.length > MAX_GROUP_NAME_LENGTH) {
-        Toast.warning(`分组名称最多 ${MAX_GROUP_NAME_LENGTH} 个字符`);
+        Toast.warning(
+          tr(
+            `分组名称最多 ${MAX_GROUP_NAME_LENGTH} 个字符`,
+            `Group name cannot exceed ${MAX_GROUP_NAME_LENGTH} characters`,
+          ),
+        );
         return false;
       }
       try {
         await renameGroup({ spaceId, resType, groupId, name: trimmed });
-        Toast.success('分组已更新');
+        Toast.success(tr('分组已更新', 'Group updated'));
         await loadGroups(spaceId, resType);
         return true;
       } catch (e) {
@@ -318,7 +336,7 @@ export const useResourceGroups = (
     async (groupId: string) => {
       try {
         await deleteGroup(spaceId, resType, groupId);
-        Toast.success('分组已删除');
+        Toast.success(tr('分组已删除', 'Group deleted'));
         await loadGroups(spaceId, resType);
         return true;
       } catch (e) {

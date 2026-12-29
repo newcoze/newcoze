@@ -26,6 +26,7 @@ import {
   useResourceGroups,
 } from '@newcoze-foundation/space-ui-adapter';
 import { useSpaceStore } from '@newcoze-foundation/space-store';
+import { tr } from '@newcoze-arch/i18n';
 import { useUserInfo } from '@newcoze-arch/foundation-sdk';
 import {
   ConnectionFormModal,
@@ -106,81 +107,97 @@ const PUBLISH_STATUS_BY_VIEW: Record<ResourceView, number> = {
   unpublished: 1,
 };
 
-const KIND_META: Record<
-  ResourceKind,
-  {
-    title: string;
-    subtitle: string;
-    createLabel: string;
-    hasPublishFilter: boolean;
-    detailPath: (spaceId: string, item: ResourceListItem) => string;
-  }
-> = {
-  workflows: {
-    title: '工作流',
-    subtitle:
-      '在画布上用节点串联模型调用与工具调用，形成可复用的自动化流程。发布后可通过 API 触发。',
-    createLabel: '新建工作流',
-    hasPublishFilter: true,
-    detailPath: (sid, it) =>
-      `/work_flow?space_id=${sid}&workflow_id=${it.res_id}`,
-  },
-  chatflows: {
-    title: '对话流',
-    subtitle:
-      '在画布上编排多轮对话流程，由平台管理会话历史，支持流式输出与逐轮调试。',
-    createLabel: '新建对话流',
-    hasPublishFilter: true,
-    detailPath: (sid, it) =>
-      `/work_flow?space_id=${sid}&workflow_id=${it.res_id}`,
-  },
-  knowledge: {
-    title: '知识库',
-    subtitle:
-      '管理自建向量知识库与外部知识库（遵循 Dify 协议）。文档切分并向量化后，供工作流与对话流检索。',
-    createLabel: '新建知识库',
-    hasPublishFilter: true,
-    detailPath: (sid, it) =>
-      `/space/${sid}/knowledge/${it.res_id}${it.res_sub_type === 1 ? '?source=external' : ''}`,
-  },
-  mcp: {
-    title: 'MCP',
-    subtitle:
-      '接入远程 MCP 服务（Streamable HTTP 或 SSE），同步其工具列表，供工作流与大模型调用。',
-    createLabel: '接入 MCP',
-    hasPublishFilter: false,
-    detailPath: (sid, it) => `/space/${sid}/mcp/${it.res_id}`,
-  },
-  skills: {
-    title: 'Skills',
-    subtitle:
-      '管理供 Agent 节点加载的指令包。一个 Skill 由 SKILL.md、scripts/、references/、assets/ 组成，Agent 按需读取。',
-    createLabel: '新建 / 导入 Skill',
-    hasPublishFilter: true,
-    detailPath: (sid, it) => `/space/${sid}/skills/${it.res_id}`,
-  },
-  files: {
-    title: '文件库',
-    subtitle:
-      '管理工作空间的只读文件集，支持目录结构、单文件上传与 ZIP 导入。Agent 节点可在沙箱内以 /workspace/<slug> 路径读取。',
-    createLabel: '新建文件库',
-    hasPublishFilter: false,
-    detailPath: (sid, it) => `/space/${sid}/files/${it.res_id}`,
-  },
-  databases: {
-    title: '数据库',
-    subtitle:
-      '管理外部关系型数据库连接（PostgreSQL / MySQL / SQL Server / Oracle），并勾选允许工作流访问的表。',
-    createLabel: '新建连接',
-    hasPublishFilter: false,
-    detailPath: (sid, it) => `/space/${sid}/database/${it.res_id}`,
-  },
+interface KindMeta {
+  title: string;
+  subtitle: string;
+  createLabel: string;
+  hasPublishFilter: boolean;
+  detailPath: (spaceId: string, item: ResourceListItem) => string;
+}
+
+const getKindMeta = (kind: ResourceKind): KindMeta => {
+  const map: Record<ResourceKind, KindMeta> = {
+    workflows: {
+      title: tr('工作流', 'Workflows'),
+      subtitle: tr(
+        '编排信息提取、内容生成、单据审核等单次自动化处理流程。发布上线后，业务系统可通过 SDK 按结构化入参发起同步、异步或流式调用，并获取标准化结果。',
+        'Build single-request automation flows for tasks such as data extraction, content generation, and automated review. Once published, your application can invoke them synchronously, asynchronously, or via streaming through the SDK with structured inputs and outputs.',
+      ),
+      createLabel: tr('新建工作流', 'New Workflow'),
+      hasPublishFilter: true,
+      detailPath: (sid, it) =>
+        `/work_flow?space_id=${sid}&workflow_id=${it.res_id}`,
+    },
+    chatflows: {
+      title: tr('对话流', 'Chatflows'),
+      subtitle: tr(
+        '编排智能客服、业务助手、交互引导等多轮会话流程。草稿支持逐轮试运行；发布后，业务系统可通过 SDK 传入用户输入与会话标识，流式接收回复并自动衔接上下文。',
+        'Build multi-turn conversational flows for customer support, AI assistants, and guided interactions. Test drafts turn by turn; once published, your application can pass user messages and a conversation ID via the SDK to stream replies with managed multi-turn context.',
+      ),
+      createLabel: tr('新建对话流', 'New Chatflow'),
+      hasPublishFilter: true,
+      detailPath: (sid, it) =>
+        `/work_flow?space_id=${sid}&workflow_id=${it.res_id}`,
+    },
+    knowledge: {
+      title: tr('知识库', 'Knowledge Bases'),
+      subtitle: tr(
+        '沉淀业务文档、表格、FAQ 或对接企业既有检索服务。既可作为工作流、对话流与 Agent 的回答依据，也可由业务系统通过 SDK 按已发布版本直接检索；编辑草稿不影响线上查询。',
+        'Manage business documents, spreadsheets, FAQs, or connect existing enterprise retrieval services. Ground answers in workflows, chatflows, and Agents, or query published versions directly via the SDK—editing drafts never disrupts live traffic.',
+      ),
+      createLabel: tr('新建知识库', 'New Knowledge Base'),
+      hasPublishFilter: true,
+      detailPath: (sid, it) =>
+        `/space/${sid}/knowledge/${it.res_id}${it.res_sub_type === 1 ? '?source=external' : ''}`,
+    },
+    mcp: {
+      title: 'MCP',
+      subtitle: tr(
+        '将企业内部业务接口或第三方服务接入为标准工具，让工作流与 Agent 在处理线上请求时能够实时查询业务数据或执行业务操作。',
+        'Connect internal business APIs or third-party services as standard tools so workflows and Agents can query live business data or execute real actions while handling requests.',
+      ),
+      createLabel: tr('接入 MCP', 'Connect MCP'),
+      hasPublishFilter: false,
+      detailPath: (sid, it) => `/space/${sid}/mcp/${it.res_id}`,
+    },
+    skills: {
+      title: 'Skills',
+      subtitle: tr(
+        '沉淀特定业务场景的作业规范（SOP）、参考资料与辅助脚本，供 Agent 在执行复杂任务时按需加载复用，避免把大量业务规则堆叠在单条提示词中。',
+        'Package domain-specific operating procedures (SOPs), reference docs, and helper scripts that Agents load on demand for complex tasks, keeping prompts clean and reusable across flows.',
+      ),
+      createLabel: tr('新建 / 导入 Skill', 'New / Import Skill'),
+      hasPublishFilter: true,
+      detailPath: (sid, it) => `/space/${sid}/skills/${it.res_id}`,
+    },
+    files: {
+      title: tr('文件库', 'File Libraries'),
+      subtitle: tr(
+        '集中存放业务模板、合规规范、参考底表等共享文件，供 Agent 与代码脚本在运行期间只读读取；线上执行期间文件内容锁定不变，防止并发读写冲突或被误改。',
+        'Store shared business templates, compliance specs, and reference files for read-only access by Agents and code scripts; in-flight runs see a consistent file view and cannot accidentally modify or delete shared files.',
+      ),
+      createLabel: tr('新建文件库', 'New File Library'),
+      hasPublishFilter: false,
+      detailPath: (sid, it) => `/space/${sid}/files/${it.res_id}`,
+    },
+    databases: {
+      title: tr('数据库', 'Databases'),
+      subtitle: tr(
+        '连接业务系统的关系型数据库（PostgreSQL / MySQL / SQL Server / Oracle）并按表授权访问范围，让工作流在受控边界内读取业务数据或回写处理结果。',
+        'Connect external relational databases (PostgreSQL / MySQL / SQL Server / Oracle) and authorize specific tables so workflows can read live records or write back results within controlled boundaries.',
+      ),
+      createLabel: tr('新建连接', 'New Connection'),
+      hasPublishFilter: false,
+      detailPath: (sid, it) => `/space/${sid}/database/${it.res_id}`,
+    },
+  };
+  return map[kind];
 };
 
 export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
   const { space_id = '' } = useParams();
   const navigate = useNavigate();
-  const meta = KIND_META[kind];
+  const meta = getKindMeta(kind);
   const userInfo = useUserInfo() as { user_id_str?: string } | null;
   const uid = userInfo?.user_id_str || '';
   const spaceRole = useSpaceStore(state => {
@@ -214,23 +231,23 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
   // Empty state copy reflects the filter that is currently applied.
   const emptyTitle = (() => {
     if (subTypeFilter === '0') {
-      return '暂无自建知识库';
+      return tr('暂无自建知识库', 'No built-in knowledge bases yet');
     }
     if (subTypeFilter === '1') {
-      return '暂无外部知识库';
+      return tr('暂无外部知识库', 'No external knowledge bases yet');
     }
     if (groupFilter === 'ungrouped') {
-      return `暂无未分组${meta.title}`;
+      return tr(`暂无未分组${meta.title}`, `No ungrouped ${meta.title.toLowerCase()}`);
     }
     switch (view) {
       case 'starred':
-        return '暂无收藏资源';
+        return tr('暂无收藏资源', 'No starred resources yet');
       case 'published':
-        return `暂无已发布${meta.title}`;
+        return tr(`暂无已发布${meta.title}`, `No published ${meta.title.toLowerCase()} yet`);
       case 'unpublished':
-        return `暂无未发布${meta.title}`;
+        return tr(`暂无未发布${meta.title}`, `No draft ${meta.title.toLowerCase()} yet`);
       default:
-        return `暂无${meta.title}`;
+        return tr(`暂无${meta.title}`, `No ${meta.title.toLowerCase()} yet`);
     }
   })();
 
@@ -305,7 +322,9 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
       });
       const json = await res.json();
       if (!res.ok || json.code !== 0) {
-        throw new Error(json.msg || `加载失败 (${res.status})`);
+        throw new Error(
+          json.msg || tr(`加载失败 (${res.status})`, `Failed to load (${res.status})`),
+        );
       }
       setItems(json.data?.list || []);
       setTotal(json.data?.total || 0);
@@ -353,7 +372,12 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
 
   const toggleStar = async (item: ResourceListItem) => {
     if (!canEdit) {
-      Toast.warning('当前为只读成员，无法修改收藏状态');
+      Toast.warning(
+        tr(
+          '当前为只读成员，无法修改收藏状态',
+          'Read-only members cannot change workspace stars',
+        ),
+      );
       return;
     }
     const next = !item.is_starred;
@@ -371,9 +395,11 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
       });
       const json = await res.json();
       if (!res.ok || json.code !== 0) {
-        throw new Error(json.msg || '操作失败');
+        throw new Error(json.msg || tr('操作失败', 'Action failed'));
       }
-      Toast.success(next ? '已收藏' : '已取消收藏');
+      Toast.success(
+        next ? tr('已收藏', 'Starred') : tr('已取消收藏', 'Star removed'),
+      );
       loadList();
     } catch (e) {
       if (!isSessionExpiredError(e)) {
@@ -384,7 +410,12 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
 
   const handleAssignGroup = async (item: ResourceListItem, groupId: string) => {
     if (!canEdit) {
-      Toast.warning('当前为只读成员，无法修改资源分组');
+      Toast.warning(
+        tr(
+          '当前为只读成员，无法修改资源分组',
+          'Read-only members cannot change resource groups',
+        ),
+      );
       return false;
     }
     try {
@@ -394,7 +425,11 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
         resId: item.res_id,
         groupId,
       });
-      Toast.success(groupId ? '已加入分组' : '已移出分组');
+      Toast.success(
+        groupId
+          ? tr('已加入分组', 'Added to group')
+          : tr('已移出分组', 'Removed from group'),
+      );
       setGroupPickerTarget(null);
       await Promise.all([loadList(), refreshGroups()]);
       return true;
@@ -427,42 +462,57 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
 
   const handleDelete = (item: ResourceListItem) => {
     Modal.confirm({
-      title: `确认删除「${item.name}」？`,
+      title: tr(`确认删除「${item.name}」？`, `Delete "${item.name}"?`),
       content:
         kind === 'databases'
-          ? '删除连接会同时移除已勾选的表配置，外部数据库中的数据不受影响。若该连接仍被工作流引用，删除会被拦截。'
+          ? tr(
+              '删除此连接将同步移除平台内已授权的表范围（外部业务数据库中的真实数据不受影响）。若线上或草稿工作流仍在引用该连接，系统将拦截删除。',
+              'Deleting this connection removes its authorized table list in Newcoze (your external database data is untouched). Deletion is blocked if any draft or published workflow still references it.',
+            )
           : kind === 'mcp'
-            ? '删除 MCP 服务会同时移除已同步的工具快照。若该服务仍被工作流引用，删除会被拦截。'
+            ? tr(
+                '删除此 MCP 服务将移除已同步的工具列表。若线上或草稿工作流、Agent 仍在调用其工具，系统将拦截删除以防线上请求失败。',
+                'Deleting this MCP service removes its synced tool catalog. Deletion is blocked if any draft or published workflow or Agent still references its tools.',
+              )
             : kind === 'skills'
-              ? '删除 Skill 会同时移除其草稿与全部版本配置。若该 Skill 仍被工作流中的 Agent 节点引用，删除会被拦截。'
+              ? tr(
+                  '删除此 Skill 将移除其草稿与全部历史版本。若仍有工作流中的 Agent 节点引用该 Skill，系统将拦截删除。',
+                  'Deleting this Skill removes its draft and all published versions. Deletion is blocked if any Agent node still references it.',
+                )
               : kind === 'files'
-                ? '删除文件库会同时移除其文件目录索引。若该文件库仍被工作流中的 Agent 节点引用，删除会被拦截。'
-                : '删除后不可恢复。删除前请确认没有工作流或对话流仍在引用该资源。',
-      okText: '删除',
+                ? tr(
+                    '删除此文件库将移除其中所有共享文件。若仍有工作流中的 Agent 节点挂载该文件库，系统将拦截删除。',
+                    'Deleting this file library removes all shared files inside it. Deletion is blocked if any Agent node still mounts it.',
+                  )
+                : tr(
+                    '删除后不可恢复，线上通过 SDK 对该资源的调用将立即失效。删除前请确认业务系统与关联流程已不再依赖该资源。',
+                    'This action cannot be undone, and any live SDK calls targeting this resource will fail immediately. Confirm that no business integrations or flows still depend on it.',
+                  ),
+      okText: tr('删除', 'Delete'),
       okButtonProps: { type: 'danger' },
       onOk: async () => {
         try {
           if (kind === 'databases') {
             await datasourceApi.deleteConnection(item.res_id);
-            Toast.success('已删除');
+            Toast.success(tr('已删除', 'Deleted'));
             loadList();
             return;
           }
           if (kind === 'mcp') {
             await mcpApi.deleteServer(item.res_id);
-            Toast.success('已删除');
+            Toast.success(tr('已删除', 'Deleted'));
             loadList();
             return;
           }
           if (kind === 'skills') {
             await skillApi.deleteSkill(space_id, item.res_id);
-            Toast.success('已删除');
+            Toast.success(tr('已删除', 'Deleted'));
             loadList();
             return;
           }
           if (kind === 'files') {
             await fileboxApi.deleteBox(space_id, item.res_id);
-            Toast.success('已删除');
+            Toast.success(tr('已删除', 'Deleted'));
             loadList();
             return;
           }
@@ -483,9 +533,9 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           });
           const json = await res.json();
           if (!res.ok || (typeof json.code === 'number' && json.code !== 0)) {
-            throw new Error(json.msg || '删除失败');
+            throw new Error(json.msg || tr('删除失败', 'Failed to delete'));
           }
-          Toast.success('已删除');
+          Toast.success(tr('已删除', 'Deleted'));
           loadList();
         } catch (e) {
           if (
@@ -509,7 +559,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
   const handleCreate = async () => {
     const name = createName.trim();
     if (!name) {
-      Toast.warning('请填写名称');
+      Toast.warning(tr('请填写名称', 'Please enter a name'));
       return;
     }
     setCreating(true);
@@ -542,12 +592,12 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
       });
       const json = await res.json();
       if (!res.ok || (typeof json.code === 'number' && json.code !== 0)) {
-        throw new Error(json.msg || '创建失败');
+        throw new Error(json.msg || tr('创建失败', 'Failed to create'));
       }
       setCreateOpen(false);
       setCreateName('');
       setCreateDesc('');
-      Toast.success('创建成功');
+      Toast.success(tr('创建成功', 'Created'));
 
       // Jump straight into the new resource's editor / detail page instead of
       // leaving the user on the list page.
@@ -590,7 +640,12 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           </h1>
           <p className="text-[13px] coz-fg-secondary mt-[4px] mb-0">
             {meta.subtitle}
-            {!canEdit ? '（当前为只读成员：可查看与调试，不能修改）' : ''}
+            {!canEdit
+              ? tr(
+                  '（当前为只读成员：可查看编排与试运行调试，不能修改或发布线上版本）',
+                  ' (Read-only member: you can inspect and test-run drafts, but cannot edit or publish live versions)',
+                )
+              : ''}
           </p>
         </div>
         <Button
@@ -636,7 +691,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
       <div className="flex items-center gap-[10px]">
         <div className="w-[260px]">
           <Input
-            placeholder={`搜索${meta.title}名称...`}
+            placeholder={tr(`搜索${meta.title}名称...`, `Search ${meta.title.toLowerCase()}...`)}
             value={keyword}
             onChange={v => {
               setKeyword(v);
@@ -650,7 +705,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           onClick={loadList}
           data-testid="resource-refresh-button"
         >
-          刷新
+          {tr('刷新', 'Refresh')}
         </Button>
       </div>
 
@@ -661,8 +716,14 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
             title={emptyTitle}
             description={
               canEdit
-                ? `点击右上角「${meta.createLabel}」开始创建。`
-                : '当前为只读成员，请联系工作空间的编辑成员添加资源。'
+                ? tr(
+                    `点击右上角「${meta.createLabel}」开始创建；编排并发布后即可交由业务端通过 SDK 接入调用。`,
+                    `Click "${meta.createLabel}" in the top right to start building. Once published, it can be integrated by your application via the SDK.`,
+                  )
+                : tr(
+                    '当前为只读成员，请联系工作空间的编辑成员创建并发布资源。',
+                    'You have read-only access in this workspace. Contact an editor member to create and publish resources.',
+                  )
             }
           />
         </div>
@@ -691,23 +752,30 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
         confirmLoading={creating}
         onCancel={() => setCreateOpen(false)}
         onOk={handleCreate}
-        okText="创建"
+        okText={tr('创建', 'Create')}
       >
         <div className="flex flex-col gap-[12px]">
           <div>
-            <div className="text-[13px] mb-[4px]">名称 *</div>
+            <div className="text-[13px] mb-[4px]">
+              {tr('名称 *', 'Name *')}
+            </div>
             <Input
               value={createName}
               onChange={setCreateName}
-              placeholder={`输入${meta.title}名称`}
+              placeholder={tr(`输入${meta.title}名称`, `Enter a name for this ${meta.title.toLowerCase()}`)}
             />
           </div>
           <div>
-            <div className="text-[13px] mb-[4px]">描述</div>
+            <div className="text-[13px] mb-[4px]">
+              {tr('业务用途说明', 'Business Description')}
+            </div>
             <Input
               value={createDesc}
               onChange={setCreateDesc}
-              placeholder={`说明该${meta.title}的用途，便于后续检索与复用`}
+              placeholder={tr(
+                `说明该${meta.title}解决的业务场景；发布后也会在 SDK 资源查询结果中展示，便于研发侧核对`,
+                `Describe the business scenario; also returned in SDK discovery responses so engineers can identify it`,
+              )}
             />
           </div>
         </div>
@@ -716,7 +784,12 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
       <GroupPickerModal
         visible={Boolean(groupPickerTarget)}
         title={
-          groupPickerTarget ? `「${groupPickerTarget.name}」的分组` : '选择分组'
+          groupPickerTarget
+            ? tr(
+                `「${groupPickerTarget.name}」的分组`,
+                `Group for "${groupPickerTarget.name}"`,
+              )
+            : tr('选择分组', 'Select Group')
         }
         groups={customGroups.map(g => ({
           group_id: g.group_id,
@@ -743,7 +816,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
 
       <GroupNameModal
         visible={groupCreateOpen}
-        title="新建分组"
+        title={tr('新建分组', 'New Group')}
         onCancel={() => setGroupCreateOpen(false)}
         onOk={async name => {
           const ok = await createCustomGroup(name);
@@ -850,12 +923,24 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           visible={blockedModalOpen}
           title={
             kind === 'mcp'
-              ? '无法删除：MCP 服务仍被工作流引用'
+              ? tr(
+                  '无法删除：该 MCP 服务仍被流程引用',
+                  'Cannot Delete: MCP Service Still Referenced',
+                )
               : kind === 'skills'
-                ? '无法删除：Skill 仍被工作流引用'
+                ? tr(
+                    '无法删除：该 Skill 仍被流程引用',
+                    'Cannot Delete: Skill Still Referenced',
+                  )
                 : kind === 'files'
-                  ? '无法删除：文件库仍被工作流引用'
-                  : '无法删除：连接仍被工作流引用'
+                  ? tr(
+                      '无法删除：该文件库仍被流程引用',
+                      'Cannot Delete: File Library Still Referenced',
+                    )
+                  : tr(
+                      '无法删除：该数据库连接仍被流程引用',
+                      'Cannot Delete: Database Connection Still Referenced',
+                    )
           }
           workflows={blockedRefs}
           onClose={() => setBlockedModalOpen(false)}

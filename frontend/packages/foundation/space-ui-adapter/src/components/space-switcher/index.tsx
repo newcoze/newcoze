@@ -20,6 +20,7 @@ import { useEffect, useState } from 'react';
 import { DEFAULT_SPACE_SUB_MENU } from '@newcoze-foundation/space-ui-base';
 import { useSpaceStore } from '@newcoze-foundation/space-store';
 import { localStorageService } from '@newcoze-foundation/local-storage';
+import { tr } from '@newcoze-arch/i18n';
 import {
   IconCozArrowDown,
   IconCozWorkspace,
@@ -99,7 +100,7 @@ export const SpaceSwitcher = ({
     return (
       <div className="h-[48px] px-[8px] flex items-center gap-[8px] rounded-[8px] coz-fg-dim text-[13px]">
         <IconCozWorkspace />
-        <span>未加入工作空间</span>
+        <span>{tr('未加入工作空间', 'No workspace joined')}</span>
       </div>
     );
   }
@@ -114,7 +115,7 @@ export const SpaceSwitcher = ({
       render={
         <div className="w-[248px] py-[6px]">
           <div className="px-[12px] py-[6px] text-[12px] font-medium coz-fg-secondary">
-            切换工作空间
+            {tr('切换工作空间', 'Switch Workspace')}
           </div>
           <div className="max-h-[360px] overflow-y-auto overscroll-contain">
             {spaceList.map(item => {
@@ -122,8 +123,8 @@ export const SpaceSwitcher = ({
               const selected = id === activeSpace?.id;
               const roleLabel =
                 (item as unknown as { role_type?: number }).role_type === 1
-                  ? '编辑'
-                  : '只读';
+                  ? tr('编辑', 'Editor')
+                  : tr('只读', 'Viewer');
               return (
                 <div
                   key={id}
@@ -161,7 +162,7 @@ export const SpaceSwitcher = ({
       <div
         role="button"
         tabIndex={0}
-        title="切换工作空间"
+        title={tr('切换工作空间', 'Switch Workspace')}
         className="cursor-pointer w-full group"
         data-testid="workspace-space-switcher"
       >
@@ -184,7 +185,7 @@ export const SpaceSwitcher = ({
             ellipsis={{ showTooltip: true, rows: 1 }}
             className="flex-1 coz-fg-primary text-[14px] font-[500]"
           >
-            {activeSpace?.name || '选择工作空间'}
+            {activeSpace?.name || tr('选择工作空间', 'Select Workspace')}
           </Typography.Text>
           <IconCozArrowDown
             className={[

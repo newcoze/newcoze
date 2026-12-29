@@ -15,6 +15,7 @@
  */
 
 /* eslint-disable @newcoze-arch/max-line-per-function */
+import { isEnLocale, tr } from '@newcoze-arch/i18n';
 import { Avatar, Button, Table, Tag, Typography } from '@coze-arch/coze-design';
 
 export interface ResourceListItem {
@@ -68,10 +69,19 @@ export const StarToggleButton = ({
     disabled={disabled}
     title={
       disabled
-        ? '当前为只读成员，无法修改收藏状态'
+        ? tr(
+            '当前为只读成员，无法修改空间收藏状态',
+            'Read-only members cannot change workspace stars',
+          )
         : isStarred
-          ? '取消收藏（工作空间内共享）'
-          : '添加收藏（置顶显示）'
+          ? tr(
+              '取消收藏（全空间成员共享置顶）',
+              'Remove star (shared across this workspace)',
+            )
+          : tr(
+              '添加收藏（对空间内所有成员置顶显示）',
+              'Star (pinned to top for everyone in this workspace)',
+            )
     }
     onClick={e => {
       e.stopPropagation();
@@ -92,7 +102,7 @@ export const StarToggleButton = ({
 
 const formatUpdatedAt = (updatedAt: number) =>
   new Date(updatedAt > 1e12 ? updatedAt : updatedAt * 1000).toLocaleDateString(
-    'zh-CN',
+    isEnLocale() ? 'en-US' : 'zh-CN',
   );
 
 export interface ResourceTableProps {
@@ -182,7 +192,7 @@ export const ResourceTable = ({
           }),
           columns: [
             {
-              title: '名称',
+              title: tr('名称', 'Name'),
               render: (_: unknown, r: ResourceListItem) => (
                 <div className="flex items-center gap-[10px] min-w-0">
                   <Avatar
@@ -208,7 +218,9 @@ export const ResourceTable = ({
                           color={r.res_sub_type === 1 ? 'purple' : 'blue'}
                           className="ml-[6px]"
                         >
-                          {r.res_sub_type === 1 ? '外部' : '自建'}
+                          {r.res_sub_type === 1
+                            ? tr('外部', 'External')
+                            : tr('自建', 'Built-in')}
                         </Tag>
                       ) : null}
                       {isMCP ? (
@@ -237,14 +249,14 @@ export const ResourceTable = ({
                         ? `${r.host}:${r.port}/${r.database_name}`
                         : isMCP && r.endpoint
                           ? r.endpoint
-                          : r.description || '暂无描述'}
+                          : r.description || tr('暂无描述', 'No description')}
                     </div>
                   </div>
                 </div>
               ),
             },
             {
-              title: '分组',
+              title: tr('分组', 'Group'),
               width: 140,
               render: (_: unknown, r: ResourceListItem) => (
                 <span
@@ -261,46 +273,65 @@ export const ResourceTable = ({
                   data-testid={`resource-group-badge-${r.res_id}`}
                   title={
                     r.group_id && r.group_id !== '0'
-                      ? `分组：${r.group_name}（点击修改）`
-                      : '未分组（点击加入分组）'
+                      ? tr(
+                          `分组：${r.group_name}（点击修改）`,
+                          `Group: ${r.group_name} (click to change)`,
+                        )
+                      : tr(
+                          '未分组（点击加入分组）',
+                          'Ungrouped (click to assign)',
+                        )
                   }
                 >
-                  {r.group_id && r.group_id !== '0' ? r.group_name : '未分组'}
+                  {r.group_id && r.group_id !== '0'
+                    ? r.group_name
+                    : tr('未分组', 'Ungrouped')}
                 </span>
               ),
             },
             {
               title: isDatabase
-                ? '已选表'
+                ? tr('已授权表', 'Authorized Tables')
                 : isMCP
-                  ? '工具 / 状态'
+                  ? tr('工具 / 状态', 'Tools / Status')
                   : isSkill
-                    ? '文件 / 状态'
+                    ? tr('文件 / 状态', 'Files / Status')
                     : isFiles
-                      ? '文件 / 用量'
-                      : '状态',
-              width: isMCP || isSkill || isFiles ? 160 : 90,
+                      ? tr('文件 / 用量', 'Files / Usage')
+                      : tr('线上状态', 'Status'),
+              width: isMCP || isSkill || isFiles ? 160 : 110,
               render: (_: unknown, r: ResourceListItem) =>
                 isDatabase ? (
                   <span className="text-[13px] coz-fg-secondary">
-                    {r.table_count ?? r.biz_status ?? 0} 张
+                    {tr(
+                      `${r.table_count ?? r.biz_status ?? 0} 张`,
+                      `${r.table_count ?? r.biz_status ?? 0}`,
+                    )}
                   </span>
                 ) : isMCP ? (
                   <div className="flex items-center gap-[6px]">
                     <span className="text-[13px] coz-fg-secondary">
-                      {r.tool_count ?? 0} 个
+                      {tr(
+                        `${r.tool_count ?? 0} 个`,
+                        `${r.tool_count ?? 0} tools`,
+                      )}
                     </span>
                     <Tag
                       color={r.biz_status === 1 ? 'green' : 'grey'}
                       size="small"
                     >
-                      {r.biz_status === 1 ? '已启用' : '已停用'}
+                      {r.biz_status === 1
+                        ? tr('已启用', 'Enabled')
+                        : tr('已停用', 'Disabled')}
                     </Tag>
                   </div>
                 ) : isSkill ? (
                   <div className="flex items-center gap-[6px]">
                     <span className="text-[13px] coz-fg-secondary">
-                      {r.file_count ?? 1} 文件
+                      {tr(
+                        `${r.file_count ?? 1} 文件`,
+                        `${r.file_count ?? 1} files`,
+                      )}
                     </span>
                     <Tag
                       color={
@@ -313,16 +344,19 @@ export const ResourceTable = ({
                       size="small"
                     >
                       {r.biz_status === 2
-                        ? '已发布'
+                        ? tr('已发布', 'Published')
                         : r.biz_status === 3
-                          ? '已下架'
-                          : '草稿'}
+                          ? tr('已下架', 'Unlisted')
+                          : tr('草稿', 'Draft')}
                     </Tag>
                   </div>
                 ) : isFiles ? (
                   <div className="flex items-center gap-[6px]">
                     <span className="text-[13px] coz-fg-secondary">
-                      {r.file_count ?? 0} 文件
+                      {tr(
+                        `${r.file_count ?? 0} 文件`,
+                        `${r.file_count ?? 0} files`,
+                      )}
                     </span>
                     <Tag color="grey" size="small">
                       {formatBytes(r.used_bytes)}
@@ -333,14 +367,16 @@ export const ResourceTable = ({
                     color={r.publish_status === 2 ? 'green' : 'grey'}
                     size="small"
                   >
-                    {r.publish_status === 2 ? '已发布' : '未发布'}
+                    {r.publish_status === 2
+                      ? tr('已发布', 'Published')
+                      : tr('未发布', 'Draft')}
                   </Tag>
                 ) : (
                   <span className="coz-fg-dim text-[12px]">—</span>
                 ),
             },
             {
-              title: '创建者',
+              title: tr('创建者', 'Creator'),
               width: 130,
               render: (_: unknown, r: ResourceListItem) => (
                 <span className="text-[13px]">
@@ -349,7 +385,7 @@ export const ResourceTable = ({
               ),
             },
             {
-              title: '更新时间',
+              title: tr('更新时间', 'Updated'),
               width: 120,
               render: (_: unknown, r: ResourceListItem) => (
                 <span className="text-[13px] coz-fg-secondary">
@@ -358,7 +394,7 @@ export const ResourceTable = ({
               ),
             },
             {
-              title: '操作',
+              title: tr('操作', 'Actions'),
               align: 'left',
               width: isDatabase ? 160 : 120,
               render: (_: unknown, r: ResourceListItem) => (
@@ -377,7 +413,7 @@ export const ResourceTable = ({
                       theme="borderless"
                       onClick={() => onEdit(r)}
                     >
-                      编辑
+                      {tr('编辑', 'Edit')}
                     </Button>
                   ) : null}
                   {canEdit ? (
@@ -387,7 +423,7 @@ export const ResourceTable = ({
                       type="danger"
                       onClick={() => onDelete(r)}
                     >
-                      删除
+                      {tr('删除', 'Delete')}
                     </Button>
                   ) : null}
                 </div>

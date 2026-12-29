@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { tr } from '@newcoze-arch/i18n';
 import {
   Input,
   InputNumber,
@@ -23,13 +24,13 @@ import {
 } from '@coze-arch/coze-design';
 
 import {
-  GEMINI_BACKEND_OPTIONS,
   GEMINI_BACKEND_VERTEX_AI,
   MODEL_CLASS_GEMINI,
   MODEL_CLASS_OPENAI,
-  MODEL_CLASS_OPTIONS,
   MODEL_PROTOCOL_HINTS,
-  THINKING_TYPE_OPTIONS,
+  getGeminiBackendOptions,
+  getModelClassOptions,
+  getThinkingTypeOptions,
   type EditingModelState,
 } from './model-types';
 
@@ -59,10 +60,15 @@ const ProtocolExtraFields = ({
               checked={editing.by_azure}
               onChange={v => onChange(p => (p ? { ...p, by_azure: v } : p))}
             />
-            <span className="text-[13px]">使用 Azure OpenAI 接口</span>
+            <span className="text-[13px]">
+              {tr('使用 Azure OpenAI 部署', 'Use Azure OpenAI Deployment')}
+            </span>
           </div>
           <div className="text-[12px] coz-fg-secondary">
-            开启后按 Azure OpenAI 部署路由格式发起模型调用请求
+            {tr(
+              '接入微软 Azure 托管的 OpenAI 资源时开启，按 Azure 部署地址格式发起调用',
+              'Enable when connecting to Microsoft Azure OpenAI deployments',
+            )}
           </div>
         </div>
         {editing.by_azure ? (
@@ -74,7 +80,10 @@ const ProtocolExtraFields = ({
               placeholder="2024-10-21"
             />
             <div className="text-[12px] coz-fg-secondary mt-[4px]">
-              Azure OpenAI 接口请求的 api-version 查询参数版本
+              {tr(
+                '对应 Azure 门户中该部署所用的 API 版本号',
+                'API version configured for your Azure OpenAI deployment',
+              )}
             </div>
           </div>
         ) : null}
@@ -86,18 +95,22 @@ const ProtocolExtraFields = ({
     return (
       <div className="flex flex-col gap-[10px]">
         <div>
-          <div className="text-[13px] mb-[4px]">Gemini 接入方式</div>
+          <div className="text-[13px] mb-[4px]">
+            {tr('Gemini 接入平台', 'Gemini Platform')}
+          </div>
           <Select
             value={editing.gemini_backend}
             onChange={v =>
               onChange(p => (p ? { ...p, gemini_backend: Number(v) } : p))
             }
-            optionList={GEMINI_BACKEND_OPTIONS}
+            optionList={getGeminiBackendOptions()}
             className="w-full"
           />
           <div className="text-[12px] coz-fg-secondary mt-[4px]">
-            决定通过 Google AI Studio 还是 Google Cloud Vertex AI 端点调用
-            Gemini
+            {tr(
+              '选择通过 Google AI Studio 密钥还是 Google Cloud Vertex AI 企业端点调用',
+              'Choose whether to call Gemini via Google AI Studio API key or Google Cloud Vertex AI',
+            )}
           </div>
         </div>
         {editing.gemini_backend === GEMINI_BACKEND_VERTEX_AI ? (
@@ -112,7 +125,10 @@ const ProtocolExtraFields = ({
                 placeholder="my-gcp-project"
               />
               <div className="text-[12px] coz-fg-secondary mt-[4px]">
-                Vertex AI 请求所属的 GCP 项目 ID
+                {tr(
+                  'Vertex AI 资源所在的 GCP 项目 ID',
+                  'GCP project ID hosting Vertex AI',
+                )}
               </div>
             </div>
             <div>
@@ -125,7 +141,10 @@ const ProtocolExtraFields = ({
                 placeholder="us-central1"
               />
               <div className="text-[12px] coz-fg-secondary mt-[4px]">
-                Vertex AI 模型部署所在的区域
+                {tr(
+                  'Vertex AI 模型所在区域（如 us-central1）',
+                  'Vertex AI deployment region (e.g. us-central1)',
+                )}
               </div>
             </div>
           </div>
@@ -150,38 +169,60 @@ export const ModelEditModal = ({
 
   return (
     <Modal
-      title={editing?.id ? '编辑模型' : '新增模型（保存前自动连通性测试）'}
+      title={
+        editing?.id
+          ? tr('编辑底层模型', 'Edit Underlying Model')
+          : tr(
+              '新增底层模型（保存前自动校验连通性）',
+              'New Underlying Model (Auto-Verified Before Save)',
+            )
+      }
       visible={Boolean(editing)}
       confirmLoading={saving}
       onCancel={onCancel}
       onOk={onSave}
-      okText="保存"
+      okText={tr('保存', 'Save')}
+      cancelText={tr('取消', 'Cancel')}
       width={560}
     >
       {editing ? (
         <div className="flex flex-col gap-[12px]">
           <div>
-            <div className="text-[13px] mb-[4px]">接口协议</div>
+            <div className="text-[13px] mb-[4px]">
+              {tr('接口格式', 'API Format')}
+            </div>
             <Select
               value={editing.model_class}
               onChange={v =>
                 onChange(p => (p ? { ...p, model_class: Number(v) } : p))
               }
-              optionList={MODEL_CLASS_OPTIONS}
+              optionList={getModelClassOptions()}
               className="w-full"
             />
             <div className="text-[12px] coz-fg-secondary mt-[4px]">
-              决定调用上游大模型 API 时使用的请求格式与流式解析协议
+              {tr(
+                '选择与模型供应商或网关一致的接口格式（主流云厂商与 vLLM / OneAPI 等网关通常选 OpenAI 兼容格式）',
+                'Select the API format matching your provider or gateway (most cloud providers and vLLM / LiteLLM gateways use OpenAI-Compatible)',
+              )}
             </div>
           </div>
           <div>
-            <div className="text-[13px] mb-[4px]">显示名称 *</div>
+            <div className="text-[13px] mb-[4px]">
+              {tr('显示名称 *', 'Display Name *')}
+            </div>
             <Input
               value={editing.model_name}
               onChange={v => onChange(p => (p ? { ...p, model_name: v } : p))}
+              placeholder={tr(
+                '例如：阿里云 Qwen-Plus（华北）、OpenAI GPT-4o 主节点',
+                'e.g. OpenAI GPT-4o Primary, Qwen-Plus (Prod)',
+              )}
             />
             <div className="text-[12px] coz-fg-secondary mt-[4px]">
-              在底层模型列表与模型分组编排中展示的识别名称
+              {tr(
+                '在底层模型列表与模型分组编排中展示的识别名称，便于区分不同供应商或地域节点',
+                'Human-readable label shown in model lists and Model Group failover ordering',
+              )}
             </div>
           </div>
           <div>
@@ -192,7 +233,10 @@ export const ModelEditModal = ({
               placeholder={hints.baseUrl}
             />
             <div className="text-[12px] coz-fg-secondary mt-[4px]">
-              模型服务根地址，影响所有引用该模型的工作流与对话流调用
+              {tr(
+                '上游模型服务的接口根地址，所有包含该模型的分组请求均发往此处',
+                'Root endpoint of the upstream model service where grouped calls are sent',
+              )}
             </div>
           </div>
           <div>
@@ -203,12 +247,18 @@ export const ModelEditModal = ({
               placeholder={hints.modelId}
             />
             <div className="text-[12px] coz-fg-secondary mt-[4px]">
-              传递给上游模型接口的实际模型标识（如 gpt-4o-mini）
+              {tr(
+                '调用上游接口时传入的实际模型名称或部署标识（如 gpt-4o-mini、qwen-plus）',
+                'Exact model identifier or deployment name sent to the provider (e.g. gpt-4o-mini)',
+              )}
             </div>
           </div>
           <div>
             <div className="text-[13px] mb-[4px]">
-              API Key {editing.id ? '（留空保留原密钥）' : ''}
+              API Key{' '}
+              {editing.id
+                ? tr('（留空保留原密钥）', '(leave blank to keep current key)')
+                : ''}
             </div>
             <Input
               mode="password"
@@ -216,21 +266,29 @@ export const ModelEditModal = ({
               onChange={v => onChange(p => (p ? { ...p, api_key: v } : p))}
             />
             <div className="text-[12px] coz-fg-secondary mt-[4px]">
-              调用上游模型接口的鉴权密钥，服务端加密保存
+              {tr(
+                '访问上游模型供应商的鉴权密钥，由平台服务端加密托管，不会暴露给 SDK 调用方',
+                'Provider authentication key stored encrypted on the server and never exposed to SDK callers',
+              )}
             </div>
           </div>
           <div>
-            <div className="text-[13px] mb-[4px]">思考 / 推理模式</div>
+            <div className="text-[13px] mb-[4px]">
+              {tr('深度思考 / 推理模式', 'Reasoning / Thinking Mode')}
+            </div>
             <Select
               value={editing.thinking_type}
               onChange={v =>
                 onChange(p => (p ? { ...p, thinking_type: Number(v) } : p))
               }
-              optionList={THINKING_TYPE_OPTIONS}
+              optionList={getThinkingTypeOptions()}
               className="w-full"
             />
             <div className="text-[12px] coz-fg-secondary mt-[4px]">
-              控制支持推理的模型在工作流 LLM 节点中是否开启深度思考过程
+              {tr(
+                '针对支持深度推理的模型，控制是否在输出最终答案前先执行思维链推理',
+                'Controls whether reasoning-capable models run chain-of-thought reasoning before generating the final answer',
+              )}
             </div>
           </div>
           <ProtocolExtraFields editing={editing} onChange={onChange} />
@@ -245,7 +303,10 @@ export const ModelEditModal = ({
                 }
               />
               <div className="text-[12px] coz-fg-secondary mt-[4px]">
-                单次模型响应允许生成的最大 Token 上限（0 表示沿用模型默认值）
+                {tr(
+                  '单次回复允许生成的最大长度上限（填 0 表示沿用模型自身默认值）',
+                  'Maximum output tokens per model response (set 0 to use the model default)',
+                )}
               </div>
             </div>
             <div className="flex flex-col gap-[2px]">
@@ -256,11 +317,15 @@ export const ModelEditModal = ({
                     onChange(p => (p ? { ...p, enable_base64_url: v } : p))
                   }
                 />
-                <span className="text-[13px]">Base64 图片</span>
+                <span className="text-[13px]">
+                  {tr('内联发送图片数据 (Base64)', 'Inline Image Data (Base64)')}
+                </span>
               </div>
               <div className="text-[12px] coz-fg-secondary">
-                开启后将多模态图片转为 Base64
-                内联传给上游，适用于上游无法直连图片 URL 的内网环境
+                {tr(
+                  '将传入的图片直接编码进请求体发送给模型；当外部模型服务无法直接访问平台内网文件地址时建议开启',
+                  'Embeds images directly in the request payload; enable this when an external LLM service cannot directly reach internal image URLs',
+                )}
               </div>
             </div>
             <div className="flex flex-col gap-[2px]">
@@ -271,11 +336,15 @@ export const ModelEditModal = ({
                     onChange(p => (p ? { ...p, skip_tls_verify: v } : p))
                   }
                 />
-                <span className="text-[13px]">跳过 TLS 校验</span>
+                <span className="text-[13px]">
+                  {tr('跳过 HTTPS 证书校验', 'Skip TLS Certificate Verification')}
+                </span>
               </div>
               <div className="text-[12px] coz-fg-secondary">
-                开启后跳过上游 HTTPS
-                证书校验，仅建议在私有部署自签名证书场景下使用
+                {tr(
+                  '仅在连接使用自签名证书的内网私有化推理服务时开启',
+                  'Enable only when connecting to internal self-hosted endpoints with self-signed HTTPS certificates',
+                )}
               </div>
             </div>
           </div>

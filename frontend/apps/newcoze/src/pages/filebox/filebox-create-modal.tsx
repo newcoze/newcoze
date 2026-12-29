@@ -16,6 +16,7 @@
 
 import { useState } from 'react';
 
+import { tr } from '@newcoze-arch/i18n';
 import {
   Input,
   InputNumber,
@@ -54,7 +55,7 @@ export const CreateFileBoxModal = ({
 
   const handleOk = async () => {
     if (!name.trim()) {
-      Toast.warning('请填写文件库名称');
+      Toast.warning(tr('请填写文件库名称', 'Please enter a file library name'));
       return;
     }
     setSubmitting(true);
@@ -66,7 +67,7 @@ export const CreateFileBoxModal = ({
         description: description.trim(),
         quota_bytes: Math.max(10, quotaMB) * 1024 * 1024,
       });
-      Toast.success('文件库创建成功');
+      Toast.success(tr('文件库已创建', 'File library created'));
       reset();
       onCreated(resp.filebox.id);
     } catch (e) {
@@ -78,7 +79,7 @@ export const CreateFileBoxModal = ({
 
   return (
     <Modal
-      title="新建文件库"
+      title={tr('新建共享文件库', 'New Shared File Library')}
       visible={visible}
       confirmLoading={submitting}
       onCancel={() => {
@@ -86,42 +87,65 @@ export const CreateFileBoxModal = ({
         onCancel();
       }}
       onOk={handleOk}
-      okText="创建"
+      okText={tr('创建', 'Create')}
     >
       <div className="flex flex-col gap-[12px]">
+        <div className="text-[12px] coz-fg-secondary">
+          {tr(
+            '集中管理供 Agent 与脚本在运行期间只读读取的业务模板、规范手册或参考数据表，避免在多个流程中重复上传文件。',
+            'Centralize business templates, handbooks, or reference tables for read-only access by Agents and scripts without duplicating uploads across flows.',
+          )}
+        </div>
         <div>
-          <div className="text-[13px] font-medium mb-[4px]">名称 *</div>
+          <div className="text-[13px] font-medium mb-[4px]">
+            {tr('名称 *', 'Name *')}
+          </div>
           <Input
             value={name}
             onChange={setName}
-            placeholder="例如：财务分析数据集 / 合同规范模板"
+            placeholder={tr(
+              '例如：财务核算底表 / 合同合规模板集',
+              'e.g. Financial Lookup Tables / Contract Templates',
+            )}
           />
         </div>
         <div>
           <div className="text-[13px] font-medium mb-[4px]">
-            目录标识（Slug）
+            {tr('挂载目录标识（Slug）', 'Mount Directory Slug')}
           </div>
           <Input
             value={slug}
             onChange={setSlug}
-            placeholder="留空自动生成，如 sales-data（将只读挂载至 /workspace/<slug>）"
+            placeholder={tr(
+              '留空自动生成，例如 sales-data（脚本读取路径为 /workspace/<slug>）',
+              'Leave blank to auto-generate, e.g. sales-data (mounted at /workspace/<slug>)',
+            )}
           />
           <div className="text-[11px] coz-fg-dim mt-[4px]">
-            仅支持小写字母、数字、连字符(-)与下划线(_)。Agent
-            运行时只读访问，不可修改文件库内容。
+            {tr(
+              '仅支持小写字母、数字、连字符(-)与下划线(_)。线上并发调用期间文件内容保持只读锁定，不会被运行时脚本修改。',
+              'Lowercase letters, digits, hyphens (-), and underscores (_) only. Files remain strictly read-only during live calls.',
+            )}
           </div>
         </div>
         <div>
-          <div className="text-[13px] font-medium mb-[4px]">用途说明</div>
+          <div className="text-[13px] font-medium mb-[4px]">
+            {tr('内容与用途说明', 'Contents & Purpose')}
+          </div>
           <TextArea
             autosize={{ minRows: 2, maxRows: 4 }}
             value={description}
             onChange={setDescription}
-            placeholder="描述该文件库包含的数据与文件，帮助 Agent 决定何时检索和读取"
+            placeholder={tr(
+              '说明该文件库包含哪些文件及适用场景，帮助 Agent 判断何时查阅其中内容',
+              'Describe what files live here and when Agents should consult them',
+            )}
           />
         </div>
         <div>
-          <div className="text-[13px] font-medium mb-[4px]">容量配额（MB）</div>
+          <div className="text-[13px] font-medium mb-[4px]">
+            {tr('容量配额（MB）', 'Storage Quota (MB)')}
+          </div>
           <InputNumber
             className="w-full"
             min={10}

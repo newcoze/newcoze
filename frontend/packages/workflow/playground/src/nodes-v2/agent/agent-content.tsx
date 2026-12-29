@@ -15,6 +15,7 @@
  */
 
 import { useWorkflowNode } from '@newcoze-workflow/base';
+import { tr } from '@newcoze-arch/i18n';
 import { Tag } from '@coze-arch/coze-design';
 
 import {
@@ -44,17 +45,17 @@ export const AgentContent = () => {
         </Tag>
         {fileBoxCount > 0 ? (
           <Tag size="small" color="green">
-            文件库 {fileBoxCount}
+            {tr(`文件库 ${fileBoxCount}`, `Files ${fileBoxCount}`)}
           </Tag>
         ) : null}
         <Tag size="small" color="blue">
-          Tools {toolCount}
+          MCP {toolCount}
         </Tag>
         <Tag size="small" color="cyan">
-          知识库 {kbCount}
+          {tr(`知识库 ${kbCount}`, `KB ${kbCount}`)}
         </Tag>
         <Tag size="small" color="grey">
-          ≤{maxIter} 轮
+          {tr(`≤${maxIter} 轮`, `≤${maxIter} turns`)}
         </Tag>
       </div>
       <Outputs />

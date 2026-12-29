@@ -21,6 +21,7 @@ import {
   useKnowledgeParams,
   useKnowledgeStore,
 } from '@newcoze-data/knowledge-stores';
+import { tr } from '@newcoze-arch/i18n';
 import {
   Banner,
   Button,
@@ -54,19 +55,26 @@ import { PublishModal } from './publish-modal';
 import { DiffModal, SlicesDrawer } from './diff-modal';
 import { DependentsModal, formatTs } from './dependents-modal';
 
-const BUILDING_STAGE_LABELS: Record<number, string> = {
-  0: '向量重建中 (0/3)',
-  1: '快照拷贝中 (1/3)',
-  2: '索引构建中 (2/3)',
-  3: '门禁评测中 (3/3)',
+const getBuildingStageLabel = (stage: number): string => {
+  switch (stage) {
+    case 0:
+      return tr('向量索引重建中 (0/3)', 'Rebuilding Embeddings (0/3)');
+    case 1:
+      return tr('线上内容生成中 (1/3)', 'Snapshotting Content (1/3)');
+    case 2:
+      return tr('检索索引构建中 (2/3)', 'Building Search Index (2/3)');
+    case 3:
+      return tr('召回质量检验中 (3/3)', 'Running Quality Gate (3/3)');
+    default:
+      return tr(`构建中 (${stage})`, `Building (${stage})`);
+  }
 };
 
 const statusTag = (r: ReleaseInfo) => {
   switch (r.status) {
     case 1: {
       const stage = r.stage ?? 0;
-      const stageLabel =
-        BUILDING_STAGE_LABELS[stage] || `构建中 (stage ${stage})`;
+      const stageLabel = getBuildingStageLabel(stage);
       return (
         <Tooltip content={r.last_error || stageLabel}>
           <Tag color="amber" type="light">
@@ -78,21 +86,21 @@ const statusTag = (r: ReleaseInfo) => {
     case 2:
       return (
         <Tag color="green" type="light">
-          active
+          {tr('线上生效', 'Live')}
         </Tag>
       );
     case 3:
       return (
-        <Tooltip content={r.revoked_reason || '已下架'}>
+        <Tooltip content={r.revoked_reason || tr('已下架', 'Unlisted')}>
           <Tag color="grey" type="light">
-            revoked
+            {tr('已下架', 'Unlisted')}
           </Tag>
         </Tooltip>
       );
     default:
       return (
         <Tag color="grey" type="solid">
-          purged
+          {tr('已清除', 'Purged')}
         </Tag>
       );
   }
@@ -107,15 +115,15 @@ const gateTag = (
   }
   switch (g.status) {
     case 'passed':
-      return <Tag color="green">passed</Tag>;
+      return <Tag color="green">{tr('通过', 'Passed')}</Tag>;
     case 'forced':
-      return <Tag color="purple">forced</Tag>;
+      return <Tag color="purple">{tr('人工放行', 'Forced')}</Tag>;
     case 'warn':
-      return <Tag color="orange">warn</Tag>;
+      return <Tag color="orange">{tr('告警放行', 'Warning')}</Tag>;
     case 'skipped':
       return (
-        <Tooltip content={g.reason || 'skipped'}>
-          <Tag color="blue">skipped</Tag>
+        <Tooltip content={g.reason || tr('未配置评测用例，自动跳过', 'Skipped (no eval cases)')}>
+          <Tag color="blue">{tr('跳过', 'Skipped')}</Tag>
         </Tooltip>
       );
     case 'failed':
@@ -125,7 +133,7 @@ const gateTag = (
           className="cursor-pointer"
           onClick={() => onOpenDetail?.(g)}
         >
-          failed
+          {tr('未通过（点击查看）', 'Failed (View)')}
         </Tag>
       );
     default:
@@ -167,7 +175,9 @@ export const ReleasePanel = () => {
   const [releases, setReleases] = useState<ReleaseInfo[]>([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
-  const [latestLabel, setLatestLabel] = useState<string>('未发布');
+  const [latestLabel, setLatestLabel] = useState<string>(() =>
+    tr('未发布', 'Unpublished'),
+  );
   const [trackedReleaseId, setTrackedReleaseId] = useState<string>('');
   const [publishOpen, setPublishOpen] = useState(false);
   const [evalOpen, setEvalOpen] = useState(false);
@@ -224,17 +234,23 @@ export const ReleasePanel = () => {
             );
           }
         } else {
-          Toast.error(listRes?.msg || '加载版本列表失败');
+          Toast.error(
+            listRes?.msg || tr('加载版本列表失败', 'Failed to load versions'),
+          );
         }
         if (latestRes?.code === 0) {
           const actives = latestRes.releases ?? [];
           const cur = actives.find(r => r.is_latest === true);
           setLatestLabel(
-            cur?.version || dataSetDetail?.latest_version || '未发布',
+            cur?.version ||
+              dataSetDetail?.latest_version ||
+              tr('未发布', 'Unpublished'),
           );
         }
       } catch {
-        Toast.error('加载版本列表网络异常');
+        Toast.error(
+          tr('加载版本列表网络异常', 'Network error while loading versions'),
+        );
       } finally {
         setLoading(false);
       }
@@ -283,7 +299,12 @@ export const ReleasePanel = () => {
       }
       if (Date.now() - startedAt > 30 * 60 * 1000) {
         stop();
-        Toast.warning('版本发布轮询已超过 30 分钟，请手动刷新查看最新状态');
+        Toast.warning(
+          tr(
+            '版本构建耗时超过 30 分钟，已暂停自动刷新，请手动刷新查看进度',
+            'Release build exceeded 30 minutes; auto-polling paused. Refresh manually to check progress.',
+          ),
+        );
         return;
       }
       try {
@@ -301,7 +322,12 @@ export const ReleasePanel = () => {
           stop();
           await loadList();
           if (rel.status === 2) {
-            Toast.success(`版本 ${rel.version || ''} 已发布并生效`);
+            Toast.success(
+              tr(
+                `版本 ${rel.version || ''} 已上线生效，SDK 与工作流现可检索`,
+                `Version ${rel.version || ''} is now live for SDK and workflow queries`,
+              ),
+            );
             KnowledgeApi.DatasetDetail({
               dataset_ids: [datasetId],
               space_id: spaceId || undefined,
@@ -314,14 +340,24 @@ export const ReleasePanel = () => {
               })
               .catch(() => undefined);
           } else if (rel.gate_result?.status === 'failed') {
-            Toast.warning('发布门禁未通过');
+            Toast.warning(
+              tr(
+                '召回质量门禁未通过，新版本暂未切流上线',
+                'Quality gate check did not pass; live traffic remains on the previous version',
+              ),
+            );
           }
         }
       } catch {
         netErrors += 1;
         if (netErrors >= 10) {
           stop();
-          Toast.error('连续网络异常，已暂停自动轮询，请手动刷新');
+          Toast.error(
+            tr(
+              '网络连续异常，已暂停自动刷新，请手动刷新页面',
+              'Repeated network errors; auto-polling paused. Refresh the page manually.',
+            ),
+          );
         }
       }
     };
@@ -352,10 +388,10 @@ export const ReleasePanel = () => {
         Toast.success(okMsg);
         loadList();
       } else {
-        Toast.error(res?.msg || '操作失败');
+        Toast.error(res?.msg || tr('操作失败', 'Action failed'));
       }
     } catch {
-      Toast.error('操作网络异常');
+      Toast.error(tr('请求网络异常', 'Network error'));
     }
   };
 
@@ -397,7 +433,9 @@ export const ReleasePanel = () => {
         confirm_in_use: confirmInUse,
       });
       if (res?.code === 0) {
-        Toast.success('已物理清除该历史版本');
+        Toast.success(
+          tr('已彻底清除该历史版本', 'Historical version purged'),
+        );
         setPurgeTarget(null);
         loadList();
       } else if (res?.code === 105000039) {
@@ -405,13 +443,17 @@ export const ReleasePanel = () => {
         setPurgeInUse(prev => (prev > 0 ? prev : 1));
         setPurgeAck(false);
         Toast.warning(
-          res.msg || '该版本仍被已发布工作流引用，需勾选确认后强制清除',
+          res.msg ||
+            tr(
+              '该版本仍被线上已发布流程引用，需勾选风险确认后才可强制清除',
+              'This version is still referenced by published flows; confirm the risk checkbox to purge',
+            ),
         );
       } else {
-        Toast.error(res?.msg || '清除失败');
+        Toast.error(res?.msg || tr('清除失败', 'Failed to purge'));
       }
     } catch {
-      Toast.error('清除请求网络异常');
+      Toast.error(tr('清除请求网络异常', 'Network error while purging'));
     } finally {
       setPurgeSubmitting(false);
     }
@@ -424,35 +466,42 @@ export const ReleasePanel = () => {
 
   const columns = [
     {
-      title: '版本号',
+      title: tr('版本号', 'Version'),
       dataIndex: 'version',
       render: (_: unknown, r: ReleaseInfo) => (
         <Space spacing="tight">
           <Typography.Text strong>{r.version || '-'}</Typography.Text>
-          {r.is_latest ? <Tag color="blue">latest</Tag> : null}
+          {r.is_latest ? (
+            <Tag color="blue">{tr('默认线上版本', 'Default (latest)')}</Tag>
+          ) : null}
         </Space>
       ),
     },
     {
-      title: '状态',
+      title: tr('状态', 'Status'),
       dataIndex: 'status',
       render: (_: unknown, r: ReleaseInfo) => statusTag(r),
     },
     {
-      title: '文档 / 切片',
+      title: tr('文档 / 片段数', 'Docs / Chunks'),
       dataIndex: 'slice_count',
       render: (_: unknown, r: ReleaseInfo) =>
         `${r.doc_count ?? 0} / ${r.slice_count ?? 0}`,
     },
     {
-      title: '向量模型',
+      title: tr('索引向量模型', 'Embedding Model'),
       dataIndex: 'embedding_profile_id',
       render: (_: unknown, r: ReleaseInfo) => {
         if (r.embedding_profile_deleted) {
           return (
-            <Tooltip content="该版本绑定的向量模型已被管理员移除，语义/混合检索将失败，请发布新版本并替换引用">
+            <Tooltip
+              content={tr(
+                '该版本绑定的向量模型已被管理员删除，线上语义与混合检索将报错。请重新发布新版本以切换至当前默认模型',
+                'The embedding model bound to this version was deleted by an admin; semantic and hybrid retrieval will fail. Publish a new version to migrate.',
+              )}
+            >
               <Tag color="red" type="light">
-                模型已移除
+                {tr('模型已移除', 'Model Removed')}
               </Tag>
             </Tooltip>
           );
@@ -463,19 +512,21 @@ export const ReleasePanel = () => {
         return (
           <span className="text-xs text-[var(--semi-color-text-1)]">
             {label}
-            {r.embedding_dim ? ` · ${r.embedding_dim}维` : ''}
+            {r.embedding_dim
+              ? tr(` · ${r.embedding_dim}维`, ` · ${r.embedding_dim}d`)
+              : ''}
           </span>
         );
       },
     },
     {
-      title: 'Gate 结果',
+      title: tr('质量门禁', 'Quality Gate'),
       dataIndex: 'gate_result',
       render: (_: unknown, r: ReleaseInfo) =>
         gateTag(r.gate_result, g => setGateDetail(g)),
     },
     {
-      title: '引用保护',
+      title: tr('线上流程引用', 'Flow References'),
       dataIndex: 'release_id',
       render: (_: unknown, r: ReleaseInfo) => (
         <Button
@@ -483,12 +534,12 @@ export const ReleasePanel = () => {
           theme="borderless"
           onClick={() => setDependentsFor(r)}
         >
-          查看引用
+          {tr('查看引用', 'View Flows')}
         </Button>
       ),
     },
     {
-      title: '时间',
+      title: tr('发布时间', 'Published At'),
       dataIndex: 'created_at',
       render: (_: unknown, r: ReleaseInfo) => {
         const pub = Number(r.published_at || 0);
@@ -496,7 +547,7 @@ export const ReleasePanel = () => {
       },
     },
     {
-      title: '操作',
+      title: tr('操作', 'Actions'),
       dataIndex: 'op',
       width: 420,
       render: (_: unknown, r: ReleaseInfo) => {
@@ -506,7 +557,7 @@ export const ReleasePanel = () => {
             {viewable ? (
               <>
                 <Button size="small" onClick={() => setSlicesFor(r)}>
-                  查看切片
+                  {tr('查看片段', 'View Chunks')}
                 </Button>
                 <Button
                   size="small"
@@ -518,25 +569,33 @@ export const ReleasePanel = () => {
                     })
                   }
                 >
-                  版本对比
+                  {tr('版本对比', 'Compare')}
                 </Button>
               </>
             ) : (
-              <Tooltip content="仅 active / revoked 版本支持查看切片与版本对比">
+              <Tooltip
+                content={tr(
+                  '版本构建完成后才可查看收录片段与对比差异',
+                  'Chunks and version comparison are available once building finishes',
+                )}
+              >
                 <span className="inline-flex gap-[4px]">
                   <Button size="small" disabled>
-                    查看切片
+                    {tr('查看片段', 'View Chunks')}
                   </Button>
                   <Button size="small" disabled>
-                    版本对比
+                    {tr('版本对比', 'Compare')}
                   </Button>
                 </span>
               </Tooltip>
             )}
             {r.status === 2 && !r.is_latest ? (
               <Popconfirm
-                title="设为 latest"
-                content="确定将默认 latest 指针切到该版本吗？"
+                title={tr('设为默认线上版本', 'Set as Default Live Version')}
+                content={tr(
+                  '切换后，未指定具体版本号的 SDK 检索请求与线上流程将立即改用该版本。确定继续？',
+                  'SDK retrieval calls and live flows that do not pin a version will immediately query this version. Continue?',
+                )}
                 onConfirm={() =>
                   runSimpleAction(
                     () =>
@@ -544,17 +603,20 @@ export const ReleasePanel = () => {
                         dataset_id: datasetId,
                         release_id: r.release_id || '',
                       }),
-                    'latest 指针已更新',
+                    tr('已切换为默认线上版本', 'Default live version updated'),
                   )
                 }
               >
-                <Button size="small">设为 latest</Button>
+                <Button size="small">{tr('设为默认版', 'Set Default')}</Button>
               </Popconfirm>
             ) : null}
             {r.status === 2 ? (
               <Popconfirm
-                title="下架 Revoke"
-                content="已锁定该版本的工作流运行时将报错 105000044，立即生效"
+                title={tr('下架该线上版本？', 'Unlist This Live Version?')}
+                content={tr(
+                  '下架后，锁定了该版本号的线上工作流与 SDK 检索请求将立即无法访问该版本。',
+                  'Once unlisted, live workflows and SDK retrieval calls pinned to this version will fail immediately.',
+                )}
                 onConfirm={() =>
                   runSimpleAction(
                     () =>
@@ -563,25 +625,28 @@ export const ReleasePanel = () => {
                         release_id: r.release_id || '',
                         reason: 'manual revoke from console',
                       }),
-                    '版本已下架',
+                    tr('版本已下架', 'Version unlisted'),
                   )
                 }
               >
                 <Button size="small" type="danger">
-                  下架 Revoke
+                  {tr('下架', 'Unlist')}
                 </Button>
               </Popconfirm>
             ) : null}
             {r.status === 3 ? (
               <Button size="small" type="danger" onClick={() => openPurge(r)}>
-                物理清除 Purge
+                {tr('彻底清除', 'Purge')}
               </Button>
             ) : null}
             {r.status === 1 ? (
               <>
                 <Popconfirm
-                  title="取消发布"
-                  content="取消释放 building 槽位，已占用版本号不会回退"
+                  title={tr('取消本次发布任务？', 'Cancel This Release Build?')}
+                  content={tr(
+                    '将终止当前后台构建任务（已分配的版本号不再重复使用），线上现行版本不受影响。',
+                    'Stops this background build (the allocated version number will not be reused). Existing live versions remain unaffected.',
+                  )}
                   onConfirm={() =>
                     runSimpleAction(
                       () =>
@@ -589,11 +654,11 @@ export const ReleasePanel = () => {
                           dataset_id: datasetId,
                           release_id: r.release_id || '',
                         }),
-                      '已取消发布任务',
+                      tr('已取消发布任务', 'Release task cancelled'),
                     )
                   }
                 >
-                  <Button size="small">取消</Button>
+                  <Button size="small">{tr('取消', 'Cancel')}</Button>
                 </Popconfirm>
                 {r.last_error ||
                 r.gate_result?.status === 'failed' ||
@@ -607,11 +672,14 @@ export const ReleasePanel = () => {
                             dataset_id: datasetId,
                             release_id: r.release_id || '',
                           }),
-                        '已重新触发构建/门禁评测',
+                        tr(
+                          '已重新触发构建与质量检验',
+                          'Retrying build and quality gate check',
+                        ),
                       )
                     }
                   >
-                    重试
+                    {tr('重试', 'Retry')}
                   </Button>
                 ) : null}
                 {r.gate_result?.status === 'failed' ? (
@@ -623,7 +691,7 @@ export const ReleasePanel = () => {
                       setForcePassFor(r);
                     }}
                   >
-                    强制放行
+                    {tr('人工放行', 'Force Approve')}
                   </Button>
                 ) : null}
               </>
@@ -637,29 +705,55 @@ export const ReleasePanel = () => {
   return (
     <div className="w-full rounded-[8px] bg-white p-[16px]">
       <div className="mb-[16px] flex flex-wrap items-center justify-between gap-[12px]">
-        <Space>
-          <span className="text-base font-semibold">版本管理</span>
-          <Tag color="blue" type="light">
-            {`默认版本：latest → ${latestLabel}`}
-          </Tag>
-        </Space>
+        <div className="flex flex-col gap-[4px]">
+          <Space>
+            <span className="text-base font-semibold">
+              {tr('线上版本管理', 'Published Versions')}
+            </span>
+            <Tag color="blue" type="light">
+              {tr(
+                `默认线上版本：${latestLabel}`,
+                `Default Live Version: ${latestLabel}`,
+              )}
+            </Tag>
+          </Space>
+          <span className="text-xs text-[var(--semi-color-text-2)]">
+            {tr(
+              '日常增删改文档仅保存在草稿中；发布新版本后才对线上工作流与业务端 SDK 检索生效，也可由 SDK 按版本号精准查询指定历史版本。',
+              'Document edits stay in draft until you publish a version. Live workflows and SDK retrieval calls query published versions, and SDK callers can pin a specific version when needed.',
+            )}
+          </span>
+        </div>
         <Space wrap>
-          <Button onClick={() => setEvalOpen(true)}>评测集</Button>
-          <Button onClick={() => setGateCfgOpen(true)}>门禁设置</Button>
+          <Button onClick={() => setEvalOpen(true)}>
+            {tr('质量评测集', 'Eval Cases')}
+          </Button>
+          <Button onClick={() => setGateCfgOpen(true)}>
+            {tr('发布门禁', 'Quality Gate')}
+          </Button>
           <Button
             onClick={() =>
               setDiffState({ open: true, baseId: '0', targetId: '0' })
             }
           >
-            版本对比
+            {tr('版本对比', 'Compare Versions')}
           </Button>
-          <Tooltip content={canEdit ? '' : '仅空间编辑者（editor）可发布版本'}>
+          <Tooltip
+            content={
+              canEdit
+                ? ''
+                : tr(
+                    '仅工作空间编辑成员可发布线上版本',
+                    'Only workspace editors can publish new versions',
+                  )
+            }
+          >
             <Button
               type="primary"
               disabled={!canEdit}
               onClick={() => setPublishOpen(true)}
             >
-              发布新版本
+              {tr('发布新版本', 'Publish New Version')}
             </Button>
           </Tooltip>
         </Space>
@@ -671,19 +765,32 @@ export const ReleasePanel = () => {
           type="warning"
           description={
             dataSetDetail.default_embedding_profile_name
-              ? `当前知识库原绑定的向量模型已被管理员移除；发布新版本时将自动切换至平台默认向量模型「${dataSetDetail.default_embedding_profile_name}」并全量重建向量。`
-              : '当前知识库原绑定的向量模型已被管理员移除，且平台尚未配置新的默认向量模型，请联系管理员处理。'
+              ? tr(
+                  `当前知识库原使用的向量模型已被管理员移除；发布新版本时将自动切换至平台默认模型「${dataSetDetail.default_embedding_profile_name}」并重新生成索引。`,
+                  `The previous embedding model was removed by an admin. Publishing a new version will automatically migrate indexes to the platform default "${dataSetDetail.default_embedding_profile_name}".`,
+                )
+              : tr(
+                  '当前知识库原使用的向量模型已被管理员移除，且平台尚未配置新的默认向量模型，请联系管理员处理。',
+                  'The previous embedding model was removed and no platform default embedding model is configured. Contact an admin.',
+                )
           }
         />
       ) : dataSetDetail?.needs_reembed_on_publish ? (
         <Banner
           className="mb-[12px]"
           type="info"
-          description={`平台默认向量模型已更新为「${dataSetDetail.default_embedding_profile_name || '新默认模型'}${
-            dataSetDetail.default_embedding_dim
-              ? ` · ${dataSetDetail.default_embedding_dim}维`
-              : ''
-          }」（当前草稿使用「${dataSetDetail.embedding_profile_name || '旧模型'}」）。下次发布新版本时将自动全量重建向量，现有已发布版本不受影响。`}
+          description={tr(
+            `平台默认向量模型已切换为「${dataSetDetail.default_embedding_profile_name || '新默认模型'}${
+              dataSetDetail.default_embedding_dim
+                ? ` · ${dataSetDetail.default_embedding_dim}维`
+                : ''
+            }」（当前草稿使用「${dataSetDetail.embedding_profile_name || '旧模型'}」）。下次发布新版本时将用新模型重建索引，现行线上版本不受影响。`,
+            `Platform default embedding model changed to "${dataSetDetail.default_embedding_profile_name || 'new default'}${
+              dataSetDetail.default_embedding_dim
+                ? ` · ${dataSetDetail.default_embedding_dim}d`
+                : ''
+            }" (draft currently uses "${dataSetDetail.embedding_profile_name || 'previous model'}"). Your next published version will rebuild indexes with the new model while active live versions remain unaffected.`,
+          )}
         />
       ) : null}
 
@@ -749,8 +856,11 @@ export const ReleasePanel = () => {
       <Modal
         visible={!!forcePassFor}
         onCancel={() => setForcePassFor(null)}
-        title={`强制放行门禁 · ${forcePassFor?.version || ''}`}
-        okText="强制放行"
+        title={tr(
+          `人工放行质量门禁 · ${forcePassFor?.version || ''}`,
+          `Force Approve Quality Gate · ${forcePassFor?.version || ''}`,
+        )}
+        okText={tr('确认放行上线', 'Approve & Go Live')}
         okButtonProps={{ disabled: !forceReasonValid }}
         onOk={async () => {
           if (!forcePassFor?.release_id || !forceReasonValid) {
@@ -762,25 +872,36 @@ export const ReleasePanel = () => {
             force_reason: forceReason.trim(),
           });
           if (res?.code === 0) {
-            Toast.success('已提交强制放行');
+            Toast.success(tr('已人工放行上线', 'Release approved and live'));
             setForcePassFor(null);
             loadList();
           } else {
-            Toast.error(res?.msg || '强制放行失败');
+            Toast.error(res?.msg || tr('放行失败', 'Failed to approve'));
           }
         }}
       >
         <div className="mb-[8px] text-xs text-[var(--semi-color-text-2)]">
-          本次门禁差异：hit_drop ={' '}
-          {Number(forcePassFor?.gate_result?.hit_drop ?? 0).toFixed(4)}
-          ，mrr_drop ={' '}
-          {Number(forcePassFor?.gate_result?.mrr_drop ?? 0).toFixed(4)}。
+          {tr(
+            `本次版本相较线上基线的命中率变化：命中率下跌 ${Number(
+              (forcePassFor?.gate_result?.hit_drop ?? 0) * 100,
+            ).toFixed(2)}%，排序质量（MRR）下跌 ${Number(
+              (forcePassFor?.gate_result?.mrr_drop ?? 0) * 100,
+            ).toFixed(2)}%。人工放行后该版本将立即作为线上版本生效。`,
+            `Compared with the live baseline: Hit Rate drop ${Number(
+              (forcePassFor?.gate_result?.hit_drop ?? 0) * 100,
+            ).toFixed(2)}%, MRR drop ${Number(
+              (forcePassFor?.gate_result?.mrr_drop ?? 0) * 100,
+            ).toFixed(2)}%. Approving will make this version live immediately.`,
+          )}
         </div>
         <TextArea
           value={forceReason}
           onChange={v => setForceReason(v)}
           rows={4}
-          placeholder="请填写强制放行原因（6..500 字）"
+          placeholder={tr(
+            '请填写人工放行的业务原因（6~500 字）',
+            'Explain why this version is being approved (6–500 characters)',
+          )}
         />
         <div
           className={`mt-[4px] text-xs ${
@@ -789,15 +910,21 @@ export const ReleasePanel = () => {
               : 'text-red-500'
           }`}
         >
-          字数 {forceReason.trim().length} / 500（最少 6 字）
+          {tr(
+            `字数 ${forceReason.trim().length} / 500（最少 6 字）`,
+            `${forceReason.trim().length} / 500 characters (minimum 6)`,
+          )}
         </div>
       </Modal>
 
       <Modal
         visible={!!purgeTarget}
         onCancel={() => setPurgeTarget(null)}
-        title={`物理清除 ${purgeTarget?.version || ''}`}
-        okText="确认物理清除"
+        title={tr(
+          `彻底清除历史版本 ${purgeTarget?.version || ''}`,
+          `Purge Historical Version ${purgeTarget?.version || ''}`,
+        )}
+        okText={tr('确认彻底清除', 'Confirm Purge')}
         okButtonProps={{
           loading: purgeSubmitting,
           disabled: purgeInUse > 0 && !purgeAck,
@@ -808,18 +935,27 @@ export const ReleasePanel = () => {
           <div className="flex flex-col gap-[10px]">
             <Banner
               type="danger"
-              description={`检测到仍有 ${purgeInUse} 个已发布工作流版本引用该 Release，物理清除不可逆。`}
+              description={tr(
+                `检测到仍有 ${purgeInUse} 个线上已发布流程版本锁定了该知识库版本，彻底清除后无法恢复。`,
+                `${purgeInUse} published flow versions still pin this knowledge version. Purging cannot be undone.`,
+              )}
             />
             <Checkbox
               checked={purgeAck}
               onChange={e => setPurgeAck(!!e.target.checked)}
             >
-              {`我已知晓仍有 ${purgeInUse} 个已发布工作流版本引用该 Release，清除后这些工作流运行将报错`}
+              {tr(
+                `我已知晓仍有 ${purgeInUse} 个线上流程引用该版本，清除后相关线上调用将失败`,
+                `I understand ${purgeInUse} published flows still reference this version and their live calls will fail after purging`,
+              )}
             </Checkbox>
           </div>
         ) : (
           <div className="text-sm">
-            当前未检测到引用该版本的已发布工作流，确认物理删除分区快照？清除后不可恢复。
+            {tr(
+              '当前没有已发布流程引用该版本。确认彻底删除其索引与历史数据？清除后不可恢复。',
+              'No published flows reference this version. Permanently delete its index and historical snapshot? This cannot be undone.',
+            )}
           </div>
         )}
       </Modal>
@@ -827,19 +963,32 @@ export const ReleasePanel = () => {
       <Modal
         visible={!!gateDetail}
         onCancel={() => setGateDetail(null)}
-        footer={<Button onClick={() => setGateDetail(null)}>关闭</Button>}
-        title="发布门禁评测明细"
+        footer={
+          <Button onClick={() => setGateDetail(null)}>
+            {tr('关闭', 'Close')}
+          </Button>
+        }
+        title={tr('发布门禁召回质量对比', 'Quality Gate Evaluation Results')}
       >
         {gateDetail ? (
           <div className="space-y-[8px] text-xs">
             <div>
-              status: {gateDetail.status} · mode: {gateDetail.mode || '-'} ·
-              top_k: {gateDetail.top_k ?? '-'} · 用例数:{' '}
-              {gateDetail.cases_total ?? 0}
+              {tr(
+                `结果：${gateDetail.status} · 策略：${gateDetail.mode || '-'} · Top K：${gateDetail.top_k ?? '-'} · 评测问题数：${gateDetail.cases_total ?? 0}`,
+                `Status: ${gateDetail.status} · Mode: ${gateDetail.mode || '-'} · Top K: ${gateDetail.top_k ?? '-'} · Eval Cases: ${gateDetail.cases_total ?? 0}`,
+              )}
             </div>
-            {gateDetail.reason ? <div>reason: {gateDetail.reason}</div> : null}
+            {gateDetail.reason ? (
+              <div>
+                {tr('原因：', 'Reason: ')}
+                {gateDetail.reason}
+              </div>
+            ) : null}
             {gateDetail.force_reason ? (
-              <div>force_reason: {gateDetail.force_reason}</div>
+              <div>
+                {tr('放行说明：', 'Approval note: ')}
+                {gateDetail.force_reason}
+              </div>
             ) : null}
             <Table
               size="small"
@@ -847,21 +996,21 @@ export const ReleasePanel = () => {
               dataSource={[
                 {
                   key: 'hit_rate',
-                  metric: 'hit_rate',
+                  metric: tr('命中率 (Hit Rate)', 'Hit Rate'),
                   candidate: gateDetail.candidate?.hit_rate ?? 0,
                   baseline: gateDetail.baseline?.hit_rate,
                   drop: gateDetail.hit_drop ?? 0,
                 },
                 {
                   key: 'mrr',
-                  metric: 'mrr',
+                  metric: tr('首条排序质量 (MRR)', 'Ranking Quality (MRR)'),
                   candidate: gateDetail.candidate?.mrr ?? 0,
                   baseline: gateDetail.baseline?.mrr,
                   drop: gateDetail.mrr_drop ?? 0,
                 },
                 {
                   key: 'recall',
-                  metric: 'recall',
+                  metric: tr('召回率 (Recall)', 'Recall'),
                   candidate: gateDetail.candidate?.recall ?? 0,
                   baseline: gateDetail.baseline?.recall,
                   drop: undefined,
@@ -869,20 +1018,20 @@ export const ReleasePanel = () => {
               ]}
               rowKey="key"
               columns={[
-                { title: '指标', dataIndex: 'metric' },
+                { title: tr('评估指标', 'Metric'), dataIndex: 'metric' },
                 {
-                  title: '候选版本',
+                  title: tr('待发布版本', 'Candidate'),
                   dataIndex: 'candidate',
                   render: (v: number) => `${(v * 100).toFixed(2)}%`,
                 },
                 {
-                  title: '基线版本',
+                  title: tr('当前线上版本', 'Live Baseline'),
                   dataIndex: 'baseline',
                   render: (v?: number) =>
                     v === undefined ? '-' : `${(v * 100).toFixed(2)}%`,
                 },
                 {
-                  title: '下跌幅度 (hit_drop / mrr_drop)',
+                  title: tr('回退幅度', 'Drop'),
                   dataIndex: 'drop',
                   render: (v?: number) =>
                     v === undefined ? '-' : `${(v * 100).toFixed(2)}%`,
@@ -955,10 +1104,10 @@ const EvalCasesDrawer = ({
           setTotal(Number(res.total || 0));
           setPage(p);
         } else {
-          Toast.error(res?.msg || '加载评测集失败');
+          Toast.error(res?.msg || tr('加载评测集失败', 'Failed to load eval cases'));
         }
       } catch {
-        Toast.error('加载评测集网络异常');
+        Toast.error(tr('加载评测集网络异常', 'Network error while loading eval cases'));
       } finally {
         setLoading(false);
       }
@@ -1006,15 +1155,18 @@ const EvalCasesDrawer = ({
     <SideSheet
       visible={visible}
       onCancel={onClose}
-      title="Golden 发布评测集"
+      title={tr('发布前召回质量评测集', 'Pre-Release Retrieval Eval Cases')}
       width={960}
     >
-      <div className="mb-[12px] flex justify-between">
+      <div className="mb-[12px] flex justify-between items-center gap-[12px]">
         <span className="text-xs text-[var(--semi-color-text-2)]">
-          用于发版门禁对比 hit_rate / MRR；expected_document_ids 仅接受文档 ID。
+          {tr(
+            '录入线上高频业务问题及期望命中的目标文档。每次发布新版本前会自动对比命中率与排序质量，防止切分或文档变更导致线上回答效果回退。',
+            'Add representative business queries and the documents they should hit. Every release automatically checks hit rate and ranking against the live version to catch regressions before going live.',
+          )}
         </span>
         <Button type="primary" size="small" onClick={() => openEdit()}>
-          新增用例
+          {tr('新增评测问题', 'New Eval Case')}
         </Button>
       </div>
       <Table<EvalCaseInfo>
@@ -1024,7 +1176,7 @@ const EvalCasesDrawer = ({
         dataSource={cases}
         columns={[
           {
-            title: 'Query',
+            title: tr('典型业务问题', 'Business Query'),
             dataIndex: 'query',
             render: (v: string) => (
               <div className="max-w-[260px] whitespace-pre-wrap text-xs">
@@ -1033,7 +1185,7 @@ const EvalCasesDrawer = ({
             ),
           },
           {
-            title: '期望文档 ID',
+            title: tr('期望命中文档 ID', 'Expected Document IDs'),
             dataIndex: 'expected_document_ids',
             render: (ids?: string[]) => (
               <Space wrap spacing="tight">
@@ -1043,7 +1195,7 @@ const EvalCasesDrawer = ({
                     className="cursor-pointer"
                     onClick={() => {
                       navigator.clipboard?.writeText(id).then(
-                        () => Toast.success('已复制文档 ID'),
+                        () => Toast.success(tr('已复制文档 ID', 'Copied document ID')),
                         () => undefined,
                       );
                     }}
@@ -1055,7 +1207,7 @@ const EvalCasesDrawer = ({
             ),
           },
           {
-            title: '启用',
+            title: tr('启用', 'Enabled'),
             dataIndex: 'enabled',
             render: (v: boolean, c: EvalCaseInfo) => (
               <Switch
@@ -1075,40 +1227,40 @@ const EvalCasesDrawer = ({
                       ),
                     );
                   } else {
-                    Toast.error(res?.msg || '更新失败');
+                    Toast.error(res?.msg || tr('更新失败', 'Failed to update'));
                   }
                 }}
               />
             ),
           },
           {
-            title: '更新时间',
+            title: tr('更新时间', 'Updated'),
             dataIndex: 'updated_at',
             render: (v: string) => formatTs(v),
           },
           {
-            title: '操作',
+            title: tr('操作', 'Actions'),
             render: (_: unknown, c: EvalCaseInfo) => (
               <Space spacing="tight">
                 <Button size="small" onClick={() => openEdit(c)}>
-                  编辑
+                  {tr('编辑', 'Edit')}
                 </Button>
                 <Popconfirm
-                  title="删除该评测用例？"
+                  title={tr('删除该评测问题？', 'Delete this eval case?')}
                   onConfirm={async () => {
                     const res = await KnowledgeApi.DeleteEvalCase({
                       case_id: c.case_id || '',
                     });
                     if (res?.code === 0) {
-                      Toast.success('已删除用例');
+                      Toast.success(tr('已删除评测问题', 'Eval case deleted'));
                       load(page);
                     } else {
-                      Toast.error(res?.msg || '删除失败');
+                      Toast.error(res?.msg || tr('删除失败', 'Failed to delete'));
                     }
                   }}
                 >
                   <Button size="small" type="danger">
-                    删除
+                    {tr('删除', 'Delete')}
                   </Button>
                 </Popconfirm>
               </Space>
@@ -1126,8 +1278,12 @@ const EvalCasesDrawer = ({
       <Modal
         visible={editOpen}
         onCancel={() => setEditOpen(false)}
-        title={editId ? '编辑评测用例' : '新增评测用例'}
-        okText="保存"
+        title={
+          editId
+            ? tr('编辑评测问题', 'Edit Eval Case')
+            : tr('新增评测问题', 'New Eval Case')
+        }
+        okText={tr('保存', 'Save')}
         okButtonProps={{ disabled: !queryValid || !idsValid }}
         onOk={async () => {
           const cleanIds = docIds.map(id => id.trim()).filter(Boolean);
@@ -1136,7 +1292,12 @@ const EvalCasesDrawer = ({
             queryText.trim().length > 2048 ||
             !idsValid
           ) {
-            Toast.warning('请填写合法 query 与纯数字文档 ID');
+            Toast.warning(
+              tr(
+                '请填写测试问题并选择有效的目标文档',
+                'Please enter a valid query and select valid document IDs',
+              ),
+            );
             return;
           }
           const res = editId
@@ -1153,31 +1314,38 @@ const EvalCasesDrawer = ({
                 enabled,
               });
           if (res?.code === 0) {
-            Toast.success('用例已保存');
+            Toast.success(tr('评测问题已保存', 'Eval case saved'));
             setEditOpen(false);
             load(1);
           } else {
-            Toast.error(res?.msg || '保存失败');
+            Toast.error(res?.msg || tr('保存失败', 'Failed to save'));
           }
         }}
       >
-        <div className="mb-[8px] text-xs">Query（必填，≤2048 字）</div>
+        <div className="mb-[8px] text-xs">
+          {tr('典型业务提问（必填，≤2048 字）', 'Sample Query (Required, ≤2048 chars)')}
+        </div>
         <TextArea
           rows={3}
           value={queryText}
           onChange={v => setQueryText(v)}
-          placeholder="输入测试问题"
+          placeholder={tr(
+            '例如：企业客户如何申请开具增值税专用发票？',
+            'e.g. How do enterprise customers request a VAT invoice?',
+          )}
         />
         <div className="mb-[4px] mt-[12px] text-xs">
-          期望命中的文档 ID（下拉选择 value 为文档 ID、label
-          显示文档名；也可手动输入纯数字 ID）
+          {tr(
+            '期望命中的文档（从下拉框选择文档，或直接输入文档数字 ID）',
+            'Expected Documents (select from dropdown or enter numeric document IDs)',
+          )}
         </div>
         <Select
           multiple
           filter
           allowCreate
           style={{ width: '100%' }}
-          placeholder="选择或输入文档 ID"
+          placeholder={tr('选择期望命中的目标文档', 'Select expected target documents')}
           value={docIds}
           optionList={docOptions}
           onChange={v =>
@@ -1186,12 +1354,17 @@ const EvalCasesDrawer = ({
         />
         {!idsValid ? (
           <div className="mt-[4px] text-xs text-red-500">
-            expected_document_ids 必须为纯数字文档 ID，不能填文档名
+            {tr(
+              '目标文档必须为纯数字文档 ID，请从下拉列表选择对应文档',
+              'Document identifiers must be numeric document IDs; pick documents from the dropdown',
+            )}
           </div>
         ) : null}
         <div className="mt-[12px] flex items-center gap-[8px]">
           <Switch checked={enabled} onChange={v => setEnabled(v)} />
-          <span className="text-xs">启用该用例（enabled）</span>
+          <span className="text-xs">
+            {tr('参与发版门禁检验', 'Include in pre-release quality checks')}
+          </span>
         </div>
       </Modal>
     </SideSheet>
@@ -1233,8 +1406,8 @@ const GateConfigModal = ({
     <Modal
       visible={visible}
       onCancel={onClose}
-      title="发布门禁设置（gate_config）"
-      okText="保存"
+      title={tr('发布质量门禁设置', 'Pre-Release Quality Gate Settings')}
+      okText={tr('保存', 'Save')}
       onOk={async () => {
         const json = JSON.stringify({
           mode,
@@ -1250,28 +1423,44 @@ const GateConfigModal = ({
           gate_config: json,
         });
         if (res?.code === 0) {
-          Toast.success('门禁配置已保存');
+          Toast.success(tr('门禁配置已保存', 'Quality gate settings saved'));
           onSaved(json);
         } else {
-          Toast.error(res?.msg || '保存门禁配置失败');
+          Toast.error(res?.msg || tr('保存门禁配置失败', 'Failed to save gate settings'));
         }
       }}
     >
       <div className="flex flex-col gap-[12px]">
+        <div className="text-xs text-[var(--semi-color-text-2)]">
+          {tr(
+            '当新版本在评测集上的召回质量相较当前线上版本出现明显回退时，按以下策略拦截或告警，保护线上业务回答质量。',
+            'Protects live retrieval quality by blocking or warning when a candidate release regresses beyond your thresholds compared with the current live version.',
+          )}
+        </div>
         <div>
-          <div className="mb-[4px] text-xs">门禁模式 mode</div>
+          <div className="mb-[4px] text-xs">{tr('拦截策略', 'Gate Policy')}</div>
           <RadioGroup
             value={mode}
             onChange={e => setMode(e.target.value as string)}
           >
             <Radio value="block">
-              block 阻断（超阈值停放，需重试或强制放行）
+              {tr(
+                '阻断上线（超出容忍跌幅时暂停切流，需优化后重试或人工放行）',
+                'Block rollout (pause release if drop exceeds threshold until retried or manually approved)',
+              )}
             </Radio>
-            <Radio value="warn">warn 仅告警（放行并记录告警）</Radio>
+            <Radio value="warn">
+              {tr(
+                '仅告警（正常上线并标记质量波动提醒）',
+                'Warn only (go live and record a quality warning)',
+              )}
+            </Radio>
           </RadioGroup>
         </div>
         <div className="flex items-center gap-[12px]">
-          <span className="w-[180px] text-xs">召回 Top K（1..50）</span>
+          <span className="w-[180px] text-xs">
+            {tr('评测召回条数 Top K（1~50）', 'Eval Top K (1–50)')}
+          </span>
           <InputNumber
             min={1}
             max={50}
@@ -1282,7 +1471,9 @@ const GateConfigModal = ({
           />
         </div>
         <div className="flex items-center gap-[12px]">
-          <span className="w-[180px] text-xs">最大命中率下跌（%）</span>
+          <span className="w-[180px] text-xs">
+            {tr('允许最大命中率下跌（%）', 'Max Allowed Hit Rate Drop (%)')}
+          </span>
           <InputNumber
             min={0}
             max={100}
@@ -1291,11 +1482,13 @@ const GateConfigModal = ({
             onNumberChange={v => setHitDropPct(Number(v || 0))}
           />
           <span className="text-xs text-[var(--semi-color-text-2)]">
-            默认 5%
+            {tr('默认 5%', 'Default 5%')}
           </span>
         </div>
         <div className="flex items-center gap-[12px]">
-          <span className="w-[180px] text-xs">最大 MRR 下跌（%）</span>
+          <span className="w-[180px] text-xs">
+            {tr('允许最大排序质量下跌（%）', 'Max Allowed MRR Drop (%)')}
+          </span>
           <InputNumber
             min={0}
             max={100}
@@ -1304,7 +1497,7 @@ const GateConfigModal = ({
             onNumberChange={v => setMrrDropPct(Number(v || 0))}
           />
           <span className="text-xs text-[var(--semi-color-text-2)]">
-            默认 5%
+            {tr('默认 5%', 'Default 5%')}
           </span>
         </div>
       </div>
@@ -1352,11 +1545,16 @@ export const HitTestPanel = () => {
 
   const run = async () => {
     if (!query.trim()) {
-      Toast.warning('请输入测试问题');
+      Toast.warning(tr('请输入测试问题', 'Please enter a test query'));
       return;
     }
     if (minScore > 0 && searchType !== 'semantic' && !rerank) {
-      Toast.warning('非 semantic 检索且未开启 Rerank 时，min_score 必须为 0');
+      Toast.warning(
+        tr(
+          '使用混合或全文检索且未开启重排（Rerank）时，最低分阈值须设为 0',
+          'Min score must be 0 for hybrid or full-text search when Rerank is off',
+        ),
+      );
       return;
     }
     setLoading(true);
@@ -1372,7 +1570,7 @@ export const HitTestPanel = () => {
         enable_rerank: rerank,
       });
       if (res?.code !== 0) {
-        Toast.error(res?.msg || '检索失败');
+        Toast.error(res?.msg || tr('检索失败', 'Retrieval failed'));
         setResults([]);
         return;
       }
@@ -1381,12 +1579,12 @@ export const HitTestPanel = () => {
         (res.resolved ?? [])
           .map(
             r =>
-              `${r.version || version} (release_id=${r.release_id || 'draft'})`,
+              `${r.version || version} (${r.release_id || tr('草稿', 'draft')})`,
           )
           .join(', '),
       );
     } catch {
-      Toast.error('检索请求网络异常');
+      Toast.error(tr('检索请求网络异常', 'Network error during retrieval test'));
     } finally {
       setLoading(false);
     }
@@ -1394,38 +1592,50 @@ export const HitTestPanel = () => {
 
   return (
     <div className="rounded-[8px] bg-white p-[16px]">
-      <div className="mb-[12px] text-sm font-semibold">
-        Studio 命中测试（draft 仅限此处调试；生产工作流禁止 draft）
+      <div className="mb-[4px] text-sm font-semibold">
+        {tr('检索效果预览与版本对比调优', 'Retrieval Test & Version Preview')}
+      </div>
+      <div className="mb-[12px] text-xs text-[var(--semi-color-text-2)]">
+        {tr(
+          '可选择「当前草稿」提前验证切分与召回效果，或切换「线上版本」模拟业务系统通过 SDK 调用检索接口时的真实返回结果。',
+          'Test against "Current Draft" before publishing, or switch to a live version to preview the exact chunks returned to workflows and SDK callers.',
+        )}
       </div>
       <div className="mb-[12px] flex flex-wrap items-center gap-[12px]">
         <Select
-          style={{ width: 180 }}
+          style={{ width: 190 }}
           value={version}
           optionList={[
-            { label: 'draft（草稿调试）', value: 'draft' },
-            { label: 'latest（最新发布）', value: 'latest' },
+            {
+              label: tr('当前草稿（仅控制台预演）', 'Current Draft (Preview)'),
+              value: 'draft',
+            },
+            {
+              label: tr('默认线上版 (latest)', 'Default Live (latest)'),
+              value: 'latest',
+            },
             ...versionOptions.map(v => ({ label: v, value: v })),
           ]}
           onChange={v => setVersion(String(v))}
         />
         <Select
-          style={{ width: 150 }}
+          style={{ width: 160 }}
           value={searchType}
           optionList={[
-            { label: 'hybrid 混合', value: 'hybrid' },
-            { label: 'semantic 向量', value: 'semantic' },
-            { label: 'full_text 全文', value: 'full_text' },
+            { label: tr('混合检索（推荐）', 'Hybrid (Recommended)'), value: 'hybrid' },
+            { label: tr('语义检索', 'Semantic'), value: 'semantic' },
+            { label: tr('全文关键词检索', 'Full-Text Keyword'), value: 'full_text' },
           ]}
           onChange={v => setSearchType(String(v))}
         />
-        <span className="text-xs">TopK</span>
+        <span className="text-xs">Top K</span>
         <InputNumber
           min={1}
           max={50}
           value={topK}
           onNumberChange={v => setTopK(Number(v || 5))}
         />
-        <span className="text-xs">min_score</span>
+        <span className="text-xs">{tr('最低分', 'Min Score')}</span>
         <InputNumber
           min={0}
           max={1}
@@ -1433,23 +1643,27 @@ export const HitTestPanel = () => {
           value={minScore}
           onNumberChange={v => setMinScore(Number(v || 0))}
         />
-        <span className="text-xs">Rerank</span>
+        <span className="text-xs">{tr('结果重排 (Rerank)', 'Rerank')}</span>
         <Switch checked={rerank} onChange={v => setRerank(v)} />
       </div>
       <div className="mb-[12px] flex gap-[8px]">
         <UIInput
           value={query}
           onChange={v => setQuery(v)}
-          placeholder="输入查询内容回车或点击检索测试"
+          placeholder={tr(
+            '输入终端用户或业务系统可能查询的问题，按回车测试召回片段',
+            'Enter a sample user or SDK query and press Enter to test',
+          )}
           onEnterPress={() => run()}
         />
         <Button type="primary" loading={loading} onClick={run}>
-          测试检索
+          {tr('测试检索', 'Test Retrieval')}
         </Button>
       </div>
       {resolvedText ? (
         <div className="mb-[8px] text-xs text-[var(--semi-color-text-2)]">
-          解析目标：{resolvedText}
+          {tr('实际命中版本：', 'Resolved target: ')}
+          {resolvedText}
         </div>
       ) : null}
       <div className="flex flex-col gap-[8px]">

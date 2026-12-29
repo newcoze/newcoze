@@ -41,9 +41,9 @@ func NewService(tos storage.Storage) Connector {
 
 var i18n2ConnectorDesc = map[i18n.Locale]map[int64]string{
 	i18n.LocaleEN: {
-		consts.WebSDKConnectorID: "Deploy your project to the Chat SDK. This publishing method is supported only for projects that have created a conversation flow, please refer to [Installation Guidelines](newcoze://web-sdk-guide) for installation methods.",
-		consts.APIConnectorID:    "Supports OAuth 2.0 and personal access tokens",
-		consts.NewcozeConnectorID:   "Newcoze",
+		consts.WebSDKConnectorID:  "Embed projects with a configured Chatflow into web applications via the Chat SDK. See [Integration Guide](newcoze://web-sdk-guide).",
+		consts.APIConnectorID:     "Once published, invoke directly from your backend via multi-language SDKs or standard OpenAPI (/v1/workflows/*) using a workspace-bound sk- API Key.",
+		consts.NewcozeConnectorID: "Newcoze",
 	},
 }
 
@@ -54,7 +54,7 @@ func (c *connectorImpl) AllConnectorInfo(ctx context.Context) []*entity.Connecto
 				ID:   consts.WebSDKConnectorID,
 				Name: "Chat SDK",
 				URI:  "default_icon/connector-chat-sdk.jpg",
-				Desc: "将项目部署到Chat SDK。仅创建过对话流的项目支持该发布方式,安装方式请查看[安装指引](newcoze://web-sdk-guide)",
+				Desc: "将已创建对话流的应用嵌入网页前端提供交互对话，安装方式请查看[接入指引](newcoze://web-sdk-guide)",
 			},
 		},
 		{
@@ -62,7 +62,7 @@ func (c *connectorImpl) AllConnectorInfo(ctx context.Context) []*entity.Connecto
 				ID:   consts.APIConnectorID,
 				Name: "API",
 				URI:  "default_icon/connector-api.jpg",
-				Desc: "支持 OAuth 2.0 和个人访问令牌",
+				Desc: "发布后即可通过绑定当前工作空间的 sk- API Key，在业务服务端使用多语言 SDK 或标准 OpenAPI (/v1/workflows/*) 直接调用",
 			},
 		},
 		{

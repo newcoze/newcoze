@@ -33,6 +33,7 @@ import {
   type DatasourceTable,
 } from '../types';
 import { datasourceApi } from '../api/datasource-api';
+import { tr } from '../i18n';
 
 export interface DatasourcePickerModalProps {
   visible: boolean;
@@ -96,18 +97,22 @@ export const DatasourcePickerModal: React.FC<DatasourcePickerModalProps> = ({
   return (
     <Modal
       visible={visible}
-      title={mode === 'connection' ? '选择外部数据库连接' : '选择连接与已勾选数据表'}
+      title={
+        mode === 'connection'
+          ? tr('选择业务数据库连接', 'Select Database Connection')
+          : tr('选择数据库连接与已授权表', 'Select Connection & Authorized Table')
+      }
       width={mode === 'table' ? 820 : 620}
       onCancel={onClose}
       footer={
-        <Button onClick={onClose}>关闭</Button>
+        <Button onClick={onClose}>{tr('关闭', 'Close')}</Button>
       }
     >
       <div className="flex flex-col gap-[12px]">
         <Input
           value={keyword}
           onChange={setKeyword}
-          placeholder="搜索连接名称..."
+          placeholder={tr('搜索连接名称...', 'Search connection name...')}
           showClear
         />
         <div
@@ -117,7 +122,7 @@ export const DatasourcePickerModal: React.FC<DatasourcePickerModalProps> = ({
         >
           <div className="border border-solid coz-stroke-primary rounded-[8px] p-[8px]">
             <div className="text-[12px] font-medium coz-fg-secondary mb-[6px]">
-              第一步：选择外部连接
+              {tr('第一步：选择数据库连接', 'Step 1: Select Connection')}
             </div>
             <Table
               tableProps={{
@@ -140,7 +145,7 @@ export const DatasourcePickerModal: React.FC<DatasourcePickerModalProps> = ({
                 }),
                 columns: [
                   {
-                    title: '连接',
+                    title: tr('连接', 'Connection'),
                     render: (_: unknown, c: DatasourceConnection) => {
                       const meta = DB_TYPE_META[c.db_type];
                       return (
@@ -175,7 +180,7 @@ export const DatasourcePickerModal: React.FC<DatasourcePickerModalProps> = ({
                                 onClose();
                               }}
                             >
-                              选择
+                              {tr('选择', 'Select')}
                             </Button>
                           ),
                         },
@@ -189,14 +194,25 @@ export const DatasourcePickerModal: React.FC<DatasourcePickerModalProps> = ({
           {mode === 'table' ? (
             <div className="border border-solid coz-stroke-primary rounded-[8px] p-[8px]">
               <div className="text-[12px] font-medium coz-fg-secondary mb-[6px]">
-                第二步：选择已勾选的表
+                {tr('第二步：选择已授权的数据表', 'Step 2: Select Authorized Table')}
               </div>
               {!selectedConnId ? (
-                <Empty title="请先选择左侧数据库连接" />
+                <Empty
+                  title={tr(
+                    '请先在左侧选择数据库连接',
+                    'Select a database connection on the left first',
+                  )}
+                />
               ) : tables.length === 0 && !loadingTables ? (
                 <Empty
-                  title="该连接下暂无已勾选的表"
-                  description="请先到空间「数据库」页面进入该连接并添加表。"
+                  title={tr(
+                    '该连接下暂无已授权的表',
+                    'No authorized tables in this connection',
+                  )}
+                  description={tr(
+                    '请先前往空间「数据库」页面进入该连接，点击「授权数据表」勾选允许流程访问的表。',
+                    'Go to Databases in this workspace, open the connection, and click "Authorize Tables" first.',
+                  )}
                 />
               ) : (
                 <Table
@@ -208,7 +224,7 @@ export const DatasourcePickerModal: React.FC<DatasourcePickerModalProps> = ({
                     dataSource: tables,
                     columns: [
                       {
-                        title: '表名',
+                        title: tr('表名', 'Table'),
                         render: (_: unknown, t: DatasourceTable) => (
                           <span className="font-mono text-[13px]">
                             {t.schema_name ? `${t.schema_name}.` : ''}
@@ -231,7 +247,7 @@ export const DatasourcePickerModal: React.FC<DatasourcePickerModalProps> = ({
                               onClose();
                             }}
                           >
-                            选择
+                            {tr('选择', 'Select')}
                           </Button>
                         ),
                       },

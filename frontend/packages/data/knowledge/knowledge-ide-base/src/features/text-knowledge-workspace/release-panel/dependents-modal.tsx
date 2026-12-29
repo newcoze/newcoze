@@ -16,6 +16,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
+import { tr } from '@newcoze-arch/i18n';
 import { KnowledgeApi } from '@newcoze-arch/bot-api';
 import {
   Modal,
@@ -70,7 +71,7 @@ export const DependentsModal = ({
           size,
         });
         if (res?.code !== 0) {
-          Toast.error(res?.msg || '查询引用失败');
+          Toast.error(res?.msg || tr('查询引用失败', 'Failed to query dependents'));
           setItems([]);
           setTotal(0);
           return;
@@ -79,7 +80,7 @@ export const DependentsModal = ({
         setTotal(Number(res.total || 0));
         setPage(p);
       } catch (e) {
-        Toast.error('查询引用网络异常');
+        Toast.error(tr('查询引用网络异常', 'Network error while querying dependents'));
       } finally {
         setLoading(false);
       }
@@ -99,11 +100,17 @@ export const DependentsModal = ({
       visible={visible}
       onCancel={onClose}
       footer={null}
-      title={`引用保护 · ${versionLabel || releaseId || ''}`}
+      title={tr(
+        `线上流程引用明细 · ${versionLabel || releaseId || ''}`,
+        `Referencing Live Flows · ${versionLabel || releaseId || ''}`,
+      )}
       width={760}
     >
       <div className="mb-[8px] text-xs text-[var(--semi-color-text-2)]">
-        以下已发布工作流版本锁定了该知识库 Release；删除或下架前请确认影响面。
+        {tr(
+          '以下已发布的线上流程版本依赖该知识库版本；下架或彻底清除前，请先将这些流程切换至新版本并重新发布，以免线上 SDK 调用失败。',
+          'The following published flow versions depend on this knowledge release. Before unlisting or purging it, point those flows to a newer version and republish so live SDK calls are not disrupted.',
+        )}
       </div>
       <Table<DependentItem>
         size="small"
@@ -114,7 +121,7 @@ export const DependentsModal = ({
         dataSource={items}
         columns={[
           {
-            title: '工作流名称',
+            title: tr('流程名称', 'Flow Name'),
             dataIndex: 'workflow_name',
             render: (text: string, r: DependentItem) => (
               <Typography.Text>
@@ -125,8 +132,8 @@ export const DependentsModal = ({
               </Typography.Text>
             ),
           },
-          { title: '工作流版本', dataIndex: 'workflow_version' },
-          { title: '锁定知识库版本', dataIndex: 'resource_version' },
+          { title: tr('流程发布版本', 'Flow Version'), dataIndex: 'workflow_version' },
+          { title: tr('绑定的知识库版本', 'Bound Knowledge Version'), dataIndex: 'resource_version' },
         ]}
         pagination={{
           currentPage: page,

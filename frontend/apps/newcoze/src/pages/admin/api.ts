@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { isEnLocale, tr } from '@newcoze-arch/i18n';
+
 export class AdminApiError extends Error {
   status: number;
   payload: Record<string, unknown>;
@@ -50,7 +52,7 @@ export async function adminFetch<T = unknown>(
     if (!res.ok) {
       throw new AdminApiError(text || `HTTP ${res.status}`, res.status);
     }
-    throw new Error('响应格式异常');
+    throw new Error(tr('响应格式异常', 'Invalid response format'));
   }
   const errMsg =
     (typeof json.msg === 'string' && json.msg) ||
@@ -61,7 +63,7 @@ export async function adminFetch<T = unknown>(
   }
   if (typeof json.code === 'number' && json.code !== 0) {
     throw new AdminApiError(
-      errMsg || `请求失败 (${json.code})`,
+      errMsg || tr(`请求失败 (${json.code})`, `Request failed (${json.code})`),
       res.status,
       json,
     );
@@ -259,5 +261,5 @@ export const formatTimestamp = (ts?: number, isMs = true) => {
   if (Number.isNaN(d.getTime())) {
     return '-';
   }
-  return d.toLocaleString('zh-CN', { hour12: false });
+  return d.toLocaleString(isEnLocale() ? 'en-US' : 'zh-CN', { hour12: false });
 };

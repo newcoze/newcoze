@@ -16,6 +16,7 @@
 
 import { useMemo, useState } from 'react';
 
+import { tr } from '@newcoze-arch/i18n';
 import { Button, Input, Modal, Select, Tag } from '@coze-arch/coze-design';
 
 import type { EditingGroupState, ModelRecord } from './model-types';
@@ -46,7 +47,10 @@ const OrderedModelList = ({
   if (modelIds.length === 0) {
     return (
       <div className="rounded-[8px] border border-dashed coz-stroke-primary py-[20px] text-center text-[13px] coz-fg-dim">
-        请从上方下拉框添加至少一个底层模型
+        {tr(
+          '请从上方下拉框选择至少一个底层模型加入分组',
+          'Select at least one underlying model from the dropdown above',
+        )}
       </div>
     );
   }
@@ -65,11 +69,13 @@ const OrderedModelList = ({
                 size="small"
                 className="shrink-0"
               >
-                {idx === 0 ? '主' : `备${idx}`}
+                {idx === 0
+                  ? tr('主', 'Primary')
+                  : tr(`备${idx}`, `Backup ${idx}`)}
               </Tag>
               <div className="flex flex-col min-w-0">
                 <span className="text-[13px] font-medium coz-fg-plus truncate">
-                  {m ? m.name : `模型 #${mid}`}
+                  {m ? m.name : tr(`模型 #${mid}`, `Model #${mid}`)}
                 </span>
                 {m ? (
                   <span className="text-[12px] coz-fg-secondary truncate">
@@ -88,7 +94,7 @@ const OrderedModelList = ({
                 disabled={idx === 0}
                 onClick={() => onMove(idx, -1)}
               >
-                上移
+                {tr('上移', 'Up')}
               </Button>
               <Button
                 size="small"
@@ -96,7 +102,7 @@ const OrderedModelList = ({
                 disabled={idx === modelIds.length - 1}
                 onClick={() => onMove(idx, 1)}
               >
-                下移
+                {tr('下移', 'Down')}
               </Button>
               <Button
                 size="small"
@@ -104,7 +110,7 @@ const OrderedModelList = ({
                 type="danger"
                 onClick={() => onRemove(mid)}
               >
-                移除
+                {tr('移除', 'Remove')}
               </Button>
             </div>
           </div>
@@ -166,7 +172,11 @@ export const ModelGroupModal = ({
 
   return (
     <Modal
-      title={editing?.id ? '编辑模型分组' : '新增模型分组'}
+      title={
+        editing?.id
+          ? tr('编辑模型分组', 'Edit Model Group')
+          : tr('新增模型分组', 'New Model Group')
+      }
       visible={Boolean(editing)}
       confirmLoading={saving}
       onCancel={() => {
@@ -174,37 +184,57 @@ export const ModelGroupModal = ({
         onCancel();
       }}
       onOk={onSave}
-      okText="保存"
+      okText={tr('保存', 'Save')}
+      cancelText={tr('取消', 'Cancel')}
       width={620}
     >
       {editing ? (
         <div className="flex flex-col gap-[14px]">
           <div>
-            <div className="text-[13px] mb-[4px]">分组名称 *</div>
+            <div className="text-[13px] mb-[4px]">
+              {tr('分组名称 *', 'Group Name *')}
+            </div>
             <Input
               value={editing.name}
               onChange={v => onChange(p => (p ? { ...p, name: v } : p))}
-              placeholder="例如：通用对话模型、代码生成模型"
-            />
-          </div>
-          <div>
-            <div className="text-[13px] mb-[4px]">分组说明</div>
-            <Input
-              value={editing.description}
-              onChange={v => onChange(p => (p ? { ...p, description: v } : p))}
-              placeholder="可选，描述该分组的业务用途或灾备策略"
+              placeholder={tr(
+                '例如：主力通用对话组、长文本抽取组、代码推理组',
+                'e.g. Primary General Chat, Long-Context Extraction, Reasoning',
+              )}
             />
           </div>
           <div>
             <div className="text-[13px] mb-[4px]">
-              添加底层模型（按先后顺序依次灾备）*
+              {tr('场景与容灾说明', 'Scenario & Failover Notes')}
+            </div>
+            <Input
+              value={editing.description}
+              onChange={v => onChange(p => (p ? { ...p, description: v } : p))}
+              placeholder={tr(
+                '可选，说明适用的业务场景与主备组合策略，方便编排成员选用',
+                'Optional: describe target scenarios and primary/backup pairing for flow builders',
+              )}
+            />
+          </div>
+          <div>
+            <div className="text-[13px] mb-[4px]">
+              {tr(
+                '添加底层模型（按先后顺序依次主备容灾）*',
+                'Add Underlying Models (Ordered by Failover Priority) *',
+              )}
             </div>
             <Select
               value={pendingAddModelId}
               placeholder={
                 availableModels.length > 0
-                  ? '选择要加入分组的底层模型'
-                  : '所有已配置模型均已加入当前分组'
+                  ? tr(
+                      '选择要加入分组的底层模型',
+                      'Select an underlying model to add',
+                    )
+                  : tr(
+                      '所有已接入模型均已加入当前分组',
+                      'All configured models are already in this group',
+                    )
               }
               disabled={availableModels.length === 0}
               optionList={availableModels}
@@ -225,8 +255,10 @@ export const ModelGroupModal = ({
           </div>
           <div className="flex flex-col gap-[8px]">
             <div className="text-[12px] coz-fg-secondary">
-              调用顺序：优先调用第 1
-              个模型，调用失败时按顺序自动切换至后续模型接力。
+              {tr(
+                '线上调用顺序：优先请求第 1 个「主」模型；当上游限流、超时或异常时，自动按顺序切换至备用模型继续响应，保障 SDK 调用稳定性。',
+                'Live routing order: requests hit the Primary model first and automatically fail over to Backup models in order on rate limits, timeouts, or upstream errors—keeping SDK responses reliable.',
+              )}
             </div>
             <OrderedModelList
               modelIds={editing.model_ids}

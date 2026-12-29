@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { tr } from '@newcoze-arch/i18n';
+
 export interface ModelConnectionInfo {
   base_conn_info?: {
     base_url?: string;
@@ -110,23 +112,32 @@ export const MODEL_CLASS_OPENAI = 1;
 export const MODEL_CLASS_CLAUDE = 3;
 export const MODEL_CLASS_GEMINI = 11;
 
-export const MODEL_CLASS_OPTIONS = [
-  { label: 'OpenAI 兼容协议', value: MODEL_CLASS_OPENAI },
-  { label: 'Anthropic (Claude) 协议', value: MODEL_CLASS_CLAUDE },
-  { label: 'Google Gemini 协议', value: MODEL_CLASS_GEMINI },
+export const getModelClassOptions = () => [
+  {
+    label: tr('OpenAI 兼容格式', 'OpenAI-Compatible'),
+    value: MODEL_CLASS_OPENAI,
+  },
+  {
+    label: tr('Anthropic (Claude) 格式', 'Anthropic (Claude)'),
+    value: MODEL_CLASS_CLAUDE,
+  },
+  {
+    label: tr('Google Gemini 格式', 'Google Gemini'),
+    value: MODEL_CLASS_GEMINI,
+  },
 ];
 
-export const THINKING_TYPE_OPTIONS = [
-  { label: '默认（由模型决定）', value: 0 },
-  { label: '开启思考', value: 1 },
-  { label: '关闭思考', value: 2 },
-  { label: '自适应思考', value: 3 },
+export const getThinkingTypeOptions = () => [
+  { label: tr('默认（沿用模型默认行为）', 'Default (model default)'), value: 0 },
+  { label: tr('开启深度思考', 'Enable Thinking'), value: 1 },
+  { label: tr('关闭深度思考', 'Disable Thinking'), value: 2 },
+  { label: tr('自适应（按任务复杂度决定）', 'Adaptive'), value: 3 },
 ];
 
 export const GEMINI_BACKEND_API = 1;
 export const GEMINI_BACKEND_VERTEX_AI = 2;
 
-export const GEMINI_BACKEND_OPTIONS = [
+export const getGeminiBackendOptions = () => [
   { label: 'Google AI Studio (Gemini API)', value: GEMINI_BACKEND_API },
   { label: 'Google Cloud Vertex AI', value: GEMINI_BACKEND_VERTEX_AI },
 ];

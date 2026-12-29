@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { tr } from '@newcoze-arch/i18n';
 import { Button, Table, Tag } from '@coze-arch/coze-design';
 
 import type { ModelGroupRecord, ModelRecord } from './model-types';
@@ -38,7 +39,7 @@ export const ModelGroupsTable = ({
         pagination: false,
         columns: [
           {
-            title: '分组名称',
+            title: tr('分组名称', 'Group Name'),
             width: 240,
             render: (_: unknown, g: ModelGroupRecord) => (
               <div className="flex flex-col gap-[2px]">
@@ -52,7 +53,10 @@ export const ModelGroupsTable = ({
             ),
           },
           {
-            title: '主备调用顺序（失败自动接力）',
+            title: tr(
+              '主备调用顺序（限流 / 故障自动切换）',
+              'Failover Order (Auto-Switch on Rate Limit / Failure)',
+            ),
             render: (_: unknown, g: ModelGroupRecord) => (
               <div className="flex flex-wrap items-center gap-[6px]">
                 {(g.models || []).map((m, idx) => (
@@ -67,8 +71,11 @@ export const ModelGroupsTable = ({
                       color={m.deleted ? 'red' : idx === 0 ? 'blue' : 'grey'}
                       size="small"
                     >
-                      {idx === 0 ? '主' : `备${idx}`} · {m.name}
-                      {m.deleted ? ' (已删除)' : ''}
+                      {idx === 0
+                        ? tr('主', 'Primary')
+                        : tr(`备${idx}`, `Backup ${idx}`)}{' '}
+                      · {m.name}
+                      {m.deleted ? tr(' (已删除)', ' (deleted)') : ''}
                     </Tag>
                   </div>
                 ))}
@@ -76,19 +83,22 @@ export const ModelGroupsTable = ({
             ),
           },
           {
-            title: '模型数',
-            width: 90,
+            title: tr('模型数', 'Models'),
+            width: 100,
             render: (_: unknown, g: ModelGroupRecord) =>
-              `${g.model_ids?.length || 0} 个`,
+              tr(
+                `${g.model_ids?.length || 0} 个`,
+                `${g.model_ids?.length || 0}`,
+              ),
           },
           {
-            title: '操作',
+            title: tr('操作', 'Actions'),
             align: 'left',
-            width: 150,
+            width: 160,
             render: (_: unknown, g: ModelGroupRecord) => (
               <div className="flex items-center gap-[8px]">
                 <Button size="small" onClick={() => onEdit(g)}>
-                  编辑
+                  {tr('编辑', 'Edit')}
                 </Button>
                 <Button
                   size="small"
@@ -96,7 +106,7 @@ export const ModelGroupsTable = ({
                   type="danger"
                   onClick={() => onDelete(g)}
                 >
-                  删除
+                  {tr('删除', 'Delete')}
                 </Button>
               </div>
             ),
@@ -128,9 +138,9 @@ export const UnderlyingModelsTable = ({
         rowKey: 'id',
         pagination: false,
         columns: [
-          { title: '名称', dataIndex: 'name' },
+          { title: tr('显示名称', 'Display Name'), dataIndex: 'name' },
           {
-            title: '接口协议',
+            title: tr('接口格式', 'API Format'),
             render: (_: unknown, r: ModelRecord) => (
               <Tag color="blue" size="small">
                 {r.display_name || `Class ${r.model_class}`}
@@ -138,7 +148,7 @@ export const UnderlyingModelsTable = ({
             ),
           },
           {
-            title: '模型 ID',
+            title: tr('模型 ID', 'Model ID'),
             render: (_: unknown, r: ModelRecord) =>
               r.connection?.base_conn_info?.model || '-',
           },
@@ -148,11 +158,15 @@ export const UnderlyingModelsTable = ({
               r.connection?.base_conn_info?.base_url || '-',
           },
           {
-            title: '所属分组',
+            title: tr('所属分组', 'Model Groups'),
             render: (_: unknown, r: ModelRecord) => {
               const names = groupsByModelId.get(r.id) || [];
               if (names.length === 0) {
-                return <span className="text-[12px] coz-fg-dim">未分组</span>;
+                return (
+                  <span className="text-[12px] coz-fg-dim">
+                    {tr('未加入分组', 'Ungrouped')}
+                  </span>
+                );
               }
               return (
                 <div className="flex flex-wrap gap-[4px]">
@@ -166,13 +180,13 @@ export const UnderlyingModelsTable = ({
             },
           },
           {
-            title: '操作',
+            title: tr('操作', 'Actions'),
             align: 'left',
-            width: 150,
+            width: 160,
             render: (_: unknown, r: ModelRecord) => (
               <div className="flex items-center gap-[8px]">
                 <Button size="small" onClick={() => onEdit(r)}>
-                  编辑
+                  {tr('编辑', 'Edit')}
                 </Button>
                 <Button
                   size="small"
@@ -180,7 +194,7 @@ export const UnderlyingModelsTable = ({
                   type="danger"
                   onClick={() => onDelete(r)}
                 >
-                  删除
+                  {tr('删除', 'Delete')}
                 </Button>
               </div>
             ),

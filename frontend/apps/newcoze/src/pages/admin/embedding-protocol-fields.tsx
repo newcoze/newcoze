@@ -14,14 +14,16 @@
  * limitations under the License.
  */
 
+import { tr } from '@newcoze-arch/i18n';
 import { Banner, Button, Input, Select, Switch } from '@coze-arch/coze-design';
 
 import {
-  ARK_API_TYPE_OPTIONS,
-  COHERE_INPUT_TYPE_OPTIONS,
-  EMBEDDING_PRESETS,
-  GEMINI_EMBEDDING_BACKEND_OPTIONS,
   GEMINI_VERTEX_BACKEND,
+  getArkApiTypeOptions,
+  getCohereInputTypeOptions,
+  getEmbeddingPresetGroups,
+  getEmbeddingPresets,
+  getGeminiEmbeddingBackendOptions,
   type EditingEmbeddingState,
 } from './embedding-types';
 import type { EmbeddingProfileTestResp } from './api';
@@ -44,12 +46,18 @@ const OpenAIFields = ({
           checked={editing.send_dimensions}
           onChange={v => onChange(p => (p ? { ...p, send_dimensions: v } : p))}
         />
-        <span className="text-[13px]">透传 dimensions 参数</span>
+        <span className="text-[13px]">
+          {tr(
+            '向模型服务指定输出维度 (dimensions)',
+            'Send Custom Output Dimension (dimensions)',
+          )}
+        </span>
       </div>
       <div className="text-[12px] coz-fg-secondary">
-        仅 OpenAI text-embedding-3、百炼 v3/v4、智谱 embedding-3
-        等可变维度模型需要开启；vLLM / TEI / Xinference / 硅基流动 /
-        千帆建议关闭，避免报错
+        {tr(
+          '仅 OpenAI text-embedding-3、百炼 v3/v4、智谱 embedding-3 等支持自定义维度的模型需开启；vLLM / TEI / Xinference / 硅基流动 / 千帆等固定维度服务请保持关闭，以免接口报错',
+          'Enable only for variable-dimension models (OpenAI text-embedding-3, Bailian v3/v4, Zhipu embedding-3); keep off for fixed-dimension services like vLLM, TEI, SiliconFlow, or Qianfan',
+        )}
       </div>
     </div>
     <div className="flex flex-col gap-[2px]">
@@ -58,10 +66,15 @@ const OpenAIFields = ({
           checked={editing.by_azure}
           onChange={v => onChange(p => (p ? { ...p, by_azure: v } : p))}
         />
-        <span className="text-[13px]">使用 Azure OpenAI 接口</span>
+        <span className="text-[13px]">
+          {tr('使用 Azure OpenAI 部署', 'Use Azure OpenAI Deployment')}
+        </span>
       </div>
       <div className="text-[12px] coz-fg-secondary">
-        开启后按 Azure OpenAI 部署路由格式发起向量请求
+        {tr(
+          '接入微软 Azure 托管的 OpenAI 向量部署时开启',
+          'Enable when connecting to Microsoft Azure OpenAI embedding deployments',
+        )}
       </div>
     </div>
     {editing.by_azure ? (
@@ -86,12 +99,14 @@ const CohereFields = ({
 }) => (
   <div className="flex flex-col gap-[10px]">
     <div>
-      <div className="text-[13px] mb-[4px]">向量用途 (Input Type)</div>
+      <div className="text-[13px] mb-[4px]">
+        {tr('向量生成场景 (Input Type)', 'Embedding Input Type')}
+      </div>
       <Select
         className="w-full"
         value={editing.input_type}
         onChange={v => onChange(p => (p ? { ...p, input_type: String(v) } : p))}
-        optionList={COHERE_INPUT_TYPE_OPTIONS}
+        optionList={getCohereInputTypeOptions()}
       />
     </div>
     <div className="flex flex-col gap-[2px]">
@@ -100,10 +115,18 @@ const CohereFields = ({
           checked={editing.send_dimensions}
           onChange={v => onChange(p => (p ? { ...p, send_dimensions: v } : p))}
         />
-        <span className="text-[13px]">透传 output_dimension 参数</span>
+        <span className="text-[13px]">
+          {tr(
+            '向模型服务指定输出维度 (output_dimension)',
+            'Send Custom Output Dimension (output_dimension)',
+          )}
+        </span>
       </div>
       <div className="text-[12px] coz-fg-secondary">
-        仅 embed-v4.0 等支持自定义维度的 Cohere 模型需要开启
+        {tr(
+          '仅 embed-v4.0 等支持自定义维度的 Cohere 模型需要开启',
+          'Enable only for Cohere models supporting custom dimensions (such as embed-v4.0)',
+        )}
       </div>
     </div>
   </div>
@@ -118,12 +141,14 @@ const GeminiFields = ({
 }) => (
   <div className="flex flex-col gap-[10px]">
     <div>
-      <div className="text-[13px] mb-[4px]">Gemini 接入方式</div>
+      <div className="text-[13px] mb-[4px]">
+        {tr('Gemini 接入平台', 'Gemini Platform')}
+      </div>
       <Select
         className="w-full"
         value={editing.backend}
         onChange={v => onChange(p => (p ? { ...p, backend: Number(v) } : p))}
-        optionList={GEMINI_EMBEDDING_BACKEND_OPTIONS}
+        optionList={getGeminiEmbeddingBackendOptions()}
       />
     </div>
     {editing.backend === GEMINI_VERTEX_BACKEND ? (
@@ -152,10 +177,18 @@ const GeminiFields = ({
           checked={editing.send_dimensions}
           onChange={v => onChange(p => (p ? { ...p, send_dimensions: v } : p))}
         />
-        <span className="text-[13px]">透传 outputDimensionality 参数</span>
+        <span className="text-[13px]">
+          {tr(
+            '向模型服务指定输出维度 (outputDimensionality)',
+            'Send Custom Output Dimension (outputDimensionality)',
+          )}
+        </span>
       </div>
       <div className="text-[12px] coz-fg-secondary">
-        开启后按所填维度请求 Gemini 截断输出（gemini-embedding-001 支持）
+        {tr(
+          '开启后按所填维度请求 Gemini 输出对应长度的向量（gemini-embedding-001 支持）',
+          'Requests Gemini to return vectors trimmed to the configured dimension (supported by gemini-embedding-001)',
+        )}
       </div>
     </div>
   </div>
@@ -170,12 +203,14 @@ const ArkFields = ({
 }) => (
   <div className="flex flex-col gap-[10px]">
     <div>
-      <div className="text-[13px] mb-[4px]">ARK API 类型</div>
+      <div className="text-[13px] mb-[4px]">
+        {tr('火山方舟向量类型', 'ARK Embedding Type')}
+      </div>
       <Select
         className="w-full"
         value={editing.api_type}
         onChange={v => onChange(p => (p ? { ...p, api_type: String(v) } : p))}
-        optionList={ARK_API_TYPE_OPTIONS}
+        optionList={getArkApiTypeOptions()}
       />
     </div>
     <div className="flex flex-col gap-[2px]">
@@ -184,10 +219,18 @@ const ArkFields = ({
           checked={editing.send_dimensions}
           onChange={v => onChange(p => (p ? { ...p, send_dimensions: v } : p))}
         />
-        <span className="text-[13px]">透传 dimensions 参数</span>
+        <span className="text-[13px]">
+          {tr(
+            '由远端接口直接裁剪维度 (dimensions)',
+            'Request Server-Side Dimension Trimming (dimensions)',
+          )}
+        </span>
       </div>
       <div className="text-[12px] coz-fg-secondary">
-        未开启时将对模型输出做本地截断与 L2 归一化（若模型输出大于配置维度）
+        {tr(
+          '未开启时，若模型返回维度高于上方配置值，平台将在本地自动裁剪并标准化以匹配索引维度',
+          'When off, outputs wider than the configured dimension are trimmed and normalized locally to match the index',
+        )}
       </div>
     </div>
   </div>
@@ -221,26 +264,35 @@ export const PresetSelector = ({
   selectedKey: string;
   onSelect: (key: string) => void;
 }) => {
-  const groups = ['通用 / 国际', '国内主流云', '私有化 / 网关'] as const;
+  const groups = getEmbeddingPresetGroups();
+  const presets = getEmbeddingPresets();
   return (
     <div className="rounded-[8px] border border-solid coz-stroke-primary coz-bg-max px-[12px] py-[10px]">
       <div className="text-[12px] font-medium coz-fg-primary mb-[6px]">
-        快速套用供应商模板（可选，仅预填参数，不影响自由修改）
+        {tr(
+          '快速套用常见供应商模板（可选，仅预填默认参数，仍可按需修改）',
+          'Quick-Fill Provider Template (Optional — pre-fills defaults you can still edit)',
+        )}
       </div>
       <Select
         className="w-full"
-        placeholder="选择供应商后自动填充协议、地址与模型标识，填充后仍可修改"
+        placeholder={tr(
+          '选择供应商后自动预填接口格式、地址与推荐模型',
+          'Select a provider to pre-fill format, base URL, and model ID',
+        )}
         value={selectedKey || undefined}
         showClear
         onChange={v => onSelect(v ? String(v) : '')}
       >
         {groups.map(group => (
-          <Select.OptGroup key={group} label={group}>
-            {EMBEDDING_PRESETS.filter(p => p.group === group).map(preset => (
-              <Select.Option key={preset.key} value={preset.key}>
-                {preset.label}
-              </Select.Option>
-            ))}
+          <Select.OptGroup key={group.key} label={group.label}>
+            {presets
+              .filter(p => p.groupKey === group.key)
+              .map(preset => (
+                <Select.Option key={preset.key} value={preset.key}>
+                  {preset.label}
+                </Select.Option>
+              ))}
           </Select.OptGroup>
         ))}
       </Select>
@@ -265,14 +317,20 @@ export const TestResultBar = ({
       editing.provider === 'openai' &&
       editing.send_dimensions &&
       /dimension/i.test(testRes.error || '')
-        ? '（该服务可能不支持 dimensions 参数，可关闭「透传 dimensions 参数」后重试）'
+        ? tr(
+            '（该服务可能不支持自定义维度参数，请关闭「向模型服务指定输出维度」后重试）',
+            ' (This endpoint may not support custom dimensions—turn off "Send Custom Output Dimension" and retry)',
+          )
         : '';
     return (
       <Banner
         type="danger"
         fullMode={false}
         closeIcon={null}
-        description={`连通性测试失败：${testRes.error || '未知错误'}${dimHint}`}
+        description={tr(
+          `连通性测试失败：${testRes.error || '未知错误'}${dimHint}`,
+          `Connection test failed: ${testRes.error || 'Unknown error'}${dimHint}`,
+        )}
       />
     );
   }
@@ -286,12 +344,23 @@ export const TestResultBar = ({
         description={
           <div className="flex items-center justify-between gap-[8px]">
             <span>
-              连接成功（{testRes.latency_ms}ms），但模型实际输出{' '}
-              <strong>{testRes.actual_dim} 维</strong>（当前填写 {editing.dim}{' '}
-              维）。
+              {tr(
+                `连接成功（${testRes.latency_ms}ms），但模型实际输出 `,
+                `Connected (${testRes.latency_ms}ms), but the model returned `,
+              )}
+              <strong>
+                {tr(`${testRes.actual_dim} 维`, `${testRes.actual_dim} dimensions`)}
+              </strong>
+              {tr(
+                `（当前填写 ${editing.dim} 维）。`,
+                ` (currently configured: ${editing.dim}).`,
+              )}
             </span>
             <Button size="small" onClick={() => onApplyDim(testRes.actual_dim)}>
-              采用 {testRes.actual_dim} 维
+              {tr(
+                `采用 ${testRes.actual_dim} 维`,
+                `Use ${testRes.actual_dim}d`,
+              )}
             </Button>
           </div>
         }
@@ -303,7 +372,10 @@ export const TestResultBar = ({
       type="success"
       fullMode={false}
       closeIcon={null}
-      description={`连接成功，耗时 ${testRes.latency_ms}ms，输出维度 ${testRes.actual_dim} 维。`}
+      description={tr(
+        `连接成功，耗时 ${testRes.latency_ms}ms，输出维度 ${testRes.actual_dim} 维。`,
+        `Connected in ${testRes.latency_ms}ms — detected vector dimension: ${testRes.actual_dim}.`,
+      )}
     />
   );
 };

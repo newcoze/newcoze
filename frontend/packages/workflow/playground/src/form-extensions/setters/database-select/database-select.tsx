@@ -22,6 +22,7 @@ import {
   DB_TYPE_META,
   type DBType,
 } from '@newcoze-data/database-v2';
+import { tr } from '@newcoze-arch/i18n';
 import { Banner, Button, Tag } from '@coze-arch/coze-design';
 
 import { useCurrentDatabaseQuery, useGlobalState } from '@/hooks';
@@ -56,7 +57,7 @@ export const DatabaseSelect = ({
   const tableLabel = currentDB?.tableName
     ? `${currentDB.schemaName ? `${currentDB.schemaName}.` : ''}${currentDB.tableName}`
     : value?.tableID
-      ? `表 #${value.tableID}`
+      ? tr(`表 #${value.tableID}`, `Table #${value.tableID}`)
       : '';
 
   return (
@@ -68,7 +69,9 @@ export const DatabaseSelect = ({
           onClick={() => setPickerOpen(true)}
           className="w-full"
         >
-          {mode === 'connection' ? '选择外部数据库连接' : '选择连接与已勾选数据表'}
+          {mode === 'connection'
+            ? tr('选择外部数据库连接', 'Select External Database Connection')
+            : tr('选择数据库连接与已授权业务表', 'Select Database Connection & Table')}
         </Button>
       ) : (
         <div
@@ -79,7 +82,11 @@ export const DatabaseSelect = ({
             <div className="min-w-0 flex flex-col gap-[2px]">
               <div className="flex items-center gap-[6px]">
                 <span className="font-medium text-[13px] truncate">
-                  {currentDB?.connectionName || `连接 #${value.connectionID}`}
+                  {currentDB?.connectionName ||
+                    tr(
+                      `连接 #${value.connectionID}`,
+                      `Connection #${value.connectionID}`,
+                    )}
                 </span>
                 {dbTypeMeta ? (
                   <Tag size="small" color={dbTypeMeta.color as 'blue'}>
@@ -106,7 +113,7 @@ export const DatabaseSelect = ({
                     })
                   }
                 >
-                  列结构
+                  {tr('列结构', 'Columns')}
                 </Button>
               ) : null}
               {!readonly ? (
@@ -115,7 +122,7 @@ export const DatabaseSelect = ({
                   theme="borderless"
                   onClick={() => setPickerOpen(true)}
                 >
-                  更换
+                  {tr('更换', 'Change')}
                 </Button>
               ) : null}
               {!readonly ? (
@@ -125,7 +132,7 @@ export const DatabaseSelect = ({
                   type="danger"
                   onClick={() => onChange?.(undefined)}
                 >
-                  移除
+                  {tr('移除', 'Remove')}
                 </Button>
               ) : null}
             </div>
@@ -137,13 +144,18 @@ export const DatabaseSelect = ({
               closeIcon={null}
               description={
                 <div className="flex items-center justify-between gap-[8px] text-[12px]">
-                  <span>获取表结构失败（已保留现有字段配置）：{error}</span>
+                  <span>
+                    {tr(
+                      `获取实时表结构失败（已保留现有字段映射）：${error}`,
+                      `Failed to fetch live table schema (existing field mappings preserved): ${error}`,
+                    )}
+                  </span>
                   <Button
                     size="small"
                     loading={isLoading}
                     onClick={() => refresh(true)}
                   >
-                    重试
+                    {tr('重试', 'Retry')}
                   </Button>
                 </div>
               }
@@ -156,7 +168,7 @@ export const DatabaseSelect = ({
                 loading={isLoading}
                 onClick={() => refresh(true)}
               >
-                刷新列结构
+                {tr('刷新列结构', 'Refresh Columns')}
               </Button>
             </div>
           ) : null}

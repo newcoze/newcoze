@@ -16,6 +16,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
+import { tr } from '@newcoze-arch/i18n';
 import {
   RESOURCE_PICKER_CONDITIONS,
   UICompositionModal,
@@ -121,7 +122,7 @@ export const SkillPickerModal = ({
   return (
     <UICompositionModal
       visible={visible}
-      header="选择 Skills"
+      header={tr('选择技能 (Skills)', 'Select Skills')}
       onCancel={onClose}
       sider={
         <UICompositionModalSider>
@@ -140,12 +141,15 @@ export const SkillPickerModal = ({
               <Input
                 value={keyword}
                 onChange={setKeyword}
-                placeholder="搜索 Skill 名称、Slug 或描述..."
+                placeholder={tr(
+                  '搜索技能名称、标识 (Slug) 或场景说明...',
+                  'Search skill name, slug, or description...',
+                )}
                 showClear
                 className="flex-1"
               />
               <Button size="small" theme="borderless" onClick={loadSkills}>
-                刷新
+                {tr('刷新', 'Refresh')}
               </Button>
             </div>
           }
@@ -156,8 +160,11 @@ export const SkillPickerModal = ({
             </div>
           ) : filtered.length === 0 ? (
             <Empty
-              title="暂无可选 Skill"
-              description="请先在工作空间「Skills」模块创建或导入 Skill。"
+              title={tr('暂无可选技能', 'No Skills Available')}
+              description={tr(
+                '请先在当前工作空间的「技能（Skills）」页面创建或导入技能包；正式发布流程前请确保所选技能已有已发布版本。',
+                'Create or import a skill package under the workspace "Skills" page first; publish a skill version before publishing the flow.',
+              )}
             />
           ) : (
             <div className="flex flex-col gap-[8px]">
@@ -182,12 +189,12 @@ export const SkillPickerModal = ({
                           </Tag>
                         ) : (
                           <Tag size="small" color="grey">
-                            草稿
+                            {tr('草稿', 'Draft')}
                           </Tag>
                         )}
                       </div>
                       <div className="text-[12px] coz-fg-dim truncate mt-[2px]">
-                        {sk.description || '暂无描述'}
+                        {sk.description || tr('暂无描述', 'No description')}
                       </div>
                     </div>
                     <Button
@@ -202,7 +209,7 @@ export const SkillPickerModal = ({
                         }
                       }}
                     >
-                      {added ? '已添加' : '添加'}
+                      {added ? tr('已添加', 'Added') : tr('添加', 'Add')}
                     </Button>
                   </div>
                 );

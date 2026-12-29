@@ -18,6 +18,7 @@
 import { useNavigate, useParams } from 'react-router-dom';
 import { useCallback, useEffect, useState } from 'react';
 
+import { tr } from '@newcoze-arch/i18n';
 import {
   Button,
   Input,
@@ -111,17 +112,29 @@ const ExternalConfigCard = ({
 }: ConfigCardProps) => (
   <div className="coz-bg-max rounded-[12px] border border-solid coz-stroke-primary p-[20px] flex flex-col gap-[14px]">
     <div className="flex items-center justify-between">
-      <span className="text-[15px] font-semibold">连接配置</span>
+      <span className="text-[15px] font-semibold">
+        {tr('外部检索服务连接', 'External Retrieval Connection')}
+      </span>
       <Tag size="small" color="blue">
-        Dify External Knowledge API
+        External Knowledge API
       </Tag>
     </div>
+    <div className="text-[12px] coz-fg-secondary">
+      {tr(
+        '无需将文档重新导入平台，实时转发工作流、Agent 或业务端 SDK 的检索请求到企业既有知识库服务。',
+        'Forwards retrieval requests from workflows, Agents, and SDK callers directly to your existing enterprise RAG service without re-importing documents.',
+      )}
+    </div>
     <div>
-      <div className="text-[13px] mb-[4px]">知识库名称 *</div>
+      <div className="text-[13px] mb-[4px]">
+        {tr('知识库名称 *', 'Knowledge Base Name *')}
+      </div>
       <Input value={name} disabled={!canEdit} onChange={onNameChange} />
     </div>
     <div>
-      <div className="text-[13px] mb-[4px]">描述</div>
+      <div className="text-[13px] mb-[4px]">
+        {tr('内容范围与用途说明', 'Scope & Purpose')}
+      </div>
       <TextArea
         rows={2}
         value={description}
@@ -130,7 +143,9 @@ const ExternalConfigCard = ({
       />
     </div>
     <div>
-      <div className="text-[13px] mb-[4px]">Endpoint URL *</div>
+      <div className="text-[13px] mb-[4px]">
+        {tr('检索服务地址 (Endpoint URL) *', 'Endpoint URL *')}
+      </div>
       <Input
         value={endpoint}
         disabled={!canEdit}
@@ -143,7 +158,8 @@ const ExternalConfigCard = ({
         API Key（Bearer Token）
         {detail.has_api_key ? (
           <span className="ml-[8px] text-[12px] coz-fg-secondary">
-            当前已配置：{detail.api_key_masked}
+            {tr('当前已配置：', 'Saved: ')}
+            {detail.api_key_masked}
           </span>
         ) : null}
       </div>
@@ -154,13 +170,21 @@ const ExternalConfigCard = ({
         onChange={onApiKeyChange}
         placeholder={
           detail.has_api_key
-            ? '留空则保留现有 API Key'
-            : '输入外部服务 API Key（可选）'
+            ? tr(
+                '留空则保留现有密钥，填写后保存即替换',
+                'Leave blank to keep existing key, or enter a new key to replace',
+              )
+            : tr(
+                '输入外部检索服务访问密钥（免鉴权可留空）',
+                'Enter external service API key (optional if unauthenticated)',
+              )
         }
       />
     </div>
     <div>
-      <div className="text-[13px] mb-[4px]">外部知识库 ID (knowledge_id) *</div>
+      <div className="text-[13px] mb-[4px]">
+        {tr('远端知识库标识 (knowledge_id) *', 'Remote Knowledge ID (knowledge_id) *')}
+      </div>
       <Input
         value={externalKnowledgeId}
         disabled={!canEdit}
@@ -169,7 +193,9 @@ const ExternalConfigCard = ({
     </div>
     <div className="grid grid-cols-2 gap-[12px]">
       <div>
-        <div className="text-[13px] mb-[4px]">请求超时 (ms)</div>
+        <div className="text-[13px] mb-[4px]">
+          {tr('检索超时 (ms)', 'Request Timeout (ms)')}
+        </div>
         <InputNumber
           style={{ width: '100%' }}
           min={MIN_TIMEOUT_MS}
@@ -181,7 +207,9 @@ const ExternalConfigCard = ({
         />
       </div>
       <div>
-        <div className="text-[13px] mb-[4px]">默认最低分 (0~1)</div>
+        <div className="text-[13px] mb-[4px]">
+          {tr('默认最低相关分 (0~1)', 'Default Min Score (0–1)')}
+        </div>
         <InputNumber
           style={{ width: '100%' }}
           min={0}
@@ -229,25 +257,39 @@ const ExternalRetrieveTestCard = ({
 }: TestCardProps) => (
   <div className="coz-bg-max rounded-[12px] border border-solid coz-stroke-primary p-[20px] flex flex-col gap-[14px]">
     <div className="flex items-center justify-between">
-      <span className="text-[15px] font-semibold">在线召回测试</span>
+      <span className="text-[15px] font-semibold">
+        {tr('检索效果联调测试', 'Live Retrieval Test')}
+      </span>
       {latencyMs !== null ? (
         <Tag size="small" color={error ? 'red' : 'green'}>
-          {error ? '失败' : `${latencyMs} ms · ${records.length} 条`}
+          {error
+            ? tr('失败', 'Failed')
+            : tr(
+                `${latencyMs} ms · 命中 ${records.length} 条`,
+                `${latencyMs} ms · ${records.length} hits`,
+              )}
         </Tag>
       ) : null}
     </div>
     <div>
-      <div className="text-[13px] mb-[4px]">测试查询词 (Query)</div>
+      <div className="text-[13px] mb-[4px]">
+        {tr('模拟业务提问 (Query)', 'Sample Business Query')}
+      </div>
       <TextArea
         rows={3}
         value={query}
         onChange={onQueryChange}
-        placeholder="输入查询语句测试外部知识库召回效果..."
+        placeholder={tr(
+          '输入终端用户或 SDK 调用方可能发起的真实问题，验证外部库返回的片段质量...',
+          'Enter a realistic end-user or SDK query to verify returned chunks and relevance scores...',
+        )}
       />
     </div>
     <div className="grid grid-cols-2 gap-[12px]">
       <div>
-        <div className="text-[13px] mb-[4px]">Top K</div>
+        <div className="text-[13px] mb-[4px]">
+          {tr('返回条数 (Top K)', 'Max Results (Top K)')}
+        </div>
         <InputNumber
           style={{ width: '100%' }}
           min={1}
@@ -257,7 +299,9 @@ const ExternalRetrieveTestCard = ({
         />
       </div>
       <div>
-        <div className="text-[13px] mb-[4px]">最低分阈值 (可选)</div>
+        <div className="text-[13px] mb-[4px]">
+          {tr('最低相关分阈值（可选）', 'Min Score Threshold (Optional)')}
+        </div>
         <InputNumber
           style={{ width: '100%' }}
           min={0}
@@ -279,7 +323,7 @@ const ExternalRetrieveTestCard = ({
         loading={testing}
         onClick={onRun}
       >
-        执行召回测试
+        {tr('测试检索召回', 'Run Retrieval Test')}
       </Button>
     </div>
     {error ? (
@@ -295,7 +339,7 @@ const ExternalRetrieveTestCard = ({
         >
           <div className="flex items-center justify-between gap-[8px]">
             <Typography.Text strong className="text-[13px] truncate">
-              #{idx + 1} {rec.title || '未命名文档'}
+              #{idx + 1} {rec.title || tr('未命名文档', 'Untitled Document')}
             </Typography.Text>
             <Tag size="small" color="blue">
               score: {Number(rec.score ?? 0).toFixed(SCORE_DECIMALS)}
@@ -354,7 +398,7 @@ export const ExternalKnowledgeDetailPage = () => {
       });
       const json = await res.json();
       if (!res.ok || (typeof json.code === 'number' && json.code !== 0)) {
-        throw new Error(json.msg || '加载失败');
+        throw new Error(json.msg || tr('加载失败', 'Failed to load'));
       }
       const d = (json.data ?? json) as ExternalDetail;
       setDetail(d);
@@ -401,7 +445,12 @@ export const ExternalKnowledgeDetailPage = () => {
 
   const handleSave = async () => {
     if (!name.trim() || !endpoint.trim() || !externalKnowledgeId.trim()) {
-      Toast.warning('请完整填写名称、Endpoint 与外部知识库 ID');
+      Toast.warning(
+        tr(
+          '请完整填写名称、检索服务地址与远端知识库标识',
+          'Please fill in Name, Endpoint URL, and Remote Knowledge ID',
+        ),
+      );
       return;
     }
     setSaving(true);
@@ -430,9 +479,9 @@ export const ExternalKnowledgeDetailPage = () => {
       });
       const json = await res.json();
       if (!res.ok || (typeof json.code === 'number' && json.code !== 0)) {
-        throw new Error(json.msg || '保存失败');
+        throw new Error(json.msg || tr('保存失败', 'Failed to save'));
       }
-      Toast.success('配置已保存');
+      Toast.success(tr('配置已保存', 'Configuration saved'));
       await loadDetail();
     } catch (e) {
       Toast.error((e as Error).message);
@@ -467,17 +516,20 @@ export const ExternalKnowledgeDetailPage = () => {
       });
       const json = await res.json();
       if (!res.ok || (typeof json.code === 'number' && json.code !== 0)) {
-        throw new Error(json.msg || '测试请求失败');
+        throw new Error(json.msg || tr('测试请求失败', 'Test request failed'));
       }
       const data = json.data ?? json;
       setTestLatencyMs(data.latency_ms ?? 0);
       if (!data.ok) {
-        setTestError(data.error || '检索失败');
+        setTestError(data.error || tr('检索失败', 'Retrieval failed'));
         setTestRecords([]);
       } else {
         setTestRecords(Array.isArray(data.records) ? data.records : []);
         Toast.success(
-          `检索完成（${data.latency_ms}ms，命中 ${data.record_count} 条）`,
+          tr(
+            `检索完成（${data.latency_ms}ms，命中 ${data.record_count} 条）`,
+            `Retrieved ${data.record_count} hits in ${data.latency_ms}ms`,
+          ),
         );
       }
     } catch (e) {
@@ -498,9 +550,11 @@ export const ExternalKnowledgeDetailPage = () => {
   if (!detail) {
     return (
       <div className="h-full w-full flex flex-col items-center justify-center gap-[12px]">
-        <div className="text-[14px] coz-fg-secondary">未找到该外部知识库</div>
+        <div className="text-[14px] coz-fg-secondary">
+          {tr('未找到该外部知识库', 'External knowledge base not found')}
+        </div>
         <Button onClick={() => navigate(`/space/${space_id}/knowledge`)}>
-          返回知识库列表
+          {tr('返回知识库列表', 'Back to Knowledge Bases')}
         </Button>
       </div>
     );
@@ -514,19 +568,19 @@ export const ExternalKnowledgeDetailPage = () => {
             theme="borderless"
             onClick={() => navigate(`/space/${space_id}/knowledge`)}
           >
-            ← 返回知识库
+            {tr('← 返回知识库', '← Back to Knowledge')}
           </Button>
           <h1 className="text-[20px] font-semibold coz-fg-plus m-0 truncate">
             {detail.name}
           </h1>
-          <Tag color="purple">外部知识库</Tag>
+          <Tag color="purple">{tr('外部知识库', 'External')}</Tag>
           <Tag color={enabled ? 'green' : 'red'}>
-            {enabled ? '已启用' : '已停用'}
+            {enabled ? tr('已启用', 'Enabled') : tr('已停用', 'Disabled')}
           </Tag>
         </div>
         <div className="flex items-center gap-[12px]">
           <div className="flex items-center gap-[6px] text-[13px]">
-            <span>启用状态</span>
+            <span>{tr('对外提供检索', 'Enabled')}</span>
             <Switch
               checked={enabled}
               disabled={!detail.can_edit}
@@ -540,7 +594,7 @@ export const ExternalKnowledgeDetailPage = () => {
               loading={saving}
               onClick={handleSave}
             >
-              保存配置
+              {tr('保存配置', 'Save Changes')}
             </Button>
           ) : null}
         </div>
@@ -582,11 +636,17 @@ export const ExternalKnowledgeDetailPage = () => {
 
       <div className="coz-bg-max rounded-[12px] border border-solid coz-stroke-primary p-[20px] flex flex-col gap-[10px]">
         <div className="text-[15px] font-semibold">
-          已发布工作流引用（{dependents.length}）
+          {tr(
+            `引用此外部库的已发布流程（${dependents.length}）`,
+            `Published Flows Referencing This Knowledge Base (${dependents.length})`,
+          )}
         </div>
         {dependents.length === 0 ? (
           <div className="text-[13px] coz-fg-secondary">
-            暂无已发布工作流引用此外部知识库。
+            {tr(
+              '暂无已发布流程引用此外部知识库（业务端仍可通过 SDK 直接传入该知识库 ID 发起检索）。',
+              'No published flows reference this external knowledge base yet (applications can still query it directly by dataset ID via the SDK).',
+            )}
           </div>
         ) : (
           <div className="flex flex-wrap gap-[8px]">

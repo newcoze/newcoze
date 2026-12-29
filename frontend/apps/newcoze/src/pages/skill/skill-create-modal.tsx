@@ -17,6 +17,7 @@
 /* eslint-disable @newcoze-arch/max-line-per-function -- two-tab create/import Skill modal */
 import { useState } from 'react';
 
+import { tr } from '@newcoze-arch/i18n';
 import {
   Input,
   Modal,
@@ -75,12 +76,15 @@ export const CreateSkillModal = ({
     try {
       if (activeTab === 'create') {
         if (!name.trim()) {
-          Toast.warning('请填写 Skill 名称');
+          Toast.warning(tr('请填写 Skill 名称', 'Please enter a Skill name'));
           return;
         }
         if (!description.trim()) {
           Toast.warning(
-            '请填写 Skill 描述（Agent 将依据名称与描述决定是否加载该 Skill）',
+            tr(
+              '请填写触发场景与能力说明，以便 Agent 判断何时加载该 Skill',
+              'Please describe when and why an Agent should load this Skill',
+            ),
           );
           return;
         }
@@ -90,7 +94,7 @@ export const CreateSkillModal = ({
           slug: slug.trim() || undefined,
           description: description.trim(),
         });
-        Toast.success('Skill 已创建');
+        Toast.success(tr('Skill 已创建', 'Skill created'));
         reset();
         onCreated(resp.skill.id);
       } else {
@@ -100,7 +104,7 @@ export const CreateSkillModal = ({
             file: importFile,
             slug: importSlug.trim() || undefined,
           });
-          Toast.success('Skill 已导入');
+          Toast.success(tr('Skill 已导入', 'Skill imported'));
           reset();
           onCreated(resp.skill.id);
         } else if (importMarkdown.trim()) {
@@ -109,11 +113,16 @@ export const CreateSkillModal = ({
             skill_md: importMarkdown,
             slug: importSlug.trim() || undefined,
           });
-          Toast.success('Skill 已导入');
+          Toast.success(tr('Skill 已导入', 'Skill imported'));
           reset();
           onCreated(resp.skill.id);
         } else {
-          Toast.warning('请上传 .zip / SKILL.md 文件或粘贴 SKILL.md 内容');
+          Toast.warning(
+            tr(
+              '请上传 .zip / SKILL.md 文件，或直接粘贴指令内容',
+              'Upload a .zip / SKILL.md file or paste SKILL.md content',
+            ),
+          );
         }
       }
     } catch (e) {
@@ -126,9 +135,11 @@ export const CreateSkillModal = ({
   return (
     <Modal
       visible={visible}
-      title="新建 / 导入 Skill"
+      title={tr('新建 / 导入 Skill', 'New / Import Skill')}
       width={560}
-      okText={activeTab === 'create' ? '创建' : '导入'}
+      okText={
+        activeTab === 'create' ? tr('创建', 'Create') : tr('导入', 'Import')
+      }
       confirmLoading={submitting}
       onOk={handleOk}
       onCancel={() => {
@@ -140,11 +151,11 @@ export const CreateSkillModal = ({
         activeKey={activeTab}
         onChange={k => setActiveTab(k as 'create' | 'import')}
       >
-        <TabPane tab="新建 Skill" itemKey="create">
+        <TabPane tab={tr('新建 Skill', 'Create Skill')} itemKey="create">
           <div className="flex flex-col gap-[12px] pt-[12px]">
             <div>
               <div className="text-[13px] font-medium mb-[4px]">
-                名称 <span className="text-red-500">*</span>
+                {tr('名称', 'Name')} <span className="text-red-500">*</span>
               </div>
               <Input
                 value={name}
@@ -154,12 +165,15 @@ export const CreateSkillModal = ({
                     setSlug(slugify(v));
                   }
                 }}
-                placeholder="例如：Go 代码审查规范"
+                placeholder={tr(
+                  '例如：合同合规审查指引 / 售后退款处理规范',
+                  'e.g. Contract Review Playbook / Refund Policy SOP',
+                )}
               />
             </div>
             <div>
               <div className="text-[13px] font-medium mb-[4px]">
-                目录标识（Slug）
+                {tr('标识（Slug）', 'Identifier (Slug)')}
               </div>
               <Input
                 value={slug}
@@ -167,30 +181,40 @@ export const CreateSkillModal = ({
                   setSlugTouched(true);
                   setSlug(v);
                 }}
-                placeholder="例如：go-code-review（小写字母、数字和连字符）"
+                placeholder={tr(
+                  '例如：contract-review（小写字母、数字与连字符）',
+                  'e.g. contract-review (lowercase letters, digits, hyphens)',
+                )}
               />
               <div className="text-[12px] coz-fg-dim mt-[2px]">
-                遵循 Agent Skills 开放规范，将作为导出目录名及 Agent 调用标识。
+                {tr(
+                  '作为 Agent 运行期加载该套规范以及打包导出的唯一英文标识。',
+                  'Unique identifier used when Agents load this Skill at runtime and when exporting archives.',
+                )}
               </div>
             </div>
             <div>
               <div className="text-[13px] font-medium mb-[4px]">
-                描述（用于渐进式触发） <span className="text-red-500">*</span>
+                {tr('触发场景与能力说明', 'Trigger Scenarios & Capabilities')}{' '}
+                <span className="text-red-500">*</span>
               </div>
               <TextArea
                 rows={3}
                 value={description}
                 onChange={setDescription}
-                placeholder="清晰说明该 Skill 的适用场景和核心能力，Agent 初始化时仅加载名称与描述"
+                placeholder={tr(
+                  '说明该 Skill 适用的业务任务与处理范围。Agent 会先阅读此说明，仅在匹配当前任务时才按需加载详细指引与脚本，节省上下文开销',
+                  'Describe when and for what tasks this Skill applies. Agents read this summary first and load full guides or scripts only when needed',
+                )}
               />
             </div>
           </div>
         </TabPane>
-        <TabPane tab="导入标准 Skill" itemKey="import">
+        <TabPane tab={tr('导入已有 Skill', 'Import Skill')} itemKey="import">
           <div className="flex flex-col gap-[12px] pt-[12px]">
             <div>
               <div className="text-[13px] font-medium mb-[4px]">
-                上传 .zip 压缩包或 SKILL.md 文件
+                {tr('上传 .zip 压缩包或 SKILL.md 文件', 'Upload .zip Archive or SKILL.md')}
               </div>
               <input
                 type="file"
@@ -202,32 +226,37 @@ export const CreateSkillModal = ({
                 className="block w-full text-[13px]"
               />
               <div className="text-[12px] coz-fg-dim mt-[4px]">
-                支持标准目录结构：<code>SKILL.md</code>（必需）、
-                <code>scripts/</code>、<code>references/</code>、
-                <code>assets/</code>。
+                {tr(
+                  '兼容通用 Agent Skills 包结构：核心指令 SKILL.md，以及可选的 references/（参考文档）、scripts/（辅助脚本）、assets/（模板资源）。',
+                  'Compatible with standard Agent Skills packages: SKILL.md plus optional references/, scripts/, and assets/ folders.',
+                )}
               </div>
             </div>
             <div>
               <div className="text-[13px] font-medium mb-[4px]">
-                自定义 Slug（可选）
+                {tr('自定义标识 Slug（可选）', 'Custom Slug (Optional)')}
               </div>
               <Input
                 value={importSlug}
                 onChange={setImportSlug}
-                placeholder="留空则自动从压缩包目录名或 frontmatter name 推导"
+                placeholder={tr(
+                  '留空则自动根据压缩包目录名或头部 name 字段生成',
+                  'Leave blank to derive from archive folder or frontmatter name',
+                )}
               />
             </div>
             <div>
               <div className="text-[13px] font-medium mb-[4px]">
-                或直接粘贴 SKILL.md 内容
+                {tr('或直接粘贴 SKILL.md 内容', 'Or Paste SKILL.md Content')}
               </div>
               <TextArea
                 rows={6}
                 value={importMarkdown}
                 onChange={setImportMarkdown}
-                placeholder={
-                  '---\nname: go-code-review\ndescription: Go 代码审查规范\n---\n\n# 指令内容'
-                }
+                placeholder={tr(
+                  '---\nname: contract-review\ndescription: 合同合规审查作业指引\n---\n\n# 审查步骤与判定标准',
+                  '---\nname: contract-review\ndescription: Contract compliance review SOP\n---\n\n# Review Steps & Criteria',
+                )}
               />
             </div>
           </div>

@@ -20,7 +20,7 @@ import update from 'immutability-helper';
 import classNames from 'classnames';
 import { ViewVariableType } from '@newcoze-workflow/variable';
 import { useNodeTestId } from '@newcoze-workflow/base';
-import { I18n } from '@newcoze-arch/i18n';
+import { I18n, tr } from '@newcoze-arch/i18n';
 import { Tooltip } from '@coze-arch/coze-design';
 
 import { ValueExpressionInputField } from '@/node-registries/common/fields';
@@ -123,11 +123,7 @@ const AnswerOption = ({
                 className: styles['option-radio-group'],
               },
               {
-                label: I18n.t(
-                  'workflow_question_ dynamic_content',
-                  {},
-                  '动态内容',
-                ),
+                label: tr('动态内容', 'Dynamic content'),
                 value: OptionType.Dynamic,
                 className: styles['option-radio-group'],
               },

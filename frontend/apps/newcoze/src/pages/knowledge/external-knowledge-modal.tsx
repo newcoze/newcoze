@@ -17,6 +17,7 @@
 /* eslint-disable @newcoze-arch/max-line-per-function */
 import { useState } from 'react';
 
+import { tr } from '@newcoze-arch/i18n';
 import {
   Button,
   Input,
@@ -80,22 +81,31 @@ const ExternalProtocolFields = ({
 }: ExternalFieldsProps) => (
   <div className="flex flex-col gap-[12px] p-[12px] rounded-[8px] border border-solid coz-stroke-primary coz-bg-plus">
     <div className="flex items-center justify-between">
-      <span className="text-[13px] font-medium">外部协议配置</span>
+      <span className="text-[13px] font-medium">
+        {tr('外部检索服务连接', 'External Retrieval Connection')}
+      </span>
       <Tag size="small" color="purple">
-        Dify External Knowledge API (POST /retrieval)
+        POST /retrieval
       </Tag>
     </div>
     <div className="text-[12px] coz-fg-secondary">
-      兼容 Dify、RAGFlow、FastGPT、MaxKB、LlamaCloud 及自研 RAG
-      检索网关，支持与自建知识库在同一编排节点混合检索。
+      {tr(
+        '直接对接企业已有的 RAG 检索服务（兼容 Dify、RAGFlow、FastGPT、MaxKB、LlamaCloud 及自研检索网关），无需二次搬迁文档，即可在工作流中与自建知识库联合检索，或通过平台 SDK 统一查询。',
+        'Connect your existing enterprise RAG service (compatible with Dify, RAGFlow, FastGPT, MaxKB, LlamaCloud, or custom gateways) without re-importing documents, and query it alongside built-in knowledge bases in flows or via the SDK.',
+      )}
     </div>
 
     <div>
-      <div className="text-[13px] mb-[4px]">Endpoint URL *</div>
+      <div className="text-[13px] mb-[4px]">
+        {tr('检索服务地址 (Endpoint URL) *', 'Endpoint URL *')}
+      </div>
       <Input
         value={endpoint}
         onChange={onEndpointChange}
-        placeholder="例如：https://rag.example.com/api/v1（自动补全 /retrieval）"
+        placeholder={tr(
+          '例如：https://rag.example.com/api/v1（末尾自动补全 /retrieval）',
+          'e.g. https://rag.example.com/api/v1 (/retrieval appended automatically)',
+        )}
       />
     </div>
 
@@ -105,22 +115,32 @@ const ExternalProtocolFields = ({
         mode="password"
         value={apiKey}
         onChange={onApiKeyChange}
-        placeholder="加密存储；若服务端无需鉴权可留空"
+        placeholder={tr(
+          '服务端加密保存；若外部服务无需鉴权可留空',
+          'Stored encrypted; leave blank if the external service requires no auth',
+        )}
       />
     </div>
 
     <div>
-      <div className="text-[13px] mb-[4px]">外部知识库 ID (knowledge_id) *</div>
+      <div className="text-[13px] mb-[4px]">
+        {tr('远端知识库标识 (knowledge_id) *', 'Remote Knowledge ID (knowledge_id) *')}
+      </div>
       <Input
         value={externalKnowledgeId}
         onChange={onExternalKnowledgeIdChange}
-        placeholder="外部系统中的 knowledge_id"
+        placeholder={tr(
+          '填写外部检索系统中对应的知识库 ID',
+          'Knowledge base ID in the external retrieval service',
+        )}
       />
     </div>
 
     <div className="grid grid-cols-2 gap-[12px]">
       <div>
-        <div className="text-[13px] mb-[4px]">请求超时 (ms)</div>
+        <div className="text-[13px] mb-[4px]">
+          {tr('请求超时 (ms)', 'Request Timeout (ms)')}
+        </div>
         <InputNumber
           style={{ width: '100%' }}
           min={MIN_TIMEOUT_MS}
@@ -131,7 +151,9 @@ const ExternalProtocolFields = ({
         />
       </div>
       <div>
-        <div className="text-[13px] mb-[4px]">默认最低分 (0~1，可选)</div>
+        <div className="text-[13px] mb-[4px]">
+          {tr('默认最低相关分 (0~1，可选)', 'Default Min Score (0–1, Optional)')}
+        </div>
         <InputNumber
           style={{ width: '100%' }}
           min={0}
@@ -143,14 +165,14 @@ const ExternalProtocolFields = ({
               v === '' || v === null || v === undefined ? undefined : Number(v),
             )
           }
-          placeholder="留空则按节点设置"
+          placeholder={tr('留空则按调用处设置', 'Follow node / caller setting')}
         />
       </div>
     </div>
 
     <div className="flex items-center justify-between pt-[4px]">
       <Button size="small" loading={testing} onClick={onTest}>
-        测试连接
+        {tr('测试连接', 'Test Connection')}
       </Button>
       {testResult ? (
         <span
@@ -161,8 +183,14 @@ const ExternalProtocolFields = ({
           }
         >
           {testResult.ok
-            ? `连通正常 · ${testResult.latency_ms}ms · 返回 ${testResult.record_count} 条`
-            : `连接失败：${testResult.error || '未知错误'}`}
+            ? tr(
+                `连通正常 · ${testResult.latency_ms}ms · 返回 ${testResult.record_count} 条`,
+                `Connected · ${testResult.latency_ms}ms · ${testResult.record_count} records`,
+              )
+            : tr(
+                `连接失败：${testResult.error || '未知错误'}`,
+                `Connection failed: ${testResult.error || 'Unknown error'}`,
+              )}
         </span>
       ) : null}
     </div>
@@ -210,7 +238,12 @@ export const CreateKnowledgeModal = ({
 
   const handleTest = async () => {
     if (!endpoint.trim() || !externalKnowledgeId.trim()) {
-      Toast.warning('请先填写 Endpoint 和外部知识库 ID');
+      Toast.warning(
+        tr(
+          '请先填写检索服务地址与远端知识库标识',
+          'Please fill in Endpoint URL and Remote Knowledge ID first',
+        ),
+      );
       return;
     }
     setTesting(true);
@@ -236,16 +269,19 @@ export const CreateKnowledgeModal = ({
       });
       const json = await res.json();
       if (!res.ok || (typeof json.code === 'number' && json.code !== 0)) {
-        throw new Error(json.msg || '测试请求失败');
+        throw new Error(json.msg || tr('测试请求失败', 'Test request failed'));
       }
       const data = (json.data ?? json) as TestResult;
       setTestResult(data);
       if (data.ok) {
         Toast.success(
-          `连接成功（${data.latency_ms}ms，返回 ${data.record_count} 条）`,
+          tr(
+            `连接成功（${data.latency_ms}ms，返回 ${data.record_count} 条）`,
+            `Connected (${data.latency_ms}ms, ${data.record_count} records)`,
+          ),
         );
       } else {
-        Toast.error(data.error || '连接失败');
+        Toast.error(data.error || tr('连接失败', 'Connection failed'));
       }
     } catch (e) {
       const msg = (e as Error).message;
@@ -260,11 +296,18 @@ export const CreateKnowledgeModal = ({
     const trimmedName = name.trim();
     const isExternal = sourceType === 'external';
     if (!trimmedName) {
-      Toast.warning('请填写知识库名称');
+      Toast.warning(
+        tr('请填写知识库名称', 'Please enter a knowledge base name'),
+      );
       return;
     }
     if (isExternal && (!endpoint.trim() || !externalKnowledgeId.trim())) {
-      Toast.warning('请填写外部知识库 Endpoint 和外部知识库 ID');
+      Toast.warning(
+        tr(
+          '请填写检索服务地址与远端知识库标识',
+          'Please enter Endpoint URL and Remote Knowledge ID',
+        ),
+      );
       return;
     }
     setSubmitting(true);
@@ -302,12 +345,12 @@ export const CreateKnowledgeModal = ({
       });
       const json = await res.json();
       if (!res.ok || (typeof json.code === 'number' && json.code !== 0)) {
-        throw new Error(json.msg || '创建失败');
+        throw new Error(json.msg || tr('创建失败', 'Failed to create'));
       }
       const datasetId = String(
         json?.dataset_id ?? json?.data?.dataset_id ?? '',
       );
-      Toast.success('创建成功');
+      Toast.success(tr('创建成功', 'Created'));
       resetForm();
       onCreated(datasetId, isExternal);
     } catch (e) {
@@ -319,17 +362,19 @@ export const CreateKnowledgeModal = ({
 
   return (
     <Modal
-      title="新建知识库"
+      title={tr('新建知识库', 'New Knowledge Base')}
       visible={visible}
       width={560}
       confirmLoading={submitting}
       onCancel={handleClose}
       onOk={handleCreate}
-      okText="创建"
+      okText={tr('创建', 'Create')}
     >
       <div className="flex flex-col gap-[14px]">
         <div>
-          <div className="text-[13px] font-medium mb-[6px]">知识库类型</div>
+          <div className="text-[13px] font-medium mb-[6px]">
+            {tr('知识来源方式', 'Knowledge Source')}
+          </div>
           <RadioGroup
             type="button"
             value={sourceType}
@@ -338,22 +383,49 @@ export const CreateKnowledgeModal = ({
               setTestResult(null);
             }}
           >
-            <Radio value="internal">自建知识库</Radio>
-            <Radio value="external">外部知识库</Radio>
+            <Radio value="internal">
+              {tr('自建知识库（上传文档托管）', 'Built-in (Upload & host docs)')}
+            </Radio>
+            <Radio value="external">
+              {tr('外部知识库（对接既有检索服务）', 'External (Connect existing RAG)')}
+            </Radio>
           </RadioGroup>
+          <div className="text-[12px] coz-fg-secondary mt-[6px]">
+            {sourceType === 'internal'
+              ? tr(
+                  '上传业务文档、表格或图片由平台完成切分与索引，支持草稿编辑与按版本号发布上线，确保日常维护不影响线上 SDK 与工作流检索。',
+                  'Upload documents, spreadsheets, or images for Newcoze to split and index, with draft editing and versioned releases so updates never disrupt live SDK or workflow queries.',
+                )
+              : tr(
+                  '不复制原始文档，在工作流或 SDK 检索时实时请求企业内部已有的检索接口。',
+                  'Queries your existing enterprise retrieval endpoint in real time during workflow execution or SDK retrieval calls without copying source files.',
+                )}
+          </div>
         </div>
 
         <div>
-          <div className="text-[13px] mb-[4px]">名称 *</div>
-          <Input value={name} onChange={setName} placeholder="输入知识库名称" />
+          <div className="text-[13px] mb-[4px]">{tr('名称 *', 'Name *')}</div>
+          <Input
+            value={name}
+            onChange={setName}
+            placeholder={tr(
+              '例如：产品售后 FAQ / 内部人事制度库',
+              'e.g. Product Support FAQ / HR Policies',
+            )}
+          />
         </div>
 
         <div>
-          <div className="text-[13px] mb-[4px]">描述</div>
+          <div className="text-[13px] mb-[4px]">
+            {tr('内容范围与业务用途', 'Scope & Business Purpose')}
+          </div>
           <Input
             value={description}
             onChange={setDescription}
-            placeholder="说明该知识库的用途与内容范围"
+            placeholder={tr(
+              '说明涵盖的业务知识范围；模型与 SDK 接入方也会参考此说明判断检索目标',
+              'Describe what knowledge this covers; helps models and SDK integrators identify the right dataset',
+            )}
           />
         </div>
 
