@@ -29,6 +29,7 @@ import {
 } from '@coze-arch/coze-design';
 
 import { adminFetch } from './api';
+import { isValidHttpUrl, splitListEntries } from './validators';
 import {
   AdminField,
   AdminFieldGrid,
@@ -134,7 +135,37 @@ export const AdminSandboxPage = () => {
     return payload;
   };
 
+  const validateSandboxForm = (): string | null => {
+    const eps = splitListEntries(endpoints);
+    if (eps.length === 0) {
+      return tr(
+        '请至少填写一个代码沙箱节点地址',
+        'Please enter at least one sandbox node URL',
+      );
+    }
+    for (const ep of eps) {
+      if (!isValidHttpUrl(ep)) {
+        return tr(
+          `无效的沙箱节点地址：${ep}（需以 http:// 或 https:// 开头）`,
+          `Invalid sandbox endpoint URL: ${ep} (must start with http:// or https://)`,
+        );
+      }
+    }
+    if (callbackBaseUrl.trim() && !isValidHttpUrl(callbackBaseUrl)) {
+      return tr(
+        '回调基础地址格式不正确，需以 http:// 或 https:// 开头',
+        'Callback base URL must be a valid http:// or https:// URL',
+      );
+    }
+    return null;
+  };
+
   const handleTest = async () => {
+    const validationErr = validateSandboxForm();
+    if (validationErr) {
+      Toast.warning(validationErr);
+      return;
+    }
     setTesting(true);
     try {
       const res = await adminFetch<SandboxTestResponse>(
@@ -168,6 +199,11 @@ export const AdminSandboxPage = () => {
   };
 
   const handleSave = async () => {
+    const validationErr = validateSandboxForm();
+    if (validationErr) {
+      Toast.warning(validationErr);
+      return;
+    }
     setSaving(true);
     try {
       const res = await adminFetch<SandboxConfigResponse>(

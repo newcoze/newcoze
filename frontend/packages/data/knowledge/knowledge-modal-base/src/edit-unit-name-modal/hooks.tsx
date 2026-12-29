@@ -41,7 +41,7 @@ export const useEditUnitNameModal = (props: IEditUnitNameProps) => {
     cancelText: I18n.t('Cancel'),
     okText: I18n.t('Confirm'),
     okButtonProps: {
-      disabled: !value,
+      disabled: !value.trim(),
     },
     onOk: () => {
       onColse();

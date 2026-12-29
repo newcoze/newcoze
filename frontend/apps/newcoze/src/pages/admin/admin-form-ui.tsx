@@ -57,7 +57,7 @@ export const AdminPageShell = ({
         <h1 className="text-[22px] font-semibold coz-fg-plus m-0">
           {title}
         </h1>
-        <p className="text-[13px] coz-fg-secondary mt-[4px] mb-0 max-w-[760px]">
+        <p className="text-[13px] coz-fg-secondary mt-[4px] mb-0">
           {description}
         </p>
       </div>

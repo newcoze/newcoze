@@ -30,6 +30,7 @@ import {
 
 import { adminFetch, type AdminUser, formatTimestamp } from './api';
 import { AdminPageShell } from './admin-form-ui';
+import { isValidEmail } from './validators';
 
 interface CreateUserFormState {
   email: string;
@@ -174,7 +175,7 @@ const CreateUserModal = ({
           mode="password"
           value={form.password}
           onChange={v => onChange(f => ({ ...f, password: v }))}
-          placeholder={tr('至少 4 位字符', 'At least 4 characters')}
+          placeholder={tr('至少 8 位字符', 'At least 8 characters')}
         />
       </div>
       <div>
@@ -259,6 +260,18 @@ const useAdminUsers = () => {
   }, [load]);
 
   const handleCreate = async () => {
+    if (!isValidEmail(form.email)) {
+      Toast.warning(
+        tr('请输入有效的登录邮箱地址', 'Please enter a valid email address'),
+      );
+      return;
+    }
+    if (form.password.length < 8) {
+      Toast.warning(
+        tr('初始密码至少需要 8 位字符', 'Initial password must be at least 8 characters'),
+      );
+      return;
+    }
     try {
       await adminFetch('/api/admin/users', {
         method: 'POST',
@@ -306,6 +319,12 @@ const useAdminUsers = () => {
 
   const handleResetPassword = async () => {
     if (!resetTarget) {
+      return;
+    }
+    if (newPassword.length < 8) {
+      Toast.warning(
+        tr('新密码至少需要 8 位字符', 'New password must be at least 8 characters'),
+      );
       return;
     }
     try {
@@ -454,8 +473,8 @@ export const AdminUsersPage = () => {
           value={newPassword}
           onChange={setNewPassword}
           placeholder={tr(
-            '输入新密码（至少 4 位）',
-            'Enter new password (at least 4 characters)',
+            '输入新密码（至少 8 位）',
+            'Enter new password (at least 8 characters)',
           )}
         />
       </Modal>

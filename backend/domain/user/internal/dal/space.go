@@ -74,10 +74,42 @@ func (dao *SpaceDAO) DeleteSpaceCascade(ctx context.Context, spaceID int64) erro
 		if err := tx.Where("space_id = ?", spaceID).Delete(&model.SpaceUser{}).Error; err != nil {
 			return err
 		}
-		// Revoke all space-bound API keys immediately (status = 2: revoked).
+		// Remove deleted space from specific-space API keys; revoke keys that have no remaining spaces.
+		// Keys bound to all_spaces remain active.
 		if err := tx.Exec(
-			"UPDATE api_key SET status = 2, updated_at_ms = ? WHERE space_id = ?",
-			nowMs, spaceID,
+			`WITH updated AS (
+				SELECT id,
+				       COALESCE(
+				           (SELECT jsonb_agg(elem)
+				            FROM jsonb_array_elements(
+				                CASE
+				                    WHEN jsonb_typeof(space_ids) = 'array' AND jsonb_array_length(space_ids) > 0 THEN space_ids
+				                    WHEN space_id > 0 THEN jsonb_build_array(space_id)
+				                    ELSE '[]'::jsonb
+				                END
+				            ) AS elem
+				            WHERE elem::text::bigint <> ?),
+				           '[]'::jsonb
+				       ) AS new_space_ids
+				FROM api_key
+				WHERE all_spaces = FALSE
+				  AND status <> 2
+				  AND (space_id = ? OR space_ids @> jsonb_build_array(?::bigint))
+			)
+			UPDATE api_key ak
+			SET space_ids = updated.new_space_ids,
+			    space_id = CASE
+			        WHEN jsonb_array_length(updated.new_space_ids) > 0 THEN (updated.new_space_ids->>0)::bigint
+			        ELSE 0
+			    END,
+			    status = CASE
+			        WHEN jsonb_array_length(updated.new_space_ids) = 0 THEN 2
+			        ELSE ak.status
+			    END,
+			    updated_at_ms = ?
+			FROM updated
+			WHERE ak.id = updated.id`,
+			spaceID, spaceID, spaceID, nowMs,
 		).Error; err != nil {
 			return err
 		}

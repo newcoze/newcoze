@@ -24,6 +24,7 @@ import {
   WorkflowDragService,
   WorkflowHoverService,
   WorkflowLinesManager,
+  WorkflowNodePortsData,
   type WorkflowPortEntity,
 } from '@flowgram-adapter/free-layout-editor';
 import { Tooltip } from '@coze-arch/coze-design';
@@ -77,6 +78,12 @@ export const WorkflowPortRender: React.FC<WorkflowPortRenderProps> =
       props.entity.validate();
       setHasError(props.entity.hasError);
       const dispose = props.entity.onEntityChange(() => {
+        // Re-sync dynamic ports if the cached targetElement was detached from DOM
+        if (entity.targetElement && !entity.targetElement.isConnected) {
+          entity.node
+            ?.getData<WorkflowNodePortsData>(WorkflowNodePortsData)
+            ?.updateDynamicPorts();
+        }
         // If there are mounted nodes, there is no need to update the location information
         if (entity.targetElement) {
           if (entity.targetElement !== targetElement) {

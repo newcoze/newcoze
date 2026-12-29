@@ -104,7 +104,7 @@ const WrappedPasswordInput: React.FC<
         value={value}
         onChange={onChange}
         onEnterPress={onEnterPress}
-        placeholder={tr('新密码', 'New password')}
+        placeholder={tr('新密码（至少 8 位）', 'New password (at least 8 chars)')}
       />
     </div>
   );
@@ -182,15 +182,17 @@ export const UserInfoPanel = () => {
   const uploadRef = useRef<Upload>(null);
 
   const onNicknameChange = async (name?: string) => {
-    if (!name) {
-      return;
+    const trimmed = name?.trim();
+    if (!trimmed) {
+      Toast.warning(tr('昵称不能为空', 'Nickname cannot be empty'));
+      throw new Error('empty nickname');
     }
     try {
       updateProfileEvent.start();
 
       setLoading(true);
       await passportApi.updateUserProfile({
-        name,
+        name: trimmed,
       });
       updateProfileEvent.success();
     } catch (error) {
@@ -205,6 +207,16 @@ export const UserInfoPanel = () => {
   };
 
   const onPasswordChange = async (newPassword?: string) => {
+    if (!oldPassword) {
+      Toast.warning(tr('请输入当前密码', 'Please enter your current password'));
+      throw new Error('empty old password');
+    }
+    if (!newPassword || newPassword.length < 8) {
+      Toast.warning(
+        tr('新密码至少需要 8 位字符', 'New password must be at least 8 characters'),
+      );
+      throw new Error('password too short');
+    }
     try {
       updateProfileEvent.start();
       await passportApi.updatePassword({

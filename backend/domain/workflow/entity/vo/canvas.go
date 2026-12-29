@@ -812,12 +812,7 @@ const defaultZhCNInitCanvasJsonSchema = `{
    }
   }
  ],
- "edges": [
-  {
-   "sourceNodeID": "100001",
-   "targetNodeID": "900001"
-  }
- ],
+ "edges": [],
  "versions": {
   "loop": "v2"
  }
@@ -895,12 +890,7 @@ const defaultEnUSInitCanvasJsonSchema = `{
    }
   }
  ],
- "edges": [
-  {
-   "sourceNodeID": "100001",
-   "targetNodeID": "900001"
-  }
- ],
+ "edges": [],
  "versions": {
   "loop": "v2"
  }
@@ -978,10 +968,7 @@ const defaultZhCNInitCanvasJsonSchemaChat = `{
 			}
 		}
 	}],
-	"edges": [{
-		"sourceNodeID": "100001",
-		"targetNodeID": "900001"
-	}]
+	"edges": []
 }`
 const defaultEnUSInitCanvasJsonSchemaChat = `{
 	"nodes": [{
@@ -1055,10 +1042,7 @@ const defaultEnUSInitCanvasJsonSchemaChat = `{
 			}
 		}
 	}],
-	"edges": [{
-		"sourceNodeID": "100001",
-		"targetNodeID": "900001"
-	}]
+	"edges": []
 }`
 
 func GetDefaultInitCanvasJsonSchema(locale i18n.Locale) string {

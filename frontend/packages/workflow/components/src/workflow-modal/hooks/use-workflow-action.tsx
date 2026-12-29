@@ -34,12 +34,9 @@ import { I18n } from '@newcoze-arch/i18n';
 import { type DynamicParams } from '@newcoze-arch/bot-typings/teamspace';
 import { CustomError } from '@newcoze-arch/bot-error';
 import { ProductEntityType } from '@newcoze-arch/bot-api/product_api';
-import { PluginType } from '@newcoze-arch/bot-api/developer_api';
-import { PluginDevelopApi } from '@newcoze-arch/bot-api';
 import { Button, Space, Toast, Typography } from '@coze-arch/coze-design';
 
 import WorkflowModalContext from '../workflow-modal-context';
-import { isSelectProjectCategory } from '../utils';
 import {
   type BotPluginWorkFlowItem,
   DataSourceType,
@@ -136,15 +133,14 @@ export function useWorkflowAction({
     isImageflow: boolean;
     flowMode?: WorkflowMode;
   }): Promise<BotPluginWorkFlowItem> {
-    if (isSelectProjectCategory(context?.modalState)) {
-      return getProjectWorkflow(config);
-    }
-    return getWorkflowItemByPluginId(config);
+    return getProjectWorkflow(config);
   }
 
   async function getProjectWorkflow(config: {
     workflowId?: string;
     spaceId?: string;
+    pluginId?: string;
+    flowMode?: WorkflowMode;
   }): Promise<BotPluginWorkFlowItem> {
     if (!config.spaceId || !config.workflowId) {
       throw new CustomError('normal_error', 'getProjectWorkflow: empty id');
@@ -165,12 +161,22 @@ export function useWorkflowAction({
       Toast.error(I18n.t('workflow_add_list_added_id_empty'));
       throw new CustomError('normal_error', 'project workflow list no item');
     }
-    return workflowInfos.at(0) as BotPluginWorkFlowItem;
+    const detail = workflowInfos.at(0) as BotPluginWorkFlowItem & {
+      icon?: string;
+      flow_mode?: WorkflowMode;
+    };
+    return {
+      ...detail,
+      workflow_id: detail.workflow_id || config.workflowId,
+      plugin_id: detail.plugin_id || config.pluginId || '',
+      plugin_icon: detail.plugin_icon || detail.icon || '',
+      flow_mode: detail.flow_mode ?? config.flowMode ?? WorkflowMode.Workflow,
+    };
   }
   /**
-   * Construct a new workflowItem by plugin ID
+   * Construct a new workflowItem via workflow detail API.
+   * (The legacy plugin_api/get_playground_plugin_list endpoint was removed in Newcoze.)
    */
-  // eslint-disable-next-line complexity
   async function getWorkflowItemByPluginId(config: {
     spaceId?: string;
     workflowId?: string;
@@ -178,56 +184,7 @@ export function useWorkflowAction({
     isImageflow: boolean;
     flowMode?: WorkflowMode;
   }) {
-    if (!config.spaceId || !config.workflowId || !config.pluginId) {
-      throw new CustomError(
-        'normal_error',
-        'getWorkflowItemByPluginId: empty id',
-      );
-    }
-    const resp = await PluginDevelopApi.GetPlaygroundPluginList(
-      {
-        space_id: config.spaceId,
-        page: 1,
-        size: 1,
-        plugin_ids: [config.pluginId || ''],
-        plugin_types: [
-          config.isImageflow ? PluginType.IMAGEFLOW : PluginType.WORKFLOW,
-        ],
-      },
-      {
-        __disableErrorToast: true,
-      },
-    );
-
-    // Get the workflow information first
-    const pluginInfos = resp.data?.plugin_list ?? [];
-    if (!pluginInfos?.length) {
-      Toast.error(
-        I18n.t(
-          config.isImageflow
-            ? 'imageflow_add_toast_error'
-            : 'workflow_add_list_added_id_empty',
-        ),
-      );
-      throw new CustomError('normal_error', 'plugin_list no item');
-    }
-    const target = pluginInfos.at(0);
-    const newWorkflow: BotPluginWorkFlowItem = {
-      workflow_id: config.workflowId || '',
-      plugin_id: config.pluginId || '',
-      name: target?.name || '',
-      desc: target?.desc_for_human || '',
-      parameters: target?.plugin_apis?.at(0)?.parameters ?? [],
-      plugin_icon: target?.plugin_icon || '',
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      version_name: (target as any)?.version_name,
-      flow_mode:
-        target?.plugin_type === PluginType.IMAGEFLOW
-          ? WorkflowMode.Imageflow
-          : config.flowMode ?? WorkflowMode.Workflow,
-    };
-
-    return newWorkflow;
+    return getProjectWorkflow(config);
   }
 
   function isTypeWorkflow(

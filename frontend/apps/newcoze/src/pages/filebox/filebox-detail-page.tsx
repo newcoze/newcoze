@@ -166,8 +166,52 @@ export const FileBoxDetailPage = () => {
     };
   }, [entries, currentDir, search]);
 
+  const validateFileboxPath = (rawPath: string): string | null => {
+    const clean = rawPath.trim().replace(/^\/+/, '');
+    if (!clean) {
+      return tr(
+        '请填写相对文件路径，例如 rules/guide.md',
+        'Please enter a relative file path, e.g. rules/guide.md',
+      );
+    }
+    if (clean.includes('\\') || clean.includes('\0')) {
+      return tr(
+        '路径不能包含反斜杠或空字符',
+        'Path cannot contain backslashes or null characters',
+      );
+    }
+    const segs = clean.split('/');
+    if (segs.some(s => s === '' || s === '.' || s === '..')) {
+      return tr(
+        '路径不能包含空目录段、"." 或 ".."',
+        'Path cannot contain empty segments, "." or ".."',
+      );
+    }
+    if (clean.length > 500) {
+      return tr('路径长度不能超过 500 字符', 'Path cannot exceed 500 characters');
+    }
+    return null;
+  };
+
+  const MAX_FILE_BYTES = 100 * 1024 * 1024;
+  const MAX_ZIP_BYTES = 200 * 1024 * 1024;
+
   const handleUploadFiles = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) {
+      return;
+    }
+    const files = Array.from(fileList);
+    const oversized = files.find(f => f.size > MAX_FILE_BYTES);
+    if (oversized) {
+      Toast.warning(
+        tr(
+          `文件「${oversized.name}」超过 100 MB 单文件大小限制`,
+          `File "${oversized.name}" exceeds the 100 MB single-file limit`,
+        ),
+      );
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
       return;
     }
     setUploading(true);
@@ -175,7 +219,7 @@ export const FileBoxDetailPage = () => {
       await fileboxApi.uploadFiles({
         spaceId: space_id,
         boxId: box_id,
-        files: Array.from(fileList),
+        files,
         dir: currentDir,
       });
       Toast.success(
@@ -198,6 +242,18 @@ export const FileBoxDetailPage = () => {
   const handleImportZip = async (fileList: FileList | null) => {
     const f = fileList?.[0];
     if (!f) {
+      return;
+    }
+    if (f.size > MAX_ZIP_BYTES) {
+      Toast.warning(
+        tr(
+          'ZIP 压缩包不能超过 200 MB',
+          'ZIP archive cannot exceed 200 MB',
+        ),
+      );
+      if (zipInputRef.current) {
+        zipInputRef.current.value = '';
+      }
       return;
     }
     setUploading(true);
@@ -227,12 +283,14 @@ export const FileBoxDetailPage = () => {
 
   const handleCreateTextFile = async () => {
     const clean = newFilePath.trim().replace(/^\/+/, '');
-    if (!clean) {
+    const pathErr = validateFileboxPath(clean);
+    if (pathErr) {
+      Toast.warning(pathErr);
+      return;
+    }
+    if (new TextEncoder().encode(newFileContent).length > MAX_FILE_BYTES) {
       Toast.warning(
-        tr(
-          '请填写相对文件路径，例如 rules/guide.md',
-          'Please enter a relative file path, e.g. rules/guide.md',
-        ),
+        tr('文件内容不能超过 100 MB', 'File content cannot exceed 100 MB'),
       );
       return;
     }
@@ -287,7 +345,26 @@ export const FileBoxDetailPage = () => {
   };
 
   const handleRenameConfirm = async () => {
-    if (!renameTarget || !renameNext.trim()) {
+    if (!renameTarget) {
+      return;
+    }
+    const nextPath = renameNext.trim().replace(/^\/+/, '');
+    const pathErr = validateFileboxPath(nextPath);
+    if (pathErr) {
+      Toast.warning(pathErr);
+      return;
+    }
+    if (
+      renameTarget.isFolder &&
+      (nextPath === renameTarget.path ||
+        nextPath.startsWith(`${renameTarget.path}/`))
+    ) {
+      Toast.warning(
+        tr(
+          '不能将目录移动到自身或其子目录下',
+          'Cannot move a folder into itself or a subfolder',
+        ),
+      );
       return;
     }
     try {
@@ -295,12 +372,12 @@ export const FileBoxDetailPage = () => {
         spaceId: space_id,
         boxId: box_id,
         oldPath: renameTarget.path,
-        newPath: renameNext.trim(),
+        newPath: nextPath,
         isFolder: renameTarget.isFolder,
       });
       Toast.success(tr('重命名成功', 'Renamed'));
       if (selectedPath === renameTarget.path) {
-        setSelectedPath(renameNext.trim());
+        setSelectedPath(nextPath);
       }
       setRenameTarget(null);
       await loadDetail();
@@ -362,12 +439,43 @@ export const FileBoxDetailPage = () => {
   };
 
   const handleSaveSettings = async () => {
+    const trimmedName = editName.trim();
+    if (!trimmedName) {
+      Toast.warning(tr('请填写文件库名称', 'Please enter a file library name'));
+      return;
+    }
+    if (new TextEncoder().encode(trimmedName).length > 255) {
+      Toast.warning(
+        tr('文件库名称不能超过 255 字节', 'File library name cannot exceed 255 bytes'),
+      );
+      return;
+    }
+    const trimmedSlug = editSlug.trim();
+    if (trimmedSlug && !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(trimmedSlug)) {
+      Toast.warning(
+        tr(
+          '挂载目录标识须以小写字母或数字开头，仅含小写字母、数字、连字符(-)与下划线(_)，且不超过 64 位',
+          'Slug must start with a lowercase letter or digit, contain only lowercase letters, digits, hyphens (-), or underscores (_), and be at most 64 characters',
+        ),
+      );
+      return;
+    }
+    const nextQuotaBytes = Math.max(10, editQuotaMB) * 1024 * 1024;
+    if (box && nextQuotaBytes < box.used_bytes) {
+      Toast.warning(
+        tr(
+          '存储配额不能小于当前已用空间',
+          'Storage quota cannot be smaller than currently used space',
+        ),
+      );
+      return;
+    }
     setSavingSettings(true);
     try {
       await fileboxApi.update({
         space_id,
         box_id,
-        name: editName.trim(),
+        name: trimmedName,
         slug: editSlug.trim(),
         description: editDesc.trim(),
         quota_bytes: Math.max(10, editQuotaMB) * 1024 * 1024,

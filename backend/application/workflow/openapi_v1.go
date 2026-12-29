@@ -209,7 +209,7 @@ func (w *ApplicationService) OpenAPIListWorkflows(ctx context.Context, req *Open
 	}()
 
 	apiKeyInfo := ctxutil.GetApiAuthFromCtx(ctx)
-	if apiKeyInfo == nil || apiKeyInfo.SpaceID <= 0 {
+	if apiKeyInfo == nil || !apiKeyInfo.HasValidSpaceBinding() {
 		return nil, vo.NewError(errno.ErrUserAuthenticationFailed)
 	}
 
@@ -226,13 +226,20 @@ func (w *ApplicationService) OpenAPIListWorkflows(ctx context.Context, req *Open
 	}
 
 	mq := vo.MetaQuery{
-		SpaceID:         ptr.Of(apiKeyInfo.SpaceID),
 		NeedTotalNumber: true,
 		DescByUpdate:    true,
 		Page: &vo.Page{
 			Page: pageNum,
 			Size: pageSize,
 		},
+	}
+	if !apiKeyInfo.AllSpaces {
+		spaceIDs := apiKeyInfo.EffectiveSpaceIDs()
+		if len(spaceIDs) == 1 {
+			mq.SpaceID = ptr.Of(spaceIDs[0])
+		} else {
+			mq.SpaceIDs = spaceIDs
+		}
 	}
 
 	switch strings.ToLower(strings.TrimSpace(req.WorkflowMode)) {
@@ -410,7 +417,7 @@ func (w *ApplicationService) OpenAPIGetWorkflowInfoV1(ctx context.Context, req *
 	}()
 
 	apiKeyInfo := ctxutil.GetApiAuthFromCtx(ctx)
-	if apiKeyInfo == nil || apiKeyInfo.SpaceID <= 0 {
+	if apiKeyInfo == nil || !apiKeyInfo.HasValidSpaceBinding() {
 		return nil, vo.NewError(errno.ErrUserAuthenticationFailed)
 	}
 	if req.IsDebug && apiKeyInfo.ID < openapiauth.WebImpersonationIDBase {
@@ -428,8 +435,8 @@ func (w *ApplicationService) OpenAPIGetWorkflowInfoV1(ctx context.Context, req *
 	if err != nil {
 		return nil, err
 	}
-	if err = permission.AssertResourceInSpace(meta.SpaceID, apiKeyInfo.SpaceID); err != nil {
-		return nil, err
+	if !apiKeyInfo.HasSpaceAccess(meta.SpaceID) {
+		return nil, permission.ErrSpaceMismatch
 	}
 	if !req.IsDebug && (meta.LatestPublishedVersion == nil || *meta.LatestPublishedVersion == "") {
 		return nil, vo.NewError(errno.ErrWorkflowNotPublished)
@@ -548,7 +555,7 @@ func (w *ApplicationService) OpenAPIRunV1(ctx context.Context, req *OpenAPIRunRe
 	}()
 
 	apiKeyInfo := ctxutil.GetApiAuthFromCtx(ctx)
-	if apiKeyInfo == nil || apiKeyInfo.SpaceID <= 0 {
+	if apiKeyInfo == nil || !apiKeyInfo.HasValidSpaceBinding() {
 		return nil, vo.NewError(errno.ErrUserAuthenticationFailed)
 	}
 	wfID, err := parseRequiredID("workflow_id", req.WorkflowID)
@@ -570,8 +577,8 @@ func (w *ApplicationService) OpenAPIRunV1(ctx context.Context, req *OpenAPIRunRe
 	if meta.LatestPublishedVersion == nil {
 		return nil, vo.NewError(errno.ErrWorkflowNotPublished)
 	}
-	if err = permission.AssertResourceInSpace(meta.SpaceID, apiKeyInfo.SpaceID); err != nil {
-		return nil, err
+	if !apiKeyInfo.HasSpaceAccess(meta.SpaceID) {
+		return nil, permission.ErrSpaceMismatch
 	}
 
 	version := *meta.LatestPublishedVersion
@@ -583,7 +590,7 @@ func (w *ApplicationService) OpenAPIRunV1(ctx context.Context, req *OpenAPIRunRe
 
 	exeCfg := workflowModel.ExecuteConfig{
 		ID:            meta.ID,
-		SpaceID:       apiKeyInfo.SpaceID,
+		SpaceID:       meta.SpaceID,
 		APIKeyID:      apiKeyInfo.ID,
 		From:          locator,
 		Version:       version,
@@ -764,7 +771,7 @@ func (w *ApplicationService) OpenAPIStreamRunV1(ctx context.Context, req *OpenAP
 	}()
 
 	apiKeyInfo := ctxutil.GetApiAuthFromCtx(ctx)
-	if apiKeyInfo == nil || apiKeyInfo.SpaceID <= 0 {
+	if apiKeyInfo == nil || !apiKeyInfo.HasValidSpaceBinding() {
 		return nil, vo.NewError(errno.ErrUserAuthenticationFailed)
 	}
 	wfID, err := parseRequiredID("workflow_id", req.WorkflowID)
@@ -786,8 +793,8 @@ func (w *ApplicationService) OpenAPIStreamRunV1(ctx context.Context, req *OpenAP
 	if meta.LatestPublishedVersion == nil {
 		return nil, vo.NewError(errno.ErrWorkflowNotPublished)
 	}
-	if err = permission.AssertResourceInSpace(meta.SpaceID, apiKeyInfo.SpaceID); err != nil {
-		return nil, err
+	if !apiKeyInfo.HasSpaceAccess(meta.SpaceID) {
+		return nil, permission.ErrSpaceMismatch
 	}
 
 	version := *meta.LatestPublishedVersion
@@ -799,7 +806,7 @@ func (w *ApplicationService) OpenAPIStreamRunV1(ctx context.Context, req *OpenAP
 
 	exeCfg := workflowModel.ExecuteConfig{
 		ID:            meta.ID,
-		SpaceID:       apiKeyInfo.SpaceID,
+		SpaceID:       meta.SpaceID,
 		APIKeyID:      apiKeyInfo.ID,
 		From:          locator,
 		Version:       version,
@@ -830,7 +837,7 @@ type OpenAPIResumeRequest struct {
 
 func (w *ApplicationService) parseAndValidateResume(ctx context.Context, req *OpenAPIResumeRequest) (*entity.ResumeRequest, *entity.WorkflowExecution, int64, int64, error) {
 	apiKeyInfo := ctxutil.GetApiAuthFromCtx(ctx)
-	if apiKeyInfo == nil || apiKeyInfo.SpaceID <= 0 {
+	if apiKeyInfo == nil || !apiKeyInfo.HasValidSpaceBinding() {
 		return nil, nil, 0, 0, vo.NewError(errno.ErrUserAuthenticationFailed)
 	}
 	wfID, err := parseRequiredID("workflow_id", req.WorkflowID)
@@ -857,8 +864,8 @@ func (w *ApplicationService) parseAndValidateResume(ctx context.Context, req *Op
 	if err != nil {
 		return nil, nil, 0, 0, err
 	}
-	if err = permission.AssertResourceInSpace(meta.SpaceID, apiKeyInfo.SpaceID); err != nil {
-		return nil, nil, 0, 0, err
+	if !apiKeyInfo.HasSpaceAccess(meta.SpaceID) {
+		return nil, nil, 0, 0, permission.ErrSpaceMismatch
 	}
 
 	exeMeta, err := GetWorkflowDomainSVC().GetExecution(ctx, &entity.WorkflowExecution{
@@ -867,8 +874,8 @@ func (w *ApplicationService) parseAndValidateResume(ctx context.Context, req *Op
 	if err != nil {
 		return nil, nil, 0, 0, err
 	}
-	if err = permission.AssertResourceInSpace(exeMeta.SpaceID, apiKeyInfo.SpaceID); err != nil {
-		return nil, nil, 0, 0, err
+	if !apiKeyInfo.HasSpaceAccess(exeMeta.SpaceID) {
+		return nil, nil, 0, 0, permission.ErrSpaceMismatch
 	}
 	if exeMeta.WorkflowID != wfID {
 		return nil, nil, 0, 0, vo.WrapError(errno.ErrInvalidParameter, fmt.Errorf("execute_id %d does not belong to workflow_id %d", executeID, wfID))
@@ -878,7 +885,7 @@ func (w *ApplicationService) parseAndValidateResume(ctx context.Context, req *Op
 		ExecuteID:  executeID,
 		EventID:    eventID,
 		ResumeData: req.ResumeData,
-	}, exeMeta, apiKeyInfo.SpaceID, apiKeyInfo.ID, nil
+	}, exeMeta, exeMeta.SpaceID, apiKeyInfo.ID, nil
 }
 
 func (w *ApplicationService) OpenAPIResumeV1(ctx context.Context, req *OpenAPIResumeRequest) (
@@ -1000,7 +1007,7 @@ func (w *ApplicationService) OpenAPIGetWorkflowRunHistoryV1(ctx context.Context,
 	}()
 
 	apiKeyInfo := ctxutil.GetApiAuthFromCtx(ctx)
-	if apiKeyInfo == nil || apiKeyInfo.SpaceID <= 0 {
+	if apiKeyInfo == nil || !apiKeyInfo.HasValidSpaceBinding() {
 		return nil, vo.NewError(errno.ErrUserAuthenticationFailed)
 	}
 	wfID, err := parseRequiredID("workflow_id", workflowIDStr)
@@ -1018,8 +1025,8 @@ func (w *ApplicationService) OpenAPIGetWorkflowRunHistoryV1(ctx context.Context,
 	if err != nil {
 		return nil, err
 	}
-	if err = permission.AssertResourceInSpace(exe.SpaceID, apiKeyInfo.SpaceID); err != nil {
-		return nil, err
+	if !apiKeyInfo.HasSpaceAccess(exe.SpaceID) {
+		return nil, permission.ErrSpaceMismatch
 	}
 	if exe.WorkflowID != wfID {
 		return nil, vo.WrapError(errno.ErrInvalidParameter, fmt.Errorf("execute_id %d does not belong to workflow_id %d", execID, wfID))
@@ -1301,7 +1308,7 @@ func (w *ApplicationService) OpenAPIChatFlowRunV1(ctx context.Context, req *Open
 	}()
 
 	apiKeyInfo := ctxutil.GetApiAuthFromCtx(ctx)
-	if apiKeyInfo == nil || apiKeyInfo.SpaceID <= 0 {
+	if apiKeyInfo == nil || !apiKeyInfo.HasValidSpaceBinding() {
 		return nil, vo.NewError(errno.ErrUserAuthenticationFailed)
 	}
 	if req.Message == nil {
@@ -1319,7 +1326,6 @@ func (w *ApplicationService) OpenAPIChatFlowRunV1(ctx context.Context, req *Open
 		return nil, err
 	}
 
-	spaceID := apiKeyInfo.SpaceID
 	apiKeyID := apiKeyInfo.ID
 	isDebug := strings.EqualFold(strings.TrimSpace(req.ExecuteMode), "DEBUG")
 	if isDebug && apiKeyInfo.ID < openapiauth.WebImpersonationIDBase {
@@ -1333,9 +1339,10 @@ func (w *ApplicationService) OpenAPIChatFlowRunV1(ctx context.Context, req *Open
 	if err != nil {
 		return nil, err
 	}
-	if err = permission.AssertResourceInSpace(meta.SpaceID, spaceID); err != nil {
-		return nil, err
+	if !apiKeyInfo.HasSpaceAccess(meta.SpaceID) {
+		return nil, permission.ErrSpaceMismatch
 	}
+	spaceID := meta.SpaceID
 	if meta.Mode != workflow.WorkflowMode_ChatFlow {
 		return nil, vo.WrapError(errno.ErrInvalidParameter, fmt.Errorf("workflow %d is not a chatflow", workflowID))
 	}
@@ -1910,7 +1917,7 @@ func (w *ApplicationService) OpenAPIClearChatFlowContextV1(ctx context.Context, 
 	}()
 
 	apiKeyInfo := ctxutil.GetApiAuthFromCtx(ctx)
-	if apiKeyInfo == nil || apiKeyInfo.SpaceID <= 0 {
+	if apiKeyInfo == nil || !apiKeyInfo.HasValidSpaceBinding() {
 		return nil, vo.NewError(errno.ErrUserAuthenticationFailed)
 	}
 	convID, err := parseRequiredID("conversation_id", req.ConversationID)
@@ -1925,7 +1932,7 @@ func (w *ApplicationService) OpenAPIClearChatFlowContextV1(ctx context.Context, 
 	if cInfo == nil || cInfo.Status != convmodel.ConversationStatusNormal {
 		return nil, vo.WrapError(errno.ErrInvalidParameter, errors.New("conversation not found"))
 	}
-	if cInfo.SpaceID != apiKeyInfo.SpaceID {
+	if !apiKeyInfo.HasSpaceAccess(cInfo.SpaceID) {
 		return nil, permission.ErrSpaceMismatch
 	}
 	if rawWfID := strings.TrimSpace(req.WorkflowID); rawWfID != "" {

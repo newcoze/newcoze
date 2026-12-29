@@ -54,16 +54,33 @@ export const CreateFileBoxModal = ({
   };
 
   const handleOk = async () => {
-    if (!name.trim()) {
+    const trimmedName = name.trim();
+    if (!trimmedName) {
       Toast.warning(tr('请填写文件库名称', 'Please enter a file library name'));
+      return;
+    }
+    if (new TextEncoder().encode(trimmedName).length > 255) {
+      Toast.warning(
+        tr('文件库名称不能超过 255 字节', 'File library name cannot exceed 255 bytes'),
+      );
+      return;
+    }
+    const trimmedSlug = slug.trim();
+    if (trimmedSlug && !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(trimmedSlug)) {
+      Toast.warning(
+        tr(
+          '挂载目录标识须以小写字母或数字开头，仅含小写字母、数字、连字符(-)与下划线(_)，且不超过 64 位',
+          'Slug must start with a lowercase letter or digit, contain only lowercase letters, digits, hyphens (-), or underscores (_), and be at most 64 characters',
+        ),
+      );
       return;
     }
     setSubmitting(true);
     try {
       const resp = await fileboxApi.create({
         space_id: spaceId,
-        name: name.trim(),
-        slug: slug.trim() || undefined,
+        name: trimmedName,
+        slug: trimmedSlug || undefined,
         description: description.trim(),
         quota_bytes: Math.max(10, quotaMB) * 1024 * 1024,
       });
@@ -123,8 +140,8 @@ export const CreateFileBoxModal = ({
           />
           <div className="text-[11px] coz-fg-dim mt-[4px]">
             {tr(
-              '仅支持小写字母、数字、连字符(-)与下划线(_)。线上并发调用期间文件内容保持只读锁定，不会被运行时脚本修改。',
-              'Lowercase letters, digits, hyphens (-), and underscores (_) only. Files remain strictly read-only during live calls.',
+              '须以小写字母或数字开头，仅支持小写字母、数字、连字符(-)与下划线(_)，最多 64 位。线上并发调用期间文件内容保持只读锁定，不会被运行时脚本修改。',
+              'Must start with a lowercase letter or digit; only lowercase letters, digits, hyphens (-), and underscores (_), max 64 chars. Files remain strictly read-only during live calls.',
             )}
           </div>
         </div>

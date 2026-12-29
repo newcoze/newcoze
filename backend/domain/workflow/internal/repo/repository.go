@@ -846,6 +846,8 @@ func (r *RepositoryImpl) MGetDrafts(ctx context.Context, policy *vo.MGetPolicy) 
 
 	if q.SpaceID != nil {
 		conditions = append(conditions, r.query.WorkflowMeta.SpaceID.Eq(*q.SpaceID))
+	} else if len(q.SpaceIDs) > 0 {
+		conditions = append(conditions, r.query.WorkflowMeta.SpaceID.In(q.SpaceIDs...))
 	}
 
 	if q.PublishStatus != nil {
@@ -1003,6 +1005,8 @@ func (r *RepositoryImpl) MGetLatestVersion(ctx context.Context, policy *vo.MGetP
 
 	if q.SpaceID != nil {
 		conditions = append(conditions, r.query.WorkflowMeta.SpaceID.Eq(*q.SpaceID))
+	} else if len(q.SpaceIDs) > 0 {
+		conditions = append(conditions, r.query.WorkflowMeta.SpaceID.In(q.SpaceIDs...))
 	}
 
 	if q.PublishStatus != nil {
@@ -1220,6 +1224,8 @@ func (r *RepositoryImpl) MGetMetas(ctx context.Context, query *vo.MetaQuery) (
 
 	if query.SpaceID != nil {
 		conditions = append(conditions, r.query.WorkflowMeta.SpaceID.Eq(*query.SpaceID))
+	} else if len(query.SpaceIDs) > 0 {
+		conditions = append(conditions, r.query.WorkflowMeta.SpaceID.In(query.SpaceIDs...))
 	}
 
 	if query.PublishStatus != nil {

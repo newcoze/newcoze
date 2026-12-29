@@ -66,6 +66,7 @@ func Register(r *server.Hertz) {
 			// Space-bound API Keys
 			admin.GET("/api_keys", newcoze.AdminListAPIKeys)
 			admin.POST("/api_keys", newcoze.AdminCreateAPIKey)
+			admin.POST("/api_keys/:id/spaces", newcoze.AdminUpdateAPIKeySpaces)
 			admin.POST("/api_keys/:id/status", newcoze.AdminSetAPIKeyStatus)
 			admin.DELETE("/api_keys/:id", newcoze.AdminDeleteAPIKey)
 

@@ -21,6 +21,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -33,6 +34,25 @@ import (
 )
 
 const TokenPrefix = "sk-"
+
+func NormalizeSpaceIDs(spaceIDs []int64, fallbackSpaceID int64) []int64 {
+	seen := make(map[int64]struct{}, len(spaceIDs)+1)
+	out := make([]int64, 0, len(spaceIDs)+1)
+	for _, sid := range spaceIDs {
+		if sid <= 0 {
+			continue
+		}
+		if _, dup := seen[sid]; dup {
+			continue
+		}
+		seen[sid] = struct{}{}
+		out = append(out, sid)
+	}
+	if len(out) == 0 && fallbackSpaceID > 0 {
+		out = append(out, fallbackSpaceID)
+	}
+	return out
+}
 
 func NormalizeScopes(scopes []string) []string {
 	seen := make(map[string]struct{}, len(scopes))
@@ -80,8 +100,19 @@ func generateToken() (plain, prefix, hash string, err error) {
 }
 
 func (a *ApiKeyDAO) Create(ctx context.Context, do *entity.CreateApiKey) (*entity.ApiKey, error) {
-	if do.SpaceID <= 0 {
-		return nil, errors.New("space_id is required")
+	var (
+		primarySpaceID int64
+		boundSpaceIDs  []int64
+	)
+	if do.AllSpaces {
+		primarySpaceID = 0
+		boundSpaceIDs = []int64{}
+	} else {
+		boundSpaceIDs = NormalizeSpaceIDs(do.SpaceIDs, do.SpaceID)
+		if len(boundSpaceIDs) == 0 {
+			return nil, errors.New("at least one space_id or all_spaces is required")
+		}
+		primarySpaceID = boundSpaceIDs[0]
 	}
 	id, err := a.IDGen.GenID(ctx)
 	if err != nil {
@@ -94,7 +125,9 @@ func (a *ApiKeyDAO) Create(ctx context.Context, do *entity.CreateApiKey) (*entit
 	now := time.Now().UnixMilli()
 	po := &model.APIKey{
 		ID:          id,
-		SpaceID:     do.SpaceID,
+		SpaceID:     primarySpaceID,
+		AllSpaces:   do.AllSpaces,
+		SpaceIDs:    boundSpaceIDs,
 		Name:        do.Name,
 		KeyPrefix:   prefix,
 		KeyHash:     hash,
@@ -140,7 +173,12 @@ func (a *ApiKeyDAO) GetByID(ctx context.Context, id int64) (*model.APIKey, error
 func (a *ApiKeyDAO) List(ctx context.Context, spaceID int64, page, pageSize int) ([]*model.APIKey, int64, error) {
 	q := a.db.WithContext(ctx).Model(&model.APIKey{}).Where("status <> ?", entity.ApiKeyStatusRevoked)
 	if spaceID > 0 {
-		q = q.Where("space_id = ?", spaceID)
+		if a.db.Dialector.Name() == "postgres" {
+			arrJSON, _ := json.Marshal([]int64{spaceID})
+			q = q.Where("all_spaces = TRUE OR space_id = ? OR space_ids @> ?::jsonb", spaceID, string(arrJSON))
+		} else {
+			q = q.Where("all_spaces = ? OR space_id = ?", true, spaceID)
+		}
 	}
 	var total int64
 	if err := q.Count(&total).Error; err != nil {
@@ -158,6 +196,41 @@ func (a *ApiKeyDAO) List(ctx context.Context, spaceID int64, page, pageSize int)
 		Offset((page - 1) * pageSize).
 		Find(&list).Error
 	return list, total, err
+}
+
+func (a *ApiKeyDAO) UpdateSpaces(ctx context.Context, id int64, allSpaces bool, spaceIDs []int64) error {
+	var (
+		primarySpaceID int64
+		boundSpaceIDs  []int64
+	)
+	if allSpaces {
+		primarySpaceID = 0
+		boundSpaceIDs = []int64{}
+	} else {
+		boundSpaceIDs = NormalizeSpaceIDs(spaceIDs, 0)
+		if len(boundSpaceIDs) == 0 {
+			return errors.New("at least one space_id or all_spaces is required")
+		}
+		primarySpaceID = boundSpaceIDs[0]
+	}
+	rawIDs, err := json.Marshal(boundSpaceIDs)
+	if err != nil {
+		return err
+	}
+	updates := map[string]any{
+		"space_id":      primarySpaceID,
+		"all_spaces":    allSpaces,
+		"updated_at_ms": time.Now().UnixMilli(),
+	}
+	if a.db.Dialector.Name() == "postgres" {
+		updates["space_ids"] = gorm.Expr("?::jsonb", string(rawIDs))
+	} else {
+		updates["space_ids"] = string(rawIDs)
+	}
+	return a.db.WithContext(ctx).
+		Model(&model.APIKey{}).
+		Where("id = ? AND status <> ?", id, entity.ApiKeyStatusRevoked).
+		Updates(updates).Error
 }
 
 func (a *ApiKeyDAO) SetStatus(ctx context.Context, id int64, status int16) error {
@@ -181,9 +254,23 @@ func PoToDo(po *model.APIKey) *entity.ApiKey {
 	if po == nil {
 		return nil
 	}
+	var spaceIDs []int64
+	if !po.AllSpaces {
+		spaceIDs = NormalizeSpaceIDs(po.SpaceIDs, po.SpaceID)
+	} else {
+		spaceIDs = []int64{}
+	}
+	primarySpaceID := po.SpaceID
+	if po.AllSpaces {
+		primarySpaceID = 0
+	} else if primarySpaceID <= 0 && len(spaceIDs) > 0 {
+		primarySpaceID = spaceIDs[0]
+	}
 	return &entity.ApiKey{
 		ID:           po.ID,
-		SpaceID:      po.SpaceID,
+		SpaceID:      primarySpaceID,
+		AllSpaces:    po.AllSpaces,
+		SpaceIDs:     entity.Int64StringSlice(spaceIDs),
 		Name:         po.Name,
 		KeyPrefix:    po.KeyPrefix,
 		Scopes:       NormalizeScopes(po.Scopes),

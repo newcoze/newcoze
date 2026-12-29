@@ -236,14 +236,42 @@ export const CreateKnowledgeModal = ({
     onCancel();
   };
 
-  const handleTest = async () => {
-    if (!endpoint.trim() || !externalKnowledgeId.trim()) {
-      Toast.warning(
-        tr(
-          '请先填写检索服务地址与远端知识库标识',
-          'Please fill in Endpoint URL and Remote Knowledge ID first',
-        ),
+  const validateExternalFields = (): string | null => {
+    const ep = endpoint.trim();
+    const kid = externalKnowledgeId.trim();
+    if (!ep || !kid) {
+      return tr(
+        '请填写检索服务地址与远端知识库标识',
+        'Please enter Endpoint URL and Remote Knowledge ID',
       );
+    }
+    try {
+      const u = new URL(ep);
+      if ((u.protocol !== 'http:' && u.protocol !== 'https:') || !u.host) {
+        return tr(
+          '检索服务地址格式不正确，需以 http:// 或 https:// 开头',
+          'Endpoint URL must be a valid http:// or https:// URL',
+        );
+      }
+    } catch {
+      return tr(
+        '检索服务地址格式不正确，需以 http:// 或 https:// 开头',
+        'Endpoint URL must be a valid http:// or https:// URL',
+      );
+    }
+    if (kid.length > 256) {
+      return tr(
+        '远端知识库标识不能超过 256 个字符',
+        'Remote Knowledge ID cannot exceed 256 characters',
+      );
+    }
+    return null;
+  };
+
+  const handleTest = async () => {
+    const err = validateExternalFields();
+    if (err) {
+      Toast.warning(err);
       return;
     }
     setTesting(true);
@@ -301,14 +329,21 @@ export const CreateKnowledgeModal = ({
       );
       return;
     }
-    if (isExternal && (!endpoint.trim() || !externalKnowledgeId.trim())) {
+    if (trimmedName.length > 150) {
       Toast.warning(
         tr(
-          '请填写检索服务地址与远端知识库标识',
-          'Please enter Endpoint URL and Remote Knowledge ID',
+          '知识库名称不能超过 150 个字符',
+          'Knowledge base name cannot exceed 150 characters',
         ),
       );
       return;
+    }
+    if (isExternal) {
+      const err = validateExternalFields();
+      if (err) {
+        Toast.warning(err);
+        return;
+      }
     }
     setSubmitting(true);
     try {

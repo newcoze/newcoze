@@ -20,7 +20,9 @@ const TableNameAPIKey = "api_key"
 
 type APIKey struct {
 	ID           int64    `gorm:"column:id;primaryKey" json:"id"`
-	SpaceID      int64    `gorm:"column:space_id;not null" json:"space_id"`
+	SpaceID      int64    `gorm:"column:space_id;not null;default:0" json:"space_id"`
+	AllSpaces    bool     `gorm:"column:all_spaces;not null;default:false" json:"all_spaces"`
+	SpaceIDs     []int64  `gorm:"column:space_ids;type:jsonb;not null;default:'[]';serializer:json" json:"space_ids"`
 	Name         string   `gorm:"column:name;not null" json:"name"`
 	KeyPrefix    string   `gorm:"column:key_prefix;not null" json:"key_prefix"`
 	KeyHash      string   `gorm:"column:key_hash;not null;uniqueIndex" json:"-"`

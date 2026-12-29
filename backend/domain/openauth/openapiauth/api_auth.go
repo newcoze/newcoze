@@ -26,6 +26,7 @@ type APIAuth interface {
 	Create(ctx context.Context, req *entity.CreateApiKey) (*entity.ApiKey, error)
 	List(ctx context.Context, req *entity.ListApiKey) (*entity.ListApiKeyResp, error)
 	Get(ctx context.Context, id int64) (*entity.ApiKey, error)
+	UpdateSpaces(ctx context.Context, id int64, allSpaces bool, spaceIDs []int64) error
 	SetStatus(ctx context.Context, id int64, status int16) error
 	Revoke(ctx context.Context, id int64) error
 	Authenticate(ctx context.Context, plainToken string) (*entity.ApiKey, error)

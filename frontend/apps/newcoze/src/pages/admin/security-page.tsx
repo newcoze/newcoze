@@ -28,6 +28,11 @@ import {
 
 import { adminFetch, type SecuritySettings } from './api';
 import {
+  isValidCorsOrigin,
+  isValidIPOrCIDR,
+  splitListEntries,
+} from './validators';
+import {
   AdminField,
   AdminFieldGrid,
   AdminFormActions,
@@ -35,7 +40,7 @@ import {
   AdminPageShell,
 } from './admin-form-ui';
 
-const DEFAULT_SESSION_TTL_DAYS = 7;
+const DEFAULT_SESSION_TTL_DAYS = 30;
 
 interface SecuritySectionProps {
   settings: SecuritySettings;
@@ -268,6 +273,51 @@ export const AdminSecurityPage = () => {
   const handleSave = async () => {
     if (!settings) {
       return;
+    }
+    if (
+      settings.cookie_samesite === 'none' &&
+      settings.cookie_secure === 'false'
+    ) {
+      Toast.warning(
+        tr(
+          '当 Cookie SameSite 为 None 时，Secure 不能为关闭（false）',
+          'Cookie Secure cannot be false when SameSite is None',
+        ),
+      );
+      return;
+    }
+    for (const origin of splitListEntries(settings.cors_allowed_origins || '')) {
+      if (!isValidCorsOrigin(origin)) {
+        Toast.warning(
+          tr(
+            `无效的跨域域名格式：${origin}（需为 * 或不含查询参数的 http(s):// 域名）`,
+            `Invalid CORS origin: ${origin} (must be * or an http(s):// origin without query/fragment)`,
+          ),
+        );
+        return;
+      }
+    }
+    for (const cidr of splitListEntries(settings.ssrf_allow_cidrs || '')) {
+      if (!isValidIPOrCIDR(cidr)) {
+        Toast.warning(
+          tr(
+            `HTTP/工具内网白名单中包含无效 IP 或 CIDR：${cidr}`,
+            `Invalid IP or CIDR in HTTP/tool allowlist: ${cidr}`,
+          ),
+        );
+        return;
+      }
+    }
+    for (const cidr of splitListEntries(settings.ext_db_allow_cidrs || '')) {
+      if (!isValidIPOrCIDR(cidr)) {
+        Toast.warning(
+          tr(
+            `外部数据库内网白名单中包含无效 IP 或 CIDR：${cidr}`,
+            `Invalid IP or CIDR in external DB allowlist: ${cidr}`,
+          ),
+        );
+        return;
+      }
     }
     setSaving(true);
     try {

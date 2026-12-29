@@ -57,7 +57,7 @@ func OpenapiAuthMW() app.HandlerFunc {
 			httputil.Unauthorized(c, "authentication failed")
 			return
 		}
-		if apiKeyInfo == nil || apiKeyInfo.SpaceID <= 0 {
+		if apiKeyInfo == nil || !apiKeyInfo.HasValidSpaceBinding() {
 			httputil.Unauthorized(c, "invalid, disabled, or expired API key")
 			return
 		}

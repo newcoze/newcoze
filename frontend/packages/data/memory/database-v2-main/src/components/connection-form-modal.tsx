@@ -142,9 +142,18 @@ export const ConnectionFormModal: React.FC<ConnectionFormModalProps> = ({
 
   const handleTest = async () => {
     setErrorMsg('');
+    const p = buildPayload();
+    if (!p.host || !p.database_name || !p.username) {
+      setErrorMsg(
+        tr(
+          '请先填写主机地址、数据库名/服务名与用户名',
+          'Please fill in host, database/service name, and username first',
+        ),
+      );
+      return;
+    }
     setTesting(true);
     try {
-      const p = buildPayload();
       await datasourceApi.testConnection({
         space_id: spaceId,
         connection_id: initial?.id,

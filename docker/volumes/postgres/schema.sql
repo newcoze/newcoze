@@ -68,7 +68,9 @@ CREATE INDEX IF NOT EXISTS "idx_space_user_user_id" ON "space_user" ("user_id");
 
 CREATE TABLE IF NOT EXISTS "api_key" (
     "id" BIGINT NOT NULL,
-    "space_id" BIGINT NOT NULL,
+    "space_id" BIGINT DEFAULT 0 NOT NULL,
+    "all_spaces" BOOLEAN DEFAULT FALSE NOT NULL,
+    "space_ids" JSONB NOT NULL DEFAULT '[]'::jsonb,
     "name" VARCHAR(255) DEFAULT '' NOT NULL,
     "key_prefix" VARCHAR(32) DEFAULT '' NOT NULL,
     "key_hash" VARCHAR(64) NOT NULL, -- SHA-256 hex digest of sk- token

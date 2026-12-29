@@ -89,7 +89,7 @@ export function useEditKnowledgeModal(props: UseEditKnowledgeModalProps) {
     const currentUnitName = formRef.current?.formApi.getValue('name');
     const notationReg = /["'`\\]+/g;
 
-    if (!currentUnitName) {
+    if (!currentUnitName || !currentUnitName.trim()) {
       return I18n.t('dataset-name-empty-tooltip');
     }
     if (notationReg.test(currentUnitName)) {
@@ -114,7 +114,7 @@ export function useEditKnowledgeModal(props: UseEditKnowledgeModalProps) {
             });
             setContentCheckErrorMsg('');
 
-            if (!name || validateNL2SqlName()) {
+            if (!name || !name.trim() || validateNL2SqlName()) {
               disableOk();
             } else if (!canOk) {
               enableOk();

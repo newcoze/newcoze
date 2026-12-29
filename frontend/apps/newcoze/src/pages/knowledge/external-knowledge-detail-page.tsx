@@ -443,14 +443,55 @@ export const ExternalKnowledgeDetailPage = () => {
       });
   }, [loadDetail, dataset_id]);
 
+  const validateExternalEndpoint = (): string | null => {
+    const ep = endpoint.trim();
+    const kid = externalKnowledgeId.trim();
+    if (!ep || !kid) {
+      return tr(
+        '请完整填写检索服务地址与远端知识库标识',
+        'Please fill in Endpoint URL and Remote Knowledge ID',
+      );
+    }
+    try {
+      const u = new URL(ep);
+      if ((u.protocol !== 'http:' && u.protocol !== 'https:') || !u.host) {
+        return tr(
+          '检索服务地址格式不正确，需以 http:// 或 https:// 开头',
+          'Endpoint URL must be a valid http:// or https:// URL',
+        );
+      }
+    } catch {
+      return tr(
+        '检索服务地址格式不正确，需以 http:// 或 https:// 开头',
+        'Endpoint URL must be a valid http:// or https:// URL',
+      );
+    }
+    if (kid.length > 256) {
+      return tr(
+        '远端知识库标识不能超过 256 个字符',
+        'Remote Knowledge ID cannot exceed 256 characters',
+      );
+    }
+    return null;
+  };
+
   const handleSave = async () => {
-    if (!name.trim() || !endpoint.trim() || !externalKnowledgeId.trim()) {
+    if (!name.trim()) {
+      Toast.warning(tr('请填写知识库名称', 'Please enter a knowledge base name'));
+      return;
+    }
+    if (name.trim().length > 150) {
       Toast.warning(
         tr(
-          '请完整填写名称、检索服务地址与远端知识库标识',
-          'Please fill in Name, Endpoint URL, and Remote Knowledge ID',
+          '知识库名称不能超过 150 个字符',
+          'Knowledge base name cannot exceed 150 characters',
         ),
       );
+      return;
+    }
+    const extErr = validateExternalEndpoint();
+    if (extErr) {
+      Toast.warning(extErr);
       return;
     }
     setSaving(true);
@@ -491,6 +532,11 @@ export const ExternalKnowledgeDetailPage = () => {
   };
 
   const handleTestRetrieve = async () => {
+    const extErr = validateExternalEndpoint();
+    if (extErr) {
+      Toast.warning(extErr);
+      return;
+    }
     setTesting(true);
     setTestError('');
     setTestLatencyMs(null);

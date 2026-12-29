@@ -89,14 +89,24 @@ func (k *KnowledgeApplicationService) isWebSpaceEditor(ctx context.Context, spac
 }
 
 func (k *KnowledgeApplicationService) requireOpenAPISpace(ctx context.Context, reqSpaceID int64) (int64, error) {
-	apiSpaceID := ctxutil.MustGetSpaceIDFromApiAuthCtx(ctx)
-	if apiSpaceID <= 0 {
+	apiKey := ctxutil.GetApiAuthFromCtx(ctx)
+	if apiKey == nil || !apiKey.HasValidSpaceBinding() {
 		return 0, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "api key space_id is invalid"))
 	}
-	if reqSpaceID > 0 && reqSpaceID != apiSpaceID {
-		return 0, errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", "resource not found"))
+	if reqSpaceID > 0 {
+		if !apiKey.HasSpaceAccess(reqSpaceID) {
+			return 0, errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", "resource not found"))
+		}
+		return reqSpaceID, nil
 	}
-	return apiSpaceID, nil
+	if apiKey.AllSpaces {
+		return 0, nil
+	}
+	ids := apiKey.EffectiveSpaceIDs()
+	if len(ids) == 0 {
+		return 0, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "api key space_id is invalid"))
+	}
+	return ids[0], nil
 }
 
 func (k *KnowledgeApplicationService) checkKnowledgeAccess(ctx context.Context, knowledgeID int64, fromOpenAPI bool, action permission.Action) (*model.Knowledge, int64, error) {
@@ -112,11 +122,11 @@ func (k *KnowledgeApplicationService) checkKnowledgeAccess(ctx context.Context, 
 	}
 	kn := getResp.Knowledge
 	if fromOpenAPI {
-		spaceID, err := k.requireOpenAPISpace(ctx, 0)
-		if err != nil {
-			return nil, 0, err
+		apiKey := ctxutil.GetApiAuthFromCtx(ctx)
+		if apiKey == nil || !apiKey.HasValidSpaceBinding() {
+			return nil, 0, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "api key space_id is invalid"))
 		}
-		if kn.SpaceID != spaceID {
+		if !apiKey.HasSpaceAccess(kn.SpaceID) {
 			return nil, 0, errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", "dataset not found"))
 		}
 		return kn, 0, nil

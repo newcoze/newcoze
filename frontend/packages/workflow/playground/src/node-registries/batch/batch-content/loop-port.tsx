@@ -14,31 +14,77 @@
  * limitations under the License.
  */
 
+import { useLayoutEffect } from 'react';
+
+import {
+  useCurrentEntity,
+  useService,
+  WorkflowLinesManager,
+  WorkflowNodePortsData,
+  WorkflowSelectService,
+} from '@flowgram-adapter/free-layout-editor';
+
 import { Port } from '@/components/node-render/node-render-new/fields/port';
 
-export const BatchPort = () => (
-  <>
-    <Port
-      id={'batch-output-to-function'}
-      type="output"
-      style={{
-        position: 'absolute',
-        width: 20,
-        height: 20,
-        right: 'unset',
-        top: 'unset',
-        bottom: 0,
-        left: '50%',
-        transform: 'translate(-50%, 50%)',
-      }}
-    />
-    <Port
-      id={'batch-output'}
-      type="output"
-      style={{
-        position: 'absolute',
-        right: '0',
-      }}
-    />
-  </>
-);
+export const BatchPort = () => {
+  const node = useCurrentEntity();
+  const selectService = useService<WorkflowSelectService>(
+    WorkflowSelectService,
+  );
+  const linesManager = useService<WorkflowLinesManager>(WorkflowLinesManager);
+
+  useLayoutEffect(() => {
+    const syncPorts = () => {
+      const portsData = node.getData<WorkflowNodePortsData>(
+        WorkflowNodePortsData,
+      );
+      if (!portsData) {
+        return;
+      }
+      portsData.updateDynamicPorts();
+      // Ensure the link port never retains a detached DOM targetElement across selection switches
+      const linkPort = portsData.getPortEntityByKey(
+        'output',
+        'batch-output-to-function',
+      );
+      if (linkPort?.targetElement && !linkPort.targetElement.isConnected) {
+        portsData.updateDynamicPorts();
+        linesManager.forceUpdate();
+      }
+    };
+    syncPorts();
+    const dispose = selectService.onSelectionChanged(() => {
+      requestAnimationFrame(syncPorts);
+    });
+    return () => {
+      dispose.dispose();
+    };
+  }, [node, selectService, linesManager]);
+
+  return (
+    <>
+      <Port
+        id={'batch-output-to-function'}
+        type="output"
+        style={{
+          position: 'absolute',
+          width: 20,
+          height: 20,
+          right: 'unset',
+          top: 'unset',
+          bottom: 0,
+          left: '50%',
+          transform: 'translate(-50%, 50%)',
+        }}
+      />
+      <Port
+        id={'batch-output'}
+        type="output"
+        style={{
+          position: 'absolute',
+          right: '0',
+        }}
+      />
+    </>
+  );
+};

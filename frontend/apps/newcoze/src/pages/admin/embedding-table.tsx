@@ -63,14 +63,13 @@ const renderRefCell = (
     parts.push(tr(`${otherRel} 历史版本`, `${otherRel} historical`));
   }
   return (
-    <Button
-      size="small"
-      theme="borderless"
-      className="!px-0 !text-[#2B5CFF]"
+    <button
+      type="button"
+      className="inline-flex items-center bg-transparent border-0 p-0 text-[13px] leading-[20px] font-medium text-[#2B5CFF] hover:text-[#1D4ED8] hover:underline cursor-pointer"
       onClick={() => onViewReferences(p)}
     >
       {parts.join(' · ') || tr(`${total} 处引用`, `${total} references`)}
-    </Button>
+    </button>
   );
 };
 

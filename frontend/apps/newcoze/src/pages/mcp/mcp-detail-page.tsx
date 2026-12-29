@@ -167,21 +167,60 @@ export const MCPDetailPage = () => {
     setDebugResult(null);
   };
 
+  const validateEndpointUrl = (): string | null => {
+    const ep = endpoint.trim();
+    if (!ep) {
+      return tr(
+        '请填写 MCP 服务地址 (Endpoint URL)',
+        'Please enter the MCP Endpoint URL',
+      );
+    }
+    try {
+      const u = new URL(ep);
+      if ((u.protocol !== 'http:' && u.protocol !== 'https:') || !u.host) {
+        return tr(
+          'MCP 服务地址格式不正确，需以 http:// 或 https:// 开头',
+          'MCP Endpoint URL must be a valid http:// or https:// URL',
+        );
+      }
+    } catch {
+      return tr(
+        'MCP 服务地址格式不正确，需以 http:// 或 https:// 开头',
+        'MCP Endpoint URL must be a valid http:// or https:// URL',
+      );
+    }
+    return null;
+  };
+
+  const buildHeadersMap = (): Record<string, string> | undefined => {
+    if (authType !== 'headers') {
+      return undefined;
+    }
+    const headers: Record<string, string> = {};
+    headerRows.forEach(r => {
+      const k = r.key.trim();
+      if (k && r.value.trim()) {
+        headers[k] = r.value;
+      }
+    });
+    return Object.keys(headers).length > 0 ? headers : undefined;
+  };
+
   const handleSave = async () => {
     if (!server) {
       return;
     }
+    if (!name.trim()) {
+      Toast.warning(tr('请填写 MCP 服务名称', 'Please enter a service name'));
+      return;
+    }
+    const epErr = validateEndpointUrl();
+    if (epErr) {
+      Toast.warning(epErr);
+      return;
+    }
     setSaving(true);
     try {
-      const headers: Record<string, string> = {};
-      if (authType === 'headers') {
-        headerRows.forEach(r => {
-          const k = r.key.trim();
-          if (k && r.value.trim()) {
-            headers[k] = r.value;
-          }
-        });
-      }
       await mcpApi.updateServer({
         server_id: server.id,
         name: name.trim(),
@@ -190,7 +229,7 @@ export const MCPDetailPage = () => {
         transport,
         auth_type: authType,
         bearer_token: authType === 'bearer' ? bearerToken.trim() : '',
-        headers: Object.keys(headers).length > 0 ? headers : undefined,
+        headers: buildHeadersMap(),
         passthrough_headers: passthroughRaw
           .split(/[,\n]/)
           .map(s => s.trim())
@@ -252,6 +291,11 @@ export const MCPDetailPage = () => {
     if (!server) {
       return;
     }
+    const epErr = validateEndpointUrl();
+    if (epErr) {
+      Toast.warning(epErr);
+      return;
+    }
     setTesting(true);
     try {
       const res = await mcpApi.testServer({
@@ -260,6 +304,7 @@ export const MCPDetailPage = () => {
         transport,
         auth_type: authType,
         bearer_token: authType === 'bearer' ? bearerToken.trim() : '',
+        headers: buildHeadersMap(),
         timeout_ms: timeoutMs || DEFAULT_TIMEOUT_MS,
       });
       if (res.ok) {
@@ -300,7 +345,17 @@ export const MCPDetailPage = () => {
     let parsed: Record<string, unknown> = {};
     try {
       const raw = argsText.trim();
-      parsed = raw ? JSON.parse(raw) : {};
+      const val = raw ? JSON.parse(raw) : {};
+      if (typeof val !== 'object' || val === null || Array.isArray(val)) {
+        Toast.warning(
+          tr(
+            '参数必须是 JSON 对象格式（如 {"key": "value"}）',
+            'Arguments must be a JSON object (e.g. {"key": "value"})',
+          ),
+        );
+        return;
+      }
+      parsed = val as Record<string, unknown>;
     } catch {
       Toast.warning(tr('参数 JSON 格式不正确，请检查语法', 'Invalid JSON format in arguments'));
       return;

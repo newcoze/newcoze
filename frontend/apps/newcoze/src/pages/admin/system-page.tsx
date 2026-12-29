@@ -64,8 +64,8 @@ const BasicSettingsSection = ({
       <AdminField
         label={tr('导航栏「文档」链接地址', 'Sidebar Documentation URL')}
         hint={tr(
-          '点击左侧主导航栏左下角「文档」图标时打开的团队接入指南或帮助站点地址；留空则隐藏该入口',
-          'URL opened from the "Docs" shortcut in the bottom-left sidebar (such as your internal SDK onboarding guide); leave blank to hide',
+          '点击左侧主导航栏左下角「文档」图标时打开的团队接入指南或帮助站点地址；留空则恢复默认文档地址',
+          'URL opened from the "Docs" shortcut in the bottom-left sidebar (such as your internal SDK onboarding guide); leave blank to restore the default docs URL',
         )}
       >
         <Input
@@ -73,8 +73,8 @@ const BasicSettingsSection = ({
           value={settings.docs_url}
           onChange={v => updateSettings({ docs_url: v })}
           placeholder={tr(
-            'https://docs.example.com（留空则隐藏入口）',
-            'https://docs.example.com (leave blank to hide)',
+            'https://docs.example.com（留空则使用默认文档地址）',
+            'https://docs.example.com (leave blank for default docs URL)',
           )}
         />
       </AdminField>

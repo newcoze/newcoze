@@ -40,6 +40,7 @@ import {
   type RerankProviderMeta,
 } from './rerank-types';
 import { adminFetch, type RerankConfig, type RerankTestResp } from './api';
+import { isValidHttpUrl } from './validators';
 import {
   AdminField,
   AdminFieldGrid,
@@ -269,7 +270,39 @@ const useRerankFormState = () => {
     }));
   }, []);
 
+  const validateRerank = useCallback((s: RerankFormState): string | null => {
+    const baseUrl = s.baseUrl.trim();
+    if (baseUrl && !isValidHttpUrl(baseUrl)) {
+      return tr(
+        '接口地址 (Base URL) 格式不正确，需以 http:// 或 https:// 开头',
+        'Base URL must be a valid http:// or https:// URL',
+      );
+    }
+    if ((s.provider === 'cohere' || s.provider === 'tei') && !baseUrl) {
+      return tr(
+        '请填写接口地址 (Base URL)',
+        'Please enter the Base URL',
+      );
+    }
+    if (s.provider !== 'tei' && !s.model.trim()) {
+      return tr(
+        '请填写模型标识 (Model)',
+        'Please enter the model identifier',
+      );
+    }
+    return null;
+  }, []);
+
   const handleTest = useCallback(async () => {
+    const validationErr = validateRerank(state);
+    if (validationErr) {
+      setTestResult({
+        ok: false,
+        latency_ms: 0,
+        error: validationErr,
+      });
+      return;
+    }
     setTesting(true);
     setTestResult(null);
     try {
@@ -290,9 +323,16 @@ const useRerankFormState = () => {
     } finally {
       setTesting(false);
     }
-  }, [state]);
+  }, [state, validateRerank]);
 
   const handleSave = useCallback(async () => {
+    if (state.enabled) {
+      const validationErr = validateRerank(state);
+      if (validationErr) {
+        Toast.warning(validationErr);
+        return;
+      }
+    }
     setSaving(true);
     try {
       await adminFetch('/api/admin/config/rerank', {

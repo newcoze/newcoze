@@ -40,6 +40,10 @@ func (s *OpenAuthApplicationService) ListSpaceAPIKeys(ctx context.Context, req *
 	return s.OpenAPIDomainSVC.List(ctx, req)
 }
 
+func (s *OpenAuthApplicationService) UpdateAPIKeySpaces(ctx context.Context, id int64, allSpaces bool, spaceIDs []int64) error {
+	return s.OpenAPIDomainSVC.UpdateSpaces(ctx, id, allSpaces, spaceIDs)
+}
+
 func (s *OpenAuthApplicationService) SetAPIKeyStatus(ctx context.Context, id int64, status int16) error {
 	return s.OpenAPIDomainSVC.SetStatus(ctx, id, status)
 }

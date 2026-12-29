@@ -496,7 +496,15 @@ func (i *impl) collectNodePropertyMap(ctx context.Context, canvas *vo.Canvas) (m
 		} else {
 			nodeSchemas, _, err := adaptor.NodeToNodeSchema(ctx, n, canvas)
 			if err != nil {
-				return nil, err
+				// Draft canvases frequently contain partially configured nodes (e.g. an
+				// If/Selector node with no left operand yet, or a node whose upstream
+				// parent has not configured outputs). Degrade gracefully to basic type
+				// info instead of failing the entire QueryWorkflowNodeTypes request.
+				logs.CtxWarnf(ctx, "collectNodePropertyMap skip incomplete draft node %s (type=%s): %v", n.ID, n.Type, err)
+				nodePropertyMap[n.ID] = &vo.NodeProperty{
+					Type: n.Type,
+				}
+				continue
 			}
 			for _, nodeSchema := range nodeSchemas {
 				nodePropertyMap[string(nodeSchema.Key)] = &vo.NodeProperty{

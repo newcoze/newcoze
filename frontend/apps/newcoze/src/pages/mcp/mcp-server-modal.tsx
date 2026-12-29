@@ -109,11 +109,35 @@ export const CreateMCPServerModal = ({
     onCancel();
   };
 
-  const handleTest = async () => {
-    if (!endpoint.trim()) {
-      Toast.warning(
-        tr('请先填写 MCP 服务地址 (Endpoint URL)', 'Please enter the MCP Endpoint URL first'),
+  const validateEndpoint = (): string | null => {
+    const ep = endpoint.trim();
+    if (!ep) {
+      return tr(
+        '请填写 MCP 服务地址 (Endpoint URL)',
+        'Please enter the MCP Endpoint URL',
       );
+    }
+    try {
+      const u = new URL(ep);
+      if ((u.protocol !== 'http:' && u.protocol !== 'https:') || !u.host) {
+        return tr(
+          'MCP 服务地址格式不正确，需以 http:// 或 https:// 开头',
+          'MCP Endpoint URL must be a valid http:// or https:// URL',
+        );
+      }
+    } catch {
+      return tr(
+        'MCP 服务地址格式不正确，需以 http:// 或 https:// 开头',
+        'MCP Endpoint URL must be a valid http:// or https:// URL',
+      );
+    }
+    return null;
+  };
+
+  const handleTest = async () => {
+    const epErr = validateEndpoint();
+    if (epErr) {
+      Toast.warning(epErr);
       return;
     }
     setTesting(true);
@@ -156,10 +180,9 @@ export const CreateMCPServerModal = ({
       );
       return;
     }
-    if (!endpoint.trim()) {
-      Toast.warning(
-        tr('请填写 MCP 服务地址 (Endpoint URL)', 'Please enter the MCP Endpoint URL'),
-      );
+    const epErr = validateEndpoint();
+    if (epErr) {
+      Toast.warning(epErr);
       return;
     }
     setSubmitting(true);

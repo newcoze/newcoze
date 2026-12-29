@@ -65,6 +65,10 @@ func (a *apiAuthImpl) List(ctx context.Context, req *entity.ListApiKey) (*entity
 	return &entity.ListApiKeyResp{ApiKeys: items, Total: total}, nil
 }
 
+func (a *apiAuthImpl) UpdateSpaces(ctx context.Context, id int64, allSpaces bool, spaceIDs []int64) error {
+	return a.dao.UpdateSpaces(ctx, id, allSpaces, spaceIDs)
+}
+
 func (a *apiAuthImpl) SetStatus(ctx context.Context, id int64, status int16) error {
 	return a.dao.SetStatus(ctx, id, status)
 }

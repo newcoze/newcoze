@@ -461,6 +461,12 @@ export const AdminSpacesPage = () => {
     if (!editSpace) {
       return;
     }
+    if (!editSpace.name.trim()) {
+      Toast.warning(
+        tr('请填写工作空间名称', 'Please enter a workspace name'),
+      );
+      return;
+    }
     try {
       const url = editSpace.id
         ? `/api/admin/spaces/${editSpace.id}`

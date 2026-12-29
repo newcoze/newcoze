@@ -22,6 +22,7 @@ import (
 	"strings"
 
 	"github.com/newcoze/newcoze/backend/application/base/appinfra"
+	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
 	crossknowledge "github.com/newcoze/newcoze/backend/crossdomain/knowledge"
 	knowledgeModel "github.com/newcoze/newcoze/backend/crossdomain/knowledge/model"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
@@ -75,9 +76,9 @@ type OpenAPIListDatasetsResponse struct {
 }
 
 func (k *KnowledgeApplicationService) ListDatasetOpenAPIV1(ctx context.Context, req *OpenAPIListDatasetsRequest) (*OpenAPIListDatasetsResponse, error) {
-	spaceID, err := k.requireOpenAPISpace(ctx, 0)
-	if err != nil {
-		return nil, err
+	apiKey := ctxutil.GetApiAuthFromCtx(ctx)
+	if apiKey == nil || !apiKey.HasValidSpaceBinding() {
+		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "api key space_id is invalid"))
 	}
 	pageNum := int64(req.PageNum)
 	if pageNum <= 0 {
@@ -102,22 +103,43 @@ func (k *KnowledgeApplicationService) ListDatasetOpenAPIV1(ctx context.Context, 
 		SliceCount      int32  `gorm:"column:slice_count"`
 		TotalCount      int64  `gorm:"column:total_count"`
 	}, 0)
-	err = appinfra.ActiveDeps().DB.WithContext(ctx).Raw(
-		`SELECT k.id, k.name, COALESCE(k.description, '') AS description,
-		        COALESCE(k.source_type, 0) AS source_type,
-		        CASE WHEN COALESCE(k.source_type, 0) = 1 THEN 'external' ELSE COALESCE(r.version, '') END AS latest_version,
-		        COALESCE(r.id, 0) AS latest_release_id,
-		        COALESCE(r.doc_count, 0) AS doc_count, COALESCE(r.slice_count, 0) AS slice_count,
-		        COUNT(*) OVER() AS total_count
-		 FROM knowledge k
-		 LEFT JOIN knowledge_release r ON r.id = k.latest_release_id AND r.status = 2
-		 WHERE k.space_id = ? AND k.deleted_at IS NULL AND k.status = 1
-		   AND (COALESCE(k.source_type, 0) = 1 OR r.id IS NOT NULL)
-		   AND (? = '' OR position(lower(?) in lower(k.name)) > 0)
-		 ORDER BY k.updated_at DESC, k.id DESC
-		 LIMIT ? OFFSET ?`,
-		spaceID, nameParam, nameParam, pageSize, (pageNum-1)*pageSize,
-	).Scan(&rows).Error
+	var err error
+	if apiKey.AllSpaces {
+		err = appinfra.ActiveDeps().DB.WithContext(ctx).Raw(
+			`SELECT k.id, k.name, COALESCE(k.description, '') AS description,
+			        COALESCE(k.source_type, 0) AS source_type,
+			        CASE WHEN COALESCE(k.source_type, 0) = 1 THEN 'external' ELSE COALESCE(r.version, '') END AS latest_version,
+			        COALESCE(r.id, 0) AS latest_release_id,
+			        COALESCE(r.doc_count, 0) AS doc_count, COALESCE(r.slice_count, 0) AS slice_count,
+			        COUNT(*) OVER() AS total_count
+			 FROM knowledge k
+			 LEFT JOIN knowledge_release r ON r.id = k.latest_release_id AND r.status = 2
+			 WHERE k.deleted_at IS NULL AND k.status = 1
+			   AND (COALESCE(k.source_type, 0) = 1 OR r.id IS NOT NULL)
+			   AND (? = '' OR position(lower(?) in lower(k.name)) > 0)
+			 ORDER BY k.updated_at DESC, k.id DESC
+			 LIMIT ? OFFSET ?`,
+			nameParam, nameParam, pageSize, (pageNum-1)*pageSize,
+		).Scan(&rows).Error
+	} else {
+		spaceIDs := apiKey.EffectiveSpaceIDs()
+		err = appinfra.ActiveDeps().DB.WithContext(ctx).Raw(
+			`SELECT k.id, k.name, COALESCE(k.description, '') AS description,
+			        COALESCE(k.source_type, 0) AS source_type,
+			        CASE WHEN COALESCE(k.source_type, 0) = 1 THEN 'external' ELSE COALESCE(r.version, '') END AS latest_version,
+			        COALESCE(r.id, 0) AS latest_release_id,
+			        COALESCE(r.doc_count, 0) AS doc_count, COALESCE(r.slice_count, 0) AS slice_count,
+			        COUNT(*) OVER() AS total_count
+			 FROM knowledge k
+			 LEFT JOIN knowledge_release r ON r.id = k.latest_release_id AND r.status = 2
+			 WHERE k.space_id IN ? AND k.deleted_at IS NULL AND k.status = 1
+			   AND (COALESCE(k.source_type, 0) = 1 OR r.id IS NOT NULL)
+			   AND (? = '' OR position(lower(?) in lower(k.name)) > 0)
+			 ORDER BY k.updated_at DESC, k.id DESC
+			 LIMIT ? OFFSET ?`,
+			spaceIDs, nameParam, nameParam, pageSize, (pageNum-1)*pageSize,
+		).Scan(&rows).Error
+	}
 	if err != nil {
 		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
 	}
@@ -210,9 +232,9 @@ func ParseKnowledgeIDAndVersion(rawKnowledgeID, explicitVersion string) (int64, 
 }
 
 func (k *KnowledgeApplicationService) RetrieveDatasetOpenAPIV1(ctx context.Context, req *OpenAPIRetrieveDatasetRequest) (*OpenAPIRetrieveDatasetResponse, error) {
-	spaceID, err := k.requireOpenAPISpace(ctx, 0)
-	if err != nil {
-		return nil, err
+	apiKey := ctxutil.GetApiAuthFromCtx(ctx)
+	if apiKey == nil || !apiKey.HasValidSpaceBinding() {
+		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "api key space_id is invalid"))
 	}
 	if req == nil {
 		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "request body is required"))
@@ -221,6 +243,24 @@ func (k *KnowledgeApplicationService) RetrieveDatasetOpenAPIV1(ctx context.Conte
 	if err != nil {
 		return nil, err
 	}
+	var kbSpaceID int64
+	if deps := appinfra.ActiveDeps(); deps != nil && deps.DB != nil {
+		res := deps.DB.WithContext(ctx).
+			Raw("SELECT space_id FROM knowledge WHERE id = ? AND deleted_at IS NULL", kbID).
+			Scan(&kbSpaceID)
+		if res.Error != nil {
+			return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", res.Error.Error()))
+		}
+		if res.RowsAffected == 0 || !apiKey.HasSpaceAccess(kbSpaceID) {
+			return nil, errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", "dataset not found"))
+		}
+	} else if !apiKey.AllSpaces {
+		ids := apiKey.EffectiveSpaceIDs()
+		if len(ids) > 0 {
+			kbSpaceID = ids[0]
+		}
+	}
+	spaceID := kbSpaceID
 	query := strings.TrimSpace(req.Query)
 	if query == "" {
 		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "query is required"))
@@ -370,25 +410,28 @@ type OpenAPIListDatasetVersionsResponse struct {
 }
 
 func (k *KnowledgeApplicationService) ListDatasetVersionsOpenAPIV1(ctx context.Context, req *OpenAPIListDatasetVersionsRequest) (*OpenAPIListDatasetVersionsResponse, error) {
-	spaceID, err := k.requireOpenAPISpace(ctx, 0)
-	if err != nil {
-		return nil, err
+	apiKey := ctxutil.GetApiAuthFromCtx(ctx)
+	if apiKey == nil || !apiKey.HasValidSpaceBinding() {
+		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "api key space_id is invalid"))
 	}
 	kbID, err := strconv.ParseInt(strings.TrimSpace(req.DatasetID), 10, 64)
 	if err != nil || kbID <= 0 {
 		return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "invalid dataset_id"))
 	}
-	var kbStatus int32
+	var kbRow struct {
+		Status  int32 `gorm:"column:status"`
+		SpaceID int64 `gorm:"column:space_id"`
+	}
 	res := appinfra.ActiveDeps().DB.WithContext(ctx).
-		Raw("SELECT status FROM knowledge WHERE id = ? AND space_id = ? AND deleted_at IS NULL", kbID, spaceID).
-		Scan(&kbStatus)
+		Raw("SELECT status, space_id FROM knowledge WHERE id = ? AND deleted_at IS NULL", kbID).
+		Scan(&kbRow)
 	if res.Error != nil {
 		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", res.Error.Error()))
 	}
-	if res.RowsAffected == 0 {
+	if res.RowsAffected == 0 || !apiKey.HasSpaceAccess(kbRow.SpaceID) {
 		return nil, errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", "dataset not found"))
 	}
-	if kbStatus != 1 {
+	if kbRow.Status != 1 {
 		return nil, errorx.New(errno.ErrKnowledgeDisabledCode) // 105000038 模板无 {msg}，不传 KV
 	}
 	pageNum := int64(req.PageNum)

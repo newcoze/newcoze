@@ -40,6 +40,7 @@ import {
   type EmbeddingProvider,
   type EmbeddingProviderMeta,
 } from './embedding-types';
+import { validateEmbeddingForm } from './validators';
 import {
   PresetSelector,
   ProtocolSpecificFields,
@@ -401,6 +402,16 @@ export const EmbeddingEditModal = ({
 
   const handleTest = async () => {
     if (!editing) {
+      return;
+    }
+    const validationErr = validateEmbeddingForm(editing);
+    if (validationErr) {
+      setTestRes({
+        ok: false,
+        actual_dim: 0,
+        latency_ms: 0,
+        error: validationErr,
+      });
       return;
     }
     setTesting(true);

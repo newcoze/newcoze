@@ -180,8 +180,42 @@ export const SkillDetailPage = () => {
     setSelectedPath(path);
   };
 
+  const SKILL_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+  const SEMVER_RE = /^[vV]?[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$/;
+  const MAX_SKILL_TEXT_BYTES = 2 * 1024 * 1024;
+
+  const validateSkillPath = (rawPath: string): string | null => {
+    const clean = rawPath.trim().replace(/^\/+/, '');
+    if (!clean) {
+      return tr('请填写文件路径', 'Please enter a file path');
+    }
+    if (clean.includes('\\') || /[\x00-\x1f\x7f]/.test(clean)) {
+      return tr(
+        '路径不能包含反斜杠或控制字符',
+        'Path cannot contain backslashes or control characters',
+      );
+    }
+    const segs = clean.split('/');
+    if (segs.some(s => s === '' || s === '.' || s === '..')) {
+      return tr(
+        '路径不能包含空目录段、"." 或 ".."',
+        'Path cannot contain empty segments, "." or ".."',
+      );
+    }
+    if (clean.length > 500) {
+      return tr('路径长度不能超过 500 字符', 'Path cannot exceed 500 characters');
+    }
+    return null;
+  };
+
   const handleSaveFile = async () => {
     if (!canEdit || isBinaryFile || !selectedPath) {
+      return;
+    }
+    if (new TextEncoder().encode(content).length > MAX_SKILL_TEXT_BYTES) {
+      Toast.warning(
+        tr('单个文本文件不能超过 2 MB', 'A single text file cannot exceed 2 MB'),
+      );
       return;
     }
     setSaving(true);
@@ -209,12 +243,13 @@ export const SkillDetailPage = () => {
 
   const handleCreateFile = async () => {
     const cleanName = newFileName.trim().replace(/^\/+/, '');
-    if (!cleanName) {
-      Toast.warning(tr('请填写文件名', 'Please enter a file name'));
-      return;
-    }
     const fullPath =
       newFileDir === '' ? cleanName : `${newFileDir}${cleanName}`;
+    const pathErr = validateSkillPath(fullPath);
+    if (pathErr) {
+      Toast.warning(pathErr);
+      return;
+    }
     setCreatingFile(true);
     try {
       const initialContent = fullPath.endsWith('.py')
@@ -273,8 +308,19 @@ export const SkillDetailPage = () => {
   };
 
   const handleRenameFile = async () => {
-    if (!renameNewPath.trim()) {
-      Toast.warning(tr('请填写新路径', 'Please enter a new path'));
+    const nextPath = renameNewPath.trim().replace(/^\/+/, '');
+    const pathErr = validateSkillPath(nextPath);
+    if (pathErr) {
+      Toast.warning(pathErr);
+      return;
+    }
+    if (nextPath === 'SKILL.md') {
+      Toast.warning(
+        tr(
+          '不能将文件重命名为 SKILL.md',
+          'Cannot rename a file to SKILL.md',
+        ),
+      );
       return;
     }
     try {
@@ -282,13 +328,13 @@ export const SkillDetailPage = () => {
         space_id,
         skill_id,
         old_path: renameTarget,
-        new_path: renameNewPath.trim(),
+        new_path: nextPath,
       });
       Toast.success(tr('已重命名', 'Renamed'));
       setRenameOpen(false);
       await loadDetail();
       if (selectedPath === renameTarget) {
-        setSelectedPath(renameNewPath.trim());
+        setSelectedPath(nextPath);
       }
     } catch (e) {
       Toast.error((e as Error).message);
@@ -296,13 +342,40 @@ export const SkillDetailPage = () => {
   };
 
   const handleSaveMeta = async () => {
+    const trimmedName = editName.trim();
+    const trimmedSlug = editSlug.trim();
+    const trimmedDesc = editDesc.trim();
+    if (!trimmedName) {
+      Toast.warning(tr('请填写 Skill 名称', 'Please enter a Skill name'));
+      return;
+    }
+    if (
+      !trimmedSlug ||
+      !SKILL_SLUG_RE.test(trimmedSlug) ||
+      trimmedSlug.includes('--') ||
+      trimmedSlug.endsWith('-')
+    ) {
+      Toast.warning(
+        tr(
+          'Slug 须以小写字母或数字开头和结尾，仅含小写字母、数字和单个连字符(-)，且不超过 64 位',
+          'Slug must start and end with a lowercase letter or digit, contain only lowercase letters, digits, and single hyphens (-), max 64 chars',
+        ),
+      );
+      return;
+    }
+    if (!trimmedDesc) {
+      Toast.warning(
+        tr('请填写能力说明与触发场景', 'Please enter a description'),
+      );
+      return;
+    }
     try {
       await skillApi.updateSkill({
         space_id,
         skill_id,
-        name: editName.trim(),
-        slug: editSlug.trim(),
-        description: editDesc.trim(),
+        name: trimmedName,
+        slug: trimmedSlug,
+        description: trimmedDesc,
       });
       Toast.success(
         tr(
@@ -326,6 +399,16 @@ export const SkillDetailPage = () => {
         tr(
           '请先保存当前文件的修改再发布版本',
           'Save your current file edits before publishing a version',
+        ),
+      );
+      return;
+    }
+    const ver = pubVersion.trim();
+    if (ver && !SEMVER_RE.test(ver)) {
+      Toast.warning(
+        tr(
+          '版本号须符合语义化版本格式（如 1.0.0 或 v1.0.0）',
+          'Version must follow SemVer format (e.g. 1.0.0 or v1.0.0)',
         ),
       );
       return;
@@ -852,7 +935,10 @@ export const SkillDetailPage = () => {
           </div>
           <div>
             <div className="text-[13px] font-medium mb-[4px]">
-              {tr('版本号（留空自动递增）', 'Version (SemVer, leave blank to auto-increment)')}
+              {tr(
+                '版本号（语义化版本 SemVer，留空自动递增）',
+                'Version (SemVer, leave blank to auto-increment)',
+              )}
             </div>
             <Input
               value={pubVersion}

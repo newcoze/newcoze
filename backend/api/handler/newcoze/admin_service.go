@@ -435,6 +435,8 @@ func AdminListAPIKeys(ctx context.Context, c *app.RequestContext) {
 func AdminCreateAPIKey(ctx context.Context, c *app.RequestContext) {
 	var req struct {
 		SpaceID     string   `json:"space_id"`
+		AllSpaces   bool     `json:"all_spaces"`
+		SpaceIDs    []string `json:"space_ids"`
 		Name        string   `json:"name"`
 		Scopes      []string `json:"scopes"`
 		ExpiredAtMs int64    `json:"expired_at_ms"`
@@ -443,10 +445,37 @@ func AdminCreateAPIKey(ctx context.Context, c *app.RequestContext) {
 		errJSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	sid, err := parseIDParam(req.SpaceID)
-	if err != nil {
-		errJSON(c, http.StatusBadRequest, "valid space_id is required")
-		return
+	var (
+		sid      int64
+		spaceIDs []int64
+	)
+	if !req.AllSpaces {
+		for _, raw := range req.SpaceIDs {
+			raw = strings.TrimSpace(raw)
+			if raw == "" {
+				continue
+			}
+			parsed, err := parseIDParam(raw)
+			if err != nil {
+				errJSON(c, http.StatusBadRequest, "invalid space_id in space_ids")
+				return
+			}
+			spaceIDs = append(spaceIDs, parsed)
+		}
+		if len(spaceIDs) == 0 && strings.TrimSpace(req.SpaceID) != "" {
+			parsed, err := parseIDParam(req.SpaceID)
+			if err != nil {
+				errJSON(c, http.StatusBadRequest, "valid space_id is required")
+				return
+			}
+			sid = parsed
+			spaceIDs = []int64{parsed}
+		}
+		if len(spaceIDs) == 0 {
+			errJSON(c, http.StatusBadRequest, "at least one space_id or all_spaces is required")
+			return
+		}
+		sid = spaceIDs[0]
 	}
 	if strings.TrimSpace(req.Name) == "" {
 		errJSON(c, http.StatusBadRequest, "name is required")
@@ -455,6 +484,8 @@ func AdminCreateAPIKey(ctx context.Context, c *app.RequestContext) {
 	creatorID := ctxutil.MustGetUIDFromCtx(ctx)
 	created, err := openauth.OpenAuthApplication.CreateSpaceAPIKey(ctx, &entity.CreateApiKey{
 		SpaceID:     sid,
+		AllSpaces:   req.AllSpaces,
+		SpaceIDs:    spaceIDs,
 		Name:        strings.TrimSpace(req.Name),
 		Scopes:      req.Scopes,
 		ExpiredAtMs: req.ExpiredAtMs,
@@ -465,6 +496,46 @@ func AdminCreateAPIKey(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 	okJSON(c, created)
+}
+
+func AdminUpdateAPIKeySpaces(ctx context.Context, c *app.RequestContext) {
+	id, err := parseIDParam(c.Param("id"))
+	if err != nil {
+		errJSON(c, http.StatusBadRequest, "invalid api key id")
+		return
+	}
+	var req struct {
+		AllSpaces bool     `json:"all_spaces"`
+		SpaceIDs  []string `json:"space_ids"`
+	}
+	if err := c.BindJSON(&req); err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	var spaceIDs []int64
+	if !req.AllSpaces {
+		for _, raw := range req.SpaceIDs {
+			raw = strings.TrimSpace(raw)
+			if raw == "" {
+				continue
+			}
+			parsed, err := parseIDParam(raw)
+			if err != nil {
+				errJSON(c, http.StatusBadRequest, "invalid space_id in space_ids")
+				return
+			}
+			spaceIDs = append(spaceIDs, parsed)
+		}
+		if len(spaceIDs) == 0 {
+			errJSON(c, http.StatusBadRequest, "at least one space_id or all_spaces is required")
+			return
+		}
+	}
+	if err := openauth.OpenAuthApplication.UpdateAPIKeySpaces(ctx, id, req.AllSpaces, spaceIDs); err != nil {
+		errJSON(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	okJSON(c, map[string]any{})
 }
 
 func AdminSetAPIKeyStatus(ctx context.Context, c *app.RequestContext) {

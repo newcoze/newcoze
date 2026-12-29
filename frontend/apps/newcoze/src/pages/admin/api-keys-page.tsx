@@ -21,6 +21,8 @@ import {
   Button,
   Input,
   Modal,
+  Radio,
+  RadioGroup,
   Select,
   Table,
   Tag,
@@ -35,19 +37,52 @@ import {
 } from './api';
 import { AdminPageShell } from './admin-form-ui';
 
+const getEffectiveSpaceIds = (k: AdminApiKey): string[] => {
+  if (k.all_spaces) {
+    return [];
+  }
+  if (Array.isArray(k.space_ids) && k.space_ids.length > 0) {
+    return k.space_ids;
+  }
+  return k.space_id && k.space_id !== '0' ? [k.space_id] : [];
+};
+
 const buildApiKeyColumns = ({
   spaceName,
+  openEditSpaces,
   setStatus,
   revokeKey,
 }: {
   spaceName: (id: string) => string;
+  openEditSpaces: (k: AdminApiKey) => void;
   setStatus: (k: AdminApiKey, status: number) => void;
   revokeKey: (k: AdminApiKey) => void;
 }) => [
   { title: tr('名称', 'Name'), dataIndex: 'name' },
   {
-    title: tr('绑定工作空间', 'Bound Workspace'),
-    render: (_: unknown, r: AdminApiKey) => spaceName(r.space_id),
+    title: tr('绑定工作空间', 'Bound Workspaces'),
+    render: (_: unknown, r: AdminApiKey) => {
+      if (r.all_spaces) {
+        return (
+          <Tag color="blue" size="small">
+            {tr('全部空间', 'All Workspaces')}
+          </Tag>
+        );
+      }
+      const ids = getEffectiveSpaceIds(r);
+      if (ids.length === 0) {
+        return <span className="coz-fg-dim text-[12px]">-</span>;
+      }
+      return (
+        <div className="flex flex-wrap gap-[4px]">
+          {ids.map(id => (
+            <Tag key={id} color="grey" size="small">
+              {spaceName(id)}
+            </Tag>
+          ))}
+        </div>
+      );
+    },
   },
   {
     title: tr('密钥前缀', 'Key Prefix'),
@@ -99,7 +134,7 @@ const buildApiKeyColumns = ({
   {
     title: tr('操作', 'Actions'),
     align: 'left' as const,
-    width: 170,
+    width: 240,
     render: (_: unknown, r: AdminApiKey) =>
       r.status === 2 ? (
         <span className="coz-fg-dim text-[12px]">
@@ -107,6 +142,9 @@ const buildApiKeyColumns = ({
         </span>
       ) : (
         <div className="flex items-center gap-[8px]">
+          <Button size="small" onClick={() => openEditSpaces(r)}>
+            {tr('绑定空间', 'Spaces')}
+          </Button>
           <Button
             size="small"
             onClick={() => setStatus(r, r.status === 1 ? 0 : 1)}
@@ -127,10 +165,66 @@ const buildApiKeyColumns = ({
 ];
 
 interface ApiKeyFormState {
-  space_id: string;
+  all_spaces: boolean;
+  space_ids: string[];
   name: string;
   expire_days: number;
 }
+
+const SpaceBindingFields = ({
+  spaces,
+  allSpaces,
+  spaceIds,
+  onChangeAllSpaces,
+  onChangeSpaceIds,
+}: {
+  spaces: AdminSpace[];
+  allSpaces: boolean;
+  spaceIds: string[];
+  onChangeAllSpaces: (v: boolean) => void;
+  onChangeSpaceIds: (ids: string[]) => void;
+}) => (
+  <div className="flex flex-col gap-[8px]">
+    <div className="text-[13px]">{tr('绑定工作空间 *', 'Bound Workspaces *')}</div>
+    <RadioGroup
+      value={allSpaces ? 'all' : 'selected'}
+      onChange={e => onChangeAllSpaces(e.target.value === 'all')}
+    >
+      <Radio value="selected">
+        {tr('指定工作空间（支持多选）', 'Selected workspaces (multi-select)')}
+      </Radio>
+      <Radio value="all">
+        {tr('全部空间（含未来新增空间）', 'All workspaces (including future ones)')}
+      </Radio>
+    </RadioGroup>
+    {!allSpaces ? (
+      <Select
+        multiple
+        filter
+        placeholder={tr('选择一个或多个工作空间', 'Select one or more workspaces')}
+        value={spaceIds}
+        onChange={v =>
+          onChangeSpaceIds(
+            Array.isArray(v) ? v.map(item => String(item)) : v ? [String(v)] : [],
+          )
+        }
+        optionList={spaces.map(s => ({ label: s.name, value: s.id }))}
+        className="w-full"
+      />
+    ) : null}
+    <div className="text-[12px] coz-fg-secondary">
+      {allSpaces
+        ? tr(
+            '绑定「全部空间」后，该密钥可访问当前及未来新增的所有工作空间内已发布的流程与已启用的知识库',
+            'When bound to "All Workspaces", this key can access published flows and enabled knowledge bases in all current and future workspaces',
+          )
+        : tr(
+            '该密钥仅可访问所选工作空间内已发布的流程与已启用的知识库，SDK 调用时无需在请求参数中传递空间 ID',
+            'This key can only access published flows and enabled knowledge bases in the selected workspaces—no workspace ID parameter needed on SDK calls',
+          )}
+    </div>
+  </div>
+);
 
 const CreateApiKeyModal = ({
   visible,
@@ -156,24 +250,19 @@ const CreateApiKeyModal = ({
     cancelText={tr('取消', 'Cancel')}
   >
     <div className="flex flex-col gap-[12px]">
-      <div>
-        <div className="text-[13px] mb-[4px]">
-          {tr('绑定工作空间 *', 'Bound Workspace *')}
-        </div>
-        <Select
-          placeholder={tr('选择目标工作空间', 'Select target workspace')}
-          value={form.space_id || undefined}
-          onChange={v => onChange(f => ({ ...f, space_id: String(v) }))}
-          optionList={spaces.map(s => ({ label: s.name, value: s.id }))}
-          className="w-full"
-        />
-        <div className="text-[12px] coz-fg-secondary mt-[4px]">
-          {tr(
-            'SDK 调用时服务端自动按此密钥定位所属空间，无需在请求参数中传递空间 ID',
-            'The server resolves the workspace from this key automatically on every SDK call—no workspace ID parameter needed',
-          )}
-        </div>
-      </div>
+      <SpaceBindingFields
+        spaces={spaces}
+        allSpaces={form.all_spaces}
+        spaceIds={form.space_ids}
+        onChangeAllSpaces={all_spaces =>
+          onChange(f => ({
+            ...f,
+            all_spaces,
+            space_ids: all_spaces ? [] : f.space_ids,
+          }))
+        }
+        onChangeSpaceIds={space_ids => onChange(f => ({ ...f, space_ids }))}
+      />
       <div>
         <div className="text-[13px] mb-[4px]">
           {tr('密钥名称 *', 'Key Name *')}
@@ -204,6 +293,47 @@ const CreateApiKeyModal = ({
         />
       </div>
     </div>
+  </Modal>
+);
+
+const EditApiKeySpacesModal = ({
+  target,
+  spaces,
+  allSpaces,
+  spaceIds,
+  onChangeAllSpaces,
+  onChangeSpaceIds,
+  onCancel,
+  onOk,
+}: {
+  target: AdminApiKey | null;
+  spaces: AdminSpace[];
+  allSpaces: boolean;
+  spaceIds: string[];
+  onChangeAllSpaces: (v: boolean) => void;
+  onChangeSpaceIds: (ids: string[]) => void;
+  onCancel: () => void;
+  onOk: () => void;
+}) => (
+  <Modal
+    title={
+      target
+        ? tr(`修改绑定空间：${target.name}`, `Edit Bound Workspaces: ${target.name}`)
+        : tr('修改绑定空间', 'Edit Bound Workspaces')
+    }
+    visible={Boolean(target)}
+    onCancel={onCancel}
+    onOk={onOk}
+    okText={tr('保存', 'Save')}
+    cancelText={tr('取消', 'Cancel')}
+  >
+    <SpaceBindingFields
+      spaces={spaces}
+      allSpaces={allSpaces}
+      spaceIds={spaceIds}
+      onChangeAllSpaces={onChangeAllSpaces}
+      onChangeSpaceIds={onChangeSpaceIds}
+    />
   </Modal>
 );
 
@@ -257,10 +387,14 @@ const useAdminApiKeys = () => {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState<ApiKeyFormState>({
-    space_id: '',
+    all_spaces: false,
+    space_ids: [],
     name: '',
     expire_days: 0,
   });
+  const [editTarget, setEditTarget] = useState<AdminApiKey | null>(null);
+  const [editAllSpaces, setEditAllSpaces] = useState(false);
+  const [editSpaceIds, setEditSpaceIds] = useState<string[]>([]);
   const [plainKeyOnce, setPlainKeyOnce] = useState<string | null>(null);
 
   const loadSpaces = useCallback(async () => {
@@ -303,11 +437,11 @@ const useAdminApiKeys = () => {
   }, [load]);
 
   const handleCreate = async () => {
-    if (!form.space_id || !form.name.trim()) {
+    if ((!form.all_spaces && form.space_ids.length === 0) || !form.name.trim()) {
       Toast.warning(
         tr(
           '请选择绑定工作空间并填写密钥名称',
-          'Please select a workspace and enter a key name',
+          'Please select bound workspaces and enter a key name',
         ),
       );
       return;
@@ -320,14 +454,50 @@ const useAdminApiKeys = () => {
       const created = await adminFetch<AdminApiKey>('/api/admin/api_keys', {
         method: 'POST',
         body: JSON.stringify({
-          space_id: form.space_id,
+          all_spaces: form.all_spaces,
+          space_ids: form.all_spaces ? [] : form.space_ids,
           name: form.name.trim(),
           expired_at_ms: expiredAtMs,
         }),
       });
       setCreateOpen(false);
-      setForm({ space_id: '', name: '', expire_days: 0 });
+      setForm({ all_spaces: false, space_ids: [], name: '', expire_days: 0 });
       setPlainKeyOnce(created.api_key || null);
+      load();
+    } catch (e) {
+      Toast.error((e as Error).message);
+    }
+  };
+
+  const openEditSpaces = (k: AdminApiKey) => {
+    setEditTarget(k);
+    setEditAllSpaces(Boolean(k.all_spaces));
+    setEditSpaceIds(getEffectiveSpaceIds(k));
+  };
+
+  const handleSaveSpaces = async () => {
+    if (!editTarget) {
+      return;
+    }
+    if (!editAllSpaces && editSpaceIds.length === 0) {
+      Toast.warning(
+        tr(
+          '请至少选择一个工作空间，或切换为「全部空间」',
+          'Please select at least one workspace or choose "All Workspaces"',
+        ),
+      );
+      return;
+    }
+    try {
+      await adminFetch(`/api/admin/api_keys/${editTarget.id}/spaces`, {
+        method: 'POST',
+        body: JSON.stringify({
+          all_spaces: editAllSpaces,
+          space_ids: editAllSpaces ? [] : editSpaceIds,
+        }),
+      });
+      Toast.success(tr('绑定空间已更新', 'Bound workspaces updated'));
+      setEditTarget(null);
       load();
     } catch (e) {
       Toast.error((e as Error).message);
@@ -387,10 +557,18 @@ const useAdminApiKeys = () => {
     setCreateOpen,
     form,
     setForm,
+    editTarget,
+    setEditTarget,
+    editAllSpaces,
+    setEditAllSpaces,
+    editSpaceIds,
+    setEditSpaceIds,
     plainKeyOnce,
     setPlainKeyOnce,
     load,
     handleCreate,
+    openEditSpaces,
+    handleSaveSpaces,
     setStatus,
     revokeKey,
   };
@@ -410,10 +588,18 @@ export const AdminApiKeysPage = () => {
     setCreateOpen,
     form,
     setForm,
+    editTarget,
+    setEditTarget,
+    editAllSpaces,
+    setEditAllSpaces,
+    editSpaceIds,
+    setEditSpaceIds,
     plainKeyOnce,
     setPlainKeyOnce,
     load,
     handleCreate,
+    openEditSpaces,
+    handleSaveSpaces,
     setStatus,
     revokeKey,
   } = useAdminApiKeys();
@@ -424,8 +610,8 @@ export const AdminApiKeysPage = () => {
     <AdminPageShell
       title="API Key"
       description={tr(
-        '按工作空间签发服务端与 SDK 集成密钥（Authorization: Bearer sk-...）。每把密钥仅可调用其绑定空间内已发布的流程与已启用的知识库，用于隔离不同业务系统或环境的线上调用。',
-        'Issue workspace-scoped credentials (Authorization: Bearer sk-...) for backend and SDK integration. Each key can only invoke published flows and enabled knowledge bases in its bound workspace, isolating live traffic across applications and environments.',
+        '签发服务端与 SDK 集成密钥（Authorization: Bearer sk-...），支持绑定单个或多个工作空间，也可绑定「全部空间」（后续新增的空间将自动获得权限），用于按业务系统或环境隔离线上调用。',
+        'Issue credentials (Authorization: Bearer sk-...) for backend and SDK integration. Bind each key to one or more workspaces—or to "All Workspaces" so newly created workspaces are automatically authorized.',
       )}
       extra={
         <Button
@@ -465,7 +651,12 @@ export const AdminApiKeysPage = () => {
               total,
               onPageChange: setPage,
             },
-            columns: buildApiKeyColumns({ spaceName, setStatus, revokeKey }),
+            columns: buildApiKeyColumns({
+              spaceName,
+              openEditSpaces,
+              setStatus,
+              revokeKey,
+            }),
           }}
         />
       </div>
@@ -477,6 +668,22 @@ export const AdminApiKeysPage = () => {
         onChange={setForm}
         onCancel={() => setCreateOpen(false)}
         onOk={handleCreate}
+      />
+
+      <EditApiKeySpacesModal
+        target={editTarget}
+        spaces={spaces}
+        allSpaces={editAllSpaces}
+        spaceIds={editSpaceIds}
+        onChangeAllSpaces={all => {
+          setEditAllSpaces(all);
+          if (all) {
+            setEditSpaceIds([]);
+          }
+        }}
+        onChangeSpaceIds={setEditSpaceIds}
+        onCancel={() => setEditTarget(null)}
+        onOk={handleSaveSpaces}
       />
 
       <PlainKeyModal

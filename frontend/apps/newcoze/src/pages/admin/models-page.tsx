@@ -34,6 +34,7 @@ import { ModelGroupModal } from './model-group-modal';
 import { ModelEditModal } from './model-edit-modal';
 import { adminFetch } from './api';
 import { AdminPageShell } from './admin-form-ui';
+import { isValidHttpUrl } from './validators';
 
 const toModelRecord = (
   m: RawProviderModel,
@@ -273,6 +274,61 @@ const useAdminModelsEditors = (loadGroups: () => void, loadAll: () => void) => {
       Toast.warning(tr('请填写模型显示名称', 'Please enter a display name'));
       return;
     }
+    if (!editingModel.model.trim()) {
+      Toast.warning(
+        tr('请填写模型标识 (Model ID)', 'Please enter the model identifier'),
+      );
+      return;
+    }
+    if (
+      editingModel.base_url.trim() &&
+      !isValidHttpUrl(editingModel.base_url)
+    ) {
+      Toast.warning(
+        tr(
+          '接口地址 (Base URL) 格式不正确，需以 http:// 或 https:// 开头',
+          'Base URL must be a valid http:// or https:// URL',
+        ),
+      );
+      return;
+    }
+    if (
+      editingModel.model_class === MODEL_CLASS_OPENAI &&
+      editingModel.by_azure
+    ) {
+      if (!editingModel.base_url.trim()) {
+        Toast.warning(
+          tr(
+            'Azure OpenAI 模式必须填写接口地址 (Base URL)',
+            'Base URL is required for Azure OpenAI',
+          ),
+        );
+        return;
+      }
+      if (!editingModel.api_version.trim()) {
+        Toast.warning(
+          tr(
+            'Azure OpenAI 模式必须填写 API Version',
+            'API Version is required for Azure OpenAI',
+          ),
+        );
+        return;
+      }
+    }
+    if (
+      editingModel.model_class === MODEL_CLASS_GEMINI &&
+      editingModel.gemini_backend === 2 &&
+      (!editingModel.gemini_project.trim() ||
+        !editingModel.gemini_location.trim())
+    ) {
+      Toast.warning(
+        tr(
+          'Vertex AI 模式必须填写 Project 与 Location',
+          'Project and Location are required for Vertex AI',
+        ),
+      );
+      return;
+    }
     setSavingModel(true);
     try {
       await saveModelRequest(editingModel);
@@ -291,6 +347,15 @@ const useAdminModelsEditors = (loadGroups: () => void, loadAll: () => void) => {
     }
     if (!editingGroup.name.trim()) {
       Toast.warning(tr('请填写分组名称', 'Please enter a group name'));
+      return;
+    }
+    if (editingGroup.name.trim().length > 128) {
+      Toast.warning(
+        tr(
+          '分组名称不能超过 128 个字符',
+          'Group name cannot exceed 128 characters',
+        ),
+      );
       return;
     }
     if (editingGroup.model_ids.length === 0) {

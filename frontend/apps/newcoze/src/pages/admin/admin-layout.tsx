@@ -101,6 +101,13 @@ export const getAdminNavItems = (): AdminNavItem[] => [
     icon: <IconCozDatabase className="w-[16px] h-[16px]" />,
   },
   {
+    key: 'security',
+    label: tr('安全设置', 'Security'),
+    path: '/admin/security',
+    groupKey: 'platform',
+    icon: <SecurityShieldIcon />,
+  },
+  {
     key: 'sandbox',
     label: tr('代码沙箱', 'Code Sandbox'),
     path: '/admin/sandbox',
@@ -113,13 +120,6 @@ export const getAdminNavItems = (): AdminNavItem[] => [
     path: '/admin/system',
     groupKey: 'platform',
     icon: <IconCozSetting className="w-[16px] h-[16px]" />,
-  },
-  {
-    key: 'security',
-    label: tr('安全设置', 'Security'),
-    path: '/admin/security',
-    groupKey: 'platform',
-    icon: <SecurityShieldIcon />,
   },
 ];
 

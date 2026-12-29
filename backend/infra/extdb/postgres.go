@@ -64,9 +64,14 @@ func (postgresDialect) ApplyTimeout(ctx context.Context, tx *sql.Tx) error {
 }
 
 func (postgresDialect) OpenDB(cfg ConnConfig) (*sql.DB, error) {
-	sslMode := strings.TrimSpace(cfg.Options.SSLMode)
-	if sslMode == "" {
+	sslMode := strings.ToLower(strings.TrimSpace(cfg.Options.SSLMode))
+	switch sslMode {
+	case "":
 		sslMode = "disable"
+	case "preferred":
+		sslMode = "prefer"
+	case "skip-verify":
+		sslMode = "require"
 	}
 	u := &url.URL{
 		Scheme: "postgres",

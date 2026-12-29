@@ -36,13 +36,31 @@ export interface CreateSkillModalProps {
   onCreated: (skillId: string) => void;
 }
 
+const SKILL_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const MAX_SKILL_ARCHIVE_BYTES = 20 * 1024 * 1024;
+
+const validateSkillSlug = (raw: string): string | null => {
+  const s = raw.trim();
+  if (!s) {
+    return null;
+  }
+  if (!SKILL_SLUG_RE.test(s) || s.includes('--') || s.endsWith('-')) {
+    return tr(
+      'Slug 须以小写字母或数字开头和结尾，仅含小写字母、数字和单个连字符(-)，且不超过 64 位',
+      'Slug must start and end with a lowercase letter or digit, contain only lowercase letters, digits, and single hyphens (-), max 64 chars',
+    );
+  }
+  return null;
+};
+
 const slugify = (text: string) =>
   text
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 64);
+    .slice(0, 64)
+    .replace(/-+$/g, '');
 
 export const CreateSkillModal = ({
   visible,
@@ -88,6 +106,11 @@ export const CreateSkillModal = ({
           );
           return;
         }
+        const slugErr = validateSkillSlug(slug);
+        if (slugErr) {
+          Toast.warning(slugErr);
+          return;
+        }
         const resp = await skillApi.createSkill({
           space_id: spaceId,
           name: name.trim(),
@@ -98,7 +121,21 @@ export const CreateSkillModal = ({
         reset();
         onCreated(resp.skill.id);
       } else {
+        const importSlugErr = validateSkillSlug(importSlug);
+        if (importSlugErr) {
+          Toast.warning(importSlugErr);
+          return;
+        }
         if (importFile) {
+          if (importFile.size > MAX_SKILL_ARCHIVE_BYTES) {
+            Toast.warning(
+              tr(
+                '导入文件不能超过 20 MB',
+                'Imported file cannot exceed 20 MB',
+              ),
+            );
+            return;
+          }
           const resp = await skillApi.importSkillZip({
             space_id: spaceId,
             file: importFile,
@@ -108,6 +145,19 @@ export const CreateSkillModal = ({
           reset();
           onCreated(resp.skill.id);
         } else if (importMarkdown.trim()) {
+          const mdTrim = importMarkdown.trimStart();
+          if (
+            !mdTrim.startsWith('---') ||
+            mdTrim.indexOf('\n---', 3) < 0
+          ) {
+            Toast.warning(
+              tr(
+                'SKILL.md 须包含 YAML Frontmatter（以 --- 开头与结尾，并包含 name 和 description）',
+                'SKILL.md must include YAML frontmatter delimited by --- with name and description',
+              ),
+            );
+            return;
+          }
           const resp = await skillApi.importSkillMD({
             space_id: spaceId,
             skill_md: importMarkdown,

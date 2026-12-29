@@ -30,6 +30,7 @@ import {
 } from '@coze-arch/coze-design';
 
 import { adminFetch, type StorageConfig } from './api';
+import { isValidHttpUrl } from './validators';
 import {
   AdminField,
   AdminFieldGrid,
@@ -83,7 +84,7 @@ const LocalFsConfigSection = ({
           className="w-full"
           value={form.localfs_root}
           onChange={v => onFormChange(f => ({ ...f, localfs_root: v }))}
-          placeholder="/app/data/storage"
+          placeholder="/data/newcoze-files"
         />
       </AdminField>
       <AdminField
@@ -148,10 +149,9 @@ const S3ConfigSection = ({
       <AdminField
         label="S3 Endpoint"
         hint={tr(
-          '对象存储服务地址，用于上传知识库文档、托管文件库及签发附件下载链接',
-          'Object storage endpoint used for uploading documents, hosting file libraries, and signing download URLs',
+          '对象存储服务地址（留空默认连接 AWS S3；自建 MinIO / RustFS 或国内云厂商请填写完整地址）',
+          'Object storage endpoint (leave blank for default AWS S3; enter full URL for MinIO / RustFS / other S3-compatible providers)',
         )}
-        required
       >
         <Input
           className="w-full"
@@ -206,6 +206,7 @@ const S3ConfigSection = ({
       </AdminField>
       <AdminField
         label="Secret Key"
+        required={!form.has_s3_secret}
         hint={
           form.has_s3_secret
             ? tr(
@@ -342,7 +343,48 @@ export const AdminStoragePage = () => {
     ...(s3Secret ? { s3_secret_key: s3Secret } : {}),
   });
 
+  const validateStorageForm = (): string | null => {
+    if (form.type === 'localfs') {
+      const root = (form.localfs_root || '').trim();
+      if (!root) {
+        return tr('请填写本地存储根目录', 'Please enter the local storage root');
+      }
+      if (
+        root !== '/data/newcoze-files' &&
+        !root.startsWith('/data/newcoze-files/')
+      ) {
+        return tr(
+          '本地存储根目录必须位于 /data/newcoze-files 目录内',
+          'Local storage root must be inside /data/newcoze-files',
+        );
+      }
+      return null;
+    }
+    const ep = (form.s3_endpoint || '').trim();
+    if (ep && !isValidHttpUrl(ep)) {
+      return tr(
+        'S3 Endpoint 格式不正确，需以 http:// 或 https:// 开头',
+        'S3 Endpoint must be a valid http:// or https:// URL',
+      );
+    }
+    if (!(form.s3_bucket || '').trim()) {
+      return tr('请填写 Bucket 名称', 'Please enter the Bucket name');
+    }
+    if (!(form.s3_access_key || '').trim()) {
+      return tr('请填写 Access Key', 'Please enter the Access Key');
+    }
+    if (!form.has_s3_secret && !s3Secret.trim()) {
+      return tr('请填写 Secret Key', 'Please enter the Secret Key');
+    }
+    return null;
+  };
+
   const handleTest = async () => {
+    const validationErr = validateStorageForm();
+    if (validationErr) {
+      Toast.warning(validationErr);
+      return;
+    }
     setTesting(true);
     try {
       await adminFetch('/api/admin/config/storage/test', {
@@ -381,6 +423,11 @@ export const AdminStoragePage = () => {
   };
 
   const handleSaveClick = () => {
+    const validationErr = validateStorageForm();
+    if (validationErr) {
+      Toast.warning(validationErr);
+      return;
+    }
     const switchingBackend = form.type !== originalType;
     Modal.confirm({
       title: switchingBackend

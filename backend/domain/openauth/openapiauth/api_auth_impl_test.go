@@ -117,3 +117,24 @@ func TestApiAuthImpl_GetListAndStatus(t *testing.T) {
 	require.NoError(t, apiAuth.SetStatus(ctx, 101, entity.ApiKeyStatusDisabled))
 	require.NoError(t, apiAuth.Revoke(ctx, 101))
 }
+
+func TestApiKey_MultiSpaceAndAllSpaces(t *testing.T) {
+	multi := &entity.ApiKey{
+		SpaceID:  10,
+		SpaceIDs: entity.Int64StringSlice{10, 20, 30},
+	}
+	assert.True(t, multi.HasValidSpaceBinding())
+	assert.True(t, multi.HasSpaceAccess(10))
+	assert.True(t, multi.HasSpaceAccess(20))
+	assert.True(t, multi.HasSpaceAccess(30))
+	assert.False(t, multi.HasSpaceAccess(40))
+	assert.False(t, multi.HasSpaceAccess(0))
+
+	all := &entity.ApiKey{
+		AllSpaces: true,
+	}
+	assert.True(t, all.HasValidSpaceBinding())
+	assert.True(t, all.HasSpaceAccess(10))
+	assert.True(t, all.HasSpaceAccess(999999))
+	assert.False(t, all.HasSpaceAccess(0))
+}

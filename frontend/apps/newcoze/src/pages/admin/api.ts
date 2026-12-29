@@ -115,6 +115,8 @@ export interface AdminSpaceMember {
 export interface AdminApiKey {
   id: string;
   space_id: string;
+  all_spaces: boolean;
+  space_ids: string[];
   name: string;
   key_prefix: string;
   api_key?: string;

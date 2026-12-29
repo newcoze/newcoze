@@ -43,6 +43,7 @@ import {
   type EmbeddingProfileRefSummary,
 } from './api';
 import { AdminPageShell } from './admin-form-ui';
+import { validateEmbeddingForm } from './validators';
 
 const HTTP_STATUS_CONFLICT = 409;
 
@@ -140,10 +141,9 @@ const useEmbeddingProfilesManager = () => {
     if (!editing) {
       return;
     }
-    if (editing.provider !== 'http' && !editing.model.trim()) {
-      Toast.warning(
-        tr('请填写模型标识 (Model)', 'Please enter the model identifier'),
-      );
+    const validationErr = validateEmbeddingForm(editing);
+    if (validationErr) {
+      Toast.warning(validationErr);
       return;
     }
     setSaving(true);
