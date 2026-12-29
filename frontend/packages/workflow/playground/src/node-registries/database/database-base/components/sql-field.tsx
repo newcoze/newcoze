@@ -137,7 +137,7 @@ const Sql = () => {
         className="mt-[8px]"
         type="info"
         closeIcon={null}
-        description="提示：SQL 中的所有 {{变量名}} 均会自动参数化绑定（防注入）。自定义 SQL 不限制可访问的表，实际权限由所选连接的外部数据库账号控制。"
+        description="SQL 中的所有 {{变量名}} 都会转为参数化绑定，以避免 SQL 注入。自定义 SQL 不限制可访问的表，实际权限由所选连接的外部数据库账号决定。"
       />
     </div>
   );

@@ -210,7 +210,7 @@ export const EmbeddingReferencesDrawer = ({
           type="info"
           fullMode={false}
           closeIcon={null}
-          description="更换全局默认向量模型后，业务方只需对下表中的知识库发布新版本（系统将自动用新默认模型全量重建）并清除不再使用的旧版本；待引用全部归零后，即可安全删除此向量模型。"
+          description="更换全局默认向量模型后，需要对下表中的知识库发布新版本（系统会用新默认模型全量重建向量），并清除不再使用的旧版本。引用数归零后，才可以删除此向量模型。"
         />
 
         <Table

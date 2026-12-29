@@ -165,7 +165,7 @@ const NetworkPolicySections = ({
 
     <AdminFormSection
       title="外部数据库连接内网白名单"
-      description="独立于 HTTP/插件 SSRF 策略，专门控制外部关系型数据库（PostgreSQL / MySQL / SQL Server / Oracle）连接是否允许访问内网地址。"
+      description="独立于 HTTP / 插件的出网策略，用于控制外部关系型数据库（PostgreSQL / MySQL / SQL Server / Oracle）连接是否允许访问内网地址。"
       divided={false}
     >
       <AdminFieldGrid>

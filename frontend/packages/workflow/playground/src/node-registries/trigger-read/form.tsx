@@ -49,7 +49,7 @@ export const FormRender = () => (
                 description: I18n.t(
                   'workflow_trigger_user_create_userid_tooltips',
                   {},
-                  '用于设置触发器所属用户，可以使用变量-系统变量中的sys_uuid来唯一标识用户',
+                  '设置触发器所属用户，可引用系统变量 sys_uuid 唯一标识用户',
                 ),
                 name: 'userId',
                 required: true,

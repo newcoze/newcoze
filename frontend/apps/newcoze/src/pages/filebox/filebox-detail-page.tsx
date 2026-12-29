@@ -686,7 +686,7 @@ export const FileBoxDetailPage = () => {
             <div className="flex-1 flex items-center justify-center">
               <Empty
                 title="选择左侧文件查看或编辑"
-                description="工作空间文件库对 Agent 严格只读：所有文件按 SHA-256 不可变存储，Agent 运行启动时自动锁定只读快照，杜绝并发脏读与误删。"
+                description="文件库对 Agent 只读：文件按 SHA-256 存储为不可变快照，Agent 启动时锁定当时的快照，运行期间文件不会被修改或删除。"
               />
             </div>
           )}

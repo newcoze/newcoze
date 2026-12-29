@@ -376,7 +376,7 @@ export const AdminModelsPage = () => {
   return (
     <AdminPageShell
       title="模型"
-      description="配置大语言模型接入参数，并编排用于工作流调用的模型分组及主备顺序。"
+      description="配置大语言模型的接入参数，并定义模型分组。分组内的模型按主备顺序调用，主模型调用失败时自动切换到备用模型。"
       extra={
         <Button
           color="hgltplus"
@@ -416,7 +416,7 @@ export const AdminModelsPage = () => {
               description={
                 modelRows.length === 0
                   ? '尚未配置底层模型。请先切换到「底层模型」添加具体的大模型，再创建模型分组供工作流调用。'
-                  : '尚未创建模型分组。工作流节点将直接选择模型分组，请点击右上角「新增模型分组」绑定底层模型并设置主备顺序。'
+                  : '尚未创建模型分组。工作流节点只能选择模型分组，请点击右上角「新增模型分组」绑定底层模型并设置主备顺序。'
               }
             />
           ) : null}

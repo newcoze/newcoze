@@ -353,7 +353,7 @@ export const CreateKnowledgeModal = ({
           <Input
             value={description}
             onChange={setDescription}
-            placeholder="简要描述用途"
+            placeholder="说明该知识库的用途与内容范围"
           />
         </div>
 

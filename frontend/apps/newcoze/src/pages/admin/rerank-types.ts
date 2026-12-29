@@ -35,7 +35,7 @@ export const RERANK_PROVIDERS: RerankProviderMeta[] = [
   {
     value: 'cohere',
     label:
-      'Cohere 兼容协议（最通用，覆盖 Cohere / Jina / 硅基流动 / 千帆 / 百炼兼容 / vLLM / Xinference）',
+      'Cohere 兼容协议（覆盖 Cohere / Jina / 硅基流动 / 千帆 / 百炼兼容 / vLLM / Xinference）',
     description:
       '标准 /rerank 与 /reranks 接口，自动兼容 results / data / output.results 响应结构',
     baseUrlPlaceholder: 'https://api.siliconflow.cn/v1',

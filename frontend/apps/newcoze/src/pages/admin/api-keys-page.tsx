@@ -194,7 +194,7 @@ const PlainKeyModal = ({
   onClose: () => void;
 }) => (
   <Modal
-    title="请立即复制 API Key（仅展示一次）"
+    title="API Key 仅展示一次"
     visible={Boolean(plainKeyOnce)}
     onCancel={onClose}
     onOk={onClose}
@@ -319,7 +319,7 @@ const useAdminApiKeys = () => {
   const revokeKey = (k: AdminApiKey) => {
     Modal.confirm({
       title: `吊销 API Key「${k.name}」？`,
-      content: '吊销后不可恢复，所有使用该 Key 的调用将立即返回 401。',
+      content: '吊销后不可恢复。使用该 Key 的调用将立即返回 401。',
       okText: '确认吊销',
       okButtonProps: { type: 'danger' },
       onOk: async () => {
@@ -385,7 +385,7 @@ export const AdminApiKeysPage = () => {
   return (
     <AdminPageShell
       title="API Key"
-      description="为指定工作空间签发、启用、禁用及吊销用于 OpenAPI 鉴权的 API Key。"
+      description="为指定工作空间签发用于 OpenAPI 鉴权的 API Key，并管理其启用状态与有效期。"
       extra={
         <Button
           color="hgltplus"

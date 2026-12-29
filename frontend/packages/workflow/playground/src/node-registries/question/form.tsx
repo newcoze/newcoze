@@ -40,7 +40,7 @@ const Render = () => (
       tooltip={I18n.t(
         'workflow_ques_input_tooltips',
         {},
-        '输入需要添加到问题的参数,这些参数可以被下方的问题引用',
+        '输入参数，这些参数可在下方的问题中引用',
       )}
     />
     <Section
@@ -48,7 +48,7 @@ const Render = () => (
       tooltip={I18n.t(
         'workflow_ques_content_tooltips',
         {},
-        '用于对用户发出提问的具体内容描述',
+        '向用户提出的问题内容',
       )}
     >
       <div className="w-full mb-[12px]">

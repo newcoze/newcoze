@@ -39,14 +39,14 @@ export const ErrorFormCard: React.FC<ErrorFormPropsV2> = ({
   let tooltip = I18n.t(
     'workflow_250421_03',
     undefined,
-    '可设置异常处理,包括超时、重试、异常处理方式。',
+    '可配置超时、重试与异常处理方式。',
   );
   const node = useCurrentEntity();
   if (node.flowNodeType === StandardNodeType.LLM) {
     tooltip += I18n.t(
       'workflow_250416_03',
       undefined,
-      '在开启流式输出的情况下，一旦开始接受数据即便出错，也无法重试和跳转异常分支。',
+      '开启流式输出后，一旦开始接收数据，即使出错也无法重试或跳转到异常分支。',
     );
   }
   const expand = useExpand(props.value);

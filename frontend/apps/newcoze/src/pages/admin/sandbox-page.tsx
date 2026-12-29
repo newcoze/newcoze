@@ -181,11 +181,11 @@ export const AdminSandboxPage = () => {
   return (
     <AdminPageShell
       title="代码沙箱"
-      description="配置独立隔离沙箱服务（newcoze-sandbox）集群，统一承接工作流 Python / JavaScript 代码节点与 Agent Skill 脚本执行（含只读文件库挂载）。已移除本地直跑模式以确保生产安全。"
+      description="配置独立的沙箱服务集群（newcoze-sandbox），用于执行工作流的 Python / JavaScript 代码节点与 Agent Skill 脚本，并挂载只读文件库。代码不在主服务进程内执行。"
     >
       <AdminFormSection
         title="独立沙箱集群"
-        description="支持配置单个或多个沙箱节点（逗号或换行分隔）。系统将按工作空间 ID 一致性哈希路由以最大化只读文件缓存命中率，并在节点繁忙或不可用时自动故障转移。"
+        description="可配置一个或多个沙箱节点，用逗号或换行分隔。请求按工作空间 ID 做一致性哈希路由到固定节点，以提高只读文件缓存命中率；节点繁忙或不可用时自动切换到其他节点。"
       >
         <AdminFieldGrid cols={1}>
           <AdminField
@@ -207,7 +207,7 @@ export const AdminSandboxPage = () => {
             hint={
               hasAuthToken
                 ? '已配置令牌（留空保存将保留原值）'
-                : '对应沙箱容器环境变量 SANDBOX_AUTH_TOKEN，建议多机部署时启用'
+                : '需与沙箱容器的环境变量 SANDBOX_AUTH_TOKEN 保持一致；多节点部署时建议配置'
             }
           >
             <Input
@@ -324,7 +324,7 @@ export const AdminSandboxPage = () => {
           </AdminField>
           <AdminField
             label="允许沙箱内脚本访问网络"
-            hint="默认关闭（推荐）：沙箱在独立网络命名空间中运行，彻底隔绝内网数据库与外部请求"
+            hint="默认关闭。关闭时沙箱在独立网络命名空间中运行，无法访问内网数据库与外部网络。"
           >
             <div className="pt-[6px]">
               <Switch checked={allowNet} onChange={setAllowNet} />

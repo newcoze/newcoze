@@ -68,7 +68,7 @@ export const StarToggleButton = ({
     disabled={disabled}
     title={
       disabled
-        ? '只读成员不可修改收藏'
+        ? '当前为只读成员，无法修改收藏状态'
         : isStarred
           ? '取消收藏（工作空间内共享）'
           : '添加收藏（置顶显示）'

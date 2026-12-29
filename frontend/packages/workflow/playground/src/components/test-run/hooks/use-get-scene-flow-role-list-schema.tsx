@@ -51,7 +51,7 @@ export const useGetSceneFlowRoleListSchema = () => {
           tooltip: I18n.t(
             'scene_workflow_testrun_title_tooltip',
             {},
-            '场景角色中存在空位，请先为这些角色预设一个Nickname。Nickname仅支持英文、数字、下划线，且不能重复',
+            '场景角色中存在空位，请先为这些角色设置昵称。昵称仅支持英文、数字、下划线，且不能重复。',
           ),
         },
       },

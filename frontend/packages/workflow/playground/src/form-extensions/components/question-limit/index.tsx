@@ -78,7 +78,7 @@ export const QuestionLimit = props => {
                 content={I18n.t(
                   'workflow_ques_ans_type_direct_context_setting_tooltips',
                   {},
-                  '设置带入模型上下文的对话历史轮数。轮数越多,多轮对话的相关性越高,但消耗的Token也越多。',
+                  '设置带入模型上下文的对话历史轮数。轮数越多，多轮对话的相关性越高，消耗的 Token 也越多。',
                 )}
               >
                 <IconCozInfoCircle className="text-[#A7A9B0] text-xs ml-1" />

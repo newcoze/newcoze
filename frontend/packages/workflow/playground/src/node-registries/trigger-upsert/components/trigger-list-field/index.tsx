@@ -304,7 +304,7 @@ export const TriggerListField = withField<TriggerListProps>(
                   description={I18n.t(
                     'workflow_trigger_user_create_advice',
                     {},
-                    '您可以使用触发器节点进行创建',
+                    '可使用触发器节点创建',
                   )}
                 />
               </div>

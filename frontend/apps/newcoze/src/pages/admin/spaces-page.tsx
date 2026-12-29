@@ -302,7 +302,7 @@ const confirmDeleteSpace = (sp: AdminSpace, onDeleted: () => void) => {
   Modal.confirm({
     title: `删除工作空间「${sp.name}」？`,
     content:
-      '删除工作空间后，将同步移除所有成员关联并吊销该工作空间下的全部 API Key。请确认已备份相关资源。',
+      '删除工作空间会同时移除所有成员关联，并吊销该工作空间下的全部 API Key。删除前请确认相关资源已备份。',
     okText: '确认删除',
     okButtonProps: { type: 'danger' },
     onOk: async () => {

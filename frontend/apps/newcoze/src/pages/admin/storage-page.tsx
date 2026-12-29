@@ -338,7 +338,7 @@ export const AdminStoragePage = () => {
     >
       <Banner
         type="warning"
-        description="重要提示：切换存储类型或修改 Bucket/根目录不会自动迁移历史文件。"
+        description="切换存储类型或修改 Bucket / 根目录不会自动迁移历史文件。"
       />
 
       <StorageBackendSection form={form} onFormChange={setForm} />

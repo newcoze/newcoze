@@ -59,7 +59,7 @@ export const WorkflowRefreshModal = () => {
         {I18n.t(
           'pop_up_description_data_conflict',
           {},
-          '很抱歉，你所编辑的内容已经被其他用户修改过了。请刷新页面获取最新内容后再进行操作。',
+          '你编辑的内容已被其他用户修改。请刷新页面获取最新内容后再操作。',
         )}
       </Modal>
     </div>

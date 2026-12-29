@@ -118,7 +118,8 @@ const KIND_META: Record<
 > = {
   workflows: {
     title: '工作流',
-    subtitle: '编排多步骤工具与模型调用流水线，支持收藏置顶与 API 调用。',
+    subtitle:
+      '在画布上用节点串联模型调用与工具调用，形成可复用的自动化流程。发布后可通过 API 触发。',
     createLabel: '新建工作流',
     hasPublishFilter: true,
     detailPath: (sid, it) =>
@@ -126,7 +127,8 @@ const KIND_META: Record<
   },
   chatflows: {
     title: '对话流',
-    subtitle: '面向多轮会话的可视化编排流程，支持会话模板与流式调试。',
+    subtitle:
+      '在画布上编排多轮对话流程，由平台管理会话历史，支持流式输出与逐轮调试。',
     createLabel: '新建对话流',
     hasPublishFilter: true,
     detailPath: (sid, it) =>
@@ -135,7 +137,7 @@ const KIND_META: Record<
   knowledge: {
     title: '知识库',
     subtitle:
-      '管理自建向量知识库与外部知识库（Dify 协议），供工作流与对话流统一检索。',
+      '管理自建向量知识库与外部知识库（遵循 Dify 协议）。文档切分并向量化后，供工作流与对话流检索。',
     createLabel: '新建知识库',
     hasPublishFilter: true,
     detailPath: (sid, it) =>
@@ -144,7 +146,7 @@ const KIND_META: Record<
   mcp: {
     title: 'MCP',
     subtitle:
-      '管理远程 MCP 服务连接（Streamable HTTP / SSE），自动同步工具供工作流与大模型调用。',
+      '接入远程 MCP 服务（Streamable HTTP 或 SSE），同步其工具列表，供工作流与大模型调用。',
     createLabel: '接入 MCP',
     hasPublishFilter: false,
     detailPath: (sid, it) => `/space/${sid}/mcp/${it.res_id}`,
@@ -152,7 +154,7 @@ const KIND_META: Record<
   skills: {
     title: 'Skills',
     subtitle:
-      '管理符合 Agent Skills 开放规范的知识与任务指引资产（SKILL.md / scripts / references / assets），供 Agent 节点按需渐进式加载。',
+      '管理供 Agent 节点加载的指令包。一个 Skill 由 SKILL.md、scripts/、references/、assets/ 组成，Agent 按需读取。',
     createLabel: '新建 / 导入 Skill',
     hasPublishFilter: true,
     detailPath: (sid, it) => `/space/${sid}/skills/${it.res_id}`,
@@ -160,7 +162,7 @@ const KIND_META: Record<
   files: {
     title: '文件库',
     subtitle:
-      '管理工作空间只读文件存储资源（支持目录结构、单文件与 ZIP 安全导入），供 Agent 节点通过工具或沙箱 /workspace/<slug> 只读读取。',
+      '管理工作空间的只读文件集，支持目录结构、单文件上传与 ZIP 导入。Agent 节点可在沙箱内以 /workspace/<slug> 路径读取。',
     createLabel: '新建文件库',
     hasPublishFilter: false,
     detailPath: (sid, it) => `/space/${sid}/files/${it.res_id}`,
@@ -168,7 +170,7 @@ const KIND_META: Record<
   databases: {
     title: '数据库',
     subtitle:
-      '管理外部关系型数据库连接（PostgreSQL / MySQL / SQL Server / Oracle）与工作流可用表。',
+      '管理外部关系型数据库连接（PostgreSQL / MySQL / SQL Server / Oracle），并勾选允许工作流访问的表。',
     createLabel: '新建连接',
     hasPublishFilter: false,
     detailPath: (sid, it) => `/space/${sid}/database/${it.res_id}`,
@@ -351,7 +353,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
 
   const toggleStar = async (item: ResourceListItem) => {
     if (!canEdit) {
-      Toast.warning('只读成员无法修改收藏');
+      Toast.warning('当前为只读成员，无法修改收藏状态');
       return;
     }
     const next = !item.is_starred;
@@ -382,7 +384,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
 
   const handleAssignGroup = async (item: ResourceListItem, groupId: string) => {
     if (!canEdit) {
-      Toast.warning('只读成员无法修改资源分组');
+      Toast.warning('当前为只读成员，无法修改资源分组');
       return false;
     }
     try {
@@ -428,14 +430,14 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
       title: `确认删除「${item.name}」？`,
       content:
         kind === 'databases'
-          ? '删除连接将同时移除已勾选表配置（不影响外部数据库），若仍被工作流引用将被拦截。'
+          ? '删除连接会同时移除已勾选的表配置，外部数据库中的数据不受影响。若该连接仍被工作流引用，删除会被拦截。'
           : kind === 'mcp'
-            ? '删除 MCP 服务将同时移除已同步的工具快照，若仍被工作流引用将被拦截。'
+            ? '删除 MCP 服务会同时移除已同步的工具快照。若该服务仍被工作流引用，删除会被拦截。'
             : kind === 'skills'
-              ? '删除 Skill 将移除其草稿及版本配置，若仍被工作流中的 Agent 节点引用将被拦截。'
+              ? '删除 Skill 会同时移除其草稿与全部版本配置。若该 Skill 仍被工作流中的 Agent 节点引用，删除会被拦截。'
               : kind === 'files'
-                ? '删除文件库将移除其文件目录索引，若仍被工作流中的 Agent 节点引用将被拦截。'
-                : '删除后不可恢复，请确认无其他工作流依赖此资源。',
+                ? '删除文件库会同时移除其文件目录索引。若该文件库仍被工作流中的 Agent 节点引用，删除会被拦截。'
+                : '删除后不可恢复。删除前请确认没有工作流或对话流仍在引用该资源。',
       okText: '删除',
       okButtonProps: { type: 'danger' },
       onOk: async () => {
@@ -588,7 +590,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           </h1>
           <p className="text-[13px] coz-fg-secondary mt-[4px] mb-0">
             {meta.subtitle}
-            {!canEdit ? '（当前为只读成员，仅可查看与调试）' : ''}
+            {!canEdit ? '（当前为只读成员：可查看与调试，不能修改）' : ''}
           </p>
         </div>
         <Button
@@ -660,7 +662,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
             description={
               canEdit
                 ? `点击右上角「${meta.createLabel}」开始创建。`
-                : '联系工作空间编辑成员添加资源。'
+                : '当前为只读成员，请联系工作空间的编辑成员添加资源。'
             }
           />
         </div>
@@ -705,7 +707,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
             <Input
               value={createDesc}
               onChange={setCreateDesc}
-              placeholder="简要描述用途"
+              placeholder={`说明该${meta.title}的用途，便于后续检索与复用`}
             />
           </div>
         </div>

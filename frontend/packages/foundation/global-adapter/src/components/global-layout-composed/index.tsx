@@ -79,7 +79,7 @@ export const GlobalLayoutComposed: FC<PropsWithChildren> = ({ children }) => {
   const handleNoSpaceNav = () => {
     if (userInfo?.is_admin) {
       Toast.warning(
-        '你尚未加入任何工作空间，请先在管理后台「工作空间」中将自己添加为成员',
+        '当前账号未加入任何工作空间。请在管理后台「工作空间」中将自己添加为成员。',
       );
       navigate('/admin/spaces');
       return true;

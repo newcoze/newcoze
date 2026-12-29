@@ -151,7 +151,7 @@ export const TriggerBindWorkflow = ({
               {I18n.t(
                 'workflow_trigger_bindwf_lib_error',
                 {},
-                '资源库工作流暂不支持，请先复制到项目中使用。',
+                '资源库中的工作流不支持绑定，请先复制到项目中使用。',
               )}
             </div>
           ) : (
@@ -163,7 +163,7 @@ export const TriggerBindWorkflow = ({
           {I18n.t(
             'workflow_trigger_user_create_bind_tooltips',
             {},
-            '选择一个工作流，当触发器被激活时，将会执行该工作流。',
+            '选择触发器激活后执行的工作流。',
           )}
         </div>
       )}

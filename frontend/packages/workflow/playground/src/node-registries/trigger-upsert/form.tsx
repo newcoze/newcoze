@@ -123,7 +123,7 @@ export const FormRender = withNodeConfigForm(value => {
                 description: I18n.t(
                   'workflow_trigger_user_create_id_tooltips',
                   {},
-                  '触发器的唯一标识，若填写已存在id触发器列表中则为更新触发器信息。',
+                  '触发器的唯一标识。留空表示新建；填写已有触发器的 ID 表示更新该触发器。',
                 ),
                 name: 'triggerId',
                 label: I18n.t('workflow_trigger_user_create_id', {}, 'id'),
@@ -139,7 +139,7 @@ export const FormRender = withNodeConfigForm(value => {
                 description: I18n.t(
                   'workflow_trigger_user_create_userid_tooltips',
                   {},
-                  '用于设置触发器所属用户，可以使用变量-系统变量中的sys_uuid来唯一标识用户',
+                  '设置触发器所属用户，可引用系统变量 sys_uuid 唯一标识用户',
                 ),
                 name: 'userId',
                 required: true,
@@ -150,7 +150,7 @@ export const FormRender = withNodeConfigForm(value => {
                 description: I18n.t(
                   'workflow_trigger_user_create_name_tooltips',
                   {},
-                  '触发器名称，可用于标识用途。',
+                  '触发器名称，用于标识用途。',
                 ),
                 name: 'triggerName',
                 required: true,

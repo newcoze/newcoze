@@ -229,7 +229,7 @@ export const PresetSelector = ({
       </div>
       <Select
         className="w-full"
-        placeholder="选择常用供应商一键预填（如 OpenAI、阿里云百炼、硅基流动、Ollama、vLLM 等）"
+        placeholder="选择供应商后自动填充协议、地址与模型标识，填充后仍可修改"
         value={selectedKey || undefined}
         showClear
         onChange={v => onSelect(v ? String(v) : '')}
@@ -265,7 +265,7 @@ export const TestResultBar = ({
       editing.provider === 'openai' &&
       editing.send_dimensions &&
       /dimension/i.test(testRes.error || '')
-        ? '（提示：该服务可能不支持 dimensions 参数，可尝试关闭「透传 dimensions 参数」后重试）'
+        ? '（该服务可能不支持 dimensions 参数，可关闭「透传 dimensions 参数」后重试）'
         : '';
     return (
       <Banner

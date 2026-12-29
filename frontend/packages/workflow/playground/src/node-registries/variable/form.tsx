@@ -64,7 +64,7 @@ const Render = () => {
         tooltip={I18n.t(
           'workflow_detail_variable_subtitle',
           {},
-          '用于在工作流或对话流中读取和写入变量，变量名必须保持一致。',
+          '用于在工作流或对话流中读写变量。读写同一变量时，变量名必须一致。',
         )}
         nameProps={{ isPureText: !isSetMode, readonly: true }}
         customReadonly

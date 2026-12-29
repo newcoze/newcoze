@@ -56,8 +56,8 @@ export const NoSpacePage = () => {
         title="未加入工作空间"
         description={
           userInfo?.is_admin
-            ? '管理员不会自动加入所有工作空间。请前往管理后台创建工作空间并将自己或成员加入后再开始使用。'
-            : '你当前尚未加入任何工作空间，请联系系统管理员将你添加到目标工作空间。'
+            ? '管理员不会自动加入所有工作空间。请在管理后台创建工作空间，并将自己或成员加入该工作空间。'
+            : '当前账号未加入任何工作空间，请联系系统管理员将账号添加到目标工作空间。'
         }
       >
         <div className="flex items-center justify-center gap-[12px] mt-[16px]">

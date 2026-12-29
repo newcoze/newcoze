@@ -138,7 +138,7 @@ export const QuestionLimit = () => {
                 placeholder={I18n.t(
                   'workflow_question_sp_placeholder',
                   {},
-                  '支持额外的系统提示词,如设置人设和回复逻辑,使其追问语气更加自然',
+                  '可追加系统提示词，例如设定人设与回复逻辑。',
                 )}
                 className="!p-[4px]"
                 containerClassName="!bg-transparent"

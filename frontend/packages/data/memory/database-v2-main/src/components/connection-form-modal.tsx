@@ -219,7 +219,7 @@ export const ConnectionFormModal: React.FC<ConnectionFormModalProps> = ({
         <Banner
           type="warning"
           closeIcon={null}
-          description="安全提示：自定义 SQL 节点不限制可访问的表。请为业务连接配置最小权限的外部数据库账号（建议按需授予只读或指定表权限）。"
+          description="自定义 SQL 节点不限制可访问的表，访问范围由外部数据库账号的权限决定。请为该连接使用最小权限的数据库账号。"
         />
         {errorMsg ? (
           <Banner type="danger" closeIcon={null} description={errorMsg} />

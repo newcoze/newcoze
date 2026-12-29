@@ -173,7 +173,7 @@ const EmbeddingCoreFields = ({
             onResetTest();
             onChange(p => (p ? { ...p, api_key: v } : p));
           }}
-          placeholder={isEdit ? '填写新密钥则立即轮换' : 'sk-...'}
+          placeholder={isEdit ? '填写新密钥后，保存即替换原密钥' : 'sk-...'}
         />
       </div>
     ) : null}

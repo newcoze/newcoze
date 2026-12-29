@@ -57,7 +57,7 @@ export const Vision: FC<VisionProps> = () => {
           tooltip={I18n.t(
             'workflow_250320_03',
             undefined,
-            '用于视觉理解的输入，传入图片or视频的url；并在Prompt中应用该输入',
+            '用于视觉理解的输入，传入图片或视频的 URL，并在提示词中引用该输入',
           )}
         >
           <div className={styles['vision-title']}>

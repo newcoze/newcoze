@@ -24,7 +24,7 @@ export const ObjectRefValueDisplay: FC<{}> = props => (
     content={I18n.t(
       'workflow_250310_14',
       undefined,
-      '使用新增节点变量配置对象结构,此时无法输入',
+      '已使用子节点配置对象结构，此处不可输入',
     )}
   >
     <div

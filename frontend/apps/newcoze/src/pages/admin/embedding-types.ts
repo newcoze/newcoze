@@ -40,7 +40,7 @@ export const EMBEDDING_PROVIDERS: EmbeddingProviderMeta[] = [
   {
     value: 'openai',
     label:
-      'OpenAI 兼容协议（最通用，覆盖 OpenAI / 百炼 / 千帆 / 智谱 / 硅基流动 / vLLM / TEI）',
+      'OpenAI 兼容协议（覆盖 OpenAI / 百炼 / 千帆 / 智谱 / 硅基流动 / vLLM / TEI）',
     shortLabel: 'OpenAI 兼容',
     description:
       '支持 OpenAI、Azure OpenAI、阿里云百炼、硅基流动、百度千帆、智谱、Jina、Voyage、OneAPI、vLLM、TEI、Xinference 等',
@@ -88,7 +88,7 @@ export const EMBEDDING_PROVIDERS: EmbeddingProviderMeta[] = [
   },
   {
     value: 'http',
-    label: '自定义 HTTP 协议（企业自研微服务兜底）',
+    label: '自定义 HTTP 协议（对接自研向量服务）',
     shortLabel: '自定义 HTTP',
     description: '对接自研 HTTP 向量服务（POST {base_url}/embedding）',
     baseUrlPlaceholder: 'http://127.0.0.1:8080',

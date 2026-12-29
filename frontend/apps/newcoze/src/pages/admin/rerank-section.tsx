@@ -102,7 +102,7 @@ const RerankTestResultBar = ({ result }: { result: RerankTestResp | null }) => {
       ? `，最高相关分 ${result.top_score.toFixed(SCORE_DECIMALS)}`
       : '';
   const matchText =
-    result.top_match === false ? '（注意：样例文档排序未命中预期首条）' : '';
+    result.top_match === false ? '（样例文档的排序结果与预期首条不一致）' : '';
   return (
     <Banner
       type="success"
@@ -122,7 +122,7 @@ const RerankPresetSelector = ({
 }) => (
   <Select
     className="w-full"
-    placeholder="选择常用供应商一键预填协议、地址与推荐模型（不影响自由修改）"
+    placeholder="选择供应商后自动填充协议、地址与模型标识，填充后仍可修改"
     value={selectedKey || undefined}
     showClear
     onChange={v => onSelect(v ? String(v) : '')}
@@ -318,7 +318,7 @@ const RerankAdvancedFields = ({
 
     <AdminField
       label="跳过 TLS 证书校验"
-      hint="仅建议在私有化部署使用自签名 HTTPS 证书时开启"
+      hint="仅在私有化部署使用自签名 HTTPS 证书时开启"
     >
       <Switch
         checked={state.skipTlsVerify}
@@ -357,7 +357,7 @@ export const RerankConfigSection = () => {
         <AdminFieldGrid>
           <AdminField
             label="启用 Cross-Encoder 重排"
-            hint="开启后对知识库召回的候选片段进行二次语义精排，提升检索相关性"
+            hint="开启后，对知识库召回的候选片段按语义相关性重新排序"
           >
             <Switch
               checked={state.enabled}
@@ -367,7 +367,7 @@ export const RerankConfigSection = () => {
 
           <AdminField
             label="快速套用供应商模板"
-            hint="可选，选择常用供应商自动填充协议、地址与推荐模型"
+            hint="可选，选择后自动填充协议、地址与模型标识"
           >
             <RerankPresetSelector
               selectedKey={presetKey}

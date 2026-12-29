@@ -244,7 +244,7 @@ export const AdminKnowledgePage = () => {
   return (
     <AdminPageShell
       title="知识库"
-      description="管理平台全局向量模型（用于知识库文档向量化与语义检索）及检索重排模型。切换默认向量模型不会影响已发布的历史知识库版本。"
+      description="管理平台全局的向量模型与检索重排模型。向量模型用于知识库文档的向量化与语义检索；切换默认向量模型不影响已发布的历史知识库版本。"
       extra={
         <Button
           color="hgltplus"
@@ -264,7 +264,7 @@ export const AdminKnowledgePage = () => {
           type="warning"
           fullMode={false}
           closeIcon={null}
-          description="尚未配置向量模型，工作空间暂无法新建知识库或发布版本。请点击右上角「新增向量模型」完成配置。"
+          description="平台尚未配置向量模型，工作空间无法新建知识库或发布版本。请先点击右上角「新增向量模型」完成配置。"
         />
       ) : null}
 

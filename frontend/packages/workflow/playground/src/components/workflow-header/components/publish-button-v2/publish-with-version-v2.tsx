@@ -174,7 +174,7 @@ const VersionForm: React.FC<{
             {I18n.t(
               'workflow_publish_not_testrun_content',
               {},
-              '未进行试运行,建议确保工作流程正常运行后再发布',
+              '尚未试运行。建议先试运行确认流程正常，再发布。',
             )}
           </div>
         </div>

@@ -154,7 +154,7 @@ export const EmbeddingDeleteModal = ({
               type="warning"
               fullMode={false}
               closeIcon={null}
-              description="这是平台唯一的向量模型。删除后平台将处于无默认向量模型状态，工作空间将暂时无法新建知识库或发布新版本。"
+              description="这是平台唯一的向量模型。删除后平台没有默认向量模型；在配置新模型前，工作空间无法新建知识库或发布新版本。"
             />
           ) : null}
 
@@ -166,7 +166,7 @@ export const EmbeddingDeleteModal = ({
               <span className="text-[13px]">
                 {totalRefs > 0
                   ? '我已知晓该操作会导致上述知识库或历史发布版本检索失效'
-                  : '我已知晓删除唯一默认模型后将暂时无法新建或发布知识库'}
+                  : '我已知晓：删除唯一的默认模型后，在配置新模型前无法新建或发布知识库'}
               </span>
             </Checkbox>
           ) : null}

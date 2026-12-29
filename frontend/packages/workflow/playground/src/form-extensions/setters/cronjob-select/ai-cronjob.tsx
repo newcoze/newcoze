@@ -75,7 +75,7 @@ const Suffix = ({ onChange }: { onChange: (v: string) => void }) => {
                 {I18n.t(
                   'workflow_trigger_cron_gen_sample_placeholder',
                   {},
-                  '您可以在提示词中用自然语言如“每天18点”，将会生成对应的Cron表达式 0 18 * * * 表示每天 18 点执行。',
+                  '用自然语言描述执行时间（如“每天18点”），系统会生成对应的 Cron 表达式。例如 0 18 * * * 表示每天 18 点执行。',
                 )}
               </div>
             </div>
@@ -237,7 +237,7 @@ export const AICronjobSelect = ({
           placeholder={I18n.t(
             'workflow_start_trigger_cron_ai_sample',
             {},
-            '示例：您可以填写 cron 表达式。例如：0 18 * * * 表示每天 18 点执行。',
+            '示例：填写 cron 表达式，例如 0 18 * * * 表示每天 18 点执行。',
           )}
           onChange={onLiteralChange}
           suffix={
