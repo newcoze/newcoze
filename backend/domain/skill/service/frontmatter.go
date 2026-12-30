@@ -21,6 +21,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"mime"
@@ -44,7 +45,7 @@ const (
 
 var (
 	slugRe    = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
-	versionRe = regexp.MustCompile(`^[vV]?[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$`)
+	versionRe = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 )
 
 // ValidateSlug enforces the open Agent Skills naming rule (lowercase alphanumeric & hyphens, max 64 chars).
@@ -83,11 +84,11 @@ func Slugify(input string) string {
 	return out
 }
 
-// ValidateVersion checks semver format (e.g. 1.0.0 or v1.0.0).
+// ValidateVersion checks strict semver format (e.g. v0.0.1 or v1.0.0).
 func ValidateVersion(v string) error {
 	v = strings.TrimSpace(v)
 	if !versionRe.MatchString(v) {
-		return fmt.Errorf("version must follow semantic versioning such as 1.0.0 (got %q)", v)
+		return fmt.Errorf("version must follow semantic versioning format such as v0.0.1 (got %q)", v)
 	}
 	return nil
 }
@@ -178,11 +179,76 @@ func IsBinaryData(data []byte) bool {
 	sample := data
 	if len(sample) > 8192 {
 		sample = sample[:8192]
+		// Trim up to 3 trailing bytes so we never split a multi-byte UTF-8 rune at the 8 KB boundary.
+		for i := 0; i < 4 && len(sample) > 0; i++ {
+			if utf8.Valid(sample) {
+				break
+			}
+			sample = sample[:len(sample)-1]
+		}
 	}
 	if bytes.IndexByte(sample, 0) >= 0 {
 		return true
 	}
 	return !utf8.Valid(sample)
+}
+
+func stringifyYAMLValue(v any) string {
+	if v == nil {
+		return ""
+	}
+	switch val := v.(type) {
+	case string:
+		return strings.TrimSpace(val)
+	case []any:
+		parts := make([]string, 0, len(val))
+		allScalar := true
+		for _, item := range val {
+			switch item.(type) {
+			case map[string]any, []any:
+				allScalar = false
+			default:
+				s := strings.TrimSpace(fmt.Sprint(item))
+				if s != "" {
+					parts = append(parts, s)
+				}
+			}
+		}
+		if allScalar {
+			return strings.Join(parts, ", ")
+		}
+		if b, err := json.Marshal(val); err == nil {
+			return string(b)
+		}
+		return fmt.Sprint(val)
+	case map[string]any:
+		if b, err := json.Marshal(val); err == nil {
+			return string(b)
+		}
+		return fmt.Sprint(val)
+	default:
+		return strings.TrimSpace(fmt.Sprint(val))
+	}
+}
+
+func extractFrontmatterMetadata(v any) map[string]string {
+	if v == nil {
+		return nil
+	}
+	m, ok := v.(map[string]any)
+	if !ok {
+		return nil
+	}
+	out := make(map[string]string, len(m))
+	for k, val := range m {
+		if s := stringifyYAMLValue(val); s != "" {
+			out[k] = s
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 func SHA256Hex(data []byte) string {
@@ -194,33 +260,35 @@ func SHA256Hex(data []byte) string {
 func ParseSkillMD(raw string) (*entity.Frontmatter, string, error) {
 	normalized := strings.ReplaceAll(raw, "\r\n", "\n")
 	trimmed := strings.TrimPrefix(normalized, "\uFEFF") // strip optional UTF-8 BOM
-	if !strings.HasPrefix(trimmed, "---\n") && trimmed != "---" {
+	lines := strings.Split(trimmed, "\n")
+	if len(lines) == 0 || strings.TrimSpace(lines[0]) != "---" {
 		return nil, "", fmt.Errorf("SKILL.md must start with YAML frontmatter delimited by '---'")
 	}
-	rest := strings.TrimPrefix(trimmed, "---\n")
-	idx := strings.Index(rest, "\n---\n")
-	endLen := 5
-	if idx < 0 {
-		if strings.HasSuffix(rest, "\n---") {
-			idx = len(rest) - 4
-			endLen = 4
-		} else {
-			return nil, "", fmt.Errorf("SKILL.md YAML frontmatter is missing closing '---'")
+	closeIdx := -1
+	for i := 1; i < len(lines); i++ {
+		if strings.TrimSpace(lines[i]) == "---" {
+			closeIdx = i
+			break
 		}
 	}
-	yamlBlock := rest[:idx]
-	body := strings.TrimLeft(rest[idx+endLen:], "\n")
+	if closeIdx < 0 {
+		return nil, "", fmt.Errorf("SKILL.md YAML frontmatter is missing closing '---'")
+	}
+	yamlBlock := strings.Join(lines[1:closeIdx], "\n")
+	body := strings.TrimLeft(strings.Join(lines[closeIdx+1:], "\n"), "\n")
 
 	var rawMap map[string]any
 	if err := yaml.Unmarshal([]byte(yamlBlock), &rawMap); err != nil {
 		return nil, "", fmt.Errorf("invalid SKILL.md YAML frontmatter: %w", err)
 	}
-	var fm entity.Frontmatter
-	if err := yaml.Unmarshal([]byte(yamlBlock), &fm); err != nil {
-		return nil, "", fmt.Errorf("invalid SKILL.md frontmatter fields: %w", err)
+	fm := entity.Frontmatter{
+		Name:          stringifyYAMLValue(rawMap["name"]),
+		Description:   stringifyYAMLValue(rawMap["description"]),
+		License:       stringifyYAMLValue(rawMap["license"]),
+		Compatibility: stringifyYAMLValue(rawMap["compatibility"]),
+		AllowedTools:  stringifyYAMLValue(rawMap["allowed-tools"]),
+		Metadata:      extractFrontmatterMetadata(rawMap["metadata"]),
 	}
-	fm.Name = strings.TrimSpace(fm.Name)
-	fm.Description = strings.TrimSpace(fm.Description)
 	if fm.Name == "" {
 		return nil, "", fmt.Errorf("SKILL.md frontmatter requires non-empty 'name'")
 	}
@@ -402,6 +470,9 @@ func ParseZipArchive(zipBytes []byte) (rootSlug string, files []*RawImportFile, 
 			hasSkillMD = true
 		}
 		isBin := IsBinaryData(e.data)
+		if norm == entity.SkillMDPath {
+			isBin = bytes.IndexByte(e.data, 0) >= 0 || !utf8.Valid(e.data)
+		}
 		if !isBin && int64(len(e.data)) > MaxTextFileBytes {
 			return "", nil, fmt.Errorf("text file %s exceeds maximum size (%d bytes)", norm, MaxTextFileBytes)
 		}

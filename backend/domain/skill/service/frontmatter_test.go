@@ -111,10 +111,48 @@ func TestValidateSlugAndVersion(t *testing.T) {
 	assert.Error(t, ValidateSlug("-leading"))
 	assert.Error(t, ValidateSlug("trailing-"))
 
-	assert.NoError(t, ValidateVersion("1.0.0"))
-	assert.NoError(t, ValidateVersion("v2.3.4-beta.1"))
+	assert.NoError(t, ValidateVersion("v0.0.1"))
+	assert.NoError(t, ValidateVersion("v1.0.0"))
+	assert.NoError(t, ValidateVersion("v2.3.4"))
+	assert.Error(t, ValidateVersion("1.0.0"))
+	assert.Error(t, ValidateVersion("v2.3.4-beta.1"))
 	assert.Error(t, ValidateVersion("latest"))
-	assert.Error(t, ValidateVersion("1.0"))
+	assert.Error(t, ValidateVersion("v1.0"))
+}
+
+func TestIsBinaryDataUTF8Boundary(t *testing.T) {
+	// Create valid UTF-8 Chinese text > 8192 bytes where byte 8192 falls inside a 3-byte rune.
+	payload := append([]byte("a"), bytes.Repeat([]byte("中"), 3000)...)
+	assert.False(t, IsBinaryData(payload))
+	assert.True(t, IsBinaryData([]byte{0x89, 0x50, 0x4e, 0x47, 0x00, 0x01}))
+}
+
+func TestParseSkillMDComplexFrontmatter(t *testing.T) {
+	raw := `---
+name: complex-skill
+description: Skill with sequence and nested map frontmatter
+allowed-tools:
+  - Read
+  - Bash
+metadata:
+  author: team
+  nested:
+    env: prod
+  tags:
+    - a
+    - b
+---
+
+# Body
+`
+	fm, body, err := ParseSkillMD(raw)
+	require.NoError(t, err)
+	assert.Equal(t, "complex-skill", fm.Name)
+	assert.Equal(t, "Read, Bash", fm.AllowedTools)
+	assert.Equal(t, "team", fm.Metadata["author"])
+	assert.Contains(t, fm.Metadata["nested"], `"env":"prod"`)
+	assert.Equal(t, "a, b", fm.Metadata["tags"])
+	assert.Contains(t, body, "# Body")
 }
 
 func TestZipRoundTripAndZipSlipGuard(t *testing.T) {

@@ -27,6 +27,7 @@ import {
   CollaboratorsButton,
   SubmitButton,
   DuplicateButton,
+  VersionListButton,
   HistoryButton,
   CreditButton,
   ReferenceButton,
@@ -75,6 +76,8 @@ const WorkFlowHeader: React.FC = () => {
         )}
 
         <PublishButton />
+
+        <VersionListButton />
 
         <DuplicateButton mode={readonly ? 'button' : 'icon'} />
       </div>

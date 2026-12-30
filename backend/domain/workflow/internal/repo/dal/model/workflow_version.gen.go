@@ -23,6 +23,8 @@ type WorkflowVersion struct {
 	CreatedAt          int64          `gorm:"column:created_at;not null;autoCreateTime:milli;comment:Create Time in Milliseconds" json:"created_at"` // Create Time in Milliseconds
 	DeletedAt          gorm.DeletedAt `gorm:"column:deleted_at;comment:Delete Time" json:"deleted_at"`                                               // Delete Time
 	CommitID           string         `gorm:"column:commit_id;not null;comment:the commit id corresponding to this version" json:"commit_id"`        // the commit id corresponding to this version
+	Status             int16          `gorm:"column:status;not null;default:1;comment:1=active, 2=unpublished" json:"status"`                        // 1=active, 2=unpublished
+	UnpublishedAt      int64          `gorm:"column:unpublished_at;not null;default:0;comment:Unpublish Time in Milliseconds" json:"unpublished_at"` // Unpublish Time in Milliseconds
 }
 
 // TableName WorkflowVersion's table name

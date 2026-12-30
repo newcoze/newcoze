@@ -731,25 +731,23 @@ func (s *serviceImpl) RenameFile(ctx context.Context, spaceID, skillID int64, ol
 func nextPatchVersion(latest string) string {
 	latest = strings.TrimSpace(latest)
 	if latest == "" {
-		return "1.0.0"
+		return "v0.0.1"
 	}
-	prefix := ""
-	raw := latest
-	if strings.HasPrefix(raw, "v") || strings.HasPrefix(raw, "V") {
-		prefix = raw[:1]
-		raw = raw[1:]
-	}
+	raw := strings.TrimPrefix(strings.TrimPrefix(latest, "v"), "V")
 	parts := strings.Split(raw, ".")
 	if len(parts) == 3 {
 		patchStr := parts[2]
 		if idx := strings.IndexAny(patchStr, "+-"); idx >= 0 {
 			patchStr = patchStr[:idx]
 		}
-		if patch, err := strconv.Atoi(patchStr); err == nil {
-			return fmt.Sprintf("%s%s.%s.%d", prefix, parts[0], parts[1], patch+1)
+		maj, err1 := strconv.Atoi(parts[0])
+		min, err2 := strconv.Atoi(parts[1])
+		patch, err3 := strconv.Atoi(patchStr)
+		if err1 == nil && err2 == nil && err3 == nil {
+			return fmt.Sprintf("v%d.%d.%d", maj, min, patch+1)
 		}
 	}
-	return "1.0.0"
+	return "v0.0.1"
 }
 
 func (s *serviceImpl) PublishSkill(ctx context.Context, req *PublishSkillRequest) (*entity.SkillVersion, error) {
@@ -880,6 +878,9 @@ func (s *serviceImpl) ResolveSkillForAgent(ctx context.Context, spaceID, skillID
 			return nil, err
 		}
 	case v != "":
+		if sk.Status == entity.StatusOffline {
+			return nil, errorx.New(errno.ErrSkillExecFailedCode, errorx.KV("msg", fmt.Sprintf("skill %q is offline/unpublished", sk.Name)))
+		}
 		ver, err := s.repo.GetVersion(ctx, sk.ID, v)
 		if err != nil {
 			return nil, err

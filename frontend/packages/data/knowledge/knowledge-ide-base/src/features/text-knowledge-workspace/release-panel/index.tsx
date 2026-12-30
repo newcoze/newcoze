@@ -122,7 +122,12 @@ const gateTag = (
       return <Tag color="orange">{tr('告警放行', 'Warning')}</Tag>;
     case 'skipped':
       return (
-        <Tooltip content={g.reason || tr('未配置评测用例，自动跳过', 'Skipped (no eval cases)')}>
+        <Tooltip
+          content={
+            g.reason ||
+            tr('未配置评测用例，自动跳过', 'Skipped (no eval cases)')
+          }
+        >
           <Tag color="blue">{tr('跳过', 'Skipped')}</Tag>
         </Tooltip>
       );
@@ -196,6 +201,83 @@ export const ReleasePanel = () => {
   const [purgeInUse, setPurgeInUse] = useState(0);
   const [purgeAck, setPurgeAck] = useState(false);
   const [purgeSubmitting, setPurgeSubmitting] = useState(false);
+  const [revokeStep2Target, setRevokeStep2Target] = useState<{
+    release: ReleaseInfo;
+    dependents: Array<{
+      workflow_id?: string;
+      workflow_name?: string;
+      workflow_version?: string;
+    }>;
+  } | null>(null);
+  const [revokeSubmitting, setRevokeSubmitting] = useState(false);
+
+  const handleClickRevoke = useCallback(
+    (r: ReleaseInfo) => {
+      Modal.confirm({
+        title: tr(
+          `确认下架版本 ${r.version || ''}？`,
+          `Unlist Version ${r.version || ''}?`,
+        ),
+        content: tr(
+          '下架操作不可逆。下架后该版本将无法再被工作流、对话流或 SDK 检索调用。',
+          'This action is irreversible. Once unlisted, this version can no longer be invoked by workflows, chatflows, or SDK retrieval calls.',
+        ),
+        okText: tr('确认下架', 'Unlist'),
+        cancelText: tr('取消', 'Cancel'),
+        okButtonProps: { type: 'danger' },
+        onOk: async () => {
+          try {
+            const depRes = await KnowledgeApi.ListKnowledgeDependents({
+              dataset_id: datasetId,
+              release_id: r.release_id || '',
+              page: 1,
+              size: 50,
+            });
+            const dependents = depRes?.dependents ?? [];
+            if (dependents.length > 0) {
+              setRevokeStep2Target({ release: r, dependents });
+              return;
+            }
+            await runSimpleAction(
+              () =>
+                KnowledgeApi.RevokeRelease({
+                  dataset_id: datasetId,
+                  release_id: r.release_id || '',
+                  reason: 'manual revoke from console',
+                }),
+              tr('版本已下架', 'Version unlisted'),
+            );
+          } catch (e) {
+            Toast.error(
+              tr('检查引用关系失败', 'Failed to check referencing flows'),
+            );
+          }
+        },
+      });
+    },
+    [datasetId],
+  );
+
+  const handleConfirmRevokeStep2 = useCallback(async () => {
+    if (!revokeStep2Target) {
+      return;
+    }
+    setRevokeSubmitting(true);
+    try {
+      await runSimpleAction(
+        () =>
+          KnowledgeApi.RevokeRelease({
+            dataset_id: datasetId,
+            release_id: revokeStep2Target.release.release_id || '',
+            reason: 'manual revoke from console (confirmed with dependents)',
+          }),
+        tr('版本已下架', 'Version unlisted'),
+      );
+      setRevokeStep2Target(null);
+    } finally {
+      setRevokeSubmitting(false);
+    }
+  }, [datasetId, revokeStep2Target]);
 
   const size = 20;
 
@@ -433,9 +515,7 @@ export const ReleasePanel = () => {
         confirm_in_use: confirmInUse,
       });
       if (res?.code === 0) {
-        Toast.success(
-          tr('已彻底清除该历史版本', 'Historical version purged'),
-        );
+        Toast.success(tr('已彻底清除该历史版本', 'Historical version purged'));
         setPurgeTarget(null);
         loadList();
       } else if (res?.code === 105000039) {
@@ -611,28 +691,13 @@ export const ReleasePanel = () => {
               </Popconfirm>
             ) : null}
             {r.status === 2 ? (
-              <Popconfirm
-                title={tr('下架该线上版本？', 'Unlist This Live Version?')}
-                content={tr(
-                  '下架后，锁定了该版本号的线上工作流与 SDK 检索请求将立即无法访问该版本。',
-                  'Once unlisted, live workflows and SDK retrieval calls pinned to this version will fail immediately.',
-                )}
-                onConfirm={() =>
-                  runSimpleAction(
-                    () =>
-                      KnowledgeApi.RevokeRelease({
-                        dataset_id: datasetId,
-                        release_id: r.release_id || '',
-                        reason: 'manual revoke from console',
-                      }),
-                    tr('版本已下架', 'Version unlisted'),
-                  )
-                }
+              <Button
+                size="small"
+                type="danger"
+                onClick={() => handleClickRevoke(r)}
               >
-                <Button size="small" type="danger">
-                  {tr('下架', 'Unlist')}
-                </Button>
-              </Popconfirm>
+                {tr('下架', 'Unlist')}
+              </Button>
             ) : null}
             {r.status === 3 ? (
               <Button size="small" type="danger" onClick={() => openPurge(r)}>
@@ -918,6 +983,46 @@ export const ReleasePanel = () => {
       </Modal>
 
       <Modal
+        visible={!!revokeStep2Target}
+        onCancel={() => setRevokeStep2Target(null)}
+        title={tr(
+          `二次确认：强行下架版本 ${revokeStep2Target?.release.version || ''}`,
+          `Confirm Force Unlist ${revokeStep2Target?.release.version || ''}`,
+        )}
+        okText={tr('我已知晓风险，确认下架', 'I Understand, Force Unlist')}
+        cancelText={tr('取消', 'Cancel')}
+        okButtonProps={{ type: 'danger', loading: revokeSubmitting }}
+        onOk={handleConfirmRevokeStep2}
+        width={560}
+      >
+        <div className="flex flex-col gap-[12px]">
+          <Banner
+            type="danger"
+            fullMode={false}
+            description={tr(
+              `检测到以下 ${revokeStep2Target?.dependents.length ?? 0} 个工作流或对话流版本正在引用该知识库版本！继续下架将导致引用了该资源的版本不可用，且下架操作不可逆。`,
+              `${revokeStep2Target?.dependents.length ?? 0} workflow/chatflow versions reference this knowledge version! Unlisting will make those referencing versions unavailable, and this action is irreversible.`,
+            )}
+          />
+          <div className="flex flex-col gap-[6px] max-h-[240px] overflow-y-auto">
+            {(revokeStep2Target?.dependents || []).map((dep, idx) => (
+              <div
+                key={`${dep.workflow_id || idx}-${dep.workflow_version || idx}`}
+                className="flex items-center justify-between gap-[8px] px-[10px] py-[8px] rounded-[6px] border border-solid border-[var(--semi-color-border)]"
+              >
+                <span className="font-medium text-[13px] truncate">
+                  {dep.workflow_name || dep.workflow_id || '-'}
+                </span>
+                <Tag size="small" color="cyan">
+                  {dep.workflow_version || tr('已发布', 'Published')}
+                </Tag>
+              </div>
+            ))}
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
         visible={!!purgeTarget}
         onCancel={() => setPurgeTarget(null)}
         title={tr(
@@ -1104,10 +1209,14 @@ const EvalCasesDrawer = ({
           setTotal(Number(res.total || 0));
           setPage(p);
         } else {
-          Toast.error(res?.msg || tr('加载评测集失败', 'Failed to load eval cases'));
+          Toast.error(
+            res?.msg || tr('加载评测集失败', 'Failed to load eval cases'),
+          );
         }
       } catch {
-        Toast.error(tr('加载评测集网络异常', 'Network error while loading eval cases'));
+        Toast.error(
+          tr('加载评测集网络异常', 'Network error while loading eval cases'),
+        );
       } finally {
         setLoading(false);
       }
@@ -1195,7 +1304,10 @@ const EvalCasesDrawer = ({
                     className="cursor-pointer"
                     onClick={() => {
                       navigator.clipboard?.writeText(id).then(
-                        () => Toast.success(tr('已复制文档 ID', 'Copied document ID')),
+                        () =>
+                          Toast.success(
+                            tr('已复制文档 ID', 'Copied document ID'),
+                          ),
                         () => undefined,
                       );
                     }}
@@ -1255,7 +1367,9 @@ const EvalCasesDrawer = ({
                       Toast.success(tr('已删除评测问题', 'Eval case deleted'));
                       load(page);
                     } else {
-                      Toast.error(res?.msg || tr('删除失败', 'Failed to delete'));
+                      Toast.error(
+                        res?.msg || tr('删除失败', 'Failed to delete'),
+                      );
                     }
                   }}
                 >
@@ -1323,7 +1437,10 @@ const EvalCasesDrawer = ({
         }}
       >
         <div className="mb-[8px] text-xs">
-          {tr('典型业务提问（必填，≤2048 字）', 'Sample Query (Required, ≤2048 chars)')}
+          {tr(
+            '典型业务提问（必填，≤2048 字）',
+            'Sample Query (Required, ≤2048 chars)',
+          )}
         </div>
         <TextArea
           rows={3}
@@ -1345,7 +1462,10 @@ const EvalCasesDrawer = ({
           filter
           allowCreate
           style={{ width: '100%' }}
-          placeholder={tr('选择期望命中的目标文档', 'Select expected target documents')}
+          placeholder={tr(
+            '选择期望命中的目标文档',
+            'Select expected target documents',
+          )}
           value={docIds}
           optionList={docOptions}
           onChange={v =>
@@ -1426,7 +1546,9 @@ const GateConfigModal = ({
           Toast.success(tr('门禁配置已保存', 'Quality gate settings saved'));
           onSaved(json);
         } else {
-          Toast.error(res?.msg || tr('保存门禁配置失败', 'Failed to save gate settings'));
+          Toast.error(
+            res?.msg || tr('保存门禁配置失败', 'Failed to save gate settings'),
+          );
         }
       }}
     >
@@ -1438,7 +1560,9 @@ const GateConfigModal = ({
           )}
         </div>
         <div>
-          <div className="mb-[4px] text-xs">{tr('拦截策略', 'Gate Policy')}</div>
+          <div className="mb-[4px] text-xs">
+            {tr('拦截策略', 'Gate Policy')}
+          </div>
           <RadioGroup
             value={mode}
             onChange={e => setMode(e.target.value as string)}
@@ -1584,7 +1708,9 @@ export const HitTestPanel = () => {
           .join(', '),
       );
     } catch {
-      Toast.error(tr('检索请求网络异常', 'Network error during retrieval test'));
+      Toast.error(
+        tr('检索请求网络异常', 'Network error during retrieval test'),
+      );
     } finally {
       setLoading(false);
     }
@@ -1622,9 +1748,15 @@ export const HitTestPanel = () => {
           style={{ width: 160 }}
           value={searchType}
           optionList={[
-            { label: tr('混合检索（推荐）', 'Hybrid (Recommended)'), value: 'hybrid' },
+            {
+              label: tr('混合检索（推荐）', 'Hybrid (Recommended)'),
+              value: 'hybrid',
+            },
             { label: tr('语义检索', 'Semantic'), value: 'semantic' },
-            { label: tr('全文关键词检索', 'Full-Text Keyword'), value: 'full_text' },
+            {
+              label: tr('全文关键词检索', 'Full-Text Keyword'),
+              value: 'full_text',
+            },
           ]}
           onChange={v => setSearchType(String(v))}
         />

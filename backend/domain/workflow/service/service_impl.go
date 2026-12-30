@@ -635,8 +635,12 @@ func (i *impl) Publish(ctx context.Context, policy *vo.PublishPolicy) (err error
 		return err
 	}
 
-	if meta.LatestPublishedVersion != nil {
-		latestVersion, err := parseVersion(*meta.LatestPublishedVersion)
+	maxVersion, err := i.repo.GetMaxVersion(ctx, policy.ID)
+	if err != nil {
+		return err
+	}
+	if maxVersion != "" {
+		latestVersion, err := parseVersion(maxVersion)
 		if err != nil {
 			return err
 		}
@@ -646,7 +650,7 @@ func (i *impl) Publish(ctx context.Context, policy *vo.PublishPolicy) (err error
 		}
 
 		if !isIncremental(latestVersion, currentVersion) {
-			return fmt.Errorf("the version number is not self-incrementing, old version %v, current version is %v", *meta.LatestPublishedVersion, policy.Version)
+			return fmt.Errorf("the version number is not self-incrementing, old version %v, current version is %v", maxVersion, policy.Version)
 		}
 	}
 

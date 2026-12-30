@@ -21,8 +21,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSpaceStore } from '@newcoze-foundation/space-store';
 import { tr } from '@newcoze-arch/i18n';
 import {
+  IconCozArrowLeft,
+  IconCozInfoCircle,
+} from '@coze-arch/coze-design/icons';
+import {
   Button,
   Empty,
+  IconButton,
   Input,
   InputNumber,
   Modal,
@@ -30,6 +35,7 @@ import {
   Tag,
   TextArea,
   Toast,
+  Tooltip,
   Typography,
 } from '@coze-arch/coze-design';
 
@@ -188,7 +194,10 @@ export const FileBoxDetailPage = () => {
       );
     }
     if (clean.length > 500) {
-      return tr('路径长度不能超过 500 字符', 'Path cannot exceed 500 characters');
+      return tr(
+        '路径长度不能超过 500 字符',
+        'Path cannot exceed 500 characters',
+      );
     }
     return null;
   };
@@ -200,8 +209,8 @@ export const FileBoxDetailPage = () => {
     if (!fileList || fileList.length === 0) {
       return;
     }
-    const files = Array.from(fileList);
-    const oversized = files.find(f => f.size > MAX_FILE_BYTES);
+    const uploadList = Array.from(fileList);
+    const oversized = uploadList.find(f => f.size > MAX_FILE_BYTES);
     if (oversized) {
       Toast.warning(
         tr(
@@ -219,7 +228,7 @@ export const FileBoxDetailPage = () => {
       await fileboxApi.uploadFiles({
         spaceId: space_id,
         boxId: box_id,
-        files,
+        files: uploadList,
         dir: currentDir,
       });
       Toast.success(
@@ -246,10 +255,7 @@ export const FileBoxDetailPage = () => {
     }
     if (f.size > MAX_ZIP_BYTES) {
       Toast.warning(
-        tr(
-          'ZIP 压缩包不能超过 200 MB',
-          'ZIP archive cannot exceed 200 MB',
-        ),
+        tr('ZIP 压缩包不能超过 200 MB', 'ZIP archive cannot exceed 200 MB'),
       );
       if (zipInputRef.current) {
         zipInputRef.current.value = '';
@@ -389,7 +395,10 @@ export const FileBoxDetailPage = () => {
   const handleDeletePath = (targetPath: string, isFolder: boolean) => {
     Modal.confirm({
       title: isFolder
-        ? tr(`确认删除目录「${targetPath}」？`, `Delete folder "${targetPath}"?`)
+        ? tr(
+            `确认删除目录「${targetPath}」？`,
+            `Delete folder "${targetPath}"?`,
+          )
         : tr(`确认删除文件「${targetPath}」？`, `Delete file "${targetPath}"?`),
       content: isFolder
         ? tr(
@@ -446,7 +455,10 @@ export const FileBoxDetailPage = () => {
     }
     if (new TextEncoder().encode(trimmedName).length > 255) {
       Toast.warning(
-        tr('文件库名称不能超过 255 字节', 'File library name cannot exceed 255 bytes'),
+        tr(
+          '文件库名称不能超过 255 字节',
+          'File library name cannot exceed 255 bytes',
+        ),
       );
       return;
     }
@@ -496,43 +508,86 @@ export const FileBoxDetailPage = () => {
       : 0;
 
   const breadcrumbs = currentDir ? currentDir.split('/') : [];
+  const updatedTimeLabel = box?.updated_at
+    ? new Date(
+        box.updated_at > 1e12 ? box.updated_at : box.updated_at * 1000,
+      ).toLocaleString()
+    : '';
 
   return (
     <div className="h-full w-full flex flex-col coz-bg-primary overflow-hidden">
-      {/* Top Bar */}
-      <div className="px-[20px] py-[14px] border-b border-solid coz-stroke-primary coz-bg-max flex items-center justify-between gap-[16px] shrink-0">
-        <div className="flex items-center gap-[12px] min-w-0">
-          <Button
-            theme="borderless"
+      {/* Unified Top Bar */}
+      <div className="h-[64px] px-[16px] border-b border-solid coz-stroke-primary coz-bg-max flex items-center justify-between gap-[16px] shrink-0">
+        <div className="flex items-center gap-[8px] min-w-0">
+          <IconButton
+            icon={<IconCozArrowLeft />}
+            color="secondary"
             onClick={() => navigate(`/space/${space_id}/files`)}
-          >
-            {tr('← 返回文件库', '← Back to Files')}
-          </Button>
-          <div className="min-w-0">
-            <div className="flex items-center gap-[8px]">
-              <span className="text-[16px] font-semibold truncate">
+          />
+          {box?.icon_url ? (
+            <img
+              src={box.icon_url}
+              alt={box.name}
+              className="w-[36px] h-[36px] rounded-[9px] object-cover shrink-0 border border-solid coz-stroke-primary"
+            />
+          ) : (
+            <div
+              className="w-[36px] h-[36px] rounded-[9px] shrink-0 flex items-center justify-center text-white"
+              style={{
+                background: 'linear-gradient(135deg, #EA580C 0%, #F59E0B 100%)',
+              }}
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+              </svg>
+            </div>
+          )}
+          <div className="min-w-0 flex flex-col justify-center gap-[2px] pl-[2px]">
+            <div className="flex items-center gap-[4px] min-w-0">
+              <span className="text-[14px] font-semibold coz-fg-plus truncate max-w-[300px]">
                 {box?.name ||
                   (loading
                     ? tr('加载中...', 'Loading...')
                     : tr('文件库', 'File Library'))}
               </span>
+              {box?.description ? (
+                <Tooltip content={box.description}>
+                  <IconButton
+                    icon={<IconCozInfoCircle />}
+                    color="secondary"
+                    size="mini"
+                  />
+                </Tooltip>
+              ) : null}
+            </div>
+            <div className="flex items-center gap-[6px] flex-wrap">
               {box?.slug ? (
-                <Tag color="blue" size="small">
+                <Tag color="blue" size="mini">
                   /workspace/{box.slug} ({tr('只读', 'Read-only')})
                 </Tag>
               ) : null}
-              <Tag color="grey" size="small">
+              <Tag color="primary" size="mini">
                 {tr(
                   `${box?.file_count ?? 0} 个文件`,
                   `${box?.file_count ?? 0} files`,
                 )}
               </Tag>
+              {updatedTimeLabel ? (
+                <Tag color="primary" size="mini">
+                  {tr('更新于 ', 'Updated ')}
+                  {updatedTimeLabel}
+                </Tag>
+              ) : null}
             </div>
-            {box?.description ? (
-              <div className="text-[12px] coz-fg-dim truncate mt-[2px]">
-                {box.description}
-              </div>
-            ) : null}
           </div>
         </div>
 
@@ -820,9 +875,7 @@ export const FileBoxDetailPage = () => {
                   rows={24}
                   disabled={!canEdit || contentLoading}
                   value={
-                    contentLoading
-                      ? tr('加载中...', 'Loading...')
-                      : fileContent
+                    contentLoading ? tr('加载中...', 'Loading...') : fileContent
                   }
                   onChange={v => {
                     setFileContent(v);
@@ -937,9 +990,7 @@ export const FileBoxDetailPage = () => {
       >
         <div className="flex flex-col gap-[12px]">
           <div>
-            <div className="text-[13px] mb-[4px]">
-              {tr('名称 *', 'Name *')}
-            </div>
+            <div className="text-[13px] mb-[4px]">{tr('名称 *', 'Name *')}</div>
             <Input value={editName} onChange={setEditName} />
           </div>
           <div>

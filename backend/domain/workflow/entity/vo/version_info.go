@@ -41,3 +41,25 @@ type VersionMeta struct {
 	VersionCreatedAt   time.Time
 	VersionCreatorID   int64
 }
+
+const (
+	WorkflowVersionStatusActive      int16 = 1
+	WorkflowVersionStatusUnpublished int16 = 2
+)
+
+type VersionListItem struct {
+	Version            string `json:"version"`
+	VersionDescription string `json:"version_description"`
+	CreatedAt          int64  `json:"created_at"`
+	CreatorID          int64  `json:"creator_id"`
+	Status             int16  `json:"status"`
+	UnpublishedAt      int64  `json:"unpublished_at"`
+}
+
+type WorkflowVersionReference struct {
+	WorkflowID         int64  `json:"workflow_id"`
+	WorkflowName       string `json:"workflow_name"`
+	WorkflowMode       int32  `json:"workflow_mode"`
+	ReferencingVersion string `json:"referencing_version"`
+	IsDraft            bool   `json:"is_draft"`
+}

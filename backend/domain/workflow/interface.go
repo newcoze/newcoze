@@ -37,6 +37,9 @@ type Service interface {
 	MGet(ctx context.Context, policy *vo.MGetPolicy) ([]*entity.Workflow, int64, error)
 	Delete(ctx context.Context, policy *vo.DeletePolicy) (ids []int64, err error)
 	Publish(ctx context.Context, policy *vo.PublishPolicy) (err error)
+	ListVersions(ctx context.Context, workflowID int64) ([]*vo.VersionListItem, error)
+	ListVersionReferences(ctx context.Context, workflowID int64, version string) ([]*vo.WorkflowVersionReference, error)
+	UnpublishVersion(ctx context.Context, workflowID int64, version string) error
 	UpdateMeta(ctx context.Context, id int64, metaUpdate *vo.MetaUpdate) (err error)
 	CopyWorkflow(ctx context.Context, workflowID int64, policy vo.CopyWorkflowPolicy) (*entity.Workflow, error)
 	WorkflowSchemaCheck(ctx context.Context, wf *entity.Workflow, checks []workflow.CheckType) ([]*workflow.CheckResult, error)
@@ -68,6 +71,10 @@ type Repository interface {
 	GetMeta(ctx context.Context, id int64) (*vo.Meta, error)
 	UpdateMeta(ctx context.Context, id int64, metaUpdate *vo.MetaUpdate) error
 	GetVersion(ctx context.Context, id int64, version string) (*vo.VersionInfo, bool, error)
+	ListVersions(ctx context.Context, workflowID int64) ([]*vo.VersionListItem, error)
+	GetMaxVersion(ctx context.Context, workflowID int64) (string, error)
+	ListVersionReferences(ctx context.Context, workflowID int64, version string) ([]*vo.WorkflowVersionReference, error)
+	UnpublishVersion(ctx context.Context, workflowID int64, version string) error
 
 	GetEntity(ctx context.Context, policy *vo.GetPolicy) (*entity.Workflow, error)
 

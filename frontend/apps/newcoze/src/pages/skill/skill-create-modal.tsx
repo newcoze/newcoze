@@ -27,7 +27,7 @@ import {
   Toast,
 } from '@coze-arch/coze-design';
 
-import { skillApi } from './skill-api';
+import { formatSkillImportError, skillApi } from './skill-api';
 
 export interface CreateSkillModalProps {
   visible: boolean;
@@ -129,10 +129,7 @@ export const CreateSkillModal = ({
         if (importFile) {
           if (importFile.size > MAX_SKILL_ARCHIVE_BYTES) {
             Toast.warning(
-              tr(
-                '导入文件不能超过 20 MB',
-                'Imported file cannot exceed 20 MB',
-              ),
+              tr('导入文件不能超过 20 MB', 'Imported file cannot exceed 20 MB'),
             );
             return;
           }
@@ -146,10 +143,7 @@ export const CreateSkillModal = ({
           onCreated(resp.skill.id);
         } else if (importMarkdown.trim()) {
           const mdTrim = importMarkdown.trimStart();
-          if (
-            !mdTrim.startsWith('---') ||
-            mdTrim.indexOf('\n---', 3) < 0
-          ) {
+          if (!mdTrim.startsWith('---') || mdTrim.indexOf('\n---', 3) < 0) {
             Toast.warning(
               tr(
                 'SKILL.md 须包含 YAML Frontmatter（以 --- 开头与结尾，并包含 name 和 description）',
@@ -176,7 +170,7 @@ export const CreateSkillModal = ({
         }
       }
     } catch (e) {
-      Toast.error((e as Error).message);
+      Toast.error(formatSkillImportError((e as Error).message));
     } finally {
       setSubmitting(false);
     }
@@ -264,7 +258,10 @@ export const CreateSkillModal = ({
           <div className="flex flex-col gap-[12px] pt-[12px]">
             <div>
               <div className="text-[13px] font-medium mb-[4px]">
-                {tr('上传 .zip 压缩包或 SKILL.md 文件', 'Upload .zip Archive or SKILL.md')}
+                {tr(
+                  '上传 .zip 压缩包或 SKILL.md 文件',
+                  'Upload .zip Archive or SKILL.md',
+                )}
               </div>
               <input
                 type="file"

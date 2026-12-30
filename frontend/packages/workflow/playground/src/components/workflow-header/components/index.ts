@@ -17,6 +17,7 @@
 export { SubmitButton } from './submit-button';
 export { HistoryButton } from './history-button';
 export { DuplicateButton } from './duplicate-button';
+export { VersionListButton } from './version-list-button';
 export { CollaboratorsButton } from './collaborators-button';
 export { ReferenceButton } from './reference-button';
 export { navigateResource } from './reference-modal/utils';

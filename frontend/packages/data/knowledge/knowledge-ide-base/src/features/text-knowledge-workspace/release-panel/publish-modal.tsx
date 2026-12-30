@@ -17,6 +17,7 @@
 /* eslint-disable @newcoze-arch/max-line-per-function -- publish modal form */
 import { useCallback, useEffect, useState } from 'react';
 
+import { tr } from '@newcoze-arch/i18n';
 import {
   Banner,
   Button,
@@ -31,10 +32,38 @@ import type {
   DiffSummary,
   SliceDiffItem,
 } from '@newcoze-arch/bot-api/knowledge';
-import { tr } from '@newcoze-arch/i18n';
 import { KnowledgeApi } from '@newcoze-arch/bot-api';
 
 const SEMVER_RE = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+
+const computeNextKnowledgeVersion = (
+  releases: Array<{ version?: string }>,
+): string => {
+  let best: [number, number, number] | null = null;
+  for (const r of releases) {
+    const m = SEMVER_RE.exec((r.version || '').trim());
+    if (!m) {
+      continue;
+    }
+    const tuple: [number, number, number] = [
+      Number(m[1]),
+      Number(m[2]),
+      Number(m[3]),
+    ];
+    if (
+      !best ||
+      tuple[0] > best[0] ||
+      (tuple[0] === best[0] && tuple[1] > best[1]) ||
+      (tuple[0] === best[0] && tuple[1] === best[1] && tuple[2] > best[2])
+    ) {
+      best = tuple;
+    }
+  }
+  if (!best) {
+    return 'v1.0.0';
+  }
+  return `v${best[0]}.${best[1]}.${best[2] + 1}`;
+};
 
 export interface PublishModalProps {
   visible: boolean;
@@ -129,11 +158,13 @@ export const PublishModal = ({
       try {
         const rel = await KnowledgeApi.ListRelease({
           dataset_id: datasetId,
-          status: 2,
+          status: 0,
           page: 1,
           size: 100,
         });
-        const active = (rel?.releases ?? []).filter(r => r.status === 2);
+        const allReleases = rel?.releases ?? [];
+        setVersion(computeNextKnowledgeVersion(allReleases));
+        const active = allReleases.filter(r => r.status === 2);
         // 优先取 is_latest === true 的 active 行，而不是假定发布时间最新的行
         const base =
           active.find(r => r.is_latest === true) || active[0] || undefined;
@@ -146,7 +177,10 @@ export const PublishModal = ({
         }
       } catch (e) {
         Toast.error(
-          tr('查询当前线上版本失败', 'Failed to query current published version'),
+          tr(
+            '查询当前线上版本失败',
+            'Failed to query current published version',
+          ),
         );
       }
       try {
@@ -212,10 +246,15 @@ export const PublishModal = ({
         );
         return;
       }
-      Toast.error(res?.msg || tr('创建发布任务失败', 'Failed to create release'));
+      Toast.error(
+        res?.msg || tr('创建发布任务失败', 'Failed to create release'),
+      );
     } catch (e) {
       Toast.error(
-        tr('发布请求网络异常，请稍后重试', 'Network error while submitting release'),
+        tr(
+          '发布请求网络异常，请稍后重试',
+          'Network error while submitting release',
+        ),
       );
     } finally {
       setSubmitting(false);
@@ -295,7 +334,10 @@ export const PublishModal = ({
 
       <div className="mb-[12px] flex flex-col gap-[6px]">
         <span className="text-sm font-medium">
-          {tr('版本号（递增语义化版本号，留空自动递增）', 'Version (SemVer, leave blank to auto-increment)')}
+          {tr(
+            '版本号（递增语义化版本号，留空自动递增）',
+            'Version (SemVer, leave blank to auto-increment)',
+          )}
         </span>
         <UIInput
           value={version}
@@ -319,29 +361,47 @@ export const PublishModal = ({
       <div className="mb-[12px] rounded-[6px] border border-solid border-[var(--semi-color-border)] p-[12px]">
         <div className="mb-[8px] flex items-center justify-between">
           <span className="text-sm font-medium">
-            {tr('本次上线内容变更预览', 'Pending Content Changes vs. Live Version')}
+            {tr(
+              '本次上线内容变更预览',
+              'Pending Content Changes vs. Live Version',
+            )}
           </span>
           <span className="text-xs text-[var(--semi-color-text-2)]">
             {baseId
-              ? tr('对比当前线上最新版本与待发布草稿', 'Comparing current live version against draft')
+              ? tr(
+                  '对比当前线上最新版本与待发布草稿',
+                  'Comparing current live version against draft',
+                )
               : tr('首次发布上线', 'Initial release')}
           </span>
         </div>
         {baseId === null ? (
           <div className="py-[12px] text-sm text-[var(--semi-color-text-2)]">
-            {tr('首次发布，当前草稿中的全部文档片段将作为首个线上版本生效', 'First release—all document chunks in the draft will go live')}
+            {tr(
+              '首次发布，当前草稿中的全部文档片段将作为首个线上版本生效',
+              'First release—all document chunks in the draft will go live',
+            )}
           </div>
         ) : null}
         {summary ? (
           <div className="mb-[10px] flex gap-[8px] text-xs">
             <span className="rounded bg-green-50 px-[8px] py-[2px] text-green-700">
-              {tr(`+新增片段 ${summary.added_count ?? 0}`, `+${summary.added_count ?? 0} added`)}
+              {tr(
+                `+新增片段 ${summary.added_count ?? 0}`,
+                `+${summary.added_count ?? 0} added`,
+              )}
             </span>
             <span className="rounded bg-orange-50 px-[8px] py-[2px] text-orange-600">
-              {tr(`修改片段 ${summary.modified_count ?? 0}`, `${summary.modified_count ?? 0} modified`)}
+              {tr(
+                `修改片段 ${summary.modified_count ?? 0}`,
+                `${summary.modified_count ?? 0} modified`,
+              )}
             </span>
             <span className="rounded bg-red-50 px-[8px] py-[2px] text-red-600">
-              {tr(`-移除片段 ${summary.deleted_count ?? 0}`, `-${summary.deleted_count ?? 0} removed`)}
+              {tr(
+                `-移除片段 ${summary.deleted_count ?? 0}`,
+                `-${summary.deleted_count ?? 0} removed`,
+              )}
             </span>
             <span className="rounded bg-[var(--semi-color-fill-0)] px-[8px] py-[2px] text-[var(--semi-color-text-1)]">
               {tr(

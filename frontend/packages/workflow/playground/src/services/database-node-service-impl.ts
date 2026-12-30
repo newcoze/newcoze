@@ -33,6 +33,7 @@ import {
   type WorkflowDatabase,
 } from '@newcoze-workflow/base';
 import { datasourceApi } from '@newcoze-data/database-v2';
+import { tr } from '@newcoze-arch/i18n';
 import { type FlowNodeEntity } from '@flowgram-adapter/free-layout-editor';
 
 import { ValueExpressionService } from './value-expression-service';
@@ -305,7 +306,11 @@ export class DatabaseNodeServiceImpl implements DatabaseNodeService {
       }
     } catch (error) {
       // Preserve existing metadata / saved fieldName config; only record the error for retry banner.
-      this.state.setError(key, (error as Error)?.message || '获取表结构失败');
+      this.state.setError(
+        key,
+        (error as Error)?.message ||
+          tr('获取表结构失败', 'Failed to fetch table schema'),
+      );
     } finally {
       this.loading = false;
     }

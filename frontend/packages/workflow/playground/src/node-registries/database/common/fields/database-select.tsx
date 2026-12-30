@@ -15,7 +15,7 @@
  */
 
 import { type DatasourceRef, useNodeTestId } from '@newcoze-workflow/base';
-import { I18n } from '@newcoze-arch/i18n';
+import { I18n, tr } from '@newcoze-arch/i18n';
 
 import { DatabaseSelect } from '@/form-extensions/setters/database-select';
 import { Field, type FieldProps, Section } from '@/form';
@@ -37,8 +37,12 @@ export const DatabaseSelectField = ({
     <Section
       title={
         mode === 'connection'
-          ? '外部数据库连接'
-          : I18n.t('workflow_database_node_database_table_title', {}, '数据库表')
+          ? tr('外部数据库连接', 'External Database Connection')
+          : I18n.t(
+              'workflow_database_node_database_table_title',
+              {},
+              '数据库表',
+            )
       }
     >
       <Field<DatasourceRef | undefined> name={name} {...rest}>

@@ -15,6 +15,7 @@
  */
 
 import { I18n } from '@newcoze-arch/i18n';
+import { tr } from '@newcoze-arch/i18n';
 
 import { useCurrentDatabaseQuery, useCurrentDatasourceRef } from '@/hooks';
 import { useOpenDatabaseDetail } from '@/components/database-detail-modal';
@@ -32,8 +33,11 @@ export function Database() {
       : database.connectionName
     : ref?.connectionID
       ? ref.tableID
-        ? `#${ref.connectionID} · 表 #${ref.tableID}`
-        : `连接 #${ref.connectionID}`
+        ? tr(
+            `#${ref.connectionID} · 表 #${ref.tableID}`,
+            `#${ref.connectionID} · Table #${ref.tableID}`,
+          )
+        : tr(`连接 #${ref.connectionID}`, `Connection #${ref.connectionID}`)
       : '';
 
   const list = label
@@ -52,7 +56,11 @@ export function Database() {
 
   return (
     <Field
-      label={I18n.t('workflow_database_node_database_table_title', {}, '数据库')}
+      label={I18n.t(
+        'workflow_database_node_database_table_title',
+        {},
+        '数据库',
+      )}
       isEmpty={list.length === 0}
     >
       <div

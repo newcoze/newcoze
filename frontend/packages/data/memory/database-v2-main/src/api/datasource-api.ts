@@ -23,6 +23,7 @@ import type {
   DescribeTableResponse,
   ReferencingWorkflow,
 } from '../types';
+import { tr } from '../i18n';
 
 export const ERR_DATASOURCE_IN_USE = 106000020;
 
@@ -36,7 +37,10 @@ export class DatasourceInUseError extends Error {
   }
 }
 
-async function dsPost<T>(path: string, body: Record<string, unknown>): Promise<T> {
+async function dsPost<T>(
+  path: string,
+  body: Record<string, unknown>,
+): Promise<T> {
   const res = await fetch(`/api/memory/datasource${path}`, {
     method: 'POST',
     credentials: 'include',
@@ -63,10 +67,16 @@ async function dsPost<T>(path: string, body: Record<string, unknown>): Promise<T
     const refs = Array.isArray(data?.referencing_workflows)
       ? (data.referencing_workflows as ReferencingWorkflow[])
       : [];
-    throw new DatasourceInUseError(msg || '资源仍被工作流引用', refs);
+    throw new DatasourceInUseError(
+      msg ||
+        tr('资源仍被工作流引用', 'Resource is still referenced by workflows'),
+      refs,
+    );
   }
   if (!res.ok || code !== 0) {
-    throw new Error(msg || `请求失败 (${res.status})`);
+    throw new Error(
+      msg || tr(`请求失败 (${res.status})`, `Request failed (${res.status})`),
+    );
   }
   return (data !== undefined ? data : json) as T;
 }
@@ -143,8 +153,8 @@ export const datasourceApi = {
     }>;
   }) => dsPost<{ tables: DatasourceTable[] }>('/table/select', params),
 
-  unselectTable: (table_id: string) =>
-    dsPost<{ deleted: boolean }>('/table/unselect', { table_id }),
+  unselectTable: (tableId: string) =>
+    dsPost<{ deleted: boolean }>('/table/unselect', { table_id: tableId }),
 
   listTables: (params: { space_id?: string; connection_id?: string }) =>
     dsPost<{ tables: DatasourceTable[] }>('/table/list', params),

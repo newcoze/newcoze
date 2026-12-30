@@ -14,12 +14,20 @@
  * limitations under the License.
  */
 
+const readI18nextCookie = (): string => {
+  if (typeof document === 'undefined' || !document.cookie) {
+    return '';
+  }
+  const match = document.cookie.match(/(?:^|;\s*)i18next=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : '';
+};
+
 export const isEnLocale = (): boolean => {
   const lang =
     (typeof localStorage !== 'undefined'
       ? localStorage.getItem('i18next')
       : '') ||
-    (typeof document !== 'undefined' ? document.documentElement?.lang : '') ||
+    readI18nextCookie() ||
     '';
   return lang.toLowerCase().startsWith('en');
 };

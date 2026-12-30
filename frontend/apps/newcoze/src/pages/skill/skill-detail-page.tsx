@@ -21,8 +21,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSpaceStore } from '@newcoze-foundation/space-store';
 import { isEnLocale, tr } from '@newcoze-arch/i18n';
 import {
+  IconCozArrowLeft,
+  IconCozInfoCircle,
+} from '@coze-arch/coze-design/icons';
+import {
+  Banner,
   Button,
   Empty,
+  IconButton,
   Input,
   Modal,
   Select,
@@ -30,7 +36,7 @@ import {
   Tag,
   TextArea,
   Toast,
-  Typography,
+  Tooltip,
 } from '@coze-arch/coze-design';
 
 import {
@@ -181,14 +187,39 @@ export const SkillDetailPage = () => {
   };
 
   const SKILL_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
-  const SEMVER_RE = /^[vV]?[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$/;
+  const SEMVER_RE = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
   const MAX_SKILL_TEXT_BYTES = 2 * 1024 * 1024;
+
+  const computeNextSkillVersion = (latest?: string): string => {
+    const raw = (latest || '').trim().replace(/^[vV]/, '');
+    if (!raw) {
+      return 'v0.0.1';
+    }
+    const parts = raw.split('.');
+    if (parts.length === 3) {
+      const maj = parseInt(parts[0], 10);
+      const min = parseInt(parts[1], 10);
+      const patch = parseInt(parts[2].split(/[+-]/)[0], 10);
+      if (!Number.isNaN(maj) && !Number.isNaN(min) && !Number.isNaN(patch)) {
+        return `v${maj}.${min}.${patch + 1}`;
+      }
+    }
+    return 'v0.0.1';
+  };
+
+  const [unpublishStep2Refs, setUnpublishStep2Refs] = useState<Array<{
+    workflow_id: string;
+    workflow_name: string;
+    stages?: string[];
+  }> | null>(null);
+  const [unpublishSubmitting, setUnpublishSubmitting] = useState(false);
 
   const validateSkillPath = (rawPath: string): string | null => {
     const clean = rawPath.trim().replace(/^\/+/, '');
     if (!clean) {
       return tr('请填写文件路径', 'Please enter a file path');
     }
+    // eslint-disable-next-line no-control-regex -- intentionally reject ASCII control chars in file paths
     if (clean.includes('\\') || /[\x00-\x1f\x7f]/.test(clean)) {
       return tr(
         '路径不能包含反斜杠或控制字符',
@@ -203,7 +234,10 @@ export const SkillDetailPage = () => {
       );
     }
     if (clean.length > 500) {
-      return tr('路径长度不能超过 500 字符', 'Path cannot exceed 500 characters');
+      return tr(
+        '路径长度不能超过 500 字符',
+        'Path cannot exceed 500 characters',
+      );
     }
     return null;
   };
@@ -214,7 +248,10 @@ export const SkillDetailPage = () => {
     }
     if (new TextEncoder().encode(content).length > MAX_SKILL_TEXT_BYTES) {
       Toast.warning(
-        tr('单个文本文件不能超过 2 MB', 'A single text file cannot exceed 2 MB'),
+        tr(
+          '单个文本文件不能超过 2 MB',
+          'A single text file cannot exceed 2 MB',
+        ),
       );
       return;
     }
@@ -316,10 +353,7 @@ export const SkillDetailPage = () => {
     }
     if (nextPath === 'SKILL.md') {
       Toast.warning(
-        tr(
-          '不能将文件重命名为 SKILL.md',
-          'Cannot rename a file to SKILL.md',
-        ),
+        tr('不能将文件重命名为 SKILL.md', 'Cannot rename a file to SKILL.md'),
       );
       return;
     }
@@ -404,11 +438,11 @@ export const SkillDetailPage = () => {
       return;
     }
     const ver = pubVersion.trim();
-    if (ver && !SEMVER_RE.test(ver)) {
+    if (!ver || !SEMVER_RE.test(ver)) {
       Toast.warning(
         tr(
-          '版本号须符合语义化版本格式（如 1.0.0 或 v1.0.0）',
-          'Version must follow SemVer format (e.g. 1.0.0 or v1.0.0)',
+          '版本号须符合 v0.0.1 格式（如 v0.0.1、v1.0.0）',
+          'Version must follow v0.0.1 format (e.g. v0.0.1, v1.0.0)',
         ),
       );
       return;
@@ -442,12 +476,20 @@ export const SkillDetailPage = () => {
     Modal.confirm({
       title: tr('确认下架该 Skill？', 'Unlist this Skill?'),
       content: tr(
-        '下架后，跟踪「最新已发布」版本的线上 Agent 节点将不再加载该 Skill；已指定具体历史版本号的节点仍可正常运行。',
-        'Once unlisted, live Agent nodes tracking "Latest published" will stop loading this Skill; nodes pinned to a specific version remain unaffected.',
+        '下架操作不可逆，下架后该 Skill 将无法被调用。',
+        'This action is irreversible. Once unlisted, this Skill can no longer be invoked.',
       ),
+      okText: tr('确认下架', 'Unlist'),
+      cancelText: tr('取消', 'Cancel'),
       okButtonProps: { type: 'danger' },
       onOk: async () => {
         try {
+          const fresh = await skillApi.getSkillDetail(space_id, skill_id);
+          const refs = fresh.referencing_workflows ?? [];
+          if (refs.length > 0) {
+            setUnpublishStep2Refs(refs);
+            return;
+          }
           await skillApi.unpublishSkill(space_id, skill_id);
           Toast.success(tr('Skill 已下架', 'Skill unlisted'));
           await loadDetail();
@@ -456,6 +498,20 @@ export const SkillDetailPage = () => {
         }
       },
     });
+  };
+
+  const handleConfirmUnpublishStep2 = async () => {
+    setUnpublishSubmitting(true);
+    try {
+      await skillApi.unpublishSkill(space_id, skill_id);
+      Toast.success(tr('Skill 已下架', 'Skill unlisted'));
+      setUnpublishStep2Refs(null);
+      await loadDetail();
+    } catch (e) {
+      Toast.error((e as Error).message);
+    } finally {
+      setUnpublishSubmitting(false);
+    }
   };
 
   const handleRestoreVersion = (ver: string) => {
@@ -472,10 +528,7 @@ export const SkillDetailPage = () => {
         try {
           await skillApi.restoreVersion(space_id, skill_id, ver);
           Toast.success(
-            tr(
-              `已恢复版本 ${ver} 到草稿`,
-              `Restored version ${ver} to draft`,
-            ),
+            tr(`已恢复版本 ${ver} 到草稿`, `Restored version ${ver} to draft`),
           );
           setVersionsOpen(false);
           await loadDetail();
@@ -522,45 +575,93 @@ export const SkillDetailPage = () => {
   }
 
   const statusMeta = getStatusTag(skill.status);
+  const updatedTimeLabel = skill.updated_at
+    ? new Date(
+        skill.updated_at > 1e12 ? skill.updated_at : skill.updated_at * 1000,
+      ).toLocaleString()
+    : '';
 
   return (
     <div className="h-full w-full flex flex-col coz-bg-primary overflow-hidden">
-      {/* Top Header */}
-      <div className="px-[20px] py-[12px] border-b border-solid coz-stroke-primary coz-bg-max flex items-center justify-between gap-[12px] shrink-0">
-        <div className="flex items-center gap-[12px] min-w-0">
-          <Button
-            theme="borderless"
+      {/* Unified Top Header */}
+      <div className="h-[64px] px-[16px] border-b border-solid coz-stroke-primary coz-bg-max flex items-center justify-between gap-[12px] shrink-0">
+        <div className="flex items-center gap-[8px] min-w-0">
+          <IconButton
+            icon={<IconCozArrowLeft />}
+            color="secondary"
             onClick={() => navigate(`/space/${space_id}/skills`)}
-          >
-            {tr('← 返回', '← Back')}
-          </Button>
-          <div className="min-w-0">
-            <div className="flex items-center gap-[8px]">
-              <Typography.Title heading={5} className="!m-0 truncate">
+          />
+          {skill.icon_url ? (
+            <img
+              src={skill.icon_url}
+              alt={skill.name}
+              className="w-[36px] h-[36px] rounded-[9px] object-cover shrink-0 border border-solid coz-stroke-primary"
+            />
+          ) : (
+            <div
+              className="w-[36px] h-[36px] rounded-[9px] shrink-0 flex items-center justify-center text-white"
+              style={{
+                background: 'linear-gradient(135deg, #7C3AED 0%, #A855F7 100%)',
+              }}
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z" />
+              </svg>
+            </div>
+          )}
+          <div className="min-w-0 flex flex-col justify-center gap-[2px] pl-[2px]">
+            <div className="flex items-center gap-[4px] min-w-0">
+              <span className="text-[14px] font-semibold coz-fg-plus truncate max-w-[300px]">
                 {skill.name}
-              </Typography.Title>
-              <Tag size="small" color="blue">
-                {skill.slug}
-              </Tag>
-              <Tag size="small" color={statusMeta.color}>
+              </span>
+              <Tooltip
+                content={skill.description || tr('暂无描述', 'No description')}
+              >
+                <IconButton
+                  icon={<IconCozInfoCircle />}
+                  color="secondary"
+                  size="mini"
+                />
+              </Tooltip>
+              <Tag size="mini" color={statusMeta.color}>
                 {statusMeta.text}
               </Tag>
               {skill.latest_version ? (
-                <Tag size="small" color="cyan">
+                <Tag size="mini" color="cyan">
                   v{skill.latest_version.replace(/^v/i, '')}
                 </Tag>
               ) : null}
+            </div>
+            <div className="flex items-center gap-[6px] flex-wrap">
+              <Tag size="mini" color="blue">
+                {skill.slug}
+              </Tag>
+              <Tag size="mini" color="primary">
+                {tr(`${files.length} 个文件`, `${files.length} files`)}
+              </Tag>
+              {updatedTimeLabel ? (
+                <Tag size="mini" color="primary">
+                  {tr('更新于 ', 'Updated ')}
+                  {updatedTimeLabel}
+                </Tag>
+              ) : null}
               {(skill.referencing_workflows?.length ?? 0) > 0 ? (
-                <Tag size="small" color="purple">
+                <Tag size="mini" color="purple">
                   {tr(
                     `被 ${skill.referencing_workflows?.length} 个流程引用`,
                     `Used by ${skill.referencing_workflows?.length} flows`,
                   )}
                 </Tag>
               ) : null}
-            </div>
-            <div className="text-[12px] coz-fg-dim truncate mt-[2px]">
-              {skill.description || tr('暂无描述', 'No description')}
             </div>
           </div>
         </div>
@@ -606,7 +707,10 @@ export const SkillDetailPage = () => {
               size="small"
               color="hgltplus"
               className="!bg-[#2B5CFF]"
-              onClick={() => setPublishOpen(true)}
+              onClick={() => {
+                setPubVersion(computeNextSkillVersion(skill.latest_version));
+                setPublishOpen(true);
+              }}
             >
               {tr('发布版本', 'Publish Version')}
             </Button>
@@ -936,21 +1040,14 @@ export const SkillDetailPage = () => {
           <div>
             <div className="text-[13px] font-medium mb-[4px]">
               {tr(
-                '版本号（语义化版本 SemVer，留空自动递增）',
-                'Version (SemVer, leave blank to auto-increment)',
+                '版本号（必须符合 v0.0.1 格式）',
+                'Version (must match v0.0.1 format)',
               )}
             </div>
             <Input
               value={pubVersion}
               onChange={setPubVersion}
-              placeholder={
-                skill.latest_version
-                  ? tr(
-                      `当前最新 ${skill.latest_version}，留空自动递增`,
-                      `Latest: ${skill.latest_version}; leave blank to auto-increment`,
-                    )
-                  : '1.0.0'
-              }
+              placeholder="v0.0.1"
             />
           </div>
           <div>
@@ -966,6 +1063,54 @@ export const SkillDetailPage = () => {
                 'Summarize rule or script updates in this version',
               )}
             />
+          </div>
+        </div>
+      </Modal>
+
+      {/* Unpublish Step-2 Warning Modal */}
+      <Modal
+        visible={Boolean(unpublishStep2Refs)}
+        title={tr('二次确认：强行下架 Skill', 'Confirm Force Unlist Skill')}
+        okText={tr('我已知晓风险，确认下架', 'I Understand, Force Unlist')}
+        cancelText={tr('取消', 'Cancel')}
+        okButtonProps={{ type: 'danger', loading: unpublishSubmitting }}
+        onOk={handleConfirmUnpublishStep2}
+        onCancel={() => setUnpublishStep2Refs(null)}
+        width={560}
+      >
+        <div className="flex flex-col gap-[12px]">
+          <Banner
+            type="danger"
+            fullMode={false}
+            description={tr(
+              `检测到以下 ${unpublishStep2Refs?.length ?? 0} 个工作流或对话流正在引用该 Skill！继续下架将导致引用了该资源的流程版本损坏并不可用，且下架操作不可逆。`,
+              `${unpublishStep2Refs?.length ?? 0} flows reference this Skill! Unlisting will break those referencing versions and make them unavailable. This action is irreversible.`,
+            )}
+          />
+          <div className="flex flex-col gap-[6px] max-h-[240px] overflow-y-auto">
+            {(unpublishStep2Refs || []).map(w => (
+              <div
+                key={w.workflow_id}
+                className="flex items-center justify-between gap-[8px] px-[10px] py-[8px] rounded-[6px] border border-solid coz-stroke-primary"
+              >
+                <span className="font-medium text-[13px] truncate">
+                  {w.workflow_name || w.workflow_id}
+                </span>
+                <div className="flex items-center gap-[4px] shrink-0">
+                  {(w.stages || []).map(st => (
+                    <Tag
+                      key={st}
+                      size="small"
+                      color={st === 'published' ? 'cyan' : 'amber'}
+                    >
+                      {st === 'published'
+                        ? tr('已发布', 'Published')
+                        : tr('草稿', 'Draft')}
+                    </Tag>
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </Modal>

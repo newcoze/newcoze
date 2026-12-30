@@ -225,6 +225,8 @@ CREATE TABLE IF NOT EXISTS "workflow_version" (
     "created_at" BIGINT NOT NULL,
     "deleted_at" TIMESTAMPTZ,
     "commit_id" VARCHAR(255) NOT NULL,
+    "status" SMALLINT DEFAULT 1 NOT NULL,
+    "unpublished_at" BIGINT DEFAULT 0 NOT NULL,
     PRIMARY KEY ("id")
 );
 CREATE UNIQUE INDEX IF NOT EXISTS "uniq_workflow_id_version"

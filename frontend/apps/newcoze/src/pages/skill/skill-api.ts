@@ -123,6 +123,89 @@ async function postJSON<T>(
   return json.data as T;
 }
 
+export function formatSkillImportError(raw: string): string {
+  const cleaned = (raw || '')
+    .replace(/^code=\d+\s+message=/i, '')
+    .replace(/^invalid skill parameter:\s*/i, '')
+    .trim();
+  const lower = cleaned.toLowerCase();
+
+  if (lower.includes('must be valid utf-8')) {
+    return tr(
+      '导入失败：SKILL.md 必须是有效的 UTF-8 编码文本文件（不支持二进制文件或 GBK 等非 UTF-8 编码），请转换编码后重试。',
+      'Import failed: SKILL.md must be valid UTF-8 text (binary or non-UTF-8 encodings are not supported). Please convert it to UTF-8 and retry.',
+    );
+  }
+  if (
+    lower.includes('invalid skill.md frontmatter') ||
+    lower.includes('invalid skill.md yaml frontmatter') ||
+    lower.includes('yaml: unmarshal')
+  ) {
+    return tr(
+      `导入失败：SKILL.md 顶部的 YAML Frontmatter 格式不兼容或语法有误，请检查字段格式后重试（${cleaned}）。`,
+      `Import failed: SKILL.md YAML frontmatter has incompatible fields or syntax errors. Please check the YAML formatting (${cleaned}).`,
+    );
+  }
+  if (
+    lower.includes('must start with yaml frontmatter') ||
+    lower.includes("missing closing '---'")
+  ) {
+    return tr(
+      '导入失败：SKILL.md 必须以 --- 包裹的 YAML Frontmatter 开头，并包含 name 和 description 字段。',
+      'Import failed: SKILL.md must start with YAML frontmatter delimited by --- containing name and description.',
+    );
+  }
+  if (
+    lower.includes("requires non-empty 'name'") ||
+    lower.includes("requires non-empty 'description'")
+  ) {
+    return tr(
+      '导入失败：SKILL.md 的 Frontmatter 缺少必填的 name 或 description 字段。',
+      'Import failed: SKILL.md frontmatter is missing required name or description fields.',
+    );
+  }
+  if (lower.includes('missing required skill.md')) {
+    return tr(
+      '导入失败：压缩包中未找到必需的 SKILL.md 文件。',
+      'Import failed: required SKILL.md file is missing from the archive.',
+    );
+  }
+  if (
+    lower.includes('invalid zip archive') ||
+    lower.includes('zip archive is empty')
+  ) {
+    return tr(
+      '导入失败：无法解析压缩包，请确认上传的是有效的 .zip 文件。',
+      'Import failed: unable to read archive. Please upload a valid .zip file.',
+    );
+  }
+  if (lower.includes('symlinks are not allowed')) {
+    return tr(
+      '导入失败：Skill 压缩包不允许包含符号链接（symlink）。',
+      'Import failed: symlinks are not allowed in a Skill archive.',
+    );
+  }
+  if (lower.includes('exceeds maximum')) {
+    return tr(
+      '导入失败：文件数量或体积超出限制（单包最大 20 MB，最多 200 个文件）。',
+      'Import failed: archive file count or size exceeds limit (max 20 MB, 200 files).',
+    );
+  }
+  if (lower.includes('already exists')) {
+    return tr(
+      '导入失败：同空间下已存在相同标识（slug）的 Skill，请填写其他标识后重试。',
+      'Import failed: a Skill with this slug already exists in this workspace. Please specify a different slug.',
+    );
+  }
+  return (
+    cleaned ||
+    tr(
+      '导入失败，请检查文件格式后重试',
+      'Import failed, please check the file format and retry',
+    )
+  );
+}
+
 export const skillApi = {
   createSkill: (params: {
     space_id: string;

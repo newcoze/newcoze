@@ -16,17 +16,11 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 
-import {
-  Banner,
-  Button,
-  SideSheet,
-  Table,
-  Tag,
-} from '@coze-arch/coze-design';
+import { Banner, Button, SideSheet, Table, Tag } from '@coze-arch/coze-design';
 
 import type { ColumnInfo, DatasourceTable } from '../types';
-import { datasourceApi } from '../api/datasource-api';
 import { tr } from '../i18n';
+import { datasourceApi } from '../api/datasource-api';
 
 export interface TableSchemaDrawerProps {
   visible: boolean;
@@ -91,7 +85,10 @@ export const TableSchemaDrawer: React.FC<TableSchemaDrawerProps> = ({
       title={
         <div className="flex items-center justify-between w-full pr-[24px]">
           <span>
-            {headerTitle}（{tr('实时读取自业务库', 'Live from external DB')}）
+            {tr(
+              `${headerTitle}（实时读取自业务库）`,
+              `${headerTitle} (Live from external DB)`,
+            )}
           </span>
           <Button size="small" loading={loading} onClick={() => load(true)}>
             {tr('刷新', 'Refresh')}
@@ -156,7 +153,8 @@ export const TableSchemaDrawer: React.FC<TableSchemaDrawerProps> = ({
                 title: tr('可空', 'Nullable'),
                 dataIndex: 'nullable',
                 width: 72,
-                render: (val: boolean) => (val ? tr('是', 'Yes') : tr('否', 'No')),
+                render: (val: boolean) =>
+                  val ? tr('是', 'Yes') : tr('否', 'No'),
               },
               {
                 title: tr('说明', 'Comment'),

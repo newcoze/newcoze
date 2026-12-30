@@ -54,6 +54,8 @@ func newWorkflowVersion(db *gorm.DB, opts ...gen.DOOption) workflowVersion {
 	_workflowVersion.CreatedAt = field.NewInt64(tableName, "created_at")
 	_workflowVersion.DeletedAt = field.NewField(tableName, "deleted_at")
 	_workflowVersion.CommitID = field.NewString(tableName, "commit_id")
+	_workflowVersion.Status = field.NewInt16(tableName, "status")
+	_workflowVersion.UnpublishedAt = field.NewInt64(tableName, "unpublished_at")
 
 	_workflowVersion.fillFieldMap()
 
@@ -76,6 +78,8 @@ type workflowVersion struct {
 	CreatedAt          field.Int64  // Create Time in Milliseconds
 	DeletedAt          field.Field  // Delete Time
 	CommitID           field.String // the commit id corresponding to this version
+	Status             field.Int16  // 1=active, 2=unpublished
+	UnpublishedAt      field.Int64  // Unpublish Time in Milliseconds
 
 	fieldMap map[string]field.Expr
 }
@@ -103,6 +107,8 @@ func (w *workflowVersion) updateTableName(table string) *workflowVersion {
 	w.CreatedAt = field.NewInt64(table, "created_at")
 	w.DeletedAt = field.NewField(table, "deleted_at")
 	w.CommitID = field.NewString(table, "commit_id")
+	w.Status = field.NewInt16(table, "status")
+	w.UnpublishedAt = field.NewInt64(table, "unpublished_at")
 
 	w.fillFieldMap()
 
@@ -119,7 +125,7 @@ func (w *workflowVersion) GetFieldByName(fieldName string) (field.OrderExpr, boo
 }
 
 func (w *workflowVersion) fillFieldMap() {
-	w.fieldMap = make(map[string]field.Expr, 11)
+	w.fieldMap = make(map[string]field.Expr, 13)
 	w.fieldMap["id"] = w.ID
 	w.fieldMap["workflow_id"] = w.WorkflowID
 	w.fieldMap["version"] = w.Version
@@ -131,6 +137,8 @@ func (w *workflowVersion) fillFieldMap() {
 	w.fieldMap["created_at"] = w.CreatedAt
 	w.fieldMap["deleted_at"] = w.DeletedAt
 	w.fieldMap["commit_id"] = w.CommitID
+	w.fieldMap["status"] = w.Status
+	w.fieldMap["unpublished_at"] = w.UnpublishedAt
 }
 
 func (w workflowVersion) clone(db *gorm.DB) workflowVersion {

@@ -354,7 +354,7 @@ func (r *RepositoryImpl) CreateVersion(
 		if err := rTx.query.WorkflowVersion.WithContext(ctx).Create(&model.WorkflowVersion{
 			WorkflowID: id, Version: info.Version, VersionDescription: info.VersionDescription,
 			Canvas: info.Canvas, InputParams: info.InputParamsStr, OutputParams: info.OutputParamsStr,
-			CreatorID: info.VersionCreatorID, CommitID: info.CommitID,
+			CreatorID: info.VersionCreatorID, CommitID: info.CommitID, Status: vo.WorkflowVersionStatusActive,
 		}); err != nil {
 			return fmt.Errorf("publish failed: %w", err)
 		}
@@ -726,7 +726,11 @@ func (r *RepositoryImpl) GetVersion(ctx context.Context, id int64, version strin
 	}()
 
 	wfVersion, err := r.query.WorkflowVersion.WithContext(ctx).
-		Where(r.query.WorkflowVersion.WorkflowID.Eq(id), r.query.WorkflowVersion.Version.Eq(version)).
+		Where(
+			r.query.WorkflowVersion.WorkflowID.Eq(id),
+			r.query.WorkflowVersion.Version.Eq(version),
+			r.query.WorkflowVersion.Status.Eq(vo.WorkflowVersionStatusActive),
+		).
 		First()
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -1046,7 +1050,8 @@ func (r *RepositoryImpl) MGetLatestVersion(ctx context.Context, policy *vo.MGetP
 
 	d := r.query.WorkflowMeta.Debug().WithContext(ctx).
 		Join(r.query.WorkflowVersion, r.query.WorkflowVersion.WorkflowID.EqCol(r.query.WorkflowMeta.ID),
-			r.query.WorkflowVersion.Version.EqCol(r.query.WorkflowMeta.LatestVersion)).
+			r.query.WorkflowVersion.Version.EqCol(r.query.WorkflowMeta.LatestVersion),
+			r.query.WorkflowVersion.Status.Eq(vo.WorkflowVersionStatusActive)).
 		Select(selectColumns...).
 		Where(conditions...)
 
@@ -1285,7 +1290,11 @@ func (r *RepositoryImpl) MGetMetas(ctx context.Context, query *vo.MetaQuery) (
 }
 
 func (r *RepositoryImpl) GetLatestVersion(ctx context.Context, id int64) (*vo.VersionInfo, error) {
-	version, err := r.query.WorkflowVersion.WithContext(ctx).Where(r.query.WorkflowVersion.WorkflowID.Eq(id)).
+	version, err := r.query.WorkflowVersion.WithContext(ctx).
+		Where(
+			r.query.WorkflowVersion.WorkflowID.Eq(id),
+			r.query.WorkflowVersion.Status.Eq(vo.WorkflowVersionStatusActive),
+		).
 		Order(r.query.WorkflowVersion.CreatedAt.Desc()).First()
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
