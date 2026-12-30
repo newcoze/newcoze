@@ -89,6 +89,7 @@ const OrderedModelList = ({
             </div>
             <div className="flex items-center gap-[4px] shrink-0">
               <Button
+                color="secondary"
                 size="small"
                 theme="borderless"
                 disabled={idx === 0}
@@ -97,6 +98,7 @@ const OrderedModelList = ({
                 {tr('上移', 'Up')}
               </Button>
               <Button
+                color="secondary"
                 size="small"
                 theme="borderless"
                 disabled={idx === modelIds.length - 1}
@@ -105,9 +107,8 @@ const OrderedModelList = ({
                 {tr('下移', 'Down')}
               </Button>
               <Button
+                color="redhglt"
                 size="small"
-                theme="borderless"
-                type="danger"
                 onClick={() => onRemove(mid)}
               >
                 {tr('移除', 'Remove')}
@@ -186,12 +187,13 @@ export const ModelGroupModal = ({
       onOk={onSave}
       okText={tr('保存', 'Save')}
       cancelText={tr('取消', 'Cancel')}
-      width={620}
+      width={560}
+      okButtonColor="brand"
     >
       {editing ? (
         <div className="flex flex-col gap-[14px]">
           <div>
-            <div className="text-[13px] mb-[4px]">
+            <div className="text-[13px] font-medium mb-[6px]">
               {tr('分组名称 *', 'Group Name *')}
             </div>
             <Input
@@ -204,7 +206,7 @@ export const ModelGroupModal = ({
             />
           </div>
           <div>
-            <div className="text-[13px] mb-[4px]">
+            <div className="text-[13px] font-medium mb-[6px]">
               {tr('场景与容灾说明', 'Scenario & Failover Notes')}
             </div>
             <Input
@@ -217,7 +219,7 @@ export const ModelGroupModal = ({
             />
           </div>
           <div>
-            <div className="text-[13px] mb-[4px]">
+            <div className="text-[13px] font-medium mb-[6px]">
               {tr(
                 '添加底层模型（按先后顺序依次主备容灾）*',
                 'Add Underlying Models (Ordered by Failover Priority) *',

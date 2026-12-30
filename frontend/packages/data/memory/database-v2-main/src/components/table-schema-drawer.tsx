@@ -90,7 +90,12 @@ export const TableSchemaDrawer: React.FC<TableSchemaDrawerProps> = ({
               `${headerTitle} (Live from external DB)`,
             )}
           </span>
-          <Button size="small" loading={loading} onClick={() => load(true)}>
+          <Button
+            color="primary"
+            size="small"
+            loading={loading}
+            onClick={() => load(true)}
+          >
             {tr('刷新', 'Refresh')}
           </Button>
         </div>
@@ -109,7 +114,7 @@ export const TableSchemaDrawer: React.FC<TableSchemaDrawerProps> = ({
                   {tr('获取实时表结构失败：', 'Failed to read live schema: ')}
                   {errorMsg}
                 </span>
-                <Button size="small" onClick={() => load(true)}>
+                <Button color="primary" size="small" onClick={() => load(true)}>
                   {tr('重试', 'Retry')}
                 </Button>
               </div>

@@ -61,7 +61,10 @@ export const CreateFileBoxModal = ({
     }
     if (new TextEncoder().encode(trimmedName).length > 255) {
       Toast.warning(
-        tr('文件库名称不能超过 255 字节', 'File library name cannot exceed 255 bytes'),
+        tr(
+          '文件库名称不能超过 255 字节',
+          'File library name cannot exceed 255 bytes',
+        ),
       );
       return;
     }
@@ -105,6 +108,8 @@ export const CreateFileBoxModal = ({
       }}
       onOk={handleOk}
       okText={tr('创建', 'Create')}
+      cancelText={tr('取消', 'Cancel')}
+      okButtonColor="brand"
     >
       <div className="flex flex-col gap-[12px]">
         <div className="text-[12px] coz-fg-secondary">
@@ -114,7 +119,7 @@ export const CreateFileBoxModal = ({
           )}
         </div>
         <div>
-          <div className="text-[13px] font-medium mb-[4px]">
+          <div className="text-[13px] font-medium mb-[6px]">
             {tr('名称 *', 'Name *')}
           </div>
           <Input
@@ -127,7 +132,7 @@ export const CreateFileBoxModal = ({
           />
         </div>
         <div>
-          <div className="text-[13px] font-medium mb-[4px]">
+          <div className="text-[13px] font-medium mb-[6px]">
             {tr('挂载目录标识（Slug）', 'Mount Directory Slug')}
           </div>
           <Input
@@ -146,7 +151,7 @@ export const CreateFileBoxModal = ({
           </div>
         </div>
         <div>
-          <div className="text-[13px] font-medium mb-[4px]">
+          <div className="text-[13px] font-medium mb-[6px]">
             {tr('内容与用途说明', 'Contents & Purpose')}
           </div>
           <TextArea
@@ -160,7 +165,7 @@ export const CreateFileBoxModal = ({
           />
         </div>
         <div>
-          <div className="text-[13px] font-medium mb-[4px]">
+          <div className="text-[13px] font-medium mb-[6px]">
             {tr('容量配额（MB）', 'Storage Quota (MB)')}
           </div>
           <InputNumber

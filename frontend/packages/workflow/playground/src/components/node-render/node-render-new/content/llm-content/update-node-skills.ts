@@ -24,9 +24,11 @@ import {
   type LLMNodeDataDatasetSkill,
 } from '@newcoze-workflow/nodes';
 import {
+  WorkflowMode,
   type GetLLMNodeFCSettingDetailResponse,
   type StandardNodeType,
 } from '@newcoze-workflow/base';
+import { resolveResourceIconUrl } from '@newcoze-arch/bot-icons';
 
 import { type BoundSkills } from '@/nodes-v2/llm/skills/types';
 
@@ -55,7 +57,7 @@ export function updateNodeSkills(
         apiId: item.api_id,
         apiName: apiDetail?.name,
         pluginName: pluginDetail?.name,
-        icon: pluginDetail?.icon_url,
+        icon: resolveResourceIconUrl('mcp', pluginDetail?.icon_url),
       };
       return skill;
     }),
@@ -66,7 +68,10 @@ export function updateNodeSkills(
         pluginId: item.plugin_id,
         workflowId: item.workflow_id,
         name: detail?.name,
-        icon: detail?.icon_url,
+        icon:
+          Number(detail?.flow_mode) === WorkflowMode.ChatFlow
+            ? resolveResourceIconUrl('chatflows', detail?.icon_url)
+            : detail?.icon_url,
       };
       return skill;
     }),

@@ -217,18 +217,21 @@ export const EmbeddingProfilesTable = ({
                       cancelText={tr('取消', 'Cancel')}
                       onConfirm={() => onSetDefault(p)}
                     >
-                      <Button size="small">
+                      <Button color="primary" size="small">
                         {tr('设为默认', 'Set Default')}
                       </Button>
                     </Popconfirm>
                   ) : null}
-                  <Button size="small" onClick={() => onEdit(p)}>
+                  <Button
+                    color="primary"
+                    size="small"
+                    onClick={() => onEdit(p)}
+                  >
                     {tr('编辑', 'Edit')}
                   </Button>
                   <Button
+                    color="redhglt"
                     size="small"
-                    theme="borderless"
-                    type="danger"
                     onClick={() => onDelete(p)}
                   >
                     {tr('删除', 'Delete')}

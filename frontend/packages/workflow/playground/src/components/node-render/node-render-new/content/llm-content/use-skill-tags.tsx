@@ -17,7 +17,8 @@
 import { useEffect } from 'react';
 
 import { uniqBy } from 'lodash-es';
-import { useWorkflowNode } from '@newcoze-workflow/base';
+import { WorkflowMode, useWorkflowNode } from '@newcoze-workflow/base';
+import { resolveResourceIconUrl } from '@newcoze-arch/bot-icons';
 import { useCurrentEntity } from '@flowgram-adapter/free-layout-editor';
 
 import {
@@ -31,10 +32,15 @@ import { useGlobalState, useDependencyService } from '@/hooks';
 import { updateNodeSkills } from './update-node-skills';
 import { type SkillTag } from './skill-tags';
 
-function getSkillTag(value?: { name?: string; icon_url?: string }): SkillTag {
+function getSkillTag(
+  value?: { name?: string; icon_url?: string },
+  kind?: 'mcp' | 'chatflows' | 'workflows',
+): SkillTag {
   return {
     label: value?.name ?? '',
-    icon: value?.icon_url,
+    icon: kind
+      ? resolveResourceIconUrl(kind, value?.icon_url)
+      : value?.icon_url,
   };
 }
 
@@ -71,11 +77,17 @@ export function useSkillTags(): SkillTag[] {
       fcParam.pluginFCParam?.pluginList || [],
       plugin => plugin.plugin_id,
     ).map(item =>
-      getSkillTag(skillsDetail?.plugin_detail_map?.[item.plugin_id]),
+      getSkillTag(skillsDetail?.plugin_detail_map?.[item.plugin_id], 'mcp'),
     ),
-    (fcParam.workflowFCParam?.workflowList || [])?.map(item =>
-      getSkillTag(skillsDetail?.workflow_detail_map?.[item.workflow_id]),
-    ),
+    (fcParam.workflowFCParam?.workflowList || [])?.map(item => {
+      const detail = skillsDetail?.workflow_detail_map?.[item.workflow_id];
+      return getSkillTag(
+        detail,
+        Number(detail?.flow_mode) === WorkflowMode.ChatFlow
+          ? 'chatflows'
+          : undefined,
+      );
+    }),
     (fcParam.knowledgeFCParam?.knowledgeList || [])?.map(item =>
       getSkillTag(skillsDetail?.dataset_detail_map?.[item.id]),
     ),

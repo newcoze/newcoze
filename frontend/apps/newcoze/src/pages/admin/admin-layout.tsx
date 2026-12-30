@@ -220,7 +220,7 @@ export const AdminLayout = () => {
   return (
     // Same page container as the other first-level pages (resources etc.):
     // plain background, 24px padding, no extra raised panel.
-    <div className="h-full w-full overflow-y-auto p-[24px]">
+    <div className="h-full w-full overflow-y-auto px-[24px] py-[20px]">
       <Outlet />
     </div>
   );

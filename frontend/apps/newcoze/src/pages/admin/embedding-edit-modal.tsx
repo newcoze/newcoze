@@ -74,7 +74,10 @@ const getApiKeyLabelSuffix = (
       : tr('（留空保留原密钥）', ' (leave blank to keep current key)');
   }
   if (editing.provider === 'openai' || editing.provider === 'http') {
-    return tr('（内网免鉴权服务可留空）', ' (optional for unauthenticated intranet services)');
+    return tr(
+      '（内网免鉴权服务可留空）',
+      ' (optional for unauthenticated intranet services)',
+    );
   }
   return ' *';
 };
@@ -94,7 +97,7 @@ const EmbeddingCoreFields = ({
 }) => (
   <>
     <div>
-      <div className="text-[13px] mb-[4px]">
+      <div className="text-[13px] font-medium mb-[6px]">
         {tr('接口格式 *', 'API Format *')}
       </div>
       <Select
@@ -126,7 +129,7 @@ const EmbeddingCoreFields = ({
 
     <div className="grid grid-cols-2 gap-[12px]">
       <div>
-        <div className="text-[13px] mb-[4px]">
+        <div className="text-[13px] font-medium mb-[6px]">
           {tr('显示名称', 'Display Name')}
         </div>
         <Input
@@ -145,7 +148,7 @@ const EmbeddingCoreFields = ({
         </div>
       </div>
       <div>
-        <div className="text-[13px] mb-[4px]">
+        <div className="text-[13px] font-medium mb-[6px]">
           {tr('模型标识 (Model)', 'Model ID')}
           {editing.provider === 'http' ? '' : ' *'}
         </div>
@@ -167,7 +170,7 @@ const EmbeddingCoreFields = ({
     </div>
 
     <div>
-      <div className="text-[13px] mb-[4px]">
+      <div className="text-[13px] font-medium mb-[6px]">
         Base URL{editing.provider === 'http' || editing.by_azure ? ' *' : ''}
       </div>
       <Input
@@ -182,7 +185,7 @@ const EmbeddingCoreFields = ({
 
     {editing.provider !== 'ollama' ? (
       <div>
-        <div className="text-[13px] mb-[4px]">
+        <div className="text-[13px] font-medium mb-[6px]">
           API Key{getApiKeyLabelSuffix(editing, isEdit)}
         </div>
         <Input
@@ -194,7 +197,10 @@ const EmbeddingCoreFields = ({
           }}
           placeholder={
             isEdit
-              ? tr('填写新密钥后保存即替换原密钥', 'Enter new key to replace existing one')
+              ? tr(
+                  '填写新密钥后保存即替换原密钥',
+                  'Enter new key to replace existing one',
+                )
               : 'sk-...'
           }
         />
@@ -202,7 +208,7 @@ const EmbeddingCoreFields = ({
     ) : null}
 
     <div>
-      <div className="text-[13px] mb-[4px]">
+      <div className="text-[13px] font-medium mb-[6px]">
         {tr('向量维度 (1 ~ 4000)', 'Vector Dimension (1 ~ 4000)')}
         {isEdit
           ? ' *'
@@ -281,7 +287,10 @@ const EmbeddingDefaultAndAdvanced = ({
             onChange={v => onChange(p => (p ? { ...p, is_default: v } : p))}
           />
           <span className="text-[13px]">
-            {tr('设为全局默认向量模型', 'Set as Global Default Embedding Model')}
+            {tr(
+              '设为全局默认向量模型',
+              'Set as Global Default Embedding Model',
+            )}
           </span>
         </div>
         <div className="text-[12px] coz-fg-secondary">{defaultHint}</div>
@@ -289,6 +298,7 @@ const EmbeddingDefaultAndAdvanced = ({
 
       <div>
         <Button
+          color="secondary"
           size="small"
           theme="borderless"
           className="!px-0"
@@ -304,7 +314,7 @@ const EmbeddingDefaultAndAdvanced = ({
         <Collapsible isOpen={advancedOpen}>
           <div className="mt-[8px] flex flex-col gap-[10px] rounded-[8px] border border-solid coz-stroke-primary p-[12px]">
             <div>
-              <div className="text-[13px] mb-[4px]">
+              <div className="text-[13px] font-medium mb-[6px]">
                 {tr(
                   '文档入库单批条数 (Max Batch Size, 1 ~ 2048)',
                   'Indexing Batch Size (1 ~ 2048)',
@@ -335,7 +345,10 @@ const EmbeddingDefaultAndAdvanced = ({
                   }
                 />
                 <span className="text-[13px]">
-                  {tr('跳过 HTTPS 证书校验', 'Skip TLS Certificate Verification')}
+                  {tr(
+                    '跳过 HTTPS 证书校验',
+                    'Skip TLS Certificate Verification',
+                  )}
                 </span>
               </div>
               <div className="text-[12px] coz-fg-secondary">
@@ -446,17 +459,19 @@ export const EmbeddingEditModal = ({
       }
       visible={visible}
       onCancel={onCancel}
-      width={620}
+      width={560}
       footer={
         <div className="flex items-center justify-between w-full">
-          <Button loading={testing} onClick={handleTest}>
+          <Button color="primary" loading={testing} onClick={handleTest}>
             {tr('测试连通性', 'Test Connection')}
           </Button>
           <div className="flex items-center gap-[8px]">
-            <Button onClick={onCancel}>{tr('取消', 'Cancel')}</Button>
+            <Button color="primary" onClick={onCancel}>
+              {tr('取消', 'Cancel')}
+            </Button>
             <Button
               color="hgltplus"
-              className="!bg-[#2B5CFF]"
+              className="nc-btn-primary"
               loading={saving}
               onClick={onSave}
             >
@@ -467,7 +482,7 @@ export const EmbeddingEditModal = ({
       }
     >
       {editing ? (
-        <div className="flex flex-col gap-[12px] max-h-[68vh] overflow-y-auto pr-[4px]">
+        <div className="flex flex-col gap-[14px]">
           {!isEdit ? (
             <PresetSelector
               selectedKey={presetKey}

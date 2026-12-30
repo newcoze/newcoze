@@ -103,7 +103,7 @@ export const ResourceInUseModal: React.FC<ResourceInUseModalProps> = ({
     <Modal
       visible={visible}
       title={resolvedTitle}
-      width={620}
+      width={560}
       onCancel={onClose}
       footer={
         <Button theme="solid" color="hgltplus" onClick={onClose}>

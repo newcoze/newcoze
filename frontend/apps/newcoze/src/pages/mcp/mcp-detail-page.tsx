@@ -19,6 +19,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { isEnLocale, tr } from '@newcoze-arch/i18n';
+import { ResourceObjectIcon } from '@newcoze-arch/bot-icons';
 import { type ReferencingWorkflow } from '@newcoze/workspace-base';
 import {
   IconCozArrowLeft,
@@ -402,7 +403,10 @@ export const MCPDetailPage = () => {
         <div className="text-[14px] coz-fg-secondary">
           {tr('未找到该 MCP 服务', 'MCP service not found')}
         </div>
-        <Button onClick={() => navigate(`/space/${space_id}/mcp`)}>
+        <Button
+          color="primary"
+          onClick={() => navigate(`/space/${space_id}/mcp`)}
+        >
           {tr('返回 MCP 列表', 'Back to MCP List')}
         </Button>
       </div>
@@ -426,36 +430,13 @@ export const MCPDetailPage = () => {
             color="secondary"
             onClick={() => navigate(`/space/${space_id}/mcp`)}
           />
-          {server.icon_url ? (
-            <img
-              src={server.icon_url}
-              alt={server.name}
-              className="w-[36px] h-[36px] rounded-[9px] object-cover shrink-0 border border-solid coz-stroke-primary"
-            />
-          ) : (
-            <div
-              className="w-[36px] h-[36px] rounded-[9px] shrink-0 flex items-center justify-center text-white"
-              style={{
-                background: 'linear-gradient(135deg, #4F46E5 0%, #2B5CFF 100%)',
-              }}
-            >
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M12 22v-5" />
-                <path d="M9 8V2" />
-                <path d="M15 8V2" />
-                <path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z" />
-              </svg>
-            </div>
-          )}
+          <ResourceObjectIcon
+            kind="mcp"
+            iconUri={server.icon_uri}
+            iconUrl={server.icon_url}
+            size={36}
+            alt={server.name}
+          />
           <div className="min-w-0 flex flex-col justify-center gap-[2px] pl-[2px]">
             <div className="flex items-center gap-[4px] min-w-0">
               <span className="text-[14px] font-semibold coz-fg-plus truncate max-w-[300px]">
@@ -494,8 +475,8 @@ export const MCPDetailPage = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-[12px] shrink-0">
-          <div className="flex items-center gap-[6px] text-[13px]">
+        <div className="flex items-center gap-[8px] shrink-0">
+          <div className="flex items-center gap-[6px] text-[13px] mr-[4px]">
             <span>{tr('启用服务', 'Enabled')}</span>
             <Switch
               checked={enabled}
@@ -505,12 +486,18 @@ export const MCPDetailPage = () => {
           </div>
           {canEdit ? (
             <>
-              <Button loading={syncing} onClick={handleSyncTools}>
+              <Button
+                size="default"
+                color="primary"
+                loading={syncing}
+                onClick={handleSyncTools}
+              >
                 {tr('同步工具列表', 'Sync Tools')}
               </Button>
               <Button
+                size="default"
                 color="hgltplus"
-                className="!bg-[#2B5CFF]"
+                className="nc-btn-primary"
                 loading={saving}
                 onClick={handleSave}
               >
@@ -531,20 +518,25 @@ export const MCPDetailPage = () => {
                   <span className="text-[15px] font-semibold">
                     {tr('服务连接与鉴权', 'Connection & Authentication')}
                   </span>
-                  <Button size="small" loading={testing} onClick={handleTest}>
+                  <Button
+                    color="primary"
+                    size="small"
+                    loading={testing}
+                    onClick={handleTest}
+                  >
                     {tr('测试连接', 'Test Connection')}
                   </Button>
                 </div>
 
                 <div>
-                  <div className="text-[13px] mb-[4px]">
+                  <div className="text-[13px] font-medium mb-[6px]">
                     {tr('服务名称 *', 'Service Name *')}
                   </div>
                   <Input value={name} disabled={!canEdit} onChange={setName} />
                 </div>
 
                 <div>
-                  <div className="text-[13px] mb-[4px]">
+                  <div className="text-[13px] font-medium mb-[6px]">
                     {tr('业务能力说明', 'Business Capabilities')}
                   </div>
                   <Input
@@ -559,7 +551,7 @@ export const MCPDetailPage = () => {
                 </div>
 
                 <div>
-                  <div className="text-[13px] mb-[4px]">
+                  <div className="text-[13px] font-medium mb-[6px]">
                     {tr('通信方式', 'Transport Protocol')}
                   </div>
                   <RadioGroup
@@ -574,7 +566,7 @@ export const MCPDetailPage = () => {
                 </div>
 
                 <div>
-                  <div className="text-[13px] mb-[4px]">
+                  <div className="text-[13px] font-medium mb-[6px]">
                     {tr('服务地址 (Endpoint URL) *', 'Endpoint URL *')}
                   </div>
                   <Input
@@ -585,7 +577,7 @@ export const MCPDetailPage = () => {
                 </div>
 
                 <div>
-                  <div className="text-[13px] mb-[4px]">
+                  <div className="text-[13px] font-medium mb-[6px]">
                     {tr('访问鉴权', 'Authentication')}
                   </div>
                   <RadioGroup
@@ -604,7 +596,7 @@ export const MCPDetailPage = () => {
 
                 {authType === 'bearer' ? (
                   <div>
-                    <div className="text-[13px] mb-[4px]">
+                    <div className="text-[13px] font-medium mb-[6px]">
                       Bearer Token{' '}
                       {server.has_secret && server.bearer_masked ? (
                         <span className="text-[12px] coz-fg-dim">
@@ -639,6 +631,7 @@ export const MCPDetailPage = () => {
                       </span>
                       {canEdit ? (
                         <Button
+                          color="secondary"
                           size="small"
                           theme="borderless"
                           onClick={() =>
@@ -686,7 +679,7 @@ export const MCPDetailPage = () => {
 
                 <div className="grid grid-cols-2 gap-[12px]">
                   <div>
-                    <div className="text-[13px] mb-[4px]">
+                    <div className="text-[13px] font-medium mb-[6px]">
                       {tr('单次调用超时（ms）', 'Call Timeout (ms)')}
                     </div>
                     <InputNumber
@@ -702,7 +695,7 @@ export const MCPDetailPage = () => {
                     />
                   </div>
                   <div>
-                    <div className="text-[13px] mb-[4px]">
+                    <div className="text-[13px] font-medium mb-[6px]">
                       {tr('SDK 调用请求头透传', 'Forward SDK Caller Headers')}
                     </div>
                     <Input
@@ -872,7 +865,7 @@ export const MCPDetailPage = () => {
                   </span>
                   <Button
                     color="hgltplus"
-                    className="!bg-[#2B5CFF]"
+                    className="nc-btn-primary"
                     disabled={!selectedTool}
                     loading={debugging}
                     onClick={handleRunDebug}

@@ -21,6 +21,7 @@
   "dependencies": {
     "@coze-arch/coze-design": "0.0.7",
     "@newcoze-arch/bot-flags": "workspace:*",
+    "@newcoze-arch/bot-icons": "workspace:*",
     "@newcoze-arch/bot-md-box-adapter": "workspace:*",
     "@newcoze-arch/foundation-sdk": "workspace:*",
     "@newcoze-arch/i18n": "workspace:*",
@@ -75,4 +76,3 @@
     "vitest": "~3.2.7"
   }
 }
-

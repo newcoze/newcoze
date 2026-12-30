@@ -81,6 +81,8 @@ export const ImportKnowledgeSourceButton = ({
       triggerComponent={
         <Button
           data-testid={KnowledgeE2e.SegmentDetailAddBtn}
+          color="hgltplus"
+          className="nc-btn-primary"
           iconPosition="right"
           icon={
             visible ? (
@@ -98,4 +100,3 @@ export const ImportKnowledgeSourceButton = ({
 };
 
 export { getDefaultFormatTooltip, createBtnDisableToolTip };
-

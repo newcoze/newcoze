@@ -26,18 +26,11 @@ import { tr } from '@newcoze-arch/i18n';
 import { useIsSettled, useUserInfo } from '@newcoze-arch/foundation-sdk';
 import { useRouteConfig } from '@newcoze-arch/bot-hooks';
 import {
-  IconCozChat,
-  IconCozDatabase,
   IconCozDocument,
-  IconCozFolder,
-  IconCozFolderFill,
-  IconCozKnowledge,
-  IconCozKnowledgeFill,
-  IconCozPlugin,
-  IconCozPluginFill,
   IconCozSetting,
   IconCozWorkflow,
 } from '@coze-arch/coze-design/icons';
+import { ResourceKindGlyph } from '@newcoze-arch/bot-icons';
 import { Toast } from '@coze-arch/coze-design';
 
 import { useHasSider } from './hooks/use-has-sider';
@@ -93,12 +86,14 @@ export const GlobalLayoutComposed: FC<PropsWithChildren> = ({ children }) => {
   const noSpaceNavProps = activeSpaceId ? {} : { onClick: handleNoSpaceNav };
 
   // Primary navigation follows the product's core resource order:
-  // 对话流 → 工作流 → 知识库 → MCP → 数据库.
+  // 对话流 → 工作流 → 知识库 → MCP → Skills → 文件库 → 数据库.
   const menus: LayoutMenuItem[] = [
     {
       title: tr('对话流', 'Chatflows'),
-      icon: <IconCozChat />,
-      activeIcon: <IconCozChat className="text-[#2B5CFF]" />,
+      icon: <ResourceKindGlyph kind="chatflows" />,
+      activeIcon: (
+        <ResourceKindGlyph kind="chatflows" className="text-[#2B5CFF]" />
+      ),
       path: spaceTarget('chatflows'),
       activeMatch: spaceMatch('chatflows'),
       dataTestId: 'layout_chatflows-button',
@@ -115,8 +110,10 @@ export const GlobalLayoutComposed: FC<PropsWithChildren> = ({ children }) => {
     },
     {
       title: tr('知识库', 'Knowledge'),
-      icon: <IconCozKnowledge />,
-      activeIcon: <IconCozKnowledgeFill className="text-[#2B5CFF]" />,
+      icon: <ResourceKindGlyph kind="knowledge" />,
+      activeIcon: (
+        <ResourceKindGlyph kind="knowledge" className="text-[#2B5CFF]" />
+      ),
       path: spaceTarget('knowledge'),
       activeMatch: spaceMatch('knowledge'),
       dataTestId: 'layout_knowledge-button',
@@ -124,8 +121,8 @@ export const GlobalLayoutComposed: FC<PropsWithChildren> = ({ children }) => {
     },
     {
       title: 'MCP',
-      icon: <IconCozPlugin />,
-      activeIcon: <IconCozPluginFill className="text-[#2B5CFF]" />,
+      icon: <ResourceKindGlyph kind="mcp" />,
+      activeIcon: <ResourceKindGlyph kind="mcp" className="text-[#2B5CFF]" />,
       path: spaceTarget('mcp'),
       activeMatch: spaceMatch('mcp'),
       dataTestId: 'layout_mcp-button',
@@ -133,8 +130,10 @@ export const GlobalLayoutComposed: FC<PropsWithChildren> = ({ children }) => {
     },
     {
       title: 'Skills',
-      icon: <IconCozDocument />,
-      activeIcon: <IconCozDocument className="text-[#2B5CFF]" />,
+      icon: <ResourceKindGlyph kind="skills" />,
+      activeIcon: (
+        <ResourceKindGlyph kind="skills" className="text-[#2B5CFF]" />
+      ),
       path: spaceTarget('skills'),
       activeMatch: spaceMatch('skills'),
       dataTestId: 'layout_skills-button',
@@ -142,8 +141,8 @@ export const GlobalLayoutComposed: FC<PropsWithChildren> = ({ children }) => {
     },
     {
       title: tr('文件库', 'Files'),
-      icon: <IconCozFolder />,
-      activeIcon: <IconCozFolderFill className="text-[#2B5CFF]" />,
+      icon: <ResourceKindGlyph kind="files" />,
+      activeIcon: <ResourceKindGlyph kind="files" className="text-[#2B5CFF]" />,
       path: spaceTarget('files'),
       activeMatch: spaceMatch('files'),
       dataTestId: 'layout_files-button',
@@ -151,8 +150,10 @@ export const GlobalLayoutComposed: FC<PropsWithChildren> = ({ children }) => {
     },
     {
       title: tr('数据库', 'Databases'),
-      icon: <IconCozDatabase />,
-      activeIcon: <IconCozDatabase className="text-[#2B5CFF]" />,
+      icon: <ResourceKindGlyph kind="databases" />,
+      activeIcon: (
+        <ResourceKindGlyph kind="databases" className="text-[#2B5CFF]" />
+      ),
       path: spaceTarget('databases'),
       activeMatch: spaceMatch('databases'),
       dataTestId: 'layout_databases-button',

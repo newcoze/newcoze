@@ -19,7 +19,10 @@
 import { useNavigate } from 'react-router-dom';
 
 import classNames from 'classnames';
-import { useKnowledgeParams, useKnowledgeStore } from '@newcoze-data/knowledge-stores';
+import {
+  useKnowledgeParams,
+  useKnowledgeStore,
+} from '@newcoze-data/knowledge-stores';
 import { useEditKnowledgeModal } from '@newcoze-data/knowledge-modal-adapter';
 import { KnowledgeE2e } from '@newcoze-data/e2e';
 import { I18n } from '@newcoze-arch/i18n';
@@ -27,10 +30,10 @@ import { useFlags } from '@newcoze-arch/bot-flags';
 import { type Dataset } from '@newcoze-arch/bot-api/knowledge';
 import { KnowledgeApi } from '@newcoze-arch/bot-api';
 import { IconCozArrowLeft, IconCozEdit } from '@coze-arch/coze-design/icons';
-import { Space, IconButton, Avatar, Typography, Tooltip } from '@coze-arch/coze-design';
+import { Space, IconButton, Typography, Tooltip } from '@coze-arch/coze-design';
+import { ResourceObjectIcon } from '@newcoze-arch/bot-icons';
 
 import { type ProgressMap } from '@/types';
-import { RenderDocumentIcon } from '@/components/render-document-icon';
 import { HeaderTags } from '@/components';
 
 import styles from './index.module.less';
@@ -99,7 +102,9 @@ export const KnowledgeIDENavBar = ({
     <div
       className={classNames(
         'flex items-center justify-between shrink-0',
-        fromProject ? 'px-[16px] py-[12px]' : 'h-[56px]',
+        fromProject
+          ? 'px-[16px] py-[12px]'
+          : 'h-[64px] px-[16px] coz-bg-max border-b border-solid coz-stroke-primary',
         styles.brief,
       )}
     >
@@ -115,18 +120,13 @@ export const KnowledgeIDENavBar = ({
         )}
         {/* icon */}
         <div className={styles.icon}>
-          {dataSetDetail?.icon_url ? (
-            <Avatar
-              src={dataSetDetail?.icon_url}
-              shape="square"
-              size="default"
-            />
-          ) : (
-            <RenderDocumentIcon
-              className={styles['doc-icon-note']}
-              iconSuffixClassName="icon-with-suffix-overlay"
-            />
-          )}
+          <ResourceObjectIcon
+            kind="knowledge"
+            iconUri={dataSetDetail?.icon_uri}
+            iconUrl={dataSetDetail?.icon_url}
+            size={36}
+            alt={dataSetDetail?.name}
+          />
         </div>
         <div className={styles.content}>
           <div className="flex items-center gap-[3px]">

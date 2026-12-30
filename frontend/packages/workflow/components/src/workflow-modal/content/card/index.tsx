@@ -21,6 +21,8 @@ import isNil from 'lodash-es/isNil';
 import { unix } from 'dayjs';
 import classNames from 'classnames';
 import { OrderBy, WorkFlowListStatus } from '@newcoze-workflow/base/api';
+import { WorkflowMode } from '@newcoze-workflow/base';
+import { ResourceObjectIcon } from '@newcoze-arch/bot-icons';
 import { I18n } from '@newcoze-arch/i18n';
 import {
   IconCozClockFill,
@@ -186,12 +188,12 @@ export const WorkflowCard: FC<WorkflowCardProps> = props => {
               data.create_time,
             )}`
           : status === WorkFlowListStatus.HadPublished
-          ? `${I18n.t('workflow_add_list_publised')} ${formatTime(
-              data.update_time,
-            )}`
-          : `${I18n.t('workflow_add_list_updated')} ${formatTime(
-              data.update_time,
-            )}`;
+            ? `${I18n.t('workflow_add_list_publised')} ${formatTime(
+                data.update_time,
+              )}`
+            : `${I18n.t('workflow_add_list_updated')} ${formatTime(
+                data.update_time,
+              )}`;
       return (
         <div className={styles.info}>
           {showCreator ? (
@@ -300,10 +302,15 @@ export const WorkflowCard: FC<WorkflowCardProps> = props => {
     >
       <div className={styles.left}>
         <div className={styles.icon}>
-          <Image
-            preview={false}
-            src={isTypeWorkflow(data) ? data.url : data.meta_info.icon_url}
-          />
+          {isTypeWorkflow(data) &&
+          Number(data.flow_mode) === WorkflowMode.ChatFlow ? (
+            <ResourceObjectIcon kind="chatflows" iconUrl={data.url} size={40} />
+          ) : (
+            <Image
+              preview={false}
+              src={isTypeWorkflow(data) ? data.url : data.meta_info.icon_url}
+            />
+          )}
         </div>
       </div>
       <div className={styles.center}>

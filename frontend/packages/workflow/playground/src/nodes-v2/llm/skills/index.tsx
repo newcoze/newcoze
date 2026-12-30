@@ -23,6 +23,7 @@ import { useCurrentEntity } from '@flowgram-adapter/free-layout-editor';
 
 import { useReadonly } from '@/nodes-v2/hooks/use-readonly';
 import { useGlobalState } from '@/hooks';
+import { objectKindForWorkflowMode } from '@/utils/object-node-icon';
 import { FormCard } from '@/form-extensions/components/form-card';
 
 import {
@@ -223,6 +224,7 @@ export const Skills: FC<SkillsProps> = props => {
             pasteTitle={apiDetail?.name}
             description={apiDetail?.description}
             iconUrl={pluginDetail?.icon_url}
+            iconKind="mcp"
             onRemove={handleRemovePlugin(item)}
             params={apiDetail?.parameters ?? []}
             readonly={readonly}
@@ -262,6 +264,7 @@ export const Skills: FC<SkillsProps> = props => {
             title={detail?.name ?? ''}
             description={detail?.description}
             iconUrl={detail?.icon_url}
+            iconKind={objectKindForWorkflowMode(detail?.flow_mode)}
             onRemove={handleRemoveWorkflow(item)}
             params={detail?.api_detail?.parameters ?? []}
             versionRender={

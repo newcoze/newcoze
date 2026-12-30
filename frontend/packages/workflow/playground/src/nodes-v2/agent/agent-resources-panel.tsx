@@ -18,6 +18,7 @@
 import { useEffect, useState } from 'react';
 
 import { tr } from '@newcoze-arch/i18n';
+import { ResourceObjectIcon } from '@newcoze-arch/bot-icons';
 import {
   Button,
   Checkbox,
@@ -187,7 +188,10 @@ export const AgentResourcesPanel = ({
     <div className="flex flex-col gap-[8px]">
       {/* 1. Skills (Progressive Disclosure) */}
       <FormCard
-        header={tr(`技能 Skills (${skills.length})`, `Skills (${skills.length})`)}
+        header={tr(
+          `技能 Skills (${skills.length})`,
+          `Skills (${skills.length})`,
+        )}
         actionButton={
           !readonly ? (
             <Button
@@ -229,6 +233,7 @@ export const AgentResourcesPanel = ({
                 >
                   <div className="flex items-center justify-between gap-[6px]">
                     <div className="flex items-center gap-[6px] min-w-0">
+                      <ResourceObjectIcon kind="skills" size={24} />
                       <span className="text-[13px] font-medium truncate">
                         {meta?.name || sk.name || sk.skill_id}
                       </span>
@@ -369,7 +374,10 @@ export const AgentResourcesPanel = ({
 
       {/* 2. Tools (MCP Only) */}
       <FormCard
-        header={tr(`MCP 工具 (${mcpTools.length})`, `MCP Tools (${mcpTools.length})`)}
+        header={tr(
+          `MCP 工具 (${mcpTools.length})`,
+          `MCP Tools (${mcpTools.length})`,
+        )}
         actionButton={
           !readonly ? (
             <Button size="small" theme="borderless" onClick={openMCPModal}>
@@ -396,6 +404,7 @@ export const AgentResourcesPanel = ({
                   <Tag size="small" color="blue">
                     MCP
                   </Tag>
+                  <ResourceObjectIcon kind="mcp" size={24} />
                   <span className="text-[12px] truncate">
                     {t.tool_name || t.tool_id}
                   </span>

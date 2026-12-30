@@ -51,12 +51,10 @@ export const AdminPageShell = ({
   extra?: ReactNode;
   children: ReactNode;
 }) => (
-  <div className="flex flex-col gap-[16px] w-full min-w-0 pb-[24px]">
+  <div className="flex flex-col gap-[16px] w-full min-w-0 pb-[4px]">
     <div className="flex items-center justify-between gap-[16px]">
       <div className="min-w-0">
-        <h1 className="text-[22px] font-semibold coz-fg-plus m-0">
-          {title}
-        </h1>
+        <h1 className="text-[22px] font-semibold coz-fg-plus m-0">{title}</h1>
         <p className="text-[13px] coz-fg-secondary mt-[4px] mb-0">
           {description}
         </p>
@@ -109,11 +107,7 @@ export const AdminFieldGrid = ({
   children: ReactNode;
   columns?: 1 | 2;
 }) => (
-  <div
-    className={`flex flex-col ${
-      columns === 1 ? 'gap-0' : 'gap-0'
-    }`}
-  >
+  <div className={`flex flex-col ${columns === 1 ? 'gap-0' : 'gap-0'}`}>
     {children}
   </div>
 );
@@ -158,7 +152,9 @@ export const AdminField = ({
         {required ? <span className="text-[#F53F3F]">*</span> : null}
       </div>
       {hint ? (
-        <div className="text-[12px] leading-[18px] coz-fg-secondary">{hint}</div>
+        <div className="text-[12px] leading-[18px] coz-fg-secondary">
+          {hint}
+        </div>
       ) : null}
     </div>
   );

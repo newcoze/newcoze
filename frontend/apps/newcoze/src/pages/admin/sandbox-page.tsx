@@ -262,7 +262,10 @@ export const AdminSandboxPage = () => {
 
         <AdminFieldGrid>
           <AdminField
-            label={tr('节点调用认证令牌（可选）', 'Sandbox Auth Token (Optional)')}
+            label={tr(
+              '节点调用认证令牌（可选）',
+              'Sandbox Auth Token (Optional)',
+            )}
             hint={
               hasAuthToken
                 ? tr(
@@ -281,7 +284,10 @@ export const AdminSandboxPage = () => {
               onChange={setAuthToken}
               placeholder={
                 hasAuthToken
-                  ? tr('••••••••（留空保持不变）', '•••••••• (leave blank to keep)')
+                  ? tr(
+                      '••••••••（留空保持不变）',
+                      '•••••••• (leave blank to keep)',
+                    )
                   : tr('未设置', 'Not set')
               }
             />
@@ -412,7 +418,10 @@ export const AdminSandboxPage = () => {
             />
           </AdminField>
           <AdminField
-            label={tr('允许沙箱脚本访问网络', 'Allow Outbound Network in Scripts')}
+            label={tr(
+              '允许沙箱脚本访问网络',
+              'Allow Outbound Network in Scripts',
+            )}
             hint={tr(
               '默认关闭。关闭后脚本仅能处理传入参数与只读文件库，无法连接内网数据库或请求外部接口；生产环境建议保持关闭（外部调用请改用 HTTP 节点或 MCP 工具）。',
               'Disabled by default. When off, scripts can only process input parameters and mounted read-only files and cannot reach internal databases or external APIs—recommended for production (use HTTP nodes or MCP tools for external requests).',
@@ -426,12 +435,12 @@ export const AdminSandboxPage = () => {
       </AdminFormSection>
 
       <AdminFormActions>
-        <Button loading={testing} onClick={handleTest}>
+        <Button color="primary" loading={testing} onClick={handleTest}>
           {tr('检测节点连通性', 'Check Node Health')}
         </Button>
         <Button
           color="hgltplus"
-          className="!bg-[#2B5CFF]"
+          className="nc-btn-primary"
           loading={saving}
           onClick={handleSave}
         >

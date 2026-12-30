@@ -97,13 +97,12 @@ export const ModelGroupsTable = ({
             width: 160,
             render: (_: unknown, g: ModelGroupRecord) => (
               <div className="flex items-center gap-[8px]">
-                <Button size="small" onClick={() => onEdit(g)}>
+                <Button color="primary" size="small" onClick={() => onEdit(g)}>
                   {tr('编辑', 'Edit')}
                 </Button>
                 <Button
+                  color="redhglt"
                   size="small"
-                  theme="borderless"
-                  type="danger"
                   onClick={() => onDelete(g)}
                 >
                   {tr('删除', 'Delete')}
@@ -185,13 +184,12 @@ export const UnderlyingModelsTable = ({
             width: 160,
             render: (_: unknown, r: ModelRecord) => (
               <div className="flex items-center gap-[8px]">
-                <Button size="small" onClick={() => onEdit(r)}>
+                <Button color="primary" size="small" onClick={() => onEdit(r)}>
                   {tr('编辑', 'Edit')}
                 </Button>
                 <Button
+                  color="redhglt"
                   size="small"
-                  theme="borderless"
-                  type="danger"
                   onClick={() => onDelete(r)}
                 >
                   {tr('删除', 'Delete')}

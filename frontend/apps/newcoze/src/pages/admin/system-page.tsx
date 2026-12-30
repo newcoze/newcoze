@@ -48,7 +48,10 @@ const BasicSettingsSection = ({
   >
     <AdminFieldGrid>
       <AdminField
-        label={tr('站点外部访问地址 (Server Host)', 'Public Server URL (Server Host)')}
+        label={tr(
+          '站点外部访问地址 (Server Host)',
+          'Public Server URL (Server Host)',
+        )}
         hint={tr(
           '平台对外可访问的完整站点地址（含协议）。用于拼装 SDK 响应中返回的文件下载链接、排障调试链接（debug_url）及回调地址。',
           'Publicly reachable base URL of this platform (including scheme). Used to build file download URLs, troubleshooting links (debug_url) returned in SDK responses, and callback URLs.',
@@ -130,10 +133,7 @@ export const AdminSystemPage = () => {
         defaultLocale: settings.default_locale,
       });
       Toast.success(
-        tr(
-          '系统设置已保存并立即生效',
-          'System settings saved and applied',
-        ),
+        tr('系统设置已保存并立即生效', 'System settings saved and applied'),
       );
     } catch (e) {
       Toast.error((e as Error).message);
@@ -162,7 +162,7 @@ export const AdminSystemPage = () => {
       <AdminFormActions>
         <Button
           color="hgltplus"
-          className="!bg-[#2B5CFF]"
+          className="nc-btn-primary"
           loading={saving}
           onClick={handleSave}
         >

@@ -25,6 +25,10 @@ import {
 } from '@newcoze-workflow/base-adapter';
 import { StandardNodeType } from '@newcoze-workflow/base';
 import { I18n } from '@newcoze-arch/i18n';
+import {
+  CHATFLOW_NODE_ICON_URI,
+  MCP_PLUG_ICON_URI,
+} from '@newcoze-arch/bot-icons';
 
 import { WorkflowPlaygroundContext } from '@/workflow-playground-context';
 import { type NodeCategory, type NodeTemplate } from '@/typing';
@@ -59,17 +63,29 @@ export const useTemplateNodeList = (
   const { projectId, isBindDouyin } = useGlobalState();
   const { isSupportImageflowNodes } = useSupportImageflowNodesQuery();
 
-  const nodeCategoryList = context.getTemplateCategoryList(
-    getEnabledNodeTypes({
-      loopSelected,
-      isSceneFlow,
-      isChatflow,
-      isProject: Boolean(projectId),
+  const nodeCategoryList = context
+    .getTemplateCategoryList(
+      getEnabledNodeTypes({
+        loopSelected,
+        isSceneFlow,
+        isChatflow,
+        isProject: Boolean(projectId),
+        isSupportImageflowNodes,
+        isBindDouyin: Boolean(isBindDouyin),
+      }),
       isSupportImageflowNodes,
-      isBindDouyin: Boolean(isBindDouyin),
-    }),
-    isSupportImageflowNodes,
-  );
+    )
+    .map(category => ({
+      ...category,
+      nodeList: category.nodeList.map(item => {
+        const isMcpTemplate =
+          item.type === StandardNodeType.Api &&
+          (item.icon_url?.includes('icon-plugin.jpg') ||
+            item.name === 'MCP 工具' ||
+            item.name === 'MCP Tool');
+        return isMcpTemplate ? { ...item, icon_url: MCP_PLUG_ICON_URI } : item;
+      }),
+    }));
 
   if (!isChatflow) {
     return nodeCategoryList;
@@ -94,7 +110,7 @@ export const useTemplateNodeList = (
         {},
         '嵌入其他已发布的对话流，执行嵌套对话任务',
       ),
-      icon_url: source.icon_url,
+      icon_url: CHATFLOW_NODE_ICON_URI,
       chatflowOnly: true,
     };
     const nextNodeList = [...category.nodeList];

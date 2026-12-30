@@ -84,7 +84,7 @@ export const EmbeddingDeleteModal = ({
           : tr('确认删除', 'Delete')
       }
       cancelText={tr('取消', 'Cancel')}
-      okButtonProps={{ type: 'danger', disabled: confirmDisabled }}
+      okButtonProps={{ color: 'red', disabled: confirmDisabled }}
       onOk={() =>
         onConfirm({
           force: needsRiskAck,
@@ -130,6 +130,7 @@ export const EmbeddingDeleteModal = ({
                   </div>
                   <div>
                     <Button
+                      color="secondary"
                       size="small"
                       theme="borderless"
                       className="!px-0 !text-[#2B5CFF]"
@@ -251,7 +252,7 @@ export const EmbeddingBreakingEditConfirmModal = ({
       confirmLoading={saving}
       okText={tr('已知晓风险，继续保存', 'Save Anyway')}
       cancelText={tr('取消', 'Cancel')}
-      okButtonProps={{ type: 'danger', disabled: !ackRisk }}
+      okButtonProps={{ color: 'red', disabled: !ackRisk }}
       onOk={onConfirm}
       width={540}
     >

@@ -70,7 +70,11 @@ export const DatasourcePickerModal: React.FC<DatasourcePickerModalProps> = ({
     }
     setLoadingConns(true);
     datasourceApi
-      .listConnections({ space_id: spaceId, keyword: keyword.trim(), page_size: 100 })
+      .listConnections({
+        space_id: spaceId,
+        keyword: keyword.trim(),
+        page_size: 100,
+      })
       .then(resp => {
         setConnections(resp.list || []);
         if (initialRef?.connectionID) {
@@ -100,12 +104,17 @@ export const DatasourcePickerModal: React.FC<DatasourcePickerModalProps> = ({
       title={
         mode === 'connection'
           ? tr('选择业务数据库连接', 'Select Database Connection')
-          : tr('选择数据库连接与已授权表', 'Select Connection & Authorized Table')
+          : tr(
+              '选择数据库连接与已授权表',
+              'Select Connection & Authorized Table',
+            )
       }
       width={mode === 'table' ? 820 : 620}
       onCancel={onClose}
       footer={
-        <Button onClick={onClose}>{tr('关闭', 'Close')}</Button>
+        <Button color="primary" onClick={onClose}>
+          {tr('关闭', 'Close')}
+        </Button>
       }
     >
       <div className="flex flex-col gap-[12px]">
@@ -194,7 +203,10 @@ export const DatasourcePickerModal: React.FC<DatasourcePickerModalProps> = ({
           {mode === 'table' ? (
             <div className="border border-solid coz-stroke-primary rounded-[8px] p-[8px]">
               <div className="text-[12px] font-medium coz-fg-secondary mb-[6px]">
-                {tr('第二步：选择已授权的数据表', 'Step 2: Select Authorized Table')}
+                {tr(
+                  '第二步：选择已授权的数据表',
+                  'Step 2: Select Authorized Table',
+                )}
               </div>
               {!selectedConnId ? (
                 <Empty

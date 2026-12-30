@@ -17,6 +17,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { tr } from '@newcoze-arch/i18n';
+import { ResourceObjectIcon } from '@newcoze-arch/bot-icons';
 import {
   RESOURCE_PICKER_CONDITIONS,
   UICompositionModal,
@@ -36,6 +37,7 @@ import {
 
 export interface SkillPickerOption {
   id: string;
+  icon_url?: string;
   slug: string;
   name: string;
   description: string;
@@ -175,26 +177,34 @@ export const SkillPickerModal = ({
                     key={sk.id}
                     className="p-[12px] rounded-[8px] border border-solid coz-stroke-primary coz-bg-max flex items-center justify-between gap-[12px]"
                   >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-[6px]">
-                        <Typography.Text strong className="truncate">
-                          {sk.name}
-                        </Typography.Text>
-                        <Tag size="small" color="purple">
-                          {sk.slug}
-                        </Tag>
-                        {sk.latest_version ? (
-                          <Tag size="small" color="cyan">
-                            v{sk.latest_version.replace(/^v/i, '')}
+                    <div className="flex items-center gap-[10px] min-w-0 flex-1">
+                      <ResourceObjectIcon
+                        kind="skills"
+                        iconUrl={sk.icon_url}
+                        size={36}
+                        alt={sk.name}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-[6px]">
+                          <Typography.Text strong className="truncate">
+                            {sk.name}
+                          </Typography.Text>
+                          <Tag size="small" color="purple">
+                            {sk.slug}
                           </Tag>
-                        ) : (
-                          <Tag size="small" color="grey">
-                            {tr('草稿', 'Draft')}
-                          </Tag>
-                        )}
-                      </div>
-                      <div className="text-[12px] coz-fg-dim truncate mt-[2px]">
-                        {sk.description || tr('暂无描述', 'No description')}
+                          {sk.latest_version ? (
+                            <Tag size="small" color="cyan">
+                              v{sk.latest_version.replace(/^v/i, '')}
+                            </Tag>
+                          ) : (
+                            <Tag size="small" color="grey">
+                              {tr('草稿', 'Draft')}
+                            </Tag>
+                          )}
+                        </div>
+                        <div className="text-[12px] coz-fg-dim truncate mt-[2px]">
+                          {sk.description || tr('暂无描述', 'No description')}
+                        </div>
                       </div>
                     </div>
                     <Button

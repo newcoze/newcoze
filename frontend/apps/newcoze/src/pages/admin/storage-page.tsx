@@ -347,7 +347,10 @@ export const AdminStoragePage = () => {
     if (form.type === 'localfs') {
       const root = (form.localfs_root || '').trim();
       if (!root) {
-        return tr('请填写本地存储根目录', 'Please enter the local storage root');
+        return tr(
+          '请填写本地存储根目录',
+          'Please enter the local storage root',
+        );
       }
       if (
         root !== '/data/newcoze-files' &&
@@ -391,7 +394,9 @@ export const AdminStoragePage = () => {
         method: 'POST',
         body: JSON.stringify(buildPayload()),
       });
-      Toast.success(tr('存储连通性测试通过', 'Storage connectivity check passed'));
+      Toast.success(
+        tr('存储连通性测试通过', 'Storage connectivity check passed'),
+      );
     } catch (e) {
       Toast.error((e as Error).message);
     } finally {
@@ -484,12 +489,12 @@ export const AdminStoragePage = () => {
       )}
 
       <AdminFormActions>
-        <Button loading={testing} onClick={handleTest}>
+        <Button color="primary" loading={testing} onClick={handleTest}>
           {tr('测试连通性', 'Test Connection')}
         </Button>
         <Button
           color="hgltplus"
-          className="!bg-[#2B5CFF]"
+          className="nc-btn-primary"
           loading={saving}
           onClick={handleSaveClick}
         >

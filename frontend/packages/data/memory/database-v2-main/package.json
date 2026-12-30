@@ -16,6 +16,7 @@
     "@coze-arch/coze-design": "0.0.7",
     "@douyinfe/semi-icons": "^2.105.2",
     "@douyinfe/semi-ui": "~2.105.2",
+    "@newcoze-arch/bot-icons": "workspace:*",
     "react-router-dom": "^6.30.6"
   },
   "devDependencies": {
@@ -35,4 +36,3 @@
     "react-dom": ">=18.2.0"
   }
 }
-

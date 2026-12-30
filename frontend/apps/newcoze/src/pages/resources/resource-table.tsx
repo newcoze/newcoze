@@ -16,7 +16,27 @@
 
 /* eslint-disable @newcoze-arch/max-line-per-function */
 import { isEnLocale, tr } from '@newcoze-arch/i18n';
-import { Avatar, Button, Table, Tag, Typography } from '@coze-arch/coze-design';
+import {
+  type ResourceIconKind,
+  ResourceObjectIcon,
+} from '@newcoze-arch/bot-icons';
+import { IconCozStar, IconCozStarFill } from '@coze-arch/coze-design/icons';
+import { Button, Table, Tag, Typography } from '@coze-arch/coze-design';
+
+const toResourceIconKind = (kind?: string): ResourceIconKind => {
+  switch (kind) {
+    case 'chatflows':
+    case 'workflows':
+    case 'knowledge':
+    case 'mcp':
+    case 'skills':
+    case 'files':
+    case 'databases':
+      return kind;
+    default:
+      return 'workflows';
+  }
+};
 
 export interface ResourceListItem {
   res_id: string;
@@ -96,7 +116,7 @@ export const StarToggleButton = ({
     ].join(' ')}
     data-testid="resource-star-toggle"
   >
-    {isStarred ? '★' : '☆'}
+    {isStarred ? <IconCozStarFill /> : <IconCozStar />}
   </button>
 );
 
@@ -195,12 +215,13 @@ export const ResourceTable = ({
               title: tr('名称', 'Name'),
               render: (_: unknown, r: ResourceListItem) => (
                 <div className="flex items-center gap-[10px] min-w-0">
-                  <Avatar
-                    src={r.icon_url}
-                    className="w-[32px] h-[32px] rounded-[6px] shrink-0"
-                  >
-                    {(r.name || '?').slice(0, 1).toUpperCase()}
-                  </Avatar>
+                  <ResourceObjectIcon
+                    kind={toResourceIconKind(kind)}
+                    iconUri={r.icon_uri}
+                    iconUrl={r.icon_url}
+                    size={32}
+                    alt={r.name}
+                  />
                   <div className="min-w-0">
                     <Typography.Text
                       ellipsis={{ showTooltip: true, rows: 1 }}
@@ -409,6 +430,7 @@ export const ResourceTable = ({
                   />
                   {isDatabase && canEdit && onEdit ? (
                     <Button
+                      color="secondary"
                       size="small"
                       theme="borderless"
                       onClick={() => onEdit(r)}
@@ -419,8 +441,7 @@ export const ResourceTable = ({
                   {canEdit ? (
                     <Button
                       size="small"
-                      theme="borderless"
-                      type="danger"
+                      color="redhglt"
                       onClick={() => onDelete(r)}
                     >
                       {tr('删除', 'Delete')}

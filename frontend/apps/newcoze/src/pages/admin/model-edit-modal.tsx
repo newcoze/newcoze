@@ -73,7 +73,9 @@ const ProtocolExtraFields = ({
         </div>
         {editing.by_azure ? (
           <div>
-            <div className="text-[13px] mb-[4px]">Azure API Version</div>
+            <div className="text-[13px] font-medium mb-[6px]">
+              Azure API Version
+            </div>
             <Input
               value={editing.api_version}
               onChange={v => onChange(p => (p ? { ...p, api_version: v } : p))}
@@ -95,7 +97,7 @@ const ProtocolExtraFields = ({
     return (
       <div className="flex flex-col gap-[10px]">
         <div>
-          <div className="text-[13px] mb-[4px]">
+          <div className="text-[13px] font-medium mb-[6px]">
             {tr('Gemini 接入平台', 'Gemini Platform')}
           </div>
           <Select
@@ -116,7 +118,9 @@ const ProtocolExtraFields = ({
         {editing.gemini_backend === GEMINI_BACKEND_VERTEX_AI ? (
           <div className="grid grid-cols-2 gap-[12px]">
             <div>
-              <div className="text-[13px] mb-[4px]">GCP Project</div>
+              <div className="text-[13px] font-medium mb-[6px]">
+                GCP Project
+              </div>
               <Input
                 value={editing.gemini_project}
                 onChange={v =>
@@ -132,7 +136,7 @@ const ProtocolExtraFields = ({
               </div>
             </div>
             <div>
-              <div className="text-[13px] mb-[4px]">Location</div>
+              <div className="text-[13px] font-medium mb-[6px]">Location</div>
               <Input
                 value={editing.gemini_location}
                 onChange={v =>
@@ -184,11 +188,12 @@ export const ModelEditModal = ({
       okText={tr('保存', 'Save')}
       cancelText={tr('取消', 'Cancel')}
       width={560}
+      okButtonColor="brand"
     >
       {editing ? (
         <div className="flex flex-col gap-[12px]">
           <div>
-            <div className="text-[13px] mb-[4px]">
+            <div className="text-[13px] font-medium mb-[6px]">
               {tr('接口格式', 'API Format')}
             </div>
             <Select
@@ -207,7 +212,7 @@ export const ModelEditModal = ({
             </div>
           </div>
           <div>
-            <div className="text-[13px] mb-[4px]">
+            <div className="text-[13px] font-medium mb-[6px]">
               {tr('显示名称 *', 'Display Name *')}
             </div>
             <Input
@@ -226,7 +231,7 @@ export const ModelEditModal = ({
             </div>
           </div>
           <div>
-            <div className="text-[13px] mb-[4px]">Base URL</div>
+            <div className="text-[13px] font-medium mb-[6px]">Base URL</div>
             <Input
               value={editing.base_url}
               onChange={v => onChange(p => (p ? { ...p, base_url: v } : p))}
@@ -240,7 +245,7 @@ export const ModelEditModal = ({
             </div>
           </div>
           <div>
-            <div className="text-[13px] mb-[4px]">Model ID</div>
+            <div className="text-[13px] font-medium mb-[6px]">Model ID</div>
             <Input
               value={editing.model}
               onChange={v => onChange(p => (p ? { ...p, model: v } : p))}
@@ -254,7 +259,7 @@ export const ModelEditModal = ({
             </div>
           </div>
           <div>
-            <div className="text-[13px] mb-[4px]">
+            <div className="text-[13px] font-medium mb-[6px]">
               API Key{' '}
               {editing.id
                 ? tr('（留空保留原密钥）', '(leave blank to keep current key)')
@@ -273,7 +278,7 @@ export const ModelEditModal = ({
             </div>
           </div>
           <div>
-            <div className="text-[13px] mb-[4px]">
+            <div className="text-[13px] font-medium mb-[6px]">
               {tr('深度思考 / 推理模式', 'Reasoning / Thinking Mode')}
             </div>
             <Select
@@ -294,7 +299,7 @@ export const ModelEditModal = ({
           <ProtocolExtraFields editing={editing} onChange={onChange} />
           <div className="flex flex-col gap-[10px]">
             <div>
-              <div className="text-[13px] mb-[4px]">Max Tokens</div>
+              <div className="text-[13px] font-medium mb-[6px]">Max Tokens</div>
               <InputNumber
                 min={0}
                 value={editing.max_tokens}
@@ -318,7 +323,10 @@ export const ModelEditModal = ({
                   }
                 />
                 <span className="text-[13px]">
-                  {tr('内联发送图片数据 (Base64)', 'Inline Image Data (Base64)')}
+                  {tr(
+                    '内联发送图片数据 (Base64)',
+                    'Inline Image Data (Base64)',
+                  )}
                 </span>
               </div>
               <div className="text-[12px] coz-fg-secondary">
@@ -337,7 +345,10 @@ export const ModelEditModal = ({
                   }
                 />
                 <span className="text-[13px]">
-                  {tr('跳过 HTTPS 证书校验', 'Skip TLS Certificate Verification')}
+                  {tr(
+                    '跳过 HTTPS 证书校验',
+                    'Skip TLS Certificate Verification',
+                  )}
                 </span>
               </div>
               <div className="text-[12px] coz-fg-secondary">

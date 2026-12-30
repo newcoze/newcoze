@@ -142,21 +142,21 @@ const buildApiKeyColumns = ({
         </span>
       ) : (
         <div className="flex items-center gap-[8px]">
-          <Button size="small" onClick={() => openEditSpaces(r)}>
+          <Button
+            color="primary"
+            size="small"
+            onClick={() => openEditSpaces(r)}
+          >
             {tr('绑定空间', 'Spaces')}
           </Button>
           <Button
+            color="primary"
             size="small"
             onClick={() => setStatus(r, r.status === 1 ? 0 : 1)}
           >
             {r.status === 1 ? tr('禁用', 'Disable') : tr('启用', 'Enable')}
           </Button>
-          <Button
-            size="small"
-            theme="borderless"
-            type="danger"
-            onClick={() => revokeKey(r)}
-          >
+          <Button color="redhglt" size="small" onClick={() => revokeKey(r)}>
             {tr('吊销', 'Revoke')}
           </Button>
         </div>
@@ -185,7 +185,9 @@ const SpaceBindingFields = ({
   onChangeSpaceIds: (ids: string[]) => void;
 }) => (
   <div className="flex flex-col gap-[8px]">
-    <div className="text-[13px]">{tr('绑定工作空间 *', 'Bound Workspaces *')}</div>
+    <div className="text-[13px]">
+      {tr('绑定工作空间 *', 'Bound Workspaces *')}
+    </div>
     <RadioGroup
       value={allSpaces ? 'all' : 'selected'}
       onChange={e => onChangeAllSpaces(e.target.value === 'all')}
@@ -194,18 +196,28 @@ const SpaceBindingFields = ({
         {tr('指定工作空间（支持多选）', 'Selected workspaces (multi-select)')}
       </Radio>
       <Radio value="all">
-        {tr('全部空间（含未来新增空间）', 'All workspaces (including future ones)')}
+        {tr(
+          '全部空间（含未来新增空间）',
+          'All workspaces (including future ones)',
+        )}
       </Radio>
     </RadioGroup>
     {!allSpaces ? (
       <Select
         multiple
         filter
-        placeholder={tr('选择一个或多个工作空间', 'Select one or more workspaces')}
+        placeholder={tr(
+          '选择一个或多个工作空间',
+          'Select one or more workspaces',
+        )}
         value={spaceIds}
         onChange={v =>
           onChangeSpaceIds(
-            Array.isArray(v) ? v.map(item => String(item)) : v ? [String(v)] : [],
+            Array.isArray(v)
+              ? v.map(item => String(item))
+              : v
+                ? [String(v)]
+                : [],
           )
         }
         optionList={spaces.map(s => ({ label: s.name, value: s.id }))}
@@ -248,6 +260,7 @@ const CreateApiKeyModal = ({
     onOk={onOk}
     okText={tr('生成', 'Generate')}
     cancelText={tr('取消', 'Cancel')}
+    okButtonColor="brand"
   >
     <div className="flex flex-col gap-[12px]">
       <SpaceBindingFields
@@ -264,7 +277,7 @@ const CreateApiKeyModal = ({
         onChangeSpaceIds={space_ids => onChange(f => ({ ...f, space_ids }))}
       />
       <div>
-        <div className="text-[13px] mb-[4px]">
+        <div className="text-[13px] font-medium mb-[6px]">
           {tr('密钥名称 *', 'Key Name *')}
         </div>
         <Input
@@ -277,7 +290,7 @@ const CreateApiKeyModal = ({
         />
       </div>
       <div>
-        <div className="text-[13px] mb-[4px]">
+        <div className="text-[13px] font-medium mb-[6px]">
           {tr('有效期', 'Expiration')}
         </div>
         <Select
@@ -318,7 +331,10 @@ const EditApiKeySpacesModal = ({
   <Modal
     title={
       target
-        ? tr(`修改绑定空间：${target.name}`, `Edit Bound Workspaces: ${target.name}`)
+        ? tr(
+            `修改绑定空间：${target.name}`,
+            `Edit Bound Workspaces: ${target.name}`,
+          )
         : tr('修改绑定空间', 'Edit Bound Workspaces')
     }
     visible={Boolean(target)}
@@ -326,6 +342,7 @@ const EditApiKeySpacesModal = ({
     onOk={onOk}
     okText={tr('保存', 'Save')}
     cancelText={tr('取消', 'Cancel')}
+    okButtonColor="brand"
   >
     <SpaceBindingFields
       spaces={spaces}
@@ -354,6 +371,8 @@ const PlainKeyModal = ({
     onOk={onClose}
     cancelButtonProps={{ style: { display: 'none' } }}
     okText={tr('我已保存', 'I Have Saved It')}
+    cancelText={tr('取消', 'Cancel')}
+    okButtonColor="brand"
   >
     <div className="flex flex-col gap-[12px]">
       <p className="text-[13px] text-amber-600 m-0">
@@ -364,6 +383,7 @@ const PlainKeyModal = ({
       </p>
       <Input value={plainKeyOnce || ''} readOnly />
       <Button
+        color="primary"
         onClick={async () => {
           if (!plainKeyOnce) {
             return;
@@ -472,7 +492,10 @@ const useAdminApiKeys = () => {
   }, [load]);
 
   const handleCreate = async () => {
-    if ((!form.all_spaces && form.space_ids.length === 0) || !form.name.trim()) {
+    if (
+      (!form.all_spaces && form.space_ids.length === 0) ||
+      !form.name.trim()
+    ) {
       Toast.warning(
         tr(
           '请选择绑定工作空间并填写密钥名称',
@@ -554,17 +577,14 @@ const useAdminApiKeys = () => {
 
   const revokeKey = (k: AdminApiKey) => {
     Modal.confirm({
-      title: tr(
-        `吊销 API Key「${k.name}」？`,
-        `Revoke API key "${k.name}"?`,
-      ),
+      title: tr(`吊销 API Key「${k.name}」？`, `Revoke API key "${k.name}"?`),
       content: tr(
         '吊销后不可恢复，携带该密钥的所有线上 SDK 与 OpenAPI 请求将立即鉴权失败（返回 HTTP 401）。若仅需临时停用排查，建议先使用「禁用」。',
         'This action cannot be undone. All live SDK and OpenAPI requests using this key will immediately fail authentication (HTTP 401). To pause traffic temporarily, use "Disable" instead.',
       ),
       okText: tr('确认吊销', 'Revoke'),
       cancelText: tr('取消', 'Cancel'),
-      okButtonProps: { type: 'danger' },
+      okButtonProps: { color: 'red' },
       onOk: async () => {
         try {
           await adminFetch(`/api/admin/api_keys/${k.id}`, {
@@ -651,7 +671,7 @@ export const AdminApiKeysPage = () => {
       extra={
         <Button
           color="hgltplus"
-          className="!bg-[#2B5CFF]"
+          className="nc-btn-primary"
           onClick={() => setCreateOpen(true)}
         >
           {tr('生成 API Key', 'Generate API Key')}
@@ -671,7 +691,9 @@ export const AdminApiKeysPage = () => {
             optionList={spaces.map(s => ({ label: s.name, value: s.id }))}
           />
         </div>
-        <Button onClick={load}>{tr('刷新', 'Refresh')}</Button>
+        <Button color="primary" onClick={load}>
+          {tr('刷新', 'Refresh')}
+        </Button>
       </div>
 
       <div className="coz-bg-max rounded-[12px] border border-solid coz-stroke-primary p-[12px]">

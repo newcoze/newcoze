@@ -190,6 +190,8 @@ export const CreateSkillModal = ({
         reset();
         onCancel();
       }}
+      cancelText={tr('取消', 'Cancel')}
+      okButtonColor="brand"
     >
       <Tabs
         activeKey={activeTab}
@@ -198,7 +200,7 @@ export const CreateSkillModal = ({
         <TabPane tab={tr('新建 Skill', 'Create Skill')} itemKey="create">
           <div className="flex flex-col gap-[12px] pt-[12px]">
             <div>
-              <div className="text-[13px] font-medium mb-[4px]">
+              <div className="text-[13px] font-medium mb-[6px]">
                 {tr('名称', 'Name')} <span className="text-red-500">*</span>
               </div>
               <Input
@@ -216,7 +218,7 @@ export const CreateSkillModal = ({
               />
             </div>
             <div>
-              <div className="text-[13px] font-medium mb-[4px]">
+              <div className="text-[13px] font-medium mb-[6px]">
                 {tr('标识（Slug）', 'Identifier (Slug)')}
               </div>
               <Input
@@ -238,7 +240,7 @@ export const CreateSkillModal = ({
               </div>
             </div>
             <div>
-              <div className="text-[13px] font-medium mb-[4px]">
+              <div className="text-[13px] font-medium mb-[6px]">
                 {tr('触发场景与能力说明', 'Trigger Scenarios & Capabilities')}{' '}
                 <span className="text-red-500">*</span>
               </div>
@@ -257,7 +259,7 @@ export const CreateSkillModal = ({
         <TabPane tab={tr('导入已有 Skill', 'Import Skill')} itemKey="import">
           <div className="flex flex-col gap-[12px] pt-[12px]">
             <div>
-              <div className="text-[13px] font-medium mb-[4px]">
+              <div className="text-[13px] font-medium mb-[6px]">
                 {tr(
                   '上传 .zip 压缩包或 SKILL.md 文件',
                   'Upload .zip Archive or SKILL.md',
@@ -270,7 +272,7 @@ export const CreateSkillModal = ({
                   const f = e.target.files?.[0] ?? null;
                   setImportFile(f);
                 }}
-                className="block w-full text-[13px]"
+                className="block w-full text-[13px] text-gray-600 file:mr-3 file:rounded-[6px] file:border-0 file:bg-[#2B5CFF]/10 file:px-[12px] file:py-[6px] file:text-[13px] file:font-medium file:text-[#2B5CFF] hover:file:bg-[#2B5CFF]/20"
               />
               <div className="text-[12px] coz-fg-dim mt-[4px]">
                 {tr(
@@ -280,7 +282,7 @@ export const CreateSkillModal = ({
               </div>
             </div>
             <div>
-              <div className="text-[13px] font-medium mb-[4px]">
+              <div className="text-[13px] font-medium mb-[6px]">
                 {tr('自定义标识 Slug（可选）', 'Custom Slug (Optional)')}
               </div>
               <Input
@@ -293,7 +295,7 @@ export const CreateSkillModal = ({
               />
             </div>
             <div>
-              <div className="text-[13px] font-medium mb-[4px]">
+              <div className="text-[13px] font-medium mb-[6px]">
                 {tr('或直接粘贴 SKILL.md 内容', 'Or Paste SKILL.md Content')}
               </div>
               <TextArea

@@ -44,7 +44,9 @@ export const createApiNodeInfo = (
     data: {
       nodeMeta: {
         title: name,
-        icon: templateIcon,
+        icon:
+          (apiParams as { plugin_icon?: string } | undefined)?.plugin_icon ||
+          templateIcon,
         subtitle: `${plugin_name}:${name}`,
         description: desc,
       },

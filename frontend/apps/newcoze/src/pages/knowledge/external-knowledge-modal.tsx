@@ -96,7 +96,7 @@ const ExternalProtocolFields = ({
     </div>
 
     <div>
-      <div className="text-[13px] mb-[4px]">
+      <div className="text-[13px] font-medium mb-[6px]">
         {tr('检索服务地址 (Endpoint URL) *', 'Endpoint URL *')}
       </div>
       <Input
@@ -110,7 +110,9 @@ const ExternalProtocolFields = ({
     </div>
 
     <div>
-      <div className="text-[13px] mb-[4px]">API Key（Bearer Token）</div>
+      <div className="text-[13px] font-medium mb-[6px]">
+        API Key（Bearer Token）
+      </div>
       <Input
         mode="password"
         value={apiKey}
@@ -123,8 +125,11 @@ const ExternalProtocolFields = ({
     </div>
 
     <div>
-      <div className="text-[13px] mb-[4px]">
-        {tr('远端知识库标识 (knowledge_id) *', 'Remote Knowledge ID (knowledge_id) *')}
+      <div className="text-[13px] font-medium mb-[6px]">
+        {tr(
+          '远端知识库标识 (knowledge_id) *',
+          'Remote Knowledge ID (knowledge_id) *',
+        )}
       </div>
       <Input
         value={externalKnowledgeId}
@@ -138,7 +143,7 @@ const ExternalProtocolFields = ({
 
     <div className="grid grid-cols-2 gap-[12px]">
       <div>
-        <div className="text-[13px] mb-[4px]">
+        <div className="text-[13px] font-medium mb-[6px]">
           {tr('请求超时 (ms)', 'Request Timeout (ms)')}
         </div>
         <InputNumber
@@ -151,8 +156,11 @@ const ExternalProtocolFields = ({
         />
       </div>
       <div>
-        <div className="text-[13px] mb-[4px]">
-          {tr('默认最低相关分 (0~1，可选)', 'Default Min Score (0–1, Optional)')}
+        <div className="text-[13px] font-medium mb-[6px]">
+          {tr(
+            '默认最低相关分 (0~1，可选)',
+            'Default Min Score (0–1, Optional)',
+          )}
         </div>
         <InputNumber
           style={{ width: '100%' }}
@@ -171,7 +179,7 @@ const ExternalProtocolFields = ({
     </div>
 
     <div className="flex items-center justify-between pt-[4px]">
-      <Button size="small" loading={testing} onClick={onTest}>
+      <Button color="primary" size="small" loading={testing} onClick={onTest}>
         {tr('测试连接', 'Test Connection')}
       </Button>
       {testResult ? (
@@ -404,6 +412,8 @@ export const CreateKnowledgeModal = ({
       onCancel={handleClose}
       onOk={handleCreate}
       okText={tr('创建', 'Create')}
+      cancelText={tr('取消', 'Cancel')}
+      okButtonColor="brand"
     >
       <div className="flex flex-col gap-[14px]">
         <div>
@@ -419,10 +429,16 @@ export const CreateKnowledgeModal = ({
             }}
           >
             <Radio value="internal">
-              {tr('自建知识库（上传文档托管）', 'Built-in (Upload & host docs)')}
+              {tr(
+                '自建知识库（上传文档托管）',
+                'Built-in (Upload & host docs)',
+              )}
             </Radio>
             <Radio value="external">
-              {tr('外部知识库（对接既有检索服务）', 'External (Connect existing RAG)')}
+              {tr(
+                '外部知识库（对接既有检索服务）',
+                'External (Connect existing RAG)',
+              )}
             </Radio>
           </RadioGroup>
           <div className="text-[12px] coz-fg-secondary mt-[6px]">
@@ -439,7 +455,9 @@ export const CreateKnowledgeModal = ({
         </div>
 
         <div>
-          <div className="text-[13px] mb-[4px]">{tr('名称 *', 'Name *')}</div>
+          <div className="text-[13px] font-medium mb-[6px]">
+            {tr('名称 *', 'Name *')}
+          </div>
           <Input
             value={name}
             onChange={setName}
@@ -451,7 +469,7 @@ export const CreateKnowledgeModal = ({
         </div>
 
         <div>
-          <div className="text-[13px] mb-[4px]">
+          <div className="text-[13px] font-medium mb-[6px]">
             {tr('内容范围与业务用途', 'Scope & Business Purpose')}
           </div>
           <Input

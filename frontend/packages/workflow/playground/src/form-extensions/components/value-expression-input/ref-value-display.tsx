@@ -37,6 +37,7 @@ import { Popover, Tag } from '@coze-arch/coze-design';
 
 import GlobalVarIcon from '@/form-extensions/components/tree-variable-selector/global-var-icon';
 import { NodeIconOutlined } from '@/components/node-icon';
+import { useObjectNodeIconUrl } from '@/utils/object-node-icon';
 
 import { useValueExpressionInputContext } from './context';
 
@@ -82,6 +83,12 @@ export const RefValueDisplay: FC<RefValueDisplayProps> = props => {
   const isNodeVariable = workflowVariable?.keyPath?.length === 1;
   const { testId } = useValueExpressionInputContext();
   const { concatTestId } = useNodeTestId();
+  const node = workflowVariable?.node;
+  const nodeDataEntity = node?.getData<WorkflowNodeData>(WorkflowNodeData);
+  const nodeData = nodeDataEntity?.getNodeData<keyof NodeData>();
+  const objectIconUrl = useObjectNodeIconUrl(
+    nodeData as Record<string, unknown> | undefined,
+  );
 
   const warningMessage = useMemo(() => {
     if (!variableTypeConstraints) {
@@ -128,9 +135,6 @@ export const RefValueDisplay: FC<RefValueDisplayProps> = props => {
     );
   }
 
-  const node = workflowVariable?.node;
-  const nodeDataEntity = node?.getData<WorkflowNodeData>(WorkflowNodeData);
-  const nodeData = nodeDataEntity?.getNodeData<keyof NodeData>();
   const [_dimColor, nameColor] = COLORS_MAP[tagColor];
   const workflowNode = node && new WorkflowNode(node);
   const globalVarAlias = getGlobalVariableAlias(
@@ -168,7 +172,11 @@ export const RefValueDisplay: FC<RefValueDisplayProps> = props => {
                 </span>
               ) : (
                 <NodeIconOutlined
-                  icon={workflowNode?.icon || (nodeData?.icon as string)}
+                  icon={
+                    objectIconUrl ||
+                    workflowNode?.icon ||
+                    (nodeData?.icon as string)
+                  }
                 />
               )}
               <span className="coz-fg-secondary truncate ml-0.5 text-[12px] font-medium">
@@ -225,7 +233,11 @@ export const RefValueDisplay: FC<RefValueDisplayProps> = props => {
               </span>
             ) : (
               <NodeIconOutlined
-                icon={workflowNode?.icon || (nodeData?.icon as string)}
+                icon={
+                  objectIconUrl ||
+                  workflowNode?.icon ||
+                  (nodeData?.icon as string)
+                }
                 size={14}
               />
             )}

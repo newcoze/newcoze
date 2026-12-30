@@ -21,6 +21,10 @@ import { type APIParameter } from '@newcoze-workflow/base/api';
 import { REPORT_EVENTS as ReportEventNames } from '@newcoze-arch/report-events';
 import { I18n } from '@newcoze-arch/i18n';
 import { CustomError } from '@newcoze-arch/bot-error';
+import {
+  type ResourceIconKind,
+  ResourceObjectIcon,
+} from '@newcoze-arch/bot-icons';
 import { IconCozCopy, IconCozInfoCircle } from '@coze-arch/coze-design/icons';
 import { Tag, Toast } from '@coze-arch/coze-design';
 
@@ -32,6 +36,7 @@ import { TypeMap } from './constants';
 
 interface BoundItemCardProps {
   iconUrl?: string;
+  iconKind?: ResourceIconKind;
   title: string;
   pasteTitle?: string;
   params?: Array<APIParameter>;
@@ -49,6 +54,7 @@ export const BoundItemCard: FC<BoundItemCardProps> = props => {
     title,
     pasteTitle,
     iconUrl,
+    iconKind,
     description,
     onRemove,
     settingRender,
@@ -118,7 +124,13 @@ export const BoundItemCard: FC<BoundItemCardProps> = props => {
 
   return (
     <IconNameDescCard
-      icon={iconUrl}
+      icon={
+        iconKind ? (
+          <ResourceObjectIcon kind={iconKind} iconUrl={iconUrl} size={32} />
+        ) : (
+          iconUrl
+        )
+      }
       name={title}
       description={description as string}
       onRemove={onRemove}

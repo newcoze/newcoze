@@ -184,12 +184,16 @@ const RerankApiKeyControl = ({
         state.clearApiKey
           ? tr('保存后将清空已存密钥', 'Saved key will be cleared upon saving')
           : state.apiKeyMasked
-            ? tr('留空保留原密钥，填写新值则替换', 'Leave blank to keep current key, or enter new key')
+            ? tr(
+                '留空保留原密钥，填写新值则替换',
+                'Leave blank to keep current key, or enter new key',
+              )
             : 'sk-...'
       }
     />
     {state.apiKeyMasked ? (
       <Button
+        color="primary"
         type={state.clearApiKey ? 'primary' : 'tertiary'}
         onClick={onToggleClear}
       >
@@ -279,16 +283,10 @@ const useRerankFormState = () => {
       );
     }
     if ((s.provider === 'cohere' || s.provider === 'tei') && !baseUrl) {
-      return tr(
-        '请填写接口地址 (Base URL)',
-        'Please enter the Base URL',
-      );
+      return tr('请填写接口地址 (Base URL)', 'Please enter the Base URL');
     }
     if (s.provider !== 'tei' && !s.model.trim()) {
-      return tr(
-        '请填写模型标识 (Model)',
-        'Please enter the model identifier',
-      );
+      return tr('请填写模型标识 (Model)', 'Please enter the model identifier');
     }
     return null;
   }, []);
@@ -341,10 +339,7 @@ const useRerankFormState = () => {
       });
       await loadRerank();
       Toast.success(
-        tr(
-          '精排模型配置已保存并立即生效',
-          'Rerank settings saved and applied',
-        ),
+        tr('精排模型配置已保存并立即生效', 'Rerank settings saved and applied'),
       );
     } catch (e) {
       Toast.error((e as Error).message);
@@ -425,8 +420,7 @@ export const RerankConfigSection = () => {
   } = useRerankFormState();
 
   const providers = getRerankProviders();
-  const providerMeta =
-    getRerankProviderMap()[state.provider] || providers[0];
+  const providerMeta = getRerankProviderMap()[state.provider] || providers[0];
 
   return (
     <>
@@ -546,13 +540,18 @@ export const RerankConfigSection = () => {
       <AdminFormActions>
         <Button
           color="hgltplus"
-          className="!bg-[#2B5CFF]"
+          className="nc-btn-primary"
           loading={saving || loading}
           onClick={handleSave}
         >
           {tr('保存重排配置', 'Save Rerank Settings')}
         </Button>
-        <Button loading={testing} disabled={loading} onClick={handleTest}>
+        <Button
+          color="primary"
+          loading={testing}
+          disabled={loading}
+          onClick={handleTest}
+        >
           {tr('测试连通性', 'Test Connection')}
         </Button>
       </AdminFormActions>

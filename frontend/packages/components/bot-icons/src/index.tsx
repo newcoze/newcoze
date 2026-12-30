@@ -1163,3 +1163,5 @@ export const IconCozArrowDown = IconFactory(<SvgCozArrowDownIcon />);
 export const IconCozArrowDownLeft = IconFactory(<SvgCozArrowDownLeftIcon />);
 export const IconDiamondFill = IconFactory(<SvgDiamondFill />);
 export const IconCheckMark = IconFactory(<SvgCozCheckMark />);
+
+export * from './resource-kind-icons';

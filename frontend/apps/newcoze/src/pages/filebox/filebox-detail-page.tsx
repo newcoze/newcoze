@@ -20,6 +20,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useSpaceStore } from '@newcoze-foundation/space-store';
 import { tr } from '@newcoze-arch/i18n';
+import { ResourceObjectIcon } from '@newcoze-arch/bot-icons';
 import {
   IconCozArrowLeft,
   IconCozInfoCircle,
@@ -394,6 +395,7 @@ export const FileBoxDetailPage = () => {
 
   const handleDeletePath = (targetPath: string, isFolder: boolean) => {
     Modal.confirm({
+      cancelText: tr('取消', 'Cancel'),
       title: isFolder
         ? tr(
             `确认删除目录「${targetPath}」？`,
@@ -410,7 +412,7 @@ export const FileBoxDetailPage = () => {
             'Subsequent Agent and script runs will no longer see this file; in-flight calls remain unaffected.',
           ),
       okText: tr('删除', 'Delete'),
-      okButtonProps: { type: 'danger' },
+      okButtonProps: { color: 'red' },
       onOk: async () => {
         try {
           await fileboxApi.deletePath({
@@ -524,33 +526,13 @@ export const FileBoxDetailPage = () => {
             color="secondary"
             onClick={() => navigate(`/space/${space_id}/files`)}
           />
-          {box?.icon_url ? (
-            <img
-              src={box.icon_url}
-              alt={box.name}
-              className="w-[36px] h-[36px] rounded-[9px] object-cover shrink-0 border border-solid coz-stroke-primary"
-            />
-          ) : (
-            <div
-              className="w-[36px] h-[36px] rounded-[9px] shrink-0 flex items-center justify-center text-white"
-              style={{
-                background: 'linear-gradient(135deg, #EA580C 0%, #F59E0B 100%)',
-              }}
-            >
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
-              </svg>
-            </div>
-          )}
+          <ResourceObjectIcon
+            kind="files"
+            iconUri={box?.icon_uri}
+            iconUrl={box?.icon_url}
+            size={36}
+            alt={box?.name}
+          />
           <div className="min-w-0 flex flex-col justify-center gap-[2px] pl-[2px]">
             <div className="flex items-center gap-[4px] min-w-0">
               <span className="text-[14px] font-semibold coz-fg-plus truncate max-w-[300px]">
@@ -606,7 +588,9 @@ export const FileBoxDetailPage = () => {
             </div>
           ) : null}
           {canEdit ? (
-            <Button onClick={openSettings}>{tr('设置', 'Settings')}</Button>
+            <Button size="default" color="primary" onClick={openSettings}>
+              {tr('设置', 'Settings')}
+            </Button>
           ) : null}
         </div>
       </div>
@@ -627,7 +611,7 @@ export const FileBoxDetailPage = () => {
                 <Button
                   size="small"
                   color="hgltplus"
-                  className="!bg-[#2B5CFF]"
+                  className="nc-btn-primary"
                   loading={uploading}
                   onClick={() => fileInputRef.current?.click()}
                 >
@@ -635,6 +619,7 @@ export const FileBoxDetailPage = () => {
                 </Button>
                 <Button
                   size="small"
+                  color="primary"
                   loading={uploading}
                   onClick={() => zipInputRef.current?.click()}
                 >
@@ -642,6 +627,7 @@ export const FileBoxDetailPage = () => {
                 </Button>
                 <Button
                   size="small"
+                  color="primary"
                   onClick={() => {
                     setNewFilePath('');
                     setNewFileContent('');
@@ -720,6 +706,7 @@ export const FileBoxDetailPage = () => {
                       onClick={e => e.stopPropagation()}
                     >
                       <Button
+                        color="secondary"
                         size="mini"
                         theme="borderless"
                         onClick={() => {
@@ -730,9 +717,8 @@ export const FileBoxDetailPage = () => {
                         {tr('重命名', 'Rename')}
                       </Button>
                       <Button
+                        color="redhglt"
                         size="mini"
-                        theme="borderless"
-                        type="danger"
                         onClick={() => handleDeletePath(fullFolder, true)}
                       >
                         {tr('删除', 'Delete')}
@@ -774,6 +760,7 @@ export const FileBoxDetailPage = () => {
                       onClick={e => e.stopPropagation()}
                     >
                       <Button
+                        color="secondary"
                         size="mini"
                         theme="borderless"
                         onClick={() => {
@@ -787,9 +774,8 @@ export const FileBoxDetailPage = () => {
                         {tr('移动', 'Move')}
                       </Button>
                       <Button
+                        color="redhglt"
                         size="mini"
-                        theme="borderless"
-                        type="danger"
                         onClick={() => handleDeletePath(entry.path, false)}
                       >
                         {tr('删除', 'Delete')}
@@ -840,6 +826,7 @@ export const FileBoxDetailPage = () => {
                 </div>
                 <div className="flex items-center gap-[8px]">
                   <Button
+                    color="primary"
                     size="small"
                     onClick={() => {
                       window.open(
@@ -858,7 +845,7 @@ export const FileBoxDetailPage = () => {
                     <Button
                       size="small"
                       color="hgltplus"
-                      className="!bg-[#2B5CFF]"
+                      className="nc-btn-primary"
                       disabled={!contentDirty}
                       loading={savingContent}
                       onClick={handleSaveTextContent}
@@ -918,10 +905,12 @@ export const FileBoxDetailPage = () => {
         onCancel={() => setNewFileOpen(false)}
         onOk={handleCreateTextFile}
         okText={tr('创建', 'Create')}
+        cancelText={tr('取消', 'Cancel')}
+        okButtonColor="brand"
       >
         <div className="flex flex-col gap-[12px]">
           <div>
-            <div className="text-[13px] mb-[4px]">
+            <div className="text-[13px] font-medium mb-[6px]">
               {tr('相对文件路径 *', 'Relative File Path *')}
             </div>
             <Input
@@ -938,7 +927,7 @@ export const FileBoxDetailPage = () => {
             />
           </div>
           <div>
-            <div className="text-[13px] mb-[4px]">
+            <div className="text-[13px] font-medium mb-[6px]">
               {tr('文件内容', 'File Content')}
             </div>
             <TextArea
@@ -965,6 +954,8 @@ export const FileBoxDetailPage = () => {
         onCancel={() => setRenameTarget(null)}
         onOk={handleRenameConfirm}
         okText={tr('确认', 'Confirm')}
+        cancelText={tr('取消', 'Cancel')}
+        okButtonColor="brand"
       >
         <div className="flex flex-col gap-[8px]">
           <div className="text-[12px] coz-fg-dim">
@@ -987,20 +978,24 @@ export const FileBoxDetailPage = () => {
         onCancel={() => setSettingsOpen(false)}
         onOk={handleSaveSettings}
         okText={tr('保存', 'Save')}
+        cancelText={tr('取消', 'Cancel')}
+        okButtonColor="brand"
       >
         <div className="flex flex-col gap-[12px]">
           <div>
-            <div className="text-[13px] mb-[4px]">{tr('名称 *', 'Name *')}</div>
+            <div className="text-[13px] font-medium mb-[6px]">
+              {tr('名称 *', 'Name *')}
+            </div>
             <Input value={editName} onChange={setEditName} />
           </div>
           <div>
-            <div className="text-[13px] mb-[4px]">
+            <div className="text-[13px] font-medium mb-[6px]">
               {tr('挂载目录标识 (Slug) *', 'Mount Slug *')}
             </div>
             <Input value={editSlug} onChange={setEditSlug} />
           </div>
           <div>
-            <div className="text-[13px] mb-[4px]">
+            <div className="text-[13px] font-medium mb-[6px]">
               {tr('内容与用途说明', 'Purpose & Contents')}
             </div>
             <TextArea
@@ -1010,7 +1005,7 @@ export const FileBoxDetailPage = () => {
             />
           </div>
           <div>
-            <div className="text-[13px] mb-[4px]">
+            <div className="text-[13px] font-medium mb-[6px]">
               {tr('容量配额（MB）', 'Storage Quota (MB)')}
             </div>
             <InputNumber

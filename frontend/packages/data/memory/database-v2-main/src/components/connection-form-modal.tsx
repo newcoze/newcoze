@@ -26,11 +26,7 @@ import {
   Toast,
 } from '@coze-arch/coze-design';
 
-import {
-  DB_TYPE_META,
-  type DatasourceConnection,
-  type DBType,
-} from '../types';
+import { DB_TYPE_META, type DatasourceConnection, type DBType } from '../types';
 import { datasourceApi } from '../api/datasource-api';
 import { tr } from '../i18n';
 
@@ -50,10 +46,22 @@ const DB_TYPE_OPTIONS: Array<{ label: string; value: DBType }> = [
 ];
 
 const getSslModeOptions = () => [
-  { label: tr('默认 / 不加密 (disable)', 'Default / Unencrypted (disable)'), value: 'disable' },
+  {
+    label: tr('默认 / 不加密 (disable)', 'Default / Unencrypted (disable)'),
+    value: 'disable',
+  },
   { label: tr('优先加密 (prefer)', 'Prefer TLS (prefer)'), value: 'preferred' },
-  { label: tr('强制加密校验 (require)', 'Require TLS (require)'), value: 'require' },
-  { label: tr('加密但跳过证书校验 (skip-verify)', 'TLS without cert check (skip-verify)'), value: 'skip-verify' },
+  {
+    label: tr('强制加密校验 (require)', 'Require TLS (require)'),
+    value: 'require',
+  },
+  {
+    label: tr(
+      '加密但跳过证书校验 (skip-verify)',
+      'TLS without cert check (skip-verify)',
+    ),
+    value: 'skip-verify',
+  },
 ];
 
 export const ConnectionFormModal: React.FC<ConnectionFormModalProps> = ({
@@ -219,16 +227,21 @@ export const ConnectionFormModal: React.FC<ConnectionFormModalProps> = ({
       onCancel={onCancel}
       footer={
         <div className="flex items-center justify-between w-full">
-          <Button loading={testing} disabled={saving} onClick={handleTest}>
+          <Button
+            color="primary"
+            loading={testing}
+            disabled={saving}
+            onClick={handleTest}
+          >
             {tr('测试连接', 'Test Connection')}
           </Button>
           <div className="flex items-center gap-[8px]">
-            <Button onClick={onCancel} disabled={saving}>
+            <Button color="primary" onClick={onCancel} disabled={saving}>
               {tr('取消', 'Cancel')}
             </Button>
             <Button
               color="hgltplus"
-              className="!bg-[#2B5CFF]"
+              className="nc-btn-primary"
               loading={saving}
               onClick={handleSave}
             >
@@ -257,7 +270,10 @@ export const ConnectionFormModal: React.FC<ConnectionFormModalProps> = ({
             <Input
               value={name}
               onChange={setName}
-              placeholder={tr('例如：订单业务只读库', 'e.g. Orders Read-Only DB')}
+              placeholder={tr(
+                '例如：订单业务只读库',
+                'e.g. Orders Read-Only DB',
+              )}
             />
           </label>
           <label className="flex flex-col gap-[4px] text-[13px]">
@@ -332,7 +348,11 @@ export const ConnectionFormModal: React.FC<ConnectionFormModalProps> = ({
         <div className="grid grid-cols-2 gap-[12px]">
           <label className="flex flex-col gap-[4px] text-[13px]">
             <span>{tr('用户名 *', 'Username *')}</span>
-            <Input value={username} onChange={setUsername} placeholder="ro_user" />
+            <Input
+              value={username}
+              onChange={setUsername}
+              placeholder="ro_user"
+            />
           </label>
           <label className="flex flex-col gap-[4px] text-[13px]">
             <span>
@@ -345,9 +365,7 @@ export const ConnectionFormModal: React.FC<ConnectionFormModalProps> = ({
               value={password}
               onChange={setPassword}
               placeholder={
-                isEdit
-                  ? '••••••••'
-                  : tr('请输入密码', 'Enter password')
+                isEdit ? '••••••••' : tr('请输入密码', 'Enter password')
               }
             />
           </label>

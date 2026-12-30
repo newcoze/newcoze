@@ -237,15 +237,24 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
       return tr('暂无外部知识库', 'No external knowledge bases yet');
     }
     if (groupFilter === 'ungrouped') {
-      return tr(`暂无未分组${meta.title}`, `No ungrouped ${meta.title.toLowerCase()}`);
+      return tr(
+        `暂无未分组${meta.title}`,
+        `No ungrouped ${meta.title.toLowerCase()}`,
+      );
     }
     switch (view) {
       case 'starred':
         return tr('暂无收藏资源', 'No starred resources yet');
       case 'published':
-        return tr(`暂无已发布${meta.title}`, `No published ${meta.title.toLowerCase()} yet`);
+        return tr(
+          `暂无已发布${meta.title}`,
+          `No published ${meta.title.toLowerCase()} yet`,
+        );
       case 'unpublished':
-        return tr(`暂无未发布${meta.title}`, `No draft ${meta.title.toLowerCase()} yet`);
+        return tr(
+          `暂无未发布${meta.title}`,
+          `No draft ${meta.title.toLowerCase()} yet`,
+        );
       default:
         return tr(`暂无${meta.title}`, `No ${meta.title.toLowerCase()} yet`);
     }
@@ -323,7 +332,8 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
       const json = await res.json();
       if (!res.ok || json.code !== 0) {
         throw new Error(
-          json.msg || tr(`加载失败 (${res.status})`, `Failed to load (${res.status})`),
+          json.msg ||
+            tr(`加载失败 (${res.status})`, `Failed to load (${res.status})`),
         );
       }
       setItems(json.data?.list || []);
@@ -462,6 +472,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
 
   const handleDelete = (item: ResourceListItem) => {
     Modal.confirm({
+      cancelText: tr('取消', 'Cancel'),
       title: tr(`确认删除「${item.name}」？`, `Delete "${item.name}"?`),
       content:
         kind === 'databases'
@@ -489,7 +500,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
                     'This action cannot be undone, and any live SDK calls targeting this resource will fail immediately. Confirm that no business integrations or flows still depend on it.',
                   ),
       okText: tr('删除', 'Delete'),
-      okButtonProps: { type: 'danger' },
+      okButtonProps: { color: 'red' },
       onOk: async () => {
         try {
           if (kind === 'databases') {
@@ -632,7 +643,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
   };
 
   return (
-    <div className="h-full w-full overflow-y-auto p-[24px] flex flex-col gap-[16px]">
+    <div className="h-full w-full overflow-y-auto px-[24px] py-[20px] flex flex-col gap-[16px]">
       <div className="flex items-center justify-between gap-[16px]">
         <div>
           <h1 className="text-[22px] font-semibold coz-fg-plus m-0">
@@ -650,7 +661,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
         </div>
         <Button
           color="hgltplus"
-          className="!bg-[#2B5CFF]"
+          className="nc-btn-primary"
           icon={<IconCozPlus />}
           disabled={!canEdit}
           onClick={() => {
@@ -689,9 +700,12 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           keeps the keyword search. The search box keeps a fixed width so the
           refresh button always stays on the same row. */}
       <div className="flex items-center gap-[10px]">
-        <div className="w-[260px]">
+        <div className="w-[280px]">
           <Input
-            placeholder={tr(`搜索${meta.title}名称...`, `Search ${meta.title.toLowerCase()}...`)}
+            placeholder={tr(
+              `搜索${meta.title}名称...`,
+              `Search ${meta.title.toLowerCase()}...`,
+            )}
             value={keyword}
             onChange={v => {
               setKeyword(v);
@@ -701,6 +715,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
           />
         </div>
         <Button
+          color="secondary"
           theme="borderless"
           onClick={loadList}
           data-testid="resource-refresh-button"
@@ -749,24 +764,30 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
       <Modal
         title={meta.createLabel}
         visible={createOpen}
+        width={560}
         confirmLoading={creating}
         onCancel={() => setCreateOpen(false)}
         onOk={handleCreate}
         okText={tr('创建', 'Create')}
+        cancelText={tr('取消', 'Cancel')}
+        okButtonColor="brand"
       >
-        <div className="flex flex-col gap-[12px]">
+        <div className="flex flex-col gap-[14px]">
           <div>
-            <div className="text-[13px] mb-[4px]">
+            <div className="text-[13px] font-medium mb-[6px]">
               {tr('名称 *', 'Name *')}
             </div>
             <Input
               value={createName}
               onChange={setCreateName}
-              placeholder={tr(`输入${meta.title}名称`, `Enter a name for this ${meta.title.toLowerCase()}`)}
+              placeholder={tr(
+                `输入${meta.title}名称`,
+                `Enter a name for this ${meta.title.toLowerCase()}`,
+              )}
             />
           </div>
           <div>
-            <div className="text-[13px] mb-[4px]">
+            <div className="text-[13px] font-medium mb-[6px]">
               {tr('业务用途说明', 'Business Description')}
             </div>
             <Input

@@ -42,6 +42,7 @@ import {
   TestFormType,
 } from '../constants';
 import { WorkflowRunService, ChatflowService } from '../../../services';
+import { resolveObjectNodeIconSync } from '../../../utils/object-node-icon';
 import { useGlobalState, useTestRunReporterService } from '../../../hooks';
 import { useTestsetBizCtx } from './use-testset-biz-ctx';
 import { useTestFormInitialValueV2 } from './use-test-form-initial-value-v2';
@@ -227,7 +228,12 @@ export const useTestFormSchema = (
       component: {
         ...NODE_FIELD_TEMPLATE.component,
         props: {
-          icon: nodeData?.icon || formData?.nodeMeta?.icon,
+          icon:
+            resolveObjectNodeIconSync(
+              nodeData as Record<string, unknown> | undefined,
+            ) ||
+            nodeData?.icon ||
+            formData?.nodeMeta?.icon,
           hideGroupLabel: options?.hideGroupLabel,
         },
       },

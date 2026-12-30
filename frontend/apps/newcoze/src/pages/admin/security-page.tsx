@@ -97,7 +97,10 @@ const SessionCorsSection = ({
             { label: tr('Lax（推荐）', 'Lax (Recommended)'), value: 'lax' },
             { label: tr('Strict（严格同站）', 'Strict'), value: 'strict' },
             {
-              label: tr('None（允许跨站嵌入，需 HTTPS）', 'None (Cross-site, requires HTTPS)'),
+              label: tr(
+                'None（允许跨站嵌入，需 HTTPS）',
+                'None (Cross-site, requires HTTPS)',
+              ),
               value: 'none',
             },
           ]}
@@ -121,12 +124,18 @@ const SessionCorsSection = ({
           optionList={[
             { label: tr('自动识别 (auto)', 'Auto (auto)'), value: 'auto' },
             { label: tr('始终开启 (true)', 'Always On (true)'), value: 'true' },
-            { label: tr('始终关闭 (false)', 'Always Off (false)'), value: 'false' },
+            {
+              label: tr('始终关闭 (false)', 'Always Off (false)'),
+              value: 'false',
+            },
           ]}
         />
       </AdminField>
       <AdminField
-        label={tr('允许跨域调用的前端域名 (CORS)', 'Allowed Web Origins (CORS)')}
+        label={tr(
+          '允许跨域调用的前端域名 (CORS)',
+          'Allowed Web Origins (CORS)',
+        )}
         hint={tr(
           '允许在浏览器中直接跨域调用平台接口的前端域名（逗号或换行分隔；业务后端使用 SDK 调用不受浏览器跨域限制）。留空表示不限制来源。',
           'Browser origins permitted to make cross-origin requests to platform endpoints (comma or newline separated; backend SDK calls are not subject to browser CORS). Leave blank to allow all origins.',
@@ -160,7 +169,10 @@ const NetworkPolicySections = ({
     >
       <AdminFieldGrid>
         <AdminField
-          label={tr('允许请求全部内网地址', 'Allow All Private Network Addresses')}
+          label={tr(
+            '允许请求全部内网地址',
+            'Allow All Private Network Addresses',
+          )}
           hint={tr(
             '开启后允许 HTTP 节点与外部工具连接任意内网服务；生产环境建议关闭并改用下方白名单按需放行',
             'When enabled, HTTP nodes and external connectors can reach any private network IP. In production, keep this off and allowlist specific hosts below.',
@@ -186,7 +198,10 @@ const NetworkPolicySections = ({
           />
         </AdminField>
         <AdminField
-          label={tr('放行的内网网段白名单 (CIDR)', 'Allowed Internal Subnets (CIDR)')}
+          label={tr(
+            '放行的内网网段白名单 (CIDR)',
+            'Allowed Internal Subnets (CIDR)',
+          )}
           hint={tr(
             '在关闭全量内网访问时，单独允许流程调用的内部 IP 网段（逗号分隔）',
             'Specific internal IP subnets that workflows are allowed to call (comma-separated CIDR blocks)',
@@ -203,7 +218,10 @@ const NetworkPolicySections = ({
     </AdminFormSection>
 
     <AdminFormSection
-      title={tr('外部业务数据库连接白名单', 'External Database Network Allowlist')}
+      title={tr(
+        '外部业务数据库连接白名单',
+        'External Database Network Allowlist',
+      )}
       description={tr(
         '独立于上方 HTTP 出网策略，单独控制空间「数据库」模块连接内网业务数据库（PostgreSQL / MySQL / SQL Server / Oracle）的访问范围。',
         'Managed separately from HTTP outbound rules: controls which internal database hosts workspace Database connections (PostgreSQL / MySQL / SQL Server / Oracle) may reach.',
@@ -212,7 +230,10 @@ const NetworkPolicySections = ({
     >
       <AdminFieldGrid>
         <AdminField
-          label={tr('允许直连全部内网数据库', 'Allow All Private Network Databases')}
+          label={tr(
+            '允许直连全部内网数据库',
+            'Allow All Private Network Databases',
+          )}
           hint={tr(
             '控制工作空间数据库资源与工作流 SQL 节点是否可直连任意内网数据库地址',
             'Controls whether workspace database resources and SQL nodes can connect to any private-network database address',
@@ -238,7 +259,10 @@ const NetworkPolicySections = ({
           />
         </AdminField>
         <AdminField
-          label={tr('放行的数据库网段白名单 (CIDR)', 'Allowed Database Subnets (CIDR)')}
+          label={tr(
+            '放行的数据库网段白名单 (CIDR)',
+            'Allowed Database Subnets (CIDR)',
+          )}
           hint={tr(
             '允许接入的特定内网数据库 IP 或网段（逗号或换行分隔）',
             'Specific internal database IPs or CIDR ranges permitted for connection (comma or newline separated)',
@@ -286,7 +310,9 @@ export const AdminSecurityPage = () => {
       );
       return;
     }
-    for (const origin of splitListEntries(settings.cors_allowed_origins || '')) {
+    for (const origin of splitListEntries(
+      settings.cors_allowed_origins || '',
+    )) {
       if (!isValidCorsOrigin(origin)) {
         Toast.warning(
           tr(
@@ -326,10 +352,7 @@ export const AdminSecurityPage = () => {
         body: JSON.stringify(settings),
       });
       Toast.success(
-        tr(
-          '安全设置已保存并立即生效',
-          'Security settings saved and applied',
-        ),
+        tr('安全设置已保存并立即生效', 'Security settings saved and applied'),
       );
     } catch (e) {
       Toast.error((e as Error).message);
@@ -359,7 +382,7 @@ export const AdminSecurityPage = () => {
       <AdminFormActions>
         <Button
           color="hgltplus"
-          className="!bg-[#2B5CFF]"
+          className="nc-btn-primary"
           loading={saving}
           onClick={handleSave}
         >

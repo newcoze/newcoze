@@ -17,6 +17,7 @@
 /* eslint-disable @newcoze-arch/max-line-per-function -- full-page database connection detail view */
 import { useNavigate } from 'react-router-dom';
 import React, { useCallback, useEffect, useState } from 'react';
+import { ResourceObjectIcon } from '@newcoze-arch/bot-icons';
 
 import {
   IconCozArrowLeft,
@@ -110,6 +111,7 @@ export const ConnectionDetailPage: React.FC<ConnectionDetailPageProps> = ({
   const handleUnselect = (tbl: DatasourceTable) => {
     const label = `${tbl.schema_name ? `${tbl.schema_name}.` : ''}${tbl.table_name}`;
     Modal.confirm({
+      cancelText: tr('取消', 'Cancel'),
       title: tr(
         `移出授权表「${label}」？`,
         `Remove authorized table "${label}"?`,
@@ -119,7 +121,7 @@ export const ConnectionDetailPage: React.FC<ConnectionDetailPageProps> = ({
         'Removes this table from the workspace authorized list without touching the external database. Blocked if any flow still references it.',
       ),
       okText: tr('确认移出', 'Remove'),
-      okButtonProps: { type: 'danger' },
+      okButtonProps: { color: 'red' },
       onOk: async () => {
         try {
           await datasourceApi.unselectTable(tbl.id);
@@ -156,35 +158,12 @@ export const ConnectionDetailPage: React.FC<ConnectionDetailPageProps> = ({
             color="secondary"
             onClick={() => navigate(`/space/${spaceId}/databases`)}
           />
-          {conn?.icon_url ? (
-            <img
-              src={conn.icon_url}
-              alt={conn.name}
-              className="w-[36px] h-[36px] rounded-[9px] object-cover shrink-0 border border-solid coz-stroke-primary"
-            />
-          ) : (
-            <div
-              className="w-[36px] h-[36px] rounded-[9px] shrink-0 flex items-center justify-center text-white"
-              style={{
-                background: 'linear-gradient(135deg, #0D9488 0%, #059669 100%)',
-              }}
-            >
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <ellipse cx="12" cy="5" rx="9" ry="3" />
-                <path d="M3 5v14a9 3 0 0 0 18 0V5" />
-                <path d="M3 12a9 3 0 0 0 18 0" />
-              </svg>
-            </div>
-          )}
+          <ResourceObjectIcon
+            kind="databases"
+            iconUrl={conn?.icon_url}
+            size={36}
+            alt={conn?.name}
+          />
           <div className="min-w-0 flex flex-col justify-center gap-[2px] pl-[2px]">
             <div className="flex items-center gap-[4px] min-w-0">
               <span className="text-[14px] font-semibold coz-fg-plus truncate max-w-[300px]">
@@ -226,15 +205,26 @@ export const ConnectionDetailPage: React.FC<ConnectionDetailPageProps> = ({
         </div>
 
         <div className="flex items-center gap-[8px] shrink-0">
-          <Button loading={testing} onClick={handleTest}>
+          <Button
+            size="default"
+            color="primary"
+            loading={testing}
+            onClick={handleTest}
+          >
             {tr('测试连接', 'Test Connection')}
           </Button>
-          <Button onClick={() => setEditOpen(true)} disabled={!conn}>
+          <Button
+            size="default"
+            color="primary"
+            onClick={() => setEditOpen(true)}
+            disabled={!conn}
+          >
             {tr('编辑连接', 'Edit Connection')}
           </Button>
           <Button
+            size="default"
             color="hgltplus"
-            className="!bg-[#2B5CFF]"
+            className="nc-btn-primary"
             onClick={() => setBrowseOpen(true)}
             disabled={!conn}
           >
@@ -289,7 +279,11 @@ export const ConnectionDetailPage: React.FC<ConnectionDetailPageProps> = ({
                     width: 220,
                     render: (_: unknown, r: DatasourceTable) => (
                       <div className="flex items-center gap-[8px]">
-                        <Button size="small" onClick={() => setSchemaTable(r)}>
+                        <Button
+                          color="primary"
+                          size="small"
+                          onClick={() => setSchemaTable(r)}
+                        >
                           {tr('查看字段', 'View Columns')}
                         </Button>
                         <Button

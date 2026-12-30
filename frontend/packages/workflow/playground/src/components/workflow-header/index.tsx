@@ -17,7 +17,8 @@
 import React from 'react';
 
 import { IconCozArrowLeft } from '@coze-arch/coze-design/icons';
-import { IconButton, CozAvatar } from '@coze-arch/coze-design';
+import { IconButton } from '@coze-arch/coze-design';
+import { ResourceObjectIcon } from '@newcoze-arch/bot-icons';
 
 import { WorkflowInfo } from '../workflow-header-info';
 import { useGlobalState } from '../../hooks';
@@ -54,7 +55,12 @@ const WorkFlowHeader: React.FC = () => {
           }}
         />
 
-        <CozAvatar src={info.url || ''} type="platform" alt="Avatar" />
+        <ResourceObjectIcon
+          kind={globalState.isChatflow ? 'chatflows' : 'workflows'}
+          iconUrl={info.url || ''}
+          size={32}
+          alt="Avatar"
+        />
 
         <WorkflowInfo />
       </div>

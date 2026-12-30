@@ -31,6 +31,10 @@ import {
   type WorkflowNodeJSON,
 } from '@newcoze-workflow/base';
 import { I18n } from '@newcoze-arch/i18n';
+import {
+  MCP_PLUG_ICON_URI,
+  resolveResourceIconUrl,
+} from '@newcoze-arch/bot-icons';
 import { useService } from '@flowgram-adapter/free-layout-editor';
 import { Button, Space, Toast, Typography } from '@coze-arch/coze-design';
 
@@ -248,19 +252,17 @@ export const useAddNodeModal = (prevAddNodeRef: {
     spaceId,
     onClose: onCloseModal,
     onAddTool: tool => {
-      const templateIcon = playgroundContext.getNodeTemplateInfoByType(
-        StandardNodeType.Api,
-      )?.icon;
+      const mcpIcon = resolveResourceIconUrl('mcp', tool.server_icon);
       const nodeJSON = createApiNodeInfo(
         {
           name: tool.tool_name,
           plugin_name: tool.server_name,
           api_id: tool.tool_id,
           plugin_id: tool.server_id,
-          plugin_icon: tool.server_icon,
+          plugin_icon: mcpIcon,
           desc: tool.tool_description,
         },
-        templateIcon,
+        mcpIcon || MCP_PLUG_ICON_URI,
       );
       const position = {
         clientX: prevAddNodeRef.current.x,

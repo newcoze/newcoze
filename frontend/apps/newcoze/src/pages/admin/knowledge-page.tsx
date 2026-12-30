@@ -264,7 +264,7 @@ export const AdminKnowledgePage = () => {
       extra={
         <Button
           color="hgltplus"
-          className="!bg-[#2B5CFF]"
+          className="nc-btn-primary"
           onClick={() =>
             mgr.setEditing(
               createDefaultNewEmbeddingState(mgr.profiles.length === 0),

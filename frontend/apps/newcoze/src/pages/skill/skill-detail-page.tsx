@@ -20,6 +20,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useSpaceStore } from '@newcoze-foundation/space-store';
 import { isEnLocale, tr } from '@newcoze-arch/i18n';
+import { ResourceObjectIcon } from '@newcoze-arch/bot-icons';
 import {
   IconCozArrowLeft,
   IconCozInfoCircle,
@@ -174,6 +175,7 @@ export const SkillDetailPage = () => {
     }
     if (dirty) {
       Modal.confirm({
+        cancelText: tr('取消', 'Cancel'),
         title: tr('当前文件有未保存的修改', 'Unsaved Changes'),
         content: tr(
           '切换文件将丢失当前未保存的草稿内容，确定继续吗？',
@@ -323,12 +325,13 @@ export const SkillDetailPage = () => {
       return;
     }
     Modal.confirm({
+      cancelText: tr('取消', 'Cancel'),
       title: tr(`确认删除文件「${path}」？`, `Delete "${path}"?`),
       content: tr(
         '仅从当前草稿中移除该文件，不影响已发布的历史版本；删除后不可恢复。',
         'Removes this file from the current draft without affecting published versions. This cannot be undone.',
       ),
-      okButtonProps: { type: 'danger' },
+      okButtonProps: { color: 'red' },
       onOk: async () => {
         try {
           await skillApi.deleteFile(space_id, skill_id, path);
@@ -481,7 +484,7 @@ export const SkillDetailPage = () => {
       ),
       okText: tr('确认下架', 'Unlist'),
       cancelText: tr('取消', 'Cancel'),
-      okButtonProps: { type: 'danger' },
+      okButtonProps: { color: 'red' },
       onOk: async () => {
         try {
           const fresh = await skillApi.getSkillDetail(space_id, skill_id);
@@ -516,6 +519,7 @@ export const SkillDetailPage = () => {
 
   const handleRestoreVersion = (ver: string) => {
     Modal.confirm({
+      cancelText: tr('取消', 'Cancel'),
       title: tr(
         `将历史版本 ${ver} 恢复到当前草稿？`,
         `Restore version ${ver} into current draft?`,
@@ -591,33 +595,13 @@ export const SkillDetailPage = () => {
             color="secondary"
             onClick={() => navigate(`/space/${space_id}/skills`)}
           />
-          {skill.icon_url ? (
-            <img
-              src={skill.icon_url}
-              alt={skill.name}
-              className="w-[36px] h-[36px] rounded-[9px] object-cover shrink-0 border border-solid coz-stroke-primary"
-            />
-          ) : (
-            <div
-              className="w-[36px] h-[36px] rounded-[9px] shrink-0 flex items-center justify-center text-white"
-              style={{
-                background: 'linear-gradient(135deg, #7C3AED 0%, #A855F7 100%)',
-              }}
-            >
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z" />
-              </svg>
-            </div>
-          )}
+          <ResourceObjectIcon
+            kind="skills"
+            iconUri={skill.icon_uri}
+            iconUrl={skill.icon_url}
+            size={36}
+            alt={skill.name}
+          />
           <div className="min-w-0 flex flex-col justify-center gap-[2px] pl-[2px]">
             <div className="flex items-center gap-[4px] min-w-0">
               <span className="text-[14px] font-semibold coz-fg-plus truncate max-w-[300px]">
@@ -669,7 +653,8 @@ export const SkillDetailPage = () => {
         <div className="flex items-center gap-[8px] shrink-0">
           {canEdit ? (
             <Button
-              size="small"
+              size="default"
+              color="primary"
               onClick={() => {
                 setEditName(skill.name);
                 setEditSlug(skill.slug);
@@ -680,14 +665,19 @@ export const SkillDetailPage = () => {
               {tr('编辑信息', 'Edit Info')}
             </Button>
           ) : null}
-          <Button size="small" onClick={() => setVersionsOpen(true)}>
+          <Button
+            size="default"
+            color="primary"
+            onClick={() => setVersionsOpen(true)}
+          >
             {tr(
               `版本历史 (${versions.length})`,
               `Versions (${versions.length})`,
             )}
           </Button>
           <Button
-            size="small"
+            size="default"
+            color="primary"
             onClick={() => {
               window.open(
                 skillApi.exportSkillUrl(space_id, skill_id),
@@ -698,15 +688,15 @@ export const SkillDetailPage = () => {
             {tr('导出 .zip', 'Export .zip')}
           </Button>
           {canEdit && skill.status === 2 ? (
-            <Button size="small" type="warning" onClick={handleUnpublish}>
+            <Button color="primary" size="default" onClick={handleUnpublish}>
               {tr('下架', 'Unlist')}
             </Button>
           ) : null}
           {canEdit ? (
             <Button
-              size="small"
+              size="default"
               color="hgltplus"
-              className="!bg-[#2B5CFF]"
+              className="nc-btn-primary"
               onClick={() => {
                 setPubVersion(computeNextSkillVersion(skill.latest_version));
                 setPublishOpen(true);
@@ -728,6 +718,7 @@ export const SkillDetailPage = () => {
             </span>
             {canEdit ? (
               <Button
+                color="primary"
                 size="small"
                 theme="light"
                 onClick={() => {
@@ -818,6 +809,7 @@ export const SkillDetailPage = () => {
             </div>
             <div className="flex items-center gap-[8px]">
               <Button
+                color="primary"
                 size="small"
                 theme={viewMode === 'edit' ? 'solid' : 'borderless'}
                 onClick={() => setViewMode('edit')}
@@ -825,6 +817,7 @@ export const SkillDetailPage = () => {
                 {tr('编辑', 'Edit')}
               </Button>
               <Button
+                color="primary"
                 size="small"
                 theme={viewMode === 'preview' ? 'solid' : 'borderless'}
                 onClick={() => setViewMode('preview')}
@@ -835,7 +828,7 @@ export const SkillDetailPage = () => {
                 <Button
                   size="small"
                   color="hgltplus"
-                  className="!bg-[#2B5CFF]"
+                  className="nc-btn-primary"
                   disabled={!dirty}
                   loading={saving}
                   onClick={handleSaveFile}
@@ -917,10 +910,12 @@ export const SkillDetailPage = () => {
         confirmLoading={creatingFile}
         onOk={handleCreateFile}
         onCancel={() => setNewFileOpen(false)}
+        cancelText={tr('取消', 'Cancel')}
+        okButtonColor="brand"
       >
         <div className="flex flex-col gap-[12px]">
           <div>
-            <div className="text-[13px] font-medium mb-[4px]">
+            <div className="text-[13px] font-medium mb-[6px]">
               {tr('所在目录', 'Directory')}
             </div>
             <Select
@@ -954,7 +949,7 @@ export const SkillDetailPage = () => {
             />
           </div>
           <div>
-            <div className="text-[13px] font-medium mb-[4px]">
+            <div className="text-[13px] font-medium mb-[6px]">
               {tr('文件名', 'File Name')}
             </div>
             <Input
@@ -975,9 +970,11 @@ export const SkillDetailPage = () => {
         title={tr('重命名 / 移动文件', 'Rename / Move File')}
         onOk={handleRenameFile}
         onCancel={() => setRenameOpen(false)}
+        cancelText={tr('取消', 'Cancel')}
+        okButtonColor="brand"
       >
         <div>
-          <div className="text-[13px] font-medium mb-[4px]">
+          <div className="text-[13px] font-medium mb-[6px]">
             {tr('新相对路径', 'New Relative Path')}
           </div>
           <Input value={renameNewPath} onChange={setRenameNewPath} />
@@ -990,22 +987,24 @@ export const SkillDetailPage = () => {
         title={tr('编辑 Skill 基本信息', 'Edit Skill Info')}
         onOk={handleSaveMeta}
         onCancel={() => setMetaOpen(false)}
+        cancelText={tr('取消', 'Cancel')}
+        okButtonColor="brand"
       >
         <div className="flex flex-col gap-[12px]">
           <div>
-            <div className="text-[13px] font-medium mb-[4px]">
+            <div className="text-[13px] font-medium mb-[6px]">
               {tr('名称', 'Name')}
             </div>
             <Input value={editName} onChange={setEditName} />
           </div>
           <div>
-            <div className="text-[13px] font-medium mb-[4px]">
+            <div className="text-[13px] font-medium mb-[6px]">
               {tr('标识 (Slug)', 'Identifier (Slug)')}
             </div>
             <Input value={editSlug} onChange={setEditSlug} />
           </div>
           <div>
-            <div className="text-[13px] font-medium mb-[4px]">
+            <div className="text-[13px] font-medium mb-[6px]">
               {tr('触发场景与能力说明', 'Trigger Scenarios & Capabilities')}
             </div>
             <TextArea
@@ -1029,6 +1028,8 @@ export const SkillDetailPage = () => {
         confirmLoading={publishing}
         onOk={handlePublish}
         onCancel={() => setPublishOpen(false)}
+        cancelText={tr('取消', 'Cancel')}
+        okButtonColor="brand"
       >
         <div className="flex flex-col gap-[12px]">
           <div className="text-[12px] coz-fg-secondary">
@@ -1038,7 +1039,7 @@ export const SkillDetailPage = () => {
             )}
           </div>
           <div>
-            <div className="text-[13px] font-medium mb-[4px]">
+            <div className="text-[13px] font-medium mb-[6px]">
               {tr(
                 '版本号（必须符合 v0.0.1 格式）',
                 'Version (must match v0.0.1 format)',
@@ -1051,7 +1052,7 @@ export const SkillDetailPage = () => {
             />
           </div>
           <div>
-            <div className="text-[13px] font-medium mb-[4px]">
+            <div className="text-[13px] font-medium mb-[6px]">
               {tr('变更说明', 'Release Notes')}
             </div>
             <TextArea
@@ -1073,7 +1074,7 @@ export const SkillDetailPage = () => {
         title={tr('二次确认：强行下架 Skill', 'Confirm Force Unlist Skill')}
         okText={tr('我已知晓风险，确认下架', 'I Understand, Force Unlist')}
         cancelText={tr('取消', 'Cancel')}
-        okButtonProps={{ type: 'danger', loading: unpublishSubmitting }}
+        okButtonProps={{ color: 'red', loading: unpublishSubmitting }}
         onOk={handleConfirmUnpublishStep2}
         onCancel={() => setUnpublishStep2Refs(null)}
         width={560}
@@ -1156,6 +1157,7 @@ export const SkillDetailPage = () => {
                 </div>
                 <div className="flex items-center gap-[6px] shrink-0">
                   <Button
+                    color="primary"
                     size="small"
                     onClick={() =>
                       window.open(
@@ -1168,6 +1170,7 @@ export const SkillDetailPage = () => {
                   </Button>
                   {canEdit ? (
                     <Button
+                      color="primary"
                       size="small"
                       theme="light"
                       onClick={() => handleRestoreVersion(v.version)}

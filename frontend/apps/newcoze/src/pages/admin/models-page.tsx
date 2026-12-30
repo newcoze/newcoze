@@ -240,7 +240,7 @@ const confirmDelete = (opts: {
     content: opts.content,
     okText: tr('删除', 'Delete'),
     cancelText: tr('取消', 'Cancel'),
-    okButtonProps: { type: 'danger' },
+    okButtonProps: { color: 'red' },
     onOk: async () => {
       try {
         await adminFetch(opts.url, {
@@ -360,7 +360,10 @@ const useAdminModelsEditors = (loadGroups: () => void, loadAll: () => void) => {
     }
     if (editingGroup.model_ids.length === 0) {
       Toast.warning(
-        tr('请至少添加一个底层模型', 'Please add at least one underlying model'),
+        tr(
+          '请至少添加一个底层模型',
+          'Please add at least one underlying model',
+        ),
       );
       return;
     }
@@ -465,7 +468,7 @@ export const AdminModelsPage = () => {
       extra={
         <Button
           color="hgltplus"
-          className="!bg-[#2B5CFF]"
+          className="nc-btn-primary"
           onClick={openPrimaryAction}
         >
           {activeTab === 'groups'
@@ -478,7 +481,7 @@ export const AdminModelsPage = () => {
         <Button
           color={activeTab === 'groups' ? 'hgltplus' : 'primary'}
           theme={activeTab === 'groups' ? 'solid' : 'light'}
-          className={activeTab === 'groups' ? '!bg-[#2B5CFF]' : ''}
+          className={activeTab === 'groups' ? 'nc-btn-primary' : ''}
           onClick={() => setActiveTab('groups')}
         >
           {tr(
@@ -489,7 +492,7 @@ export const AdminModelsPage = () => {
         <Button
           color={activeTab === 'models' ? 'hgltplus' : 'primary'}
           theme={activeTab === 'models' ? 'solid' : 'light'}
-          className={activeTab === 'models' ? '!bg-[#2B5CFF]' : ''}
+          className={activeTab === 'models' ? 'nc-btn-primary' : ''}
           onClick={() => setActiveTab('models')}
         >
           {tr(

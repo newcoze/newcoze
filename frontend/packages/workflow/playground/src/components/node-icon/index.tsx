@@ -21,6 +21,8 @@ import { usePlayground } from '@flowgram-adapter/free-layout-editor';
 import { type NodeData, WorkflowNodeData } from '@newcoze-workflow/nodes';
 import { type WithCustomStyle } from '@newcoze-workflow/base/types';
 import { CustomError } from '@newcoze-arch/bot-error';
+
+import { useObjectNodeIconUrl } from '@/utils/object-node-icon';
 export {
   NodeIconOutlined,
   type NodeIconOutlinedProps,
@@ -46,14 +48,14 @@ export const NodeIcon: FC<WithCustomStyle<NodeIconProps>> = props => {
     );
   }
 
-  if (!nodeEntity) {
-    return null;
-  }
+  const nodeDataEntity =
+    nodeEntity?.getData<WorkflowNodeData>(WorkflowNodeData);
+  const nodeData = nodeDataEntity?.getNodeData<keyof NodeData>() as
+    Record<string, unknown> | undefined;
+  const objectIconUrl = useObjectNodeIconUrl(nodeData);
+  const src = objectIconUrl || (nodeData?.icon as string | undefined);
 
-  const nodeDataEntity = nodeEntity.getData<WorkflowNodeData>(WorkflowNodeData);
-  const nodeData = nodeDataEntity.getNodeData<keyof NodeData>();
-
-  if (!nodeData?.icon) {
+  if (!nodeEntity || !src) {
     return null;
   }
 
@@ -61,7 +63,7 @@ export const NodeIcon: FC<WithCustomStyle<NodeIconProps>> = props => {
     <div className={className}>
       <img
         className="object-cover"
-        src={nodeData.icon}
+        src={src}
         alt={alt}
         style={{
           width: size || 'auto',

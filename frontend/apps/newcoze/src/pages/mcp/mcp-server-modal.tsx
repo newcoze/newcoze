@@ -175,9 +175,7 @@ export const CreateMCPServerModal = ({
 
   const handleCreate = async () => {
     if (!name.trim()) {
-      Toast.warning(
-        tr('请填写 MCP 服务名称', 'Please enter a service name'),
-      );
+      Toast.warning(tr('请填写 MCP 服务名称', 'Please enter a service name'));
       return;
     }
     const epErr = validateEndpoint();
@@ -219,13 +217,15 @@ export const CreateMCPServerModal = ({
     <Modal
       title={tr('接入业务 MCP 服务', 'Connect MCP Service')}
       visible={visible}
-      width={620}
+      width={560}
       confirmLoading={submitting}
       onCancel={handleClose}
       onOk={handleCreate}
       okText={tr('接入并同步工具', 'Connect & Sync Tools')}
+      cancelText={tr('取消', 'Cancel')}
+      okButtonColor="brand"
     >
-      <div className="flex flex-col gap-[12px] max-h-[68vh] overflow-y-auto pr-[4px]">
+      <div className="flex flex-col gap-[14px]">
         <div className="text-[12px] coz-fg-secondary">
           {tr(
             '将企业内部业务接口或第三方系统暴露的 MCP 服务接入当前空间，同步后即可在工作流和 Agent 节点中直接调用其业务工具。',
@@ -233,7 +233,7 @@ export const CreateMCPServerModal = ({
           )}
         </div>
         <div>
-          <div className="text-[13px] mb-[4px]">
+          <div className="text-[13px] font-medium mb-[6px]">
             {tr('服务名称 *', 'Service Name *')}
           </div>
           <Input
@@ -247,7 +247,7 @@ export const CreateMCPServerModal = ({
         </div>
 
         <div>
-          <div className="text-[13px] mb-[4px]">
+          <div className="text-[13px] font-medium mb-[6px]">
             {tr('业务能力说明', 'Business Capabilities')}
           </div>
           <Input
@@ -271,7 +271,7 @@ export const CreateMCPServerModal = ({
           </div>
 
           <div>
-            <div className="text-[13px] mb-[4px]">
+            <div className="text-[13px] font-medium mb-[6px]">
               {tr('通信方式', 'Transport Protocol')}
             </div>
             <RadioGroup
@@ -292,7 +292,7 @@ export const CreateMCPServerModal = ({
           </div>
 
           <div>
-            <div className="text-[13px] mb-[4px]">
+            <div className="text-[13px] font-medium mb-[6px]">
               {tr('服务地址 (Endpoint URL) *', 'Endpoint URL *')}
             </div>
             <Input
@@ -303,14 +303,20 @@ export const CreateMCPServerModal = ({
               }}
               placeholder={
                 transport === 'sse'
-                  ? tr('例如：https://mcp.example.com/sse', 'e.g. https://mcp.example.com/sse')
-                  : tr('例如：https://mcp.example.com/mcp', 'e.g. https://mcp.example.com/mcp')
+                  ? tr(
+                      '例如：https://mcp.example.com/sse',
+                      'e.g. https://mcp.example.com/sse',
+                    )
+                  : tr(
+                      '例如：https://mcp.example.com/mcp',
+                      'e.g. https://mcp.example.com/mcp',
+                    )
               }
             />
           </div>
 
           <div>
-            <div className="text-[13px] mb-[4px]">
+            <div className="text-[13px] font-medium mb-[6px]">
               {tr('访问鉴权', 'Authentication')}
             </div>
             <RadioGroup
@@ -328,7 +334,9 @@ export const CreateMCPServerModal = ({
 
           {authType === 'bearer' ? (
             <div>
-              <div className="text-[13px] mb-[4px]">Bearer Token</div>
+              <div className="text-[13px] font-medium mb-[6px]">
+                Bearer Token
+              </div>
               <Input
                 mode="password"
                 value={bearerToken}
@@ -345,9 +353,13 @@ export const CreateMCPServerModal = ({
             <div className="flex flex-col gap-[8px]">
               <div className="flex items-center justify-between">
                 <span className="text-[13px]">
-                  {tr('固定鉴权请求头（服务端加密保存）', 'Static Auth Headers (stored encrypted)')}
+                  {tr(
+                    '固定鉴权请求头（服务端加密保存）',
+                    'Static Auth Headers (stored encrypted)',
+                  )}
                 </span>
                 <Button
+                  color="secondary"
                   size="small"
                   theme="borderless"
                   onClick={() =>
@@ -361,7 +373,10 @@ export const CreateMCPServerModal = ({
                 <div key={idx} className="flex items-center gap-[8px]">
                   <Input
                     value={row.key}
-                    placeholder={tr('请求头名称，如 X-API-Key', 'Header name, e.g. X-API-Key')}
+                    placeholder={tr(
+                      '请求头名称，如 X-API-Key',
+                      'Header name, e.g. X-API-Key',
+                    )}
                     onChange={v =>
                       setHeaderRows(prev =>
                         prev.map((item, i) =>
@@ -384,9 +399,8 @@ export const CreateMCPServerModal = ({
                   />
                   {headerRows.length > 1 ? (
                     <Button
+                      color="redhglt"
                       size="small"
-                      theme="borderless"
-                      type="danger"
                       onClick={() =>
                         setHeaderRows(prev => prev.filter((_, i) => i !== idx))
                       }
@@ -401,7 +415,7 @@ export const CreateMCPServerModal = ({
 
           <div className="grid grid-cols-2 gap-[12px]">
             <div>
-              <div className="text-[13px] mb-[4px]">
+              <div className="text-[13px] font-medium mb-[6px]">
                 {tr('单次调用超时（ms）', 'Call Timeout (ms)')}
               </div>
               <InputNumber
@@ -414,8 +428,11 @@ export const CreateMCPServerModal = ({
               />
             </div>
             <div>
-              <div className="text-[13px] mb-[4px]">
-                {tr('SDK 调用请求头透传（可选）', 'Forward SDK Caller Headers (Optional)')}
+              <div className="text-[13px] font-medium mb-[6px]">
+                {tr(
+                  'SDK 调用请求头透传（可选）',
+                  'Forward SDK Caller Headers (Optional)',
+                )}
               </div>
               <Input
                 value={passthroughRaw}
@@ -435,7 +452,7 @@ export const CreateMCPServerModal = ({
           </div>
 
           <div className="flex items-center justify-between pt-[4px]">
-            <Button loading={testing} onClick={handleTest}>
+            <Button color="primary" loading={testing} onClick={handleTest}>
               {tr('测试连接并预览工具', 'Test Connection & Preview Tools')}
             </Button>
             {testResult ? (

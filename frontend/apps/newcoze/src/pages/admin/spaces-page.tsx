@@ -86,10 +86,11 @@ const buildSpaceColumns = ({
     width: 260,
     render: (_: unknown, r: AdminSpace) => (
       <div className="flex items-center gap-[8px]">
-        <Button size="small" onClick={() => onManageMembers(r)}>
+        <Button color="primary" size="small" onClick={() => onManageMembers(r)}>
           {tr('管理成员', 'Members')}
         </Button>
         <Button
+          color="primary"
           size="small"
           onClick={() =>
             onEdit({
@@ -101,12 +102,7 @@ const buildSpaceColumns = ({
         >
           {tr('编辑', 'Edit')}
         </Button>
-        <Button
-          size="small"
-          theme="borderless"
-          type="danger"
-          onClick={() => onDelete(r)}
-        >
+        <Button color="redhglt" size="small" onClick={() => onDelete(r)}>
           {tr('删除', 'Delete')}
         </Button>
       </div>
@@ -138,10 +134,11 @@ const SpaceEditModal = ({
     onOk={onOk}
     okText={tr('保存', 'Save')}
     cancelText={tr('取消', 'Cancel')}
+    okButtonColor="brand"
   >
     <div className="flex flex-col gap-[12px]">
       <div>
-        <div className="text-[13px] mb-[4px]">
+        <div className="text-[13px] font-medium mb-[6px]">
           {tr('工作空间名称 *', 'Workspace Name *')}
         </div>
         <Input
@@ -154,7 +151,9 @@ const SpaceEditModal = ({
         />
       </div>
       <div>
-        <div className="text-[13px] mb-[4px]">{tr('描述', 'Description')}</div>
+        <div className="text-[13px] font-medium mb-[6px]">
+          {tr('描述', 'Description')}
+        </div>
         <Input
           value={editSpace?.description ?? ''}
           placeholder={tr(
@@ -241,6 +240,7 @@ const SpaceMembersModal = ({
             className="w-[130px]"
           />
           <Button
+            color="primary"
             disabled={!addUserId || memberBusy}
             loading={memberBusy}
             onClick={async () => {
@@ -299,9 +299,8 @@ const SpaceMembersModal = ({
                 width: 90,
                 render: (_: unknown, r: { user_id: string }) => (
                   <Button
+                    color="redhglt"
                     size="small"
-                    theme="borderless"
-                    type="danger"
                     disabled={memberBusy}
                     onClick={() =>
                       onPushMembers(
@@ -323,17 +322,14 @@ const SpaceMembersModal = ({
 
 const confirmDeleteSpace = (sp: AdminSpace, onDeleted: () => void) => {
   Modal.confirm({
-    title: tr(
-      `删除工作空间「${sp.name}」？`,
-      `Delete workspace "${sp.name}"?`,
-    ),
+    title: tr(`删除工作空间「${sp.name}」？`, `Delete workspace "${sp.name}"?`),
     content: tr(
       '删除后将移除所有成员关联，并立即吊销绑定该空间的全部 API Key（线上 SDK 调用将返回 401）。请先确认线上流量已迁移且相关资源已备份。',
       'Deleting this workspace removes all member associations and immediately revokes every API key bound to it (live SDK calls will return HTTP 401). Confirm that traffic has been migrated and resources backed up first.',
     ),
     okText: tr('确认删除', 'Delete'),
     cancelText: tr('取消', 'Cancel'),
-    okButtonProps: { type: 'danger' },
+    okButtonProps: { color: 'red' },
     onOk: async () => {
       try {
         await adminFetch(`/api/admin/spaces/${sp.id}`, { method: 'DELETE' });
@@ -462,9 +458,7 @@ export const AdminSpacesPage = () => {
       return;
     }
     if (!editSpace.name.trim()) {
-      Toast.warning(
-        tr('请填写工作空间名称', 'Please enter a workspace name'),
-      );
+      Toast.warning(tr('请填写工作空间名称', 'Please enter a workspace name'));
       return;
     }
     try {
@@ -500,7 +494,7 @@ export const AdminSpacesPage = () => {
       extra={
         <Button
           color="hgltplus"
-          className="!bg-[#2B5CFF]"
+          className="nc-btn-primary"
           onClick={() => setEditSpace({ name: '', description: '' })}
         >
           {tr('创建工作空间', 'Create Workspace')}
@@ -519,7 +513,7 @@ export const AdminSpacesPage = () => {
             showClear
           />
         </div>
-        <Button theme="borderless" onClick={load}>
+        <Button color="secondary" theme="borderless" onClick={load}>
           {tr('刷新', 'Refresh')}
         </Button>
       </div>

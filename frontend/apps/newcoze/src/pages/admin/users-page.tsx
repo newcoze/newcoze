@@ -82,9 +82,7 @@ const buildUserColumns = ({
           {r.spaces.map(sp => (
             <Tag key={sp.space_id} color="blue" size="small">
               {sp.name} (
-              {sp.role_type === 1
-                ? tr('编辑', 'Editor')
-                : tr('只读', 'Viewer')}
+              {sp.role_type === 1 ? tr('编辑', 'Editor') : tr('只读', 'Viewer')}
               )
             </Tag>
           ))}
@@ -116,6 +114,7 @@ const buildUserColumns = ({
     render: (_: unknown, r: AdminUser) => (
       <div className="flex items-center gap-[4px]">
         <Button
+          color="secondary"
           size="small"
           theme="borderless"
           onClick={() => onResetPassword(r)}
@@ -123,6 +122,7 @@ const buildUserColumns = ({
           {tr('重置密码', 'Reset Password')}
         </Button>
         <Button
+          color="secondary"
           size="small"
           theme="borderless"
           type={r.status === 1 ? 'danger' : undefined}
@@ -157,10 +157,13 @@ const CreateUserModal = ({
     onOk={onOk}
     okText={tr('创建', 'Create')}
     cancelText={tr('取消', 'Cancel')}
+    okButtonColor="brand"
   >
     <div className="flex flex-col gap-[12px]">
       <div>
-        <div className="text-[13px] mb-[4px]">{tr('登录邮箱 *', 'Email *')}</div>
+        <div className="text-[13px] font-medium mb-[6px]">
+          {tr('登录邮箱 *', 'Email *')}
+        </div>
         <Input
           value={form.email}
           onChange={v => onChange(f => ({ ...f, email: v }))}
@@ -168,7 +171,7 @@ const CreateUserModal = ({
         />
       </div>
       <div>
-        <div className="text-[13px] mb-[4px]">
+        <div className="text-[13px] font-medium mb-[6px]">
           {tr('初始密码 *', 'Initial Password *')}
         </div>
         <Input
@@ -179,7 +182,9 @@ const CreateUserModal = ({
         />
       </div>
       <div>
-        <div className="text-[13px] mb-[4px]">{tr('显示名称', 'Display Name')}</div>
+        <div className="text-[13px] font-medium mb-[6px]">
+          {tr('显示名称', 'Display Name')}
+        </div>
         <Input
           value={form.name}
           onChange={v => onChange(f => ({ ...f, name: v }))}
@@ -188,7 +193,7 @@ const CreateUserModal = ({
       </div>
       <div className="flex items-center gap-[16px]">
         <div>
-          <div className="text-[13px] mb-[4px]">
+          <div className="text-[13px] font-medium mb-[6px]">
             {tr('默认界面语言', 'Default Language')}
           </div>
           <Select
@@ -268,7 +273,10 @@ const useAdminUsers = () => {
     }
     if (form.password.length < 8) {
       Toast.warning(
-        tr('初始密码至少需要 8 位字符', 'Initial password must be at least 8 characters'),
+        tr(
+          '初始密码至少需要 8 位字符',
+          'Initial password must be at least 8 characters',
+        ),
       );
       return;
     }
@@ -323,7 +331,10 @@ const useAdminUsers = () => {
     }
     if (newPassword.length < 8) {
       Toast.warning(
-        tr('新密码至少需要 8 位字符', 'New password must be at least 8 characters'),
+        tr(
+          '新密码至少需要 8 位字符',
+          'New password must be at least 8 characters',
+        ),
       );
       return;
     }
@@ -401,7 +412,7 @@ export const AdminUsersPage = () => {
       extra={
         <Button
           color="hgltplus"
-          className="!bg-[#2B5CFF]"
+          className="nc-btn-primary"
           onClick={() => setCreateOpen(true)}
         >
           {tr('新建用户', 'Create User')}
@@ -420,7 +431,7 @@ export const AdminUsersPage = () => {
             showClear
           />
         </div>
-        <Button theme="borderless" onClick={load}>
+        <Button color="secondary" theme="borderless" onClick={load}>
           {tr('刷新', 'Refresh')}
         </Button>
       </div>
@@ -467,6 +478,7 @@ export const AdminUsersPage = () => {
         onOk={handleResetPassword}
         okText={tr('确认重置', 'Reset Password')}
         cancelText={tr('取消', 'Cancel')}
+        okButtonColor="brand"
       >
         <Input
           mode="password"

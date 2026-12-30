@@ -135,15 +135,20 @@ export const BrowseTablesDrawer: React.FC<BrowseTablesDrawerProps> = ({
   return (
     <SideSheet
       visible={visible}
-      title={tr('从业务库勾选授权表 / 视图', 'Authorize Tables / Views from External DB')}
+      title={tr(
+        '从业务库勾选授权表 / 视图',
+        'Authorize Tables / Views from External DB',
+      )}
       width={720}
       onCancel={onClose}
       footer={
         <div className="flex items-center justify-end gap-[8px]">
-          <Button onClick={onClose}>{tr('取消', 'Cancel')}</Button>
+          <Button color="primary" onClick={onClose}>
+            {tr('取消', 'Cancel')}
+          </Button>
           <Button
             color="hgltplus"
-            className="!bg-[#2B5CFF]"
+            className="nc-btn-primary"
             loading={submitting}
             disabled={selectedKeys.length === 0}
             onClick={handleConfirm}
@@ -159,10 +164,13 @@ export const BrowseTablesDrawer: React.FC<BrowseTablesDrawerProps> = ({
           <Input
             value={schema}
             onChange={setSchema}
-            placeholder={tr('Schema（留空使用默认）', 'Schema (blank for default)')}
+            placeholder={tr(
+              'Schema（留空使用默认）',
+              'Schema (blank for default)',
+            )}
             className="w-[200px]"
           />
-          <Button loading={loading} onClick={load}>
+          <Button color="primary" loading={loading} onClick={load}>
             {tr('读取表列表', 'Load Tables')}
           </Button>
           <Input

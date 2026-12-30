@@ -256,3 +256,86 @@ div:focus-visible {
   > .semi-table-row-cell:last-child {
   text-align: left;
 }
+
+// Unified product UI language: one blue primary action, neutral secondary actions,
+// consistent modal chrome and footer actions.
+.nc-btn-primary.coz-button {
+  background-color: #2b5cff !important;
+  color: #fff !important;
+}
+
+.nc-btn-primary.coz-button:not(:disabled):hover {
+  background-color: #1f4ee0 !important;
+}
+
+.nc-btn-primary.coz-button:disabled {
+  background-color: rgb(43 92 255 / 45%) !important;
+  color: #fff !important;
+}
+
+.coz-button:not(.coz-btn-icon) {
+  border-radius: 6px;
+}
+
+.coz-modal .semi-modal-content {
+  border: 1px solid rgb(15 23 42 / 8%);
+  border-radius: 12px !important;
+  box-shadow: 0 12px 40px rgb(15 23 42 / 14%);
+}
+
+.coz-modal.as-modal .semi-modal-content {
+  padding: 20px 24px 16px;
+}
+
+.coz-modal .semi-modal-header {
+  margin: 0;
+  color: #1f2329;
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  line-height: 24px !important;
+}
+
+.coz-modal.as-modal .semi-modal-footer,
+.coz-modal.as-dialog .semi-modal-footer {
+  margin-top: 16px !important;
+  padding-top: 12px;
+  border-top: 1px solid rgb(15 23 42 / 6%);
+}
+
+.coz-modal .coz-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.coz-modal .coz-modal-footer > .semi-button {
+  min-height: 32px;
+  margin: 0 !important;
+  border-radius: 6px !important;
+}
+
+.coz-modal
+  .coz-modal-footer
+  > .semi-button.coz-btn-brand:not(.semi-button-danger):not(.coz-btn-red):not(
+    .coz-btn-redhglt
+  ) {
+  background-color: #2b5cff !important;
+  color: #fff !important;
+}
+
+.coz-modal
+  .coz-modal-footer
+  > .semi-button.coz-btn-brand:not(.semi-button-danger):not(.coz-btn-red):not(
+    .coz-btn-redhglt
+  ):not(:disabled):hover {
+  background-color: #1f4ee0 !important;
+}
+
+.coz-modal.as-dialog .semi-modal {
+  width: 420px !important;
+}
+
+.semi-table-thead > .semi-table-row > .semi-table-row-head {
+  background-color: rgb(247 248 250 / 85%);
+}

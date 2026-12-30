@@ -79,7 +79,9 @@ const OpenAIFields = ({
     </div>
     {editing.by_azure ? (
       <div>
-        <div className="text-[13px] mb-[4px]">Azure API Version *</div>
+        <div className="text-[13px] font-medium mb-[6px]">
+          Azure API Version *
+        </div>
         <Input
           value={editing.api_version}
           onChange={v => onChange(p => (p ? { ...p, api_version: v } : p))}
@@ -99,7 +101,7 @@ const CohereFields = ({
 }) => (
   <div className="flex flex-col gap-[10px]">
     <div>
-      <div className="text-[13px] mb-[4px]">
+      <div className="text-[13px] font-medium mb-[6px]">
         {tr('向量生成场景 (Input Type)', 'Embedding Input Type')}
       </div>
       <Select
@@ -141,7 +143,7 @@ const GeminiFields = ({
 }) => (
   <div className="flex flex-col gap-[10px]">
     <div>
-      <div className="text-[13px] mb-[4px]">
+      <div className="text-[13px] font-medium mb-[6px]">
         {tr('Gemini 接入平台', 'Gemini Platform')}
       </div>
       <Select
@@ -154,7 +156,7 @@ const GeminiFields = ({
     {editing.backend === GEMINI_VERTEX_BACKEND ? (
       <div className="grid grid-cols-2 gap-[12px]">
         <div>
-          <div className="text-[13px] mb-[4px]">GCP Project *</div>
+          <div className="text-[13px] font-medium mb-[6px]">GCP Project *</div>
           <Input
             value={editing.project}
             onChange={v => onChange(p => (p ? { ...p, project: v } : p))}
@@ -162,7 +164,7 @@ const GeminiFields = ({
           />
         </div>
         <div>
-          <div className="text-[13px] mb-[4px]">Location *</div>
+          <div className="text-[13px] font-medium mb-[6px]">Location *</div>
           <Input
             value={editing.location}
             onChange={v => onChange(p => (p ? { ...p, location: v } : p))}
@@ -203,7 +205,7 @@ const ArkFields = ({
 }) => (
   <div className="flex flex-col gap-[10px]">
     <div>
-      <div className="text-[13px] mb-[4px]">
+      <div className="text-[13px] font-medium mb-[6px]">
         {tr('火山方舟向量类型', 'ARK Embedding Type')}
       </div>
       <Select
@@ -349,14 +351,21 @@ export const TestResultBar = ({
                 `Connected (${testRes.latency_ms}ms), but the model returned `,
               )}
               <strong>
-                {tr(`${testRes.actual_dim} 维`, `${testRes.actual_dim} dimensions`)}
+                {tr(
+                  `${testRes.actual_dim} 维`,
+                  `${testRes.actual_dim} dimensions`,
+                )}
               </strong>
               {tr(
                 `（当前填写 ${editing.dim} 维）。`,
                 ` (currently configured: ${editing.dim}).`,
               )}
             </span>
-            <Button size="small" onClick={() => onApplyDim(testRes.actual_dim)}>
+            <Button
+              color="primary"
+              size="small"
+              onClick={() => onApplyDim(testRes.actual_dim)}
+            >
               {tr(
                 `采用 ${testRes.actual_dim} 维`,
                 `Use ${testRes.actual_dim}d`,

@@ -17,6 +17,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { tr } from '@newcoze-arch/i18n';
+import { ResourceObjectIcon } from '@newcoze-arch/bot-icons';
 import {
   RESOURCE_PICKER_CONDITIONS,
   UICompositionModal,
@@ -26,7 +27,6 @@ import {
   useResourcePickerFilterIds,
 } from '@newcoze-arch/bot-semi';
 import {
-  Avatar,
   Button,
   Empty,
   Input,
@@ -180,12 +180,12 @@ export const useMCPToolModalParts = ({
         >
           <div className="flex items-center justify-between gap-[10px]">
             <div className="flex items-center gap-[10px] min-w-0">
-              <Avatar
-                src={srv.icon_url}
-                className="w-[32px] h-[32px] rounded-[6px] shrink-0"
-              >
-                {(srv.name || 'M').slice(0, 1).toUpperCase()}
-              </Avatar>
+              <ResourceObjectIcon
+                kind="mcp"
+                iconUrl={srv.icon_url}
+                size={32}
+                alt={srv.name}
+              />
               <div className="min-w-0">
                 <div className="flex items-center gap-[6px]">
                   <Typography.Text
@@ -245,7 +245,7 @@ export const useMCPToolModalParts = ({
                       <Button
                         size="small"
                         color="hgltplus"
-                        className="!bg-[#2B5CFF]"
+                        className="nc-btn-primary"
                         disabled={added}
                         onClick={() =>
                           onAddTool({
