@@ -260,8 +260,8 @@ div:focus-visible {
 // Unified product UI language: one blue primary action, neutral secondary actions,
 // consistent modal chrome and footer actions.
 .nc-btn-primary.coz-button {
-  background-color: #2b5cff !important;
   color: #fff !important;
+  background-color: #2b5cff !important;
 }
 
 .nc-btn-primary.coz-button:not(:disabled):hover {
@@ -269,8 +269,8 @@ div:focus-visible {
 }
 
 .nc-btn-primary.coz-button:disabled {
-  background-color: rgb(43 92 255 / 45%) !important;
   color: #fff !important;
+  background-color: rgb(43 92 255 / 45%) !important;
 }
 
 .coz-button:not(.coz-btn-icon) {
@@ -289,17 +289,18 @@ div:focus-visible {
 
 .coz-modal .semi-modal-header {
   margin: 0;
-  color: #1f2329;
+
   font-size: 16px !important;
   font-weight: 600 !important;
   line-height: 24px !important;
+  color: #1f2329;
 }
 
 .coz-modal .semi-modal-title {
-  color: var(--coz-fg-plus, rgba(8 13 30 / 90%));
   font-size: 16px !important;
   font-weight: 600 !important;
   line-height: 24px !important;
+  color: var(--coz-fg-plus, rgba(8 13 30 / 90%));
 }
 
 .coz-modal.as-modal .semi-modal-footer,
@@ -311,9 +312,9 @@ div:focus-visible {
 
 .coz-modal .coz-modal-footer {
   display: flex;
+  gap: 8px;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
 }
 
 .coz-modal .coz-modal-footer > .semi-button {
@@ -324,18 +325,14 @@ div:focus-visible {
 
 .coz-modal
   .coz-modal-footer
-  > .semi-button.coz-btn-brand:not(.semi-button-danger):not(.coz-btn-red):not(
-    .coz-btn-redhglt
-  ) {
-  background-color: #2b5cff !important;
+  > .semi-button.coz-btn-brand:not(.semi-button-danger, .coz-btn-red, .coz-btn-redhglt) {
   color: #fff !important;
+  background-color: #2b5cff !important;
 }
 
 .coz-modal
   .coz-modal-footer
-  > .semi-button.coz-btn-brand:not(.semi-button-danger):not(.coz-btn-red):not(
-    .coz-btn-redhglt
-  ):not(:disabled):hover {
+  > .semi-button.coz-btn-brand:not(.semi-button-danger, .coz-btn-red, .coz-btn-redhglt, :disabled):hover {
   background-color: #1f4ee0 !important;
 }
 
@@ -343,20 +340,60 @@ div:focus-visible {
   width: 420px !important;
 }
 
+// Keep modal header and footer reachable on shorter viewports (e.g. 768px screens).
+.coz-modal .semi-modal {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 48px);
+}
+
+.coz-modal .semi-modal-content {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+
+  min-height: 0;
+  max-height: 100%;
+}
+
+.coz-modal .semi-modal-header {
+  flex-shrink: 0;
+}
+
+.coz-modal .semi-modal-body {
+  overflow-y: auto !important;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.coz-modal .semi-modal-footer {
+  flex-shrink: 0;
+}
+
 .semi-table-thead > .semi-table-row > .semi-table-row-head {
   background-color: rgb(247 248 250 / 85%);
 }
 
 // Resource list table: consistent header/cell gutters and vertical centering.
-.nc-resource-table.nc-resource-table .semi-table-thead > .semi-table-row > .semi-table-row-head {
+.nc-resource-table.nc-resource-table
+  .semi-table-thead
+  > .semi-table-row
+  > .semi-table-row-head {
   padding: 8px 12px !important;
+
   font-size: 13px !important;
   font-weight: 500 !important;
   line-height: 20px !important;
   vertical-align: middle !important;
 }
 
-.nc-resource-table.nc-resource-table .semi-table-tbody > .semi-table-row > .semi-table-row-cell {
+.nc-resource-table.nc-resource-table
+  .semi-table-tbody
+  > .semi-table-row
+  > .semi-table-row-cell {
   padding: 10px 12px !important;
   vertical-align: middle !important;
 }
@@ -366,15 +403,18 @@ div:focus-visible {
   margin-right: 0;
 }
 
-.nc-resource-table.nc-resource-table .semi-table-tbody .semi-tag .semi-tag-content {
+.nc-resource-table.nc-resource-table
+  .semi-table-tbody
+  .semi-tag
+  .semi-tag-content {
   font-size: 12px !important;
   line-height: 16px !important;
 }
 
 // Detail page 64px headers: compact 20px / 12px meta tags on one line.
 .nc-detail-header .semi-tag {
-  height: 20px !important;
   flex-shrink: 0;
+  height: 20px !important;
 }
 
 .nc-detail-header .semi-tag .semi-tag-content {

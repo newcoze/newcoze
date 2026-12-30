@@ -272,7 +272,7 @@ export const CreateSkillModal = ({
                   const f = e.target.files?.[0] ?? null;
                   setImportFile(f);
                 }}
-                className="block w-full text-[13px] text-gray-600 file:mr-3 file:rounded-[6px] file:border-0 file:bg-[#2B5CFF]/10 file:px-[12px] file:py-[6px] file:text-[13px] file:font-medium file:text-[#2B5CFF] hover:file:bg-[#2B5CFF]/20"
+                className="block w-full cursor-pointer rounded-[6px] border border-solid coz-stroke-primary bg-transparent px-[10px] py-[6px] text-[12px] leading-[20px] coz-fg-secondary file:mr-[10px] file:cursor-pointer file:rounded-[4px] file:border-0 file:bg-[#2B5CFF]/10 file:px-[10px] file:py-[2px] file:text-[12px] file:font-medium file:text-[#2B5CFF] hover:file:bg-[#2B5CFF]/20"
               />
               <div className="text-[12px] coz-fg-dim mt-[4px]">
                 {tr(

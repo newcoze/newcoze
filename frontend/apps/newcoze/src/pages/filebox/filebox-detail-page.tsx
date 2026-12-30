@@ -519,7 +519,7 @@ export const FileBoxDetailPage = () => {
   return (
     <div className="h-full w-full flex flex-col coz-bg-primary overflow-hidden">
       {/* Unified Top Bar */}
-      <div className="nc-detail-header h-[64px] px-[16px] border-b border-solid coz-stroke-primary coz-bg-max flex items-center justify-between gap-[16px] shrink-0">
+      <div className="nc-detail-header h-[64px] px-[24px] border-b border-solid coz-stroke-primary coz-bg-max flex items-center justify-between gap-[16px] shrink-0">
         <div className="flex items-center gap-[8px] min-w-0">
           <IconButton
             icon={<IconCozArrowLeft />}

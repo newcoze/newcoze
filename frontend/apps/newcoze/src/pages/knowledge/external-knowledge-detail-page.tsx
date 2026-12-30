@@ -619,7 +619,7 @@ export const ExternalKnowledgeDetailPage = () => {
 
   return (
     <div className="h-full w-full flex flex-col coz-bg-primary overflow-hidden">
-      <div className="nc-detail-header h-[64px] px-[16px] border-b border-solid coz-stroke-primary coz-bg-max flex items-center justify-between gap-[16px] shrink-0">
+      <div className="nc-detail-header h-[64px] px-[24px] border-b border-solid coz-stroke-primary coz-bg-max flex items-center justify-between gap-[16px] shrink-0">
         <div className="flex items-center gap-[8px] min-w-0">
           <IconButton
             icon={<IconCozArrowLeft />}
@@ -669,7 +669,7 @@ export const ExternalKnowledgeDetailPage = () => {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-[24px] py-[20px] flex flex-col gap-[16px] max-w-[1320px] w-full mx-auto">
+      <div className="flex-1 overflow-y-auto px-[24px] py-[20px] flex flex-col gap-[16px] max-w-[1600px] w-full">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-[20px]">
           <ExternalConfigCard
             detail={detail}

@@ -206,7 +206,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
   });
   const canEdit = spaceRole === 1;
 
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);
   const pageSize = 20;
@@ -228,8 +228,27 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
   const subTypeFilter =
     kind === 'knowledge' ? parseKnowledgeSubType(searchParams.get('sub')) : '';
 
+  const hasActiveFilter =
+    Boolean(keyword.trim()) ||
+    view !== 'all' ||
+    Boolean(groupFilter) ||
+    Boolean(subTypeFilter);
+
+  const handleResetFilters = () => {
+    setKeyword('');
+    setPage(1);
+    const next = new URLSearchParams(searchParams);
+    next.delete('view');
+    next.delete('group');
+    next.delete('sub');
+    setSearchParams(next, { replace: true });
+  };
+
   // Empty state copy reflects the filter that is currently applied.
   const emptyTitle = (() => {
+    if (keyword.trim()) {
+      return tr('未找到匹配的资源', 'No matching resources');
+    }
     if (subTypeFilter === '0') {
       return tr('暂无自建知识库', 'No built-in knowledge bases yet');
     }
@@ -725,22 +744,36 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
       </div>
 
       {!loading && items.length === 0 ? (
-        <div className="flex-1 flex items-center justify-center">
+        <div className="flex-1 flex flex-col items-center justify-center">
           <Empty
             image={<IconCozIllusAdd width="140" height="140" />}
             title={emptyTitle}
             description={
-              canEdit
+              hasActiveFilter
                 ? tr(
-                    `点击右上角「${meta.createLabel}」开始创建；编排并发布后即可交由业务端通过 SDK 接入调用。`,
-                    `Click "${meta.createLabel}" in the top right to start building. Once published, it can be integrated by your application via the SDK.`,
+                    '当前搜索关键词或筛选条件下没有找到资源，可尝试调整关键词或清空筛选条件。',
+                    'No resources match the current search or filters. Try another keyword or clear the filters.',
                   )
-                : tr(
-                    '当前为只读成员，请联系工作空间的编辑成员创建并发布资源。',
-                    'You have read-only access in this workspace. Contact an editor member to create and publish resources.',
-                  )
+                : canEdit
+                  ? tr(
+                      `点击右上角「${meta.createLabel}」开始创建；编排并发布后即可交由业务端通过 SDK 接入调用。`,
+                      `Click "${meta.createLabel}" in the top right to start building. Once published, it can be integrated by your application via the SDK.`,
+                    )
+                  : tr(
+                      '当前为只读成员，请联系工作空间的编辑成员创建并发布资源。',
+                      'You have read-only access in this workspace. Contact an editor member to create and publish resources.',
+                    )
             }
           />
+          {hasActiveFilter ? (
+            <Button
+              color="primary"
+              className="nc-btn-primary mt-[4px]"
+              onClick={handleResetFilters}
+            >
+              {tr('清空筛选条件', 'Clear filters')}
+            </Button>
+          ) : null}
         </div>
       ) : (
         <ResourceTable

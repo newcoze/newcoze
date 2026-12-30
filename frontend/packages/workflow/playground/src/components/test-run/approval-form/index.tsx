@@ -77,7 +77,10 @@ export const ApprovalForm = () => {
       Toast.success(
         decision === 'approve'
           ? tr('已批准执行，流程继续运行', 'Approved — resuming execution')
-          : tr('已拒绝该工具调用，Agent 将按反馈调整后续步骤', 'Rejected — Agent will adapt its next step'),
+          : tr(
+              '已拒绝该工具调用，Agent 将按反馈调整后续步骤',
+              'Rejected — Agent will adapt its next step',
+            ),
       );
       runService.continueTestRun();
     } catch (e) {
@@ -109,8 +112,8 @@ export const ApprovalForm = () => {
             {tr('拒绝执行', 'Reject')}
           </Button>
           <Button
-            color="hgltplus"
-            className="!bg-[#2B5CFF]"
+            color="primary"
+            className="nc-btn-primary"
             loading={submitting}
             onClick={() => submitDecision('approve')}
           >
