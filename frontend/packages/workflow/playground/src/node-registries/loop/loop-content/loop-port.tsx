@@ -37,7 +37,10 @@ const pinPortToBottomCenter = (port?: WorkflowPortEntity) => {
   Object.defineProperty(port, 'point', {
     configurable: true,
     get() {
-      const { bounds } = this.node.getData(FlowNodeTransformData);
+      const bounds = this.node?.getData(FlowNodeTransformData)?.bounds;
+      if (!bounds) {
+        return { x: 0, y: 0 };
+      }
       return {
         x: bounds.center.x,
         y: bounds.bottom,

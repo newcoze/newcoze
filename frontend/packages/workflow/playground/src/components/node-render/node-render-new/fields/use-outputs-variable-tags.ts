@@ -34,14 +34,16 @@ export function useOutputsVariableTags(
     WorkflowNodeOutputVariablesData,
   );
 
-  const variableTags = outputs.map(
-    (output): VariableTagProps => ({
-      label: output.name,
-      type:
-        output.type ||
-        outputVariablesData.getVariableByKey(output.name)?.viewType,
-    }),
-  );
+  const variableTags = (Array.isArray(outputs) ? outputs : [])
+    .filter(Boolean)
+    .map(
+      (output): VariableTagProps => ({
+        label: output.name,
+        type:
+          output.type ||
+          outputVariablesData.getVariableByKey(output.name)?.viewType,
+      }),
+    );
 
   useEffect(() => {
     const disposable = outputVariablesData.onAnyVariablesChange(() => {

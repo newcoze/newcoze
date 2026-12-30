@@ -31,8 +31,7 @@ import {
   WorkflowMode,
   type NodeTemplateListResponse,
 } from '@newcoze-workflow/base/api';
-import { REPORT_EVENTS } from '@newcoze-arch/report-events';
-import { CustomError } from '@newcoze-arch/bot-error';
+import { logger } from '@newcoze-arch/logger';
 import {
   type NodeCategory as ServerNodeCategory,
   type PluginCategory,
@@ -172,10 +171,8 @@ export class WorkflowPlaygroundContext implements PlaygroundContext {
       !registry.meta ||
       registry.meta.nodeDTOType === undefined
     ) {
-      throw new CustomError(
-        REPORT_EVENTS.parmasValidation,
-        `Unknown NodeMeta by type ${type}`,
-      );
+      logger.warning(`Unknown NodeMeta by type ${type}`);
+      return;
     }
     const info = this.nodeTemplateMap.get(
       registry.meta.nodeDTOType as StandardNodeType,

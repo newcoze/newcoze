@@ -33,16 +33,19 @@ export const transformOnInit = (formData: any, ctx: any) => {
   }
 
   if (outputValues && Array.isArray(outputValues)) {
-    outputValues.map((outputValue, index) => {
-      set(
-        outputValues,
-        index,
-        variableUtils.inputValueToVO(
-          outputValue,
-          ctx.playgroundContext.variableService,
-        ),
-      );
-    });
+    set(
+      formData,
+      'outputs',
+      outputValues
+        .filter(Boolean)
+        .map(outputValue =>
+          variableUtils.inputValueToVO(
+            outputValue,
+            ctx.playgroundContext.variableService,
+          ),
+        )
+        .filter(Boolean),
+    );
   }
 
   if (concurrentSize) {
@@ -76,38 +79,45 @@ export const transformOnInit = (formData: any, ctx: any) => {
  * @returns
  */
 export const transformOnSubmit = (formData: any, ctx: any): NodeDataDTO => {
+  const nextFormData = {
+    ...formData,
+    ...(formData?.inputs ? { inputs: { ...formData.inputs } } : {}),
+  };
   const outputValues = formData?.outputs;
   const concurrentSize = formData?.inputs?.concurrentSize;
   const batchSize = formData?.inputs?.batchSize;
 
   if (outputValues && Array.isArray(outputValues)) {
-    outputValues.map((outputValue, index) => {
-      const dto = variableUtils.inputValueToDTO(
-        outputValue,
-        ctx.playgroundContext.variableService,
-        { node: ctx.node },
-      );
+    const nextOutputs = outputValues
+      .filter(Boolean)
+      .map(outputValue => {
+        const dto = variableUtils.inputValueToDTO(
+          outputValue,
+          ctx.playgroundContext.variableService,
+          { node: ctx.node },
+        );
 
-      // Custom logic: If a variable inside the loop is selected, a list of the type of the output variable is set
-      if (
-        outputValue?.input?.content?.keyPath?.[0] !== ctx.node.id &&
-        dto?.input
-      ) {
-        set(dto, 'input.schema', {
-          type: dto.input?.type,
-          schema: dto.input?.schema,
-        });
-        set(dto, 'input.type', 'list');
-      }
+        // Custom logic: If a variable inside the loop is selected, a list of the type of the output variable is set
+        if (
+          outputValue?.input?.content?.keyPath?.[0] !== ctx.node.id &&
+          dto?.input
+        ) {
+          set(dto, 'input.schema', {
+            type: dto.input?.type,
+            schema: dto.input?.schema,
+          });
+          set(dto, 'input.type', 'list');
+        }
 
-      set(outputValues, index, dto);
-    });
-    set(formData, 'outputs', outputValues.filter(Boolean));
+        return dto;
+      })
+      .filter(Boolean);
+    set(nextFormData, 'outputs', nextOutputs);
   }
 
   if (concurrentSize) {
     set(
-      formData,
+      nextFormData,
       'inputs.concurrentSize',
       variableUtils.valueExpressionToDTO(
         concurrentSize,
@@ -119,7 +129,7 @@ export const transformOnSubmit = (formData: any, ctx: any): NodeDataDTO => {
 
   if (batchSize) {
     set(
-      formData,
+      nextFormData,
       'inputs.batchSize',
       variableUtils.valueExpressionToDTO(
         batchSize,
@@ -129,5 +139,5 @@ export const transformOnSubmit = (formData: any, ctx: any): NodeDataDTO => {
     );
   }
 
-  return formData;
+  return nextFormData;
 };

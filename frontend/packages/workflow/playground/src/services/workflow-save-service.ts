@@ -68,6 +68,49 @@ const CHAT_NODE_DEFAULT_ID = '110100';
 const HIGH_DEBOUNCE_TIME = 1000;
 const LOW_DEBOUNCE_TIME = 3000;
 const RELOAD_DELAY_TIME = 500;
+const REMOVED_NODE_TYPES = new Set<string>([StandardNodeType.VariableAssign]);
+
+const sanitizeRemovedNodes = (workflowJson: WorkflowJSON): WorkflowJSON => {
+  const removedIds = new Set<string>();
+
+  const filterNodes = (nodes: WorkflowNodeJSON[] = []): WorkflowNodeJSON[] =>
+    nodes.reduce<WorkflowNodeJSON[]>((acc, node) => {
+      if (!node || REMOVED_NODE_TYPES.has(String(node.type))) {
+        if (node?.id) {
+          removedIds.add(node.id);
+        }
+        return acc;
+      }
+      if (node.blocks?.length) {
+        const nextBlocks = filterNodes(node.blocks);
+        const nextEdges = node.edges?.filter(
+          edge =>
+            !removedIds.has(edge.sourceNodeID) &&
+            !removedIds.has(edge.targetNodeID),
+        );
+        acc.push({
+          ...node,
+          blocks: nextBlocks,
+          ...(node.edges ? { edges: nextEdges } : {}),
+        });
+      } else {
+        acc.push(node);
+      }
+      return acc;
+    }, []);
+
+  const nodes = filterNodes((workflowJson.nodes as WorkflowNodeJSON[]) ?? []);
+  const edges = (workflowJson.edges ?? []).filter(
+    edge =>
+      !removedIds.has(edge.sourceNodeID) && !removedIds.has(edge.targetNodeID),
+  );
+
+  return {
+    ...workflowJson,
+    nodes,
+    edges,
+  };
+};
 const RENDER_DELAY_TIME = 100;
 
 const ERROR_CODE_SAVE_VERSION_CONFLICT = '720702239';
@@ -260,7 +303,7 @@ export class WorkflowSaveService {
       workflowJson.edges = [];
     }
 
-    return workflowJson;
+    return sanitizeRemovedNodes(workflowJson);
   };
 
   /**
@@ -604,7 +647,7 @@ export class WorkflowSaveService {
     await this.waitSaving();
 
     const workflowJson = !isEmpty(customWorkflowJson)
-      ? customWorkflowJson
+      ? sanitizeRemovedNodes(customWorkflowJson)
       : await this.loadWorkflowJson(commitId, type, env);
     if (!workflowJson) {
       return;

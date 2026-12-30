@@ -583,6 +583,10 @@ export namespace variableUtils {
     service: WorkflowVariableService,
     ctx: GetKeyPathCtx,
   ): InputValueDTO | undefined {
+    if (!value) {
+      return undefined;
+    }
+
     if (ValueExpression.isObjectRef(value.input)) {
       return inputObjectRefToDTO(value, service, ctx);
     }
