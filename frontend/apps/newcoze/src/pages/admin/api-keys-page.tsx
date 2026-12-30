@@ -364,10 +364,45 @@ const PlainKeyModal = ({
       </p>
       <Input value={plainKeyOnce || ''} readOnly />
       <Button
-        onClick={() => {
-          if (plainKeyOnce) {
-            navigator.clipboard?.writeText(plainKeyOnce);
+        onClick={async () => {
+          if (!plainKeyOnce) {
+            return;
+          }
+          let copied = false;
+          if (navigator.clipboard && window.isSecureContext) {
+            try {
+              await navigator.clipboard.writeText(plainKeyOnce);
+              copied = true;
+            } catch {
+              copied = false;
+            }
+          }
+          if (!copied) {
+            try {
+              const textarea = document.createElement('textarea');
+              textarea.value = plainKeyOnce;
+              textarea.setAttribute('readonly', '');
+              textarea.style.position = 'fixed';
+              textarea.style.top = '-9999px';
+              textarea.style.left = '-9999px';
+              document.body.appendChild(textarea);
+              textarea.focus();
+              textarea.select();
+              copied = document.execCommand('copy');
+              document.body.removeChild(textarea);
+            } catch {
+              copied = false;
+            }
+          }
+          if (copied) {
             Toast.success(tr('已复制到剪贴板', 'Copied to clipboard'));
+          } else {
+            Toast.error(
+              tr(
+                '复制失败，请手动选中输入框内容复制',
+                'Copy failed. Please select and copy the key manually.',
+              ),
+            );
           }
         }}
       >

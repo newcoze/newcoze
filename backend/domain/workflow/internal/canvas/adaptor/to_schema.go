@@ -622,9 +622,6 @@ func RegisterAllNodeAdaptors() {
 	nodes.RegisterNodeAdaptor(entity.NodeTypeJsonDeserialization, func() nodes.NodeAdaptor {
 		return &json.DeserializationConfig{}
 	})
-	nodes.RegisterNodeAdaptor(entity.NodeTypeVariableAssigner, func() nodes.NodeAdaptor {
-		return &variableassigner.Config{}
-	})
 	nodes.RegisterNodeAdaptor(entity.NodeTypeVariableAssignerWithinLoop, func() nodes.NodeAdaptor {
 		return &variableassigner.InLoopConfig{}
 	})

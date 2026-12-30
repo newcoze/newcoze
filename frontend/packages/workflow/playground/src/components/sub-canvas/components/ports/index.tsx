@@ -17,13 +17,36 @@
 import { useEffect, type FC } from 'react';
 
 import {
+  FlowNodeTransformData,
   WorkflowNodePortsData,
+  type WorkflowPortEntity,
   useNodeRender,
 } from '@flowgram-adapter/free-layout-editor';
 import { WorkflowPortRender } from '@newcoze-workflow/render';
 import { useNodeTestId } from '@newcoze-workflow/base';
 
 import { useSubCanvasRenderProps } from '../../hooks';
+
+const pinSubCanvasTopPort = (portsData: WorkflowNodePortsData) => {
+  for (const portID of ['batch-function-input', 'loop-function-input']) {
+    const port = portsData.getPortEntity(
+      portsData.getPortId('input', portID),
+    ) as WorkflowPortEntity | undefined;
+    if (!port) {
+      continue;
+    }
+    Object.defineProperty(port, 'point', {
+      configurable: true,
+      get() {
+        const { bounds } = this.node.getData(FlowNodeTransformData);
+        return {
+          x: bounds.center.x,
+          y: bounds.top,
+        };
+      },
+    });
+  }
+};
 
 export const SubCanvasPorts: FC = () => {
   const { node, ports } = useNodeRender();
@@ -37,6 +60,13 @@ export const SubCanvasPorts: FC = () => {
       WorkflowNodePortsData,
     );
     portsData.updateDynamicPorts();
+    pinSubCanvasTopPort(portsData);
+    const dispose = portsData.onDataChange(() => {
+      pinSubCanvasTopPort(portsData);
+    });
+    return () => {
+      dispose.dispose();
+    };
   }, [node]);
 
   return (

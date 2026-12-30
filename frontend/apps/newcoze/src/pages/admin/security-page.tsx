@@ -162,8 +162,8 @@ const NetworkPolicySections = ({
         <AdminField
           label={tr('允许请求全部内网地址', 'Allow All Private Network Addresses')}
           hint={tr(
-            '开启后允许 HTTP 节点与外部工具连接任意内网服务（云服务器元数据地址 169.254.169.254 始终拦截）；生产环境建议关闭并改用下方白名单按需放行',
-            'When enabled, HTTP nodes and external connectors can reach any private network IP (cloud metadata 169.254.169.254 is always blocked). In production, keep this off and allowlist specific hosts below.',
+            '开启后允许 HTTP 节点与外部工具连接任意内网服务；生产环境建议关闭并改用下方白名单按需放行',
+            'When enabled, HTTP nodes and external connectors can reach any private network IP. In production, keep this off and allowlist specific hosts below.',
           )}
         >
           <Switch
@@ -214,8 +214,8 @@ const NetworkPolicySections = ({
         <AdminField
           label={tr('允许直连全部内网数据库', 'Allow All Private Network Databases')}
           hint={tr(
-            '控制工作空间数据库资源与工作流 SQL 节点是否可直连任意内网数据库地址（云元数据地址始终拦截）',
-            'Controls whether workspace database resources and SQL nodes can connect to any private-network database address (cloud metadata IPs remain blocked)',
+            '控制工作空间数据库资源与工作流 SQL 节点是否可直连任意内网数据库地址',
+            'Controls whether workspace database resources and SQL nodes can connect to any private-network database address',
           )}
         >
           <Switch

@@ -79,7 +79,7 @@ export const getEnabledNodeTypes = (_params: {
     [StandardNodeType.QueryMessageList]: true,
     [StandardNodeType.ClearContext]: true,
     [StandardNodeType.CreateConversation]: true,
-    [StandardNodeType.VariableAssign]: true,
+    // 变量赋值节点已整体移除。
     [StandardNodeType.Http]: true,
     [StandardNodeType.DatabaseUpdate]: true,
     [StandardNodeType.DatabaseQuery]: true,

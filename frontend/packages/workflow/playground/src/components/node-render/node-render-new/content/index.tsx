@@ -41,7 +41,6 @@ import { BatchContent } from '@/node-registries/batch';
 
 import { ExceptionField } from '../fields/exception-field';
 import { VariableMergeContent } from './variable-merge-content';
-import { VariableAssignContent } from './variable-assign-content';
 import { QuestionContent } from './question-content';
 import { LLMContent } from './llm-content';
 import { DatasetContent } from './knowledge-content';
@@ -76,7 +75,6 @@ const ContentMap = {
   [StandardNodeType.Input]: InputContent,
   [StandardNodeType.Database]: DatabaseContent,
   [StandardNodeType.VariableMerge]: VariableMergeContent,
-  [StandardNodeType.VariableAssign]: VariableAssignContent,
   [StandardNodeType.Http]: HttpContent,
   [StandardNodeType.DatabaseCreate]: DatabaseCreateContent,
   [StandardNodeType.DatabaseDelete]: DatabaseDeleteContent,

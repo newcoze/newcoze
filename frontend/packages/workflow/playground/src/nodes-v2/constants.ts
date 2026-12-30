@@ -15,7 +15,6 @@
  */
 
 import { VARIABLE_MERGE_NODE_REGISTRY } from '@/nodes-v2/variable-merge';
-import { VARIABLE_ASSIGN_NODE_REGISTRY } from '@/nodes-v2/variable-assign';
 import { LLM_NODE_REGISTRY } from '@/nodes-v2/llm';
 import { AGENT_NODE_REGISTRY } from '@/nodes-v2/agent';
 import {
@@ -105,7 +104,6 @@ export const NODES_V2 = [
   UPDATE_MESSAGE_NODE_REGISTRY,
   DELETE_MESSAGE_NODE_REGISTRY,
   VARIABLE_MERGE_NODE_REGISTRY,
-  VARIABLE_ASSIGN_NODE_REGISTRY,
   DATABASE_CREATE_NODE_REGISTRY,
   DATABASE_QUERY_NODE_REGISTRY,
   DATABASE_DELETE_NODE_REGISTRY,

@@ -17,49 +17,65 @@
 import { useLayoutEffect } from 'react';
 
 import {
+  FlowNodeTransformData,
   useCurrentEntity,
-  useService,
-  WorkflowLinesManager,
   WorkflowNodePortsData,
-  WorkflowSelectService,
+  type WorkflowPortEntity,
 } from '@flowgram-adapter/free-layout-editor';
 
 import { Port } from '@/components/node-render/node-render-new/fields/port';
 
+/**
+ * Pin the link port's canvas point directly to the node's bottom-center bounds
+ * instead of reading targetElement.getBoundingClientRect(), which can jump
+ * off-screen during title edit blur, selection switches, or layout reflows.
+ */
+const pinPortToBottomCenter = (port?: WorkflowPortEntity) => {
+  if (!port) {
+    return;
+  }
+  Object.defineProperty(port, 'point', {
+    configurable: true,
+    get() {
+      const { bounds } = this.node.getData(FlowNodeTransformData);
+      return {
+        x: bounds.center.x,
+        y: bounds.bottom,
+      };
+    },
+  });
+};
+
 export const BatchPort = () => {
   const node = useCurrentEntity();
-  const selectService = useService<WorkflowSelectService>(
-    WorkflowSelectService,
-  );
-  const linesManager = useService<WorkflowLinesManager>(WorkflowLinesManager);
 
   useLayoutEffect(() => {
-    const syncPorts = () => {
-      const portsData = node.getData<WorkflowNodePortsData>(
-        WorkflowNodePortsData,
-      );
-      if (!portsData) {
-        return;
-      }
+    const portsData = node.getData<WorkflowNodePortsData>(
+      WorkflowNodePortsData,
+    );
+    if (!portsData) {
+      return;
+    }
+    const syncLinkPort = () => {
       portsData.updateDynamicPorts();
-      // Ensure the link port never retains a detached DOM targetElement across selection switches
       const linkPort = portsData.getPortEntityByKey(
         'output',
         'batch-output-to-function',
       );
-      if (linkPort?.targetElement && !linkPort.targetElement.isConnected) {
-        portsData.updateDynamicPorts();
-        linesManager.forceUpdate();
-      }
+      pinPortToBottomCenter(linkPort);
     };
-    syncPorts();
-    const dispose = selectService.onSelectionChanged(() => {
-      requestAnimationFrame(syncPorts);
+    syncLinkPort();
+    const dispose = portsData.onDataChange(() => {
+      const linkPort = portsData.getPortEntityByKey(
+        'output',
+        'batch-output-to-function',
+      );
+      pinPortToBottomCenter(linkPort);
     });
     return () => {
       dispose.dispose();
     };
-  }, [node, selectService, linesManager]);
+  }, [node]);
 
   return (
     <>
