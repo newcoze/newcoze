@@ -67,17 +67,15 @@ export const GLobalLayoutMenuItem: FC<LayoutMenuItem> = ({
     <div
       className={classNames(
         menuStyle,
-        isActive
-          ? 'coz-mg-primary coz-fg-plus'
-          : 'coz-bg-max coz-fg-secondary',
+        isActive ? 'coz-mg-primary coz-fg-plus' : 'coz-bg-max coz-fg-secondary',
       )}
       id={navId}
     >
-      <div className="text-[20px] leading-none">
+      <div className="text-[20px] leading-none h-[20px] flex items-center justify-center">
         {isActive ? activeIcon : icon}
       </div>
-      <div className="mt-[2px] h-[14px] font-[500] flex items-center justify-center overflow-hidden leading-none overflow-hidden w-full">
-        <span className="text-[20px] scale-50 whitespace-nowrap">
+      <div className="mt-[3px] h-[14px] font-[500] flex items-center justify-center overflow-hidden leading-none w-full">
+        <span className="text-[11px] leading-[14px] whitespace-nowrap">
           {title}
         </span>
       </div>

@@ -193,7 +193,7 @@ export const ModelGroupModal = ({
       {editing ? (
         <div className="flex flex-col gap-[14px]">
           <div>
-            <div className="text-[13px] font-medium mb-[6px]">
+            <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
               {tr('分组名称 *', 'Group Name *')}
             </div>
             <Input
@@ -206,7 +206,7 @@ export const ModelGroupModal = ({
             />
           </div>
           <div>
-            <div className="text-[13px] font-medium mb-[6px]">
+            <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
               {tr('场景与容灾说明', 'Scenario & Failover Notes')}
             </div>
             <Input
@@ -219,7 +219,7 @@ export const ModelGroupModal = ({
             />
           </div>
           <div>
-            <div className="text-[13px] font-medium mb-[6px]">
+            <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
               {tr(
                 '添加底层模型（按先后顺序依次主备容灾）*',
                 'Add Underlying Models (Ordered by Failover Priority) *',

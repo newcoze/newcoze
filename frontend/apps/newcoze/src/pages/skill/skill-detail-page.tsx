@@ -588,7 +588,7 @@ export const SkillDetailPage = () => {
   return (
     <div className="h-full w-full flex flex-col coz-bg-primary overflow-hidden">
       {/* Unified Top Header */}
-      <div className="h-[64px] px-[16px] border-b border-solid coz-stroke-primary coz-bg-max flex items-center justify-between gap-[12px] shrink-0">
+      <div className="nc-detail-header h-[64px] px-[16px] border-b border-solid coz-stroke-primary coz-bg-max flex items-center justify-between gap-[12px] shrink-0">
         <div className="flex items-center gap-[8px] min-w-0">
           <IconButton
             icon={<IconCozArrowLeft />}
@@ -602,9 +602,9 @@ export const SkillDetailPage = () => {
             size={36}
             alt={skill.name}
           />
-          <div className="min-w-0 flex flex-col justify-center gap-[2px] pl-[2px]">
-            <div className="flex items-center gap-[4px] min-w-0">
-              <span className="text-[14px] font-semibold coz-fg-plus truncate max-w-[300px]">
+          <div className="min-w-0 flex flex-col justify-center gap-[4px] pl-[2px]">
+            <div className="flex items-center gap-[6px] min-w-0">
+              <span className="text-[16px] leading-[22px] font-semibold coz-fg-plus truncate max-w-[300px]">
                 {skill.name}
               </span>
               <Tooltip
@@ -614,32 +614,33 @@ export const SkillDetailPage = () => {
                   icon={<IconCozInfoCircle />}
                   color="secondary"
                   size="mini"
+                  className="!w-[20px] !h-[20px] shrink-0"
                 />
               </Tooltip>
-              <Tag size="mini" color={statusMeta.color}>
+              <Tag size="small" color={statusMeta.color}>
                 {statusMeta.text}
               </Tag>
               {skill.latest_version ? (
-                <Tag size="mini" color="cyan">
+                <Tag size="small" color="cyan">
                   v{skill.latest_version.replace(/^v/i, '')}
                 </Tag>
               ) : null}
             </div>
-            <div className="flex items-center gap-[6px] flex-wrap">
-              <Tag size="mini" color="blue">
+            <div className="flex items-center gap-[6px] flex-nowrap">
+              <Tag size="small" color="blue">
                 {skill.slug}
               </Tag>
-              <Tag size="mini" color="primary">
+              <Tag size="small" color="primary">
                 {tr(`${files.length} 个文件`, `${files.length} files`)}
               </Tag>
               {updatedTimeLabel ? (
-                <Tag size="mini" color="primary">
+                <Tag size="small" color="primary">
                   {tr('更新于 ', 'Updated ')}
                   {updatedTimeLabel}
                 </Tag>
               ) : null}
               {(skill.referencing_workflows?.length ?? 0) > 0 ? (
-                <Tag size="mini" color="purple">
+                <Tag size="small" color="purple">
                   {tr(
                     `被 ${skill.referencing_workflows?.length} 个流程引用`,
                     `Used by ${skill.referencing_workflows?.length} flows`,
@@ -915,7 +916,7 @@ export const SkillDetailPage = () => {
       >
         <div className="flex flex-col gap-[12px]">
           <div>
-            <div className="text-[13px] font-medium mb-[6px]">
+            <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
               {tr('所在目录', 'Directory')}
             </div>
             <Select
@@ -949,7 +950,7 @@ export const SkillDetailPage = () => {
             />
           </div>
           <div>
-            <div className="text-[13px] font-medium mb-[6px]">
+            <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
               {tr('文件名', 'File Name')}
             </div>
             <Input
@@ -974,7 +975,7 @@ export const SkillDetailPage = () => {
         okButtonColor="brand"
       >
         <div>
-          <div className="text-[13px] font-medium mb-[6px]">
+          <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
             {tr('新相对路径', 'New Relative Path')}
           </div>
           <Input value={renameNewPath} onChange={setRenameNewPath} />
@@ -992,19 +993,19 @@ export const SkillDetailPage = () => {
       >
         <div className="flex flex-col gap-[12px]">
           <div>
-            <div className="text-[13px] font-medium mb-[6px]">
+            <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
               {tr('名称', 'Name')}
             </div>
             <Input value={editName} onChange={setEditName} />
           </div>
           <div>
-            <div className="text-[13px] font-medium mb-[6px]">
+            <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
               {tr('标识 (Slug)', 'Identifier (Slug)')}
             </div>
             <Input value={editSlug} onChange={setEditSlug} />
           </div>
           <div>
-            <div className="text-[13px] font-medium mb-[6px]">
+            <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
               {tr('触发场景与能力说明', 'Trigger Scenarios & Capabilities')}
             </div>
             <TextArea
@@ -1039,7 +1040,7 @@ export const SkillDetailPage = () => {
             )}
           </div>
           <div>
-            <div className="text-[13px] font-medium mb-[6px]">
+            <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
               {tr(
                 '版本号（必须符合 v0.0.1 格式）',
                 'Version (must match v0.0.1 format)',
@@ -1052,7 +1053,7 @@ export const SkillDetailPage = () => {
             />
           </div>
           <div>
-            <div className="text-[13px] font-medium mb-[6px]">
+            <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
               {tr('变更说明', 'Release Notes')}
             </div>
             <TextArea

@@ -138,7 +138,7 @@ const SpaceEditModal = ({
   >
     <div className="flex flex-col gap-[12px]">
       <div>
-        <div className="text-[13px] font-medium mb-[6px]">
+        <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
           {tr('工作空间名称 *', 'Workspace Name *')}
         </div>
         <Input
@@ -151,7 +151,7 @@ const SpaceEditModal = ({
         />
       </div>
       <div>
-        <div className="text-[13px] font-medium mb-[6px]">
+        <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
           {tr('描述', 'Description')}
         </div>
         <Input

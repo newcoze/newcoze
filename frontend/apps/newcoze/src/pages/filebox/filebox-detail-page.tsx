@@ -519,7 +519,7 @@ export const FileBoxDetailPage = () => {
   return (
     <div className="h-full w-full flex flex-col coz-bg-primary overflow-hidden">
       {/* Unified Top Bar */}
-      <div className="h-[64px] px-[16px] border-b border-solid coz-stroke-primary coz-bg-max flex items-center justify-between gap-[16px] shrink-0">
+      <div className="nc-detail-header h-[64px] px-[16px] border-b border-solid coz-stroke-primary coz-bg-max flex items-center justify-between gap-[16px] shrink-0">
         <div className="flex items-center gap-[8px] min-w-0">
           <IconButton
             icon={<IconCozArrowLeft />}
@@ -533,9 +533,9 @@ export const FileBoxDetailPage = () => {
             size={36}
             alt={box?.name}
           />
-          <div className="min-w-0 flex flex-col justify-center gap-[2px] pl-[2px]">
-            <div className="flex items-center gap-[4px] min-w-0">
-              <span className="text-[14px] font-semibold coz-fg-plus truncate max-w-[300px]">
+          <div className="min-w-0 flex flex-col justify-center gap-[4px] pl-[2px]">
+            <div className="flex items-center gap-[6px] min-w-0">
+              <span className="text-[16px] leading-[22px] font-semibold coz-fg-plus truncate max-w-[300px]">
                 {box?.name ||
                   (loading
                     ? tr('加载中...', 'Loading...')
@@ -547,24 +547,25 @@ export const FileBoxDetailPage = () => {
                     icon={<IconCozInfoCircle />}
                     color="secondary"
                     size="mini"
+                    className="!w-[20px] !h-[20px] shrink-0"
                   />
                 </Tooltip>
               ) : null}
             </div>
-            <div className="flex items-center gap-[6px] flex-wrap">
+            <div className="flex items-center gap-[6px] flex-nowrap">
               {box?.slug ? (
-                <Tag color="blue" size="mini">
+                <Tag color="blue" size="small">
                   /workspace/{box.slug} ({tr('只读', 'Read-only')})
                 </Tag>
               ) : null}
-              <Tag color="primary" size="mini">
+              <Tag color="primary" size="small">
                 {tr(
                   `${box?.file_count ?? 0} 个文件`,
                   `${box?.file_count ?? 0} files`,
                 )}
               </Tag>
               {updatedTimeLabel ? (
-                <Tag color="primary" size="mini">
+                <Tag color="primary" size="small">
                   {tr('更新于 ', 'Updated ')}
                   {updatedTimeLabel}
                 </Tag>
@@ -910,7 +911,7 @@ export const FileBoxDetailPage = () => {
       >
         <div className="flex flex-col gap-[12px]">
           <div>
-            <div className="text-[13px] font-medium mb-[6px]">
+            <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
               {tr('相对文件路径 *', 'Relative File Path *')}
             </div>
             <Input
@@ -927,7 +928,7 @@ export const FileBoxDetailPage = () => {
             />
           </div>
           <div>
-            <div className="text-[13px] font-medium mb-[6px]">
+            <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
               {tr('文件内容', 'File Content')}
             </div>
             <TextArea
@@ -983,19 +984,19 @@ export const FileBoxDetailPage = () => {
       >
         <div className="flex flex-col gap-[12px]">
           <div>
-            <div className="text-[13px] font-medium mb-[6px]">
+            <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
               {tr('名称 *', 'Name *')}
             </div>
             <Input value={editName} onChange={setEditName} />
           </div>
           <div>
-            <div className="text-[13px] font-medium mb-[6px]">
+            <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
               {tr('挂载目录标识 (Slug) *', 'Mount Slug *')}
             </div>
             <Input value={editSlug} onChange={setEditSlug} />
           </div>
           <div>
-            <div className="text-[13px] font-medium mb-[6px]">
+            <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
               {tr('内容与用途说明', 'Purpose & Contents')}
             </div>
             <TextArea
@@ -1005,7 +1006,7 @@ export const FileBoxDetailPage = () => {
             />
           </div>
           <div>
-            <div className="text-[13px] font-medium mb-[6px]">
+            <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
               {tr('容量配额（MB）', 'Storage Quota (MB)')}
             </div>
             <InputNumber

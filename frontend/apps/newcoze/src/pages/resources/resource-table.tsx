@@ -108,7 +108,7 @@ export const StarToggleButton = ({
       onToggle();
     }}
     className={[
-      'w-[28px] h-[28px] rounded-[6px] border-0 bg-transparent flex items-center justify-center text-[16px] transition-colors',
+      'w-[24px] h-[24px] rounded-[6px] border-0 bg-transparent flex items-center justify-center text-[16px] transition-colors',
       disabled
         ? 'cursor-not-allowed opacity-40'
         : 'cursor-pointer hover:coz-mg-secondary-hovered',
@@ -194,7 +194,7 @@ export const ResourceTable = ({
     }
   };
   return (
-    <div className="coz-bg-max rounded-[12px] border border-solid coz-stroke-primary p-[12px]">
+    <div className="nc-resource-table coz-bg-max rounded-[12px] border border-solid coz-stroke-primary p-[12px]">
       <Table
         tableProps={{
           loading,
@@ -223,13 +223,19 @@ export const ResourceTable = ({
                     alt={r.name}
                   />
                   <div className="min-w-0">
-                    <Typography.Text
-                      ellipsis={{ showTooltip: true, rows: 1 }}
-                      className="font-medium block"
-                    >
-                      {r.name}
+                    <div className="flex items-center min-w-0">
+                      <Typography.Text
+                        ellipsis={{ showTooltip: true, rows: 1 }}
+                        className="font-medium text-[13px] leading-[20px] coz-fg-plus min-w-0"
+                      >
+                        {r.name}
+                      </Typography.Text>
                       {isDatabase && r.db_type ? (
-                        <Tag size="small" color="blue" className="ml-[6px]">
+                        <Tag
+                          size="small"
+                          color="blue"
+                          className="ml-[6px] shrink-0"
+                        >
                           {dbLabel(r.db_type)}
                         </Tag>
                       ) : null}
@@ -237,7 +243,7 @@ export const ResourceTable = ({
                         <Tag
                           size="small"
                           color={r.res_sub_type === 1 ? 'purple' : 'blue'}
-                          className="ml-[6px]"
+                          className="ml-[6px] shrink-0"
                         >
                           {r.res_sub_type === 1
                             ? tr('外部', 'External')
@@ -245,27 +251,43 @@ export const ResourceTable = ({
                         </Tag>
                       ) : null}
                       {isMCP ? (
-                        <Tag size="small" color="blue" className="ml-[6px]">
+                        <Tag
+                          size="small"
+                          color="blue"
+                          className="ml-[6px] shrink-0"
+                        >
                           {r.transport === 'sse' ? 'SSE' : 'Streamable HTTP'}
                         </Tag>
                       ) : null}
                       {isSkill && r.slug ? (
-                        <Tag size="small" color="purple" className="ml-[6px]">
+                        <Tag
+                          size="small"
+                          color="purple"
+                          className="ml-[6px] shrink-0"
+                        >
                           {r.slug}
                         </Tag>
                       ) : null}
                       {isSkill && r.latest_version ? (
-                        <Tag size="small" color="cyan" className="ml-[4px]">
+                        <Tag
+                          size="small"
+                          color="cyan"
+                          className="ml-[4px] shrink-0"
+                        >
                           v{r.latest_version.replace(/^v/i, '')}
                         </Tag>
                       ) : null}
                       {isFiles && r.slug ? (
-                        <Tag size="small" color="blue" className="ml-[6px]">
+                        <Tag
+                          size="small"
+                          color="blue"
+                          className="ml-[6px] shrink-0"
+                        >
                           /workspace/{r.slug}
                         </Tag>
                       ) : null}
-                    </Typography.Text>
-                    <div className="text-[12px] coz-fg-dim truncate">
+                    </div>
+                    <div className="text-[12px] leading-[18px] font-normal coz-fg-dim truncate mt-[2px]">
                       {isDatabase && r.host
                         ? `${r.host}:${r.port}/${r.database_name}`
                         : isMCP && r.endpoint
@@ -286,7 +308,7 @@ export const ResourceTable = ({
                     onOpenGroupPicker(r);
                   }}
                   className={[
-                    'inline-block max-w-[120px] truncate px-[6px] py-[1px] rounded-[4px] cursor-pointer',
+                    'inline-flex items-center max-w-[120px] truncate h-[22px] px-[8px] text-[12px] font-normal rounded-[4px] cursor-pointer',
                     r.group_id && r.group_id !== '0'
                       ? 'bg-[#2B5CFF]/10 text-[#2B5CFF] hover:bg-[#2B5CFF]/20'
                       : 'coz-bg-secondary coz-fg-secondary hover:coz-mg-secondary-hovered',
@@ -400,7 +422,7 @@ export const ResourceTable = ({
               title: tr('创建者', 'Creator'),
               width: 130,
               render: (_: unknown, r: ResourceListItem) => (
-                <span className="text-[13px]">
+                <span className="text-[13px] font-normal coz-fg-secondary">
                   {r.creator_name || r.creator_id}
                 </span>
               ),
@@ -420,7 +442,7 @@ export const ResourceTable = ({
               width: isDatabase ? 160 : 120,
               render: (_: unknown, r: ResourceListItem) => (
                 <div
-                  className="flex items-center gap-[4px]"
+                  className="flex items-center gap-[6px]"
                   onClick={e => e.stopPropagation()}
                 >
                   <StarToggleButton

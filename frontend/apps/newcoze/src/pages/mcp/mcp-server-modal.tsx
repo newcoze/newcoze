@@ -233,7 +233,7 @@ export const CreateMCPServerModal = ({
           )}
         </div>
         <div>
-          <div className="text-[13px] font-medium mb-[6px]">
+          <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
             {tr('服务名称 *', 'Service Name *')}
           </div>
           <Input
@@ -247,7 +247,7 @@ export const CreateMCPServerModal = ({
         </div>
 
         <div>
-          <div className="text-[13px] font-medium mb-[6px]">
+          <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
             {tr('业务能力说明', 'Business Capabilities')}
           </div>
           <Input
@@ -271,7 +271,7 @@ export const CreateMCPServerModal = ({
           </div>
 
           <div>
-            <div className="text-[13px] font-medium mb-[6px]">
+            <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
               {tr('通信方式', 'Transport Protocol')}
             </div>
             <RadioGroup
@@ -292,7 +292,7 @@ export const CreateMCPServerModal = ({
           </div>
 
           <div>
-            <div className="text-[13px] font-medium mb-[6px]">
+            <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
               {tr('服务地址 (Endpoint URL) *', 'Endpoint URL *')}
             </div>
             <Input
@@ -316,7 +316,7 @@ export const CreateMCPServerModal = ({
           </div>
 
           <div>
-            <div className="text-[13px] font-medium mb-[6px]">
+            <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
               {tr('访问鉴权', 'Authentication')}
             </div>
             <RadioGroup
@@ -334,7 +334,7 @@ export const CreateMCPServerModal = ({
 
           {authType === 'bearer' ? (
             <div>
-              <div className="text-[13px] font-medium mb-[6px]">
+              <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
                 Bearer Token
               </div>
               <Input
@@ -415,7 +415,7 @@ export const CreateMCPServerModal = ({
 
           <div className="grid grid-cols-2 gap-[12px]">
             <div>
-              <div className="text-[13px] font-medium mb-[6px]">
+              <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
                 {tr('单次调用超时（ms）', 'Call Timeout (ms)')}
               </div>
               <InputNumber
@@ -428,7 +428,7 @@ export const CreateMCPServerModal = ({
               />
             </div>
             <div>
-              <div className="text-[13px] font-medium mb-[6px]">
+              <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
                 {tr(
                   'SDK 调用请求头透传（可选）',
                   'Forward SDK Caller Headers (Optional)',

@@ -119,7 +119,7 @@ export const CreateFileBoxModal = ({
           )}
         </div>
         <div>
-          <div className="text-[13px] font-medium mb-[6px]">
+          <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
             {tr('名称 *', 'Name *')}
           </div>
           <Input
@@ -132,7 +132,7 @@ export const CreateFileBoxModal = ({
           />
         </div>
         <div>
-          <div className="text-[13px] font-medium mb-[6px]">
+          <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
             {tr('挂载目录标识（Slug）', 'Mount Directory Slug')}
           </div>
           <Input
@@ -151,7 +151,7 @@ export const CreateFileBoxModal = ({
           </div>
         </div>
         <div>
-          <div className="text-[13px] font-medium mb-[6px]">
+          <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
             {tr('内容与用途说明', 'Contents & Purpose')}
           </div>
           <TextArea
@@ -165,7 +165,7 @@ export const CreateFileBoxModal = ({
           />
         </div>
         <div>
-          <div className="text-[13px] font-medium mb-[6px]">
+          <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
             {tr('容量配额（MB）', 'Storage Quota (MB)')}
           </div>
           <InputNumber

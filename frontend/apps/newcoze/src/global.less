@@ -295,6 +295,13 @@ div:focus-visible {
   line-height: 24px !important;
 }
 
+.coz-modal .semi-modal-title {
+  color: var(--coz-fg-plus, rgba(8 13 30 / 90%));
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  line-height: 24px !important;
+}
+
 .coz-modal.as-modal .semi-modal-footer,
 .coz-modal.as-dialog .semi-modal-footer {
   margin-top: 16px !important;
@@ -338,4 +345,39 @@ div:focus-visible {
 
 .semi-table-thead > .semi-table-row > .semi-table-row-head {
   background-color: rgb(247 248 250 / 85%);
+}
+
+// Resource list table: consistent header/cell gutters and vertical centering.
+.nc-resource-table.nc-resource-table .semi-table-thead > .semi-table-row > .semi-table-row-head {
+  padding: 8px 12px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 20px !important;
+  vertical-align: middle !important;
+}
+
+.nc-resource-table.nc-resource-table .semi-table-tbody > .semi-table-row > .semi-table-row-cell {
+  padding: 10px 12px !important;
+  vertical-align: middle !important;
+}
+
+.nc-resource-table.nc-resource-table .semi-table-tbody .semi-tag {
+  height: 20px !important;
+  margin-right: 0;
+}
+
+.nc-resource-table.nc-resource-table .semi-table-tbody .semi-tag .semi-tag-content {
+  font-size: 12px !important;
+  line-height: 16px !important;
+}
+
+// Detail page 64px headers: compact 20px / 12px meta tags on one line.
+.nc-detail-header .semi-tag {
+  height: 20px !important;
+  flex-shrink: 0;
+}
+
+.nc-detail-header .semi-tag .semi-tag-content {
+  font-size: 12px !important;
+  line-height: 16px !important;
 }

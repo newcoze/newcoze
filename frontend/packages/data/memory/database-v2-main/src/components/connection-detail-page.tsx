@@ -151,7 +151,7 @@ export const ConnectionDetailPage: React.FC<ConnectionDetailPageProps> = ({
   return (
     <div className="h-full w-full flex flex-col coz-bg-primary overflow-hidden">
       {/* Unified Top Header */}
-      <div className="h-[64px] px-[16px] border-b border-solid coz-stroke-primary coz-bg-max flex items-center justify-between gap-[16px] shrink-0">
+      <div className="nc-detail-header h-[64px] px-[16px] border-b border-solid coz-stroke-primary coz-bg-max flex items-center justify-between gap-[16px] shrink-0">
         <div className="flex items-center gap-[8px] min-w-0">
           <IconButton
             icon={<IconCozArrowLeft />}
@@ -164,9 +164,9 @@ export const ConnectionDetailPage: React.FC<ConnectionDetailPageProps> = ({
             size={36}
             alt={conn?.name}
           />
-          <div className="min-w-0 flex flex-col justify-center gap-[2px] pl-[2px]">
-            <div className="flex items-center gap-[4px] min-w-0">
-              <span className="text-[14px] font-semibold coz-fg-plus truncate max-w-[300px]">
+          <div className="min-w-0 flex flex-col justify-center gap-[4px] pl-[2px]">
+            <div className="flex items-center gap-[6px] min-w-0">
+              <span className="text-[16px] leading-[22px] font-semibold coz-fg-plus truncate max-w-[300px]">
                 {conn?.name ||
                   tr('数据库连接详情', 'Database Connection Details')}
               </span>
@@ -176,25 +176,26 @@ export const ConnectionDetailPage: React.FC<ConnectionDetailPageProps> = ({
                     icon={<IconCozInfoCircle />}
                     color="secondary"
                     size="mini"
+                    className="!w-[20px] !h-[20px] shrink-0"
                   />
                 </Tooltip>
               ) : null}
               {dbMeta ? (
-                <Tag size="mini" color={dbMeta.color as 'blue'}>
+                <Tag size="small" color={dbMeta.color as 'blue'}>
                   {dbMeta.label}
                 </Tag>
               ) : null}
             </div>
             {conn ? (
-              <div className="flex items-center gap-[6px] flex-wrap">
-                <Tag size="mini" color="primary" className="font-mono">
+              <div className="flex items-center gap-[6px] flex-nowrap">
+                <Tag size="small" color="primary" className="font-mono">
                   {conn.host}:{conn.port}/{conn.database_name}
                 </Tag>
-                <Tag size="mini" color="primary">
+                <Tag size="small" color="primary">
                   {tr(`账号：${conn.username}`, `User: ${conn.username}`)}
                 </Tag>
                 {updatedTimeLabel ? (
-                  <Tag size="mini" color="primary">
+                  <Tag size="small" color="primary">
                     {tr('更新于 ', 'Updated ')}
                     {updatedTimeLabel}
                   </Tag>

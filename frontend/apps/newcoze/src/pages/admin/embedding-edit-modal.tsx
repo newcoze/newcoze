@@ -97,7 +97,7 @@ const EmbeddingCoreFields = ({
 }) => (
   <>
     <div>
-      <div className="text-[13px] font-medium mb-[6px]">
+      <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
         {tr('接口格式 *', 'API Format *')}
       </div>
       <Select
@@ -129,7 +129,7 @@ const EmbeddingCoreFields = ({
 
     <div className="grid grid-cols-2 gap-[12px]">
       <div>
-        <div className="text-[13px] font-medium mb-[6px]">
+        <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
           {tr('显示名称', 'Display Name')}
         </div>
         <Input
@@ -148,7 +148,7 @@ const EmbeddingCoreFields = ({
         </div>
       </div>
       <div>
-        <div className="text-[13px] font-medium mb-[6px]">
+        <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
           {tr('模型标识 (Model)', 'Model ID')}
           {editing.provider === 'http' ? '' : ' *'}
         </div>
@@ -170,7 +170,7 @@ const EmbeddingCoreFields = ({
     </div>
 
     <div>
-      <div className="text-[13px] font-medium mb-[6px]">
+      <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
         Base URL{editing.provider === 'http' || editing.by_azure ? ' *' : ''}
       </div>
       <Input
@@ -185,7 +185,7 @@ const EmbeddingCoreFields = ({
 
     {editing.provider !== 'ollama' ? (
       <div>
-        <div className="text-[13px] font-medium mb-[6px]">
+        <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
           API Key{getApiKeyLabelSuffix(editing, isEdit)}
         </div>
         <Input
@@ -208,7 +208,7 @@ const EmbeddingCoreFields = ({
     ) : null}
 
     <div>
-      <div className="text-[13px] font-medium mb-[6px]">
+      <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
         {tr('向量维度 (1 ~ 4000)', 'Vector Dimension (1 ~ 4000)')}
         {isEdit
           ? ' *'
@@ -314,7 +314,7 @@ const EmbeddingDefaultAndAdvanced = ({
         <Collapsible isOpen={advancedOpen}>
           <div className="mt-[8px] flex flex-col gap-[10px] rounded-[8px] border border-solid coz-stroke-primary p-[12px]">
             <div>
-              <div className="text-[13px] font-medium mb-[6px]">
+              <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
                 {tr(
                   '文档入库单批条数 (Max Batch Size, 1 ~ 2048)',
                   'Indexing Batch Size (1 ~ 2048)',

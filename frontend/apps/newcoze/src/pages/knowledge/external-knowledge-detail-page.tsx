@@ -129,13 +129,13 @@ const ExternalConfigCard = ({
       )}
     </div>
     <div>
-      <div className="text-[13px] font-medium mb-[6px]">
+      <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
         {tr('知识库名称 *', 'Knowledge Base Name *')}
       </div>
       <Input value={name} disabled={!canEdit} onChange={onNameChange} />
     </div>
     <div>
-      <div className="text-[13px] font-medium mb-[6px]">
+      <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
         {tr('内容范围与用途说明', 'Scope & Purpose')}
       </div>
       <TextArea
@@ -146,7 +146,7 @@ const ExternalConfigCard = ({
       />
     </div>
     <div>
-      <div className="text-[13px] font-medium mb-[6px]">
+      <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
         {tr('检索服务地址 (Endpoint URL) *', 'Endpoint URL *')}
       </div>
       <Input
@@ -157,7 +157,7 @@ const ExternalConfigCard = ({
       />
     </div>
     <div>
-      <div className="text-[13px] font-medium mb-[6px]">
+      <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
         API Key（Bearer Token）
         {detail.has_api_key ? (
           <span className="ml-[8px] text-[12px] coz-fg-secondary">
@@ -185,7 +185,7 @@ const ExternalConfigCard = ({
       />
     </div>
     <div>
-      <div className="text-[13px] font-medium mb-[6px]">
+      <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
         {tr(
           '远端知识库标识 (knowledge_id) *',
           'Remote Knowledge ID (knowledge_id) *',
@@ -199,7 +199,7 @@ const ExternalConfigCard = ({
     </div>
     <div className="grid grid-cols-2 gap-[12px]">
       <div>
-        <div className="text-[13px] font-medium mb-[6px]">
+        <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
           {tr('检索超时 (ms)', 'Request Timeout (ms)')}
         </div>
         <InputNumber
@@ -213,7 +213,7 @@ const ExternalConfigCard = ({
         />
       </div>
       <div>
-        <div className="text-[13px] font-medium mb-[6px]">
+        <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
           {tr('默认最低相关分 (0~1)', 'Default Min Score (0–1)')}
         </div>
         <InputNumber
@@ -278,7 +278,7 @@ const ExternalRetrieveTestCard = ({
       ) : null}
     </div>
     <div>
-      <div className="text-[13px] font-medium mb-[6px]">
+      <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
         {tr('模拟业务提问 (Query)', 'Sample Business Query')}
       </div>
       <TextArea
@@ -293,7 +293,7 @@ const ExternalRetrieveTestCard = ({
     </div>
     <div className="grid grid-cols-2 gap-[12px]">
       <div>
-        <div className="text-[13px] font-medium mb-[6px]">
+        <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
           {tr('返回条数 (Top K)', 'Max Results (Top K)')}
         </div>
         <InputNumber
@@ -305,7 +305,7 @@ const ExternalRetrieveTestCard = ({
         />
       </div>
       <div>
-        <div className="text-[13px] font-medium mb-[6px]">
+        <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
           {tr('最低相关分阈值（可选）', 'Min Score Threshold (Optional)')}
         </div>
         <InputNumber
@@ -619,7 +619,7 @@ export const ExternalKnowledgeDetailPage = () => {
 
   return (
     <div className="h-full w-full flex flex-col coz-bg-primary overflow-hidden">
-      <div className="h-[64px] px-[16px] border-b border-solid coz-stroke-primary coz-bg-max flex items-center justify-between gap-[16px] shrink-0">
+      <div className="nc-detail-header h-[64px] px-[16px] border-b border-solid coz-stroke-primary coz-bg-max flex items-center justify-between gap-[16px] shrink-0">
         <div className="flex items-center gap-[8px] min-w-0">
           <IconButton
             icon={<IconCozArrowLeft />}
@@ -629,25 +629,25 @@ export const ExternalKnowledgeDetailPage = () => {
           <ResourceObjectIcon kind="knowledge" size={36} alt={detail.name} />
           <div className="min-w-0 flex flex-col justify-center gap-[4px] pl-[2px]">
             <div className="flex items-center gap-[6px] min-w-0">
-              <span className="text-[14px] font-semibold coz-fg-plus truncate max-w-[300px]">
+              <span className="text-[16px] leading-[22px] font-semibold coz-fg-plus truncate max-w-[300px]">
                 {detail.name}
               </span>
-              <Tag size="mini" color="purple">
+              <Tag size="small" color="purple">
                 {tr('外部知识库', 'External')}
               </Tag>
-              <Tag size="mini" color={enabled ? 'green' : 'red'}>
+              <Tag size="small" color={enabled ? 'green' : 'red'}>
                 {enabled ? tr('已启用', 'Enabled') : tr('已停用', 'Disabled')}
               </Tag>
             </div>
             {detail.description ? (
-              <div className="text-[12px] coz-fg-secondary truncate max-w-[480px]">
+              <div className="text-[12px] leading-[18px] coz-fg-secondary truncate max-w-[480px]">
                 {detail.description}
               </div>
             ) : null}
           </div>
         </div>
         <div className="flex items-center gap-[8px] shrink-0">
-          <div className="flex items-center gap-[6px] text-[13px] mr-[4px]">
+          <div className="flex items-center gap-[8px] text-[14px] coz-fg-secondary mr-[4px]">
             <span>{tr('对外提供检索', 'Enabled')}</span>
             <Switch
               checked={enabled}

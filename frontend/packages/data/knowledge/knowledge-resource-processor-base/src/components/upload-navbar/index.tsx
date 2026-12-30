@@ -42,8 +42,8 @@ export const UploadActionNavbar = ({ title }: UploadActionNavbarProps) => {
   return (
     <div
       className={classNames(
-        'flex items-center justify-between shrink-0 h-[64px] px-[16px] coz-bg-max border-b border-solid coz-stroke-primary coz-fg-primary',
-        fromProject ? 'px-[12px]' : '',
+        'flex items-center justify-between shrink-0 h-[64px] coz-bg-max border-b border-solid coz-stroke-primary coz-fg-primary',
+        fromProject ? 'px-[12px]' : 'px-[16px]',
       )}
     >
       <div className="flex items-center">

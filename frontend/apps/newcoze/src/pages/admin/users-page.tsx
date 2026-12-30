@@ -161,7 +161,7 @@ const CreateUserModal = ({
   >
     <div className="flex flex-col gap-[12px]">
       <div>
-        <div className="text-[13px] font-medium mb-[6px]">
+        <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
           {tr('登录邮箱 *', 'Email *')}
         </div>
         <Input
@@ -171,7 +171,7 @@ const CreateUserModal = ({
         />
       </div>
       <div>
-        <div className="text-[13px] font-medium mb-[6px]">
+        <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
           {tr('初始密码 *', 'Initial Password *')}
         </div>
         <Input
@@ -182,7 +182,7 @@ const CreateUserModal = ({
         />
       </div>
       <div>
-        <div className="text-[13px] font-medium mb-[6px]">
+        <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
           {tr('显示名称', 'Display Name')}
         </div>
         <Input
@@ -193,7 +193,7 @@ const CreateUserModal = ({
       </div>
       <div className="flex items-center gap-[16px]">
         <div>
-          <div className="text-[13px] font-medium mb-[6px]">
+          <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
             {tr('默认界面语言', 'Default Language')}
           </div>
           <Select

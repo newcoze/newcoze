@@ -423,7 +423,7 @@ export const MCPDetailPage = () => {
   return (
     <div className="h-full w-full flex flex-col coz-bg-primary overflow-hidden">
       {/* Unified Top Header */}
-      <div className="h-[64px] px-[16px] border-b border-solid coz-stroke-primary coz-bg-max flex items-center justify-between gap-[16px] shrink-0">
+      <div className="nc-detail-header h-[64px] px-[16px] border-b border-solid coz-stroke-primary coz-bg-max flex items-center justify-between gap-[16px] shrink-0">
         <div className="flex items-center gap-[8px] min-w-0">
           <IconButton
             icon={<IconCozArrowLeft />}
@@ -437,9 +437,9 @@ export const MCPDetailPage = () => {
             size={36}
             alt={server.name}
           />
-          <div className="min-w-0 flex flex-col justify-center gap-[2px] pl-[2px]">
-            <div className="flex items-center gap-[4px] min-w-0">
-              <span className="text-[14px] font-semibold coz-fg-plus truncate max-w-[300px]">
+          <div className="min-w-0 flex flex-col justify-center gap-[4px] pl-[2px]">
+            <div className="flex items-center gap-[6px] min-w-0">
+              <span className="text-[16px] leading-[22px] font-semibold coz-fg-plus truncate max-w-[300px]">
                 {server.name}
               </span>
               {server.description ? (
@@ -448,25 +448,26 @@ export const MCPDetailPage = () => {
                     icon={<IconCozInfoCircle />}
                     color="secondary"
                     size="mini"
+                    className="!w-[20px] !h-[20px] shrink-0"
                   />
                 </Tooltip>
               ) : null}
-              <Tag size="mini" color={enabled ? 'green' : 'red'}>
+              <Tag size="small" color={enabled ? 'green' : 'red'}>
                 {enabled ? tr('已启用', 'Enabled') : tr('已停用', 'Disabled')}
               </Tag>
             </div>
-            <div className="flex items-center gap-[6px] flex-wrap">
-              <Tag size="mini" color="blue">
+            <div className="flex items-center gap-[6px] flex-nowrap">
+              <Tag size="small" color="blue">
                 {server.transport === 'sse' ? 'SSE' : 'Streamable HTTP'}
               </Tag>
-              <Tag size="mini" color="primary">
+              <Tag size="small" color="primary">
                 {tr(
                   `${server.tool_count ?? tools.length} 个工具`,
                   `${server.tool_count ?? tools.length} tools`,
                 )}
               </Tag>
               {updatedTimeLabel ? (
-                <Tag size="mini" color="primary">
+                <Tag size="small" color="primary">
                   {tr('更新于 ', 'Updated ')}
                   {updatedTimeLabel}
                 </Tag>
@@ -476,7 +477,7 @@ export const MCPDetailPage = () => {
         </div>
 
         <div className="flex items-center gap-[8px] shrink-0">
-          <div className="flex items-center gap-[6px] text-[13px] mr-[4px]">
+          <div className="flex items-center gap-[8px] text-[14px] coz-fg-secondary mr-[4px]">
             <span>{tr('启用服务', 'Enabled')}</span>
             <Switch
               checked={enabled}
@@ -529,14 +530,14 @@ export const MCPDetailPage = () => {
                 </div>
 
                 <div>
-                  <div className="text-[13px] font-medium mb-[6px]">
+                  <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
                     {tr('服务名称 *', 'Service Name *')}
                   </div>
                   <Input value={name} disabled={!canEdit} onChange={setName} />
                 </div>
 
                 <div>
-                  <div className="text-[13px] font-medium mb-[6px]">
+                  <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
                     {tr('业务能力说明', 'Business Capabilities')}
                   </div>
                   <Input
@@ -551,7 +552,7 @@ export const MCPDetailPage = () => {
                 </div>
 
                 <div>
-                  <div className="text-[13px] font-medium mb-[6px]">
+                  <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
                     {tr('通信方式', 'Transport Protocol')}
                   </div>
                   <RadioGroup
@@ -566,7 +567,7 @@ export const MCPDetailPage = () => {
                 </div>
 
                 <div>
-                  <div className="text-[13px] font-medium mb-[6px]">
+                  <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
                     {tr('服务地址 (Endpoint URL) *', 'Endpoint URL *')}
                   </div>
                   <Input
@@ -577,7 +578,7 @@ export const MCPDetailPage = () => {
                 </div>
 
                 <div>
-                  <div className="text-[13px] font-medium mb-[6px]">
+                  <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
                     {tr('访问鉴权', 'Authentication')}
                   </div>
                   <RadioGroup
@@ -596,7 +597,7 @@ export const MCPDetailPage = () => {
 
                 {authType === 'bearer' ? (
                   <div>
-                    <div className="text-[13px] font-medium mb-[6px]">
+                    <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
                       Bearer Token{' '}
                       {server.has_secret && server.bearer_masked ? (
                         <span className="text-[12px] coz-fg-dim">
@@ -679,7 +680,7 @@ export const MCPDetailPage = () => {
 
                 <div className="grid grid-cols-2 gap-[12px]">
                   <div>
-                    <div className="text-[13px] font-medium mb-[6px]">
+                    <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
                       {tr('单次调用超时（ms）', 'Call Timeout (ms)')}
                     </div>
                     <InputNumber
@@ -695,7 +696,7 @@ export const MCPDetailPage = () => {
                     />
                   </div>
                   <div>
-                    <div className="text-[13px] font-medium mb-[6px]">
+                    <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
                       {tr('SDK 调用请求头透传', 'Forward SDK Caller Headers')}
                     </div>
                     <Input

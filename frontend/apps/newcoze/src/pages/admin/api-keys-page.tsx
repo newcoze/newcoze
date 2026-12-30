@@ -277,7 +277,7 @@ const CreateApiKeyModal = ({
         onChangeSpaceIds={space_ids => onChange(f => ({ ...f, space_ids }))}
       />
       <div>
-        <div className="text-[13px] font-medium mb-[6px]">
+        <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
           {tr('密钥名称 *', 'Key Name *')}
         </div>
         <Input
@@ -290,7 +290,7 @@ const CreateApiKeyModal = ({
         />
       </div>
       <div>
-        <div className="text-[13px] font-medium mb-[6px]">
+        <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
           {tr('有效期', 'Expiration')}
         </div>
         <Select

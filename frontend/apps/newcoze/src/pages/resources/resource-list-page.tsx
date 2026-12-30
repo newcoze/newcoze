@@ -646,10 +646,10 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
     <div className="h-full w-full overflow-y-auto px-[24px] py-[20px] flex flex-col gap-[16px]">
       <div className="flex items-center justify-between gap-[16px]">
         <div>
-          <h1 className="text-[22px] font-semibold coz-fg-plus m-0">
+          <h1 className="text-[22px] font-semibold leading-[30px] coz-fg-plus m-0">
             {meta.title}
           </h1>
-          <p className="text-[13px] coz-fg-secondary mt-[4px] mb-0">
+          <p className="text-[13px] leading-[20px] coz-fg-secondary mt-[4px] mb-0">
             {meta.subtitle}
             {!canEdit
               ? tr(
@@ -774,7 +774,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
       >
         <div className="flex flex-col gap-[14px]">
           <div>
-            <div className="text-[13px] font-medium mb-[6px]">
+            <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
               {tr('名称 *', 'Name *')}
             </div>
             <Input
@@ -787,7 +787,7 @@ export const ResourceListPage = ({ kind }: { kind: ResourceKind }) => {
             />
           </div>
           <div>
-            <div className="text-[13px] font-medium mb-[6px]">
+            <div className="text-[13px] font-medium leading-[20px] coz-fg-primary mb-[6px]">
               {tr('业务用途说明', 'Business Description')}
             </div>
             <Input
