@@ -32,7 +32,7 @@ import {
   IconCozWarningCircleFill,
   IconCozInfoCircle,
 } from '@coze-arch/coze-design/icons';
-import { Tag } from '@coze-arch/coze-design';
+import { Tag, Tooltip } from '@coze-arch/coze-design';
 
 import { TestRunCostPopover } from '../../test-run/execute-result/test-run-cost-popover';
 import { ExecuteResultPanel } from '../../test-run/execute-result/execute-result-panel';
@@ -78,6 +78,11 @@ export const ExecuteStatusBarContent: React.FC<ExecuteStatusBarProps> = ({
   const isNodeSuccess = nodeStatus === NodeExeStatus.Success;
   const isNodeRunning = nodeStatus === NodeExeStatus.Running;
 
+  const isInterruptNode =
+    nodeType === StandardNodeType.Input ||
+    nodeType === StandardNodeType.Question ||
+    Number(nodeType) === 30 ||
+    Number(nodeType) === 18;
   const isNodeWarning = errorLevel === 'warning';
   const isNodeError = errorLevel === 'error';
   const isNodePending = errorLevel === 'pending';
@@ -211,9 +216,19 @@ export const ExecuteStatusBarContent: React.FC<ExecuteStatusBarProps> = ({
           {renderIcon()}
           {renderDesc()}
           {nodeExeCost ? (
-            <Tag size="mini" color={tagColor} className="shrink-0">
-              {nodeExeCost}
-            </Tag>
+            isInterruptNode ? (
+              <Tooltip content="该耗时包含等待用户输入的中断时长">
+                <span className="inline-flex">
+                  <Tag size="mini" color={tagColor} className="shrink-0">
+                    {nodeExeCost}
+                  </Tag>
+                </span>
+              </Tooltip>
+            ) : (
+              <Tag size="mini" color={tagColor} className="shrink-0">
+                {nodeExeCost}
+              </Tag>
+            )
           ) : null}
           {renderCostPopover()}
         </>

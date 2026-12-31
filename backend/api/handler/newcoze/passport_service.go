@@ -31,6 +31,7 @@ import (
 	"github.com/newcoze/newcoze/backend/bizpkg/config"
 	"github.com/newcoze/newcoze/backend/bizpkg/config/system"
 	"github.com/newcoze/newcoze/backend/domain/user/entity"
+	usersvc "github.com/newcoze/newcoze/backend/domain/user/service"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
 	"github.com/newcoze/newcoze/backend/types/consts"
 )
@@ -117,8 +118,16 @@ func PassportWebEmailLoginPost(ctx context.Context, c *app.RequestContext) {
 
 // PassportWebEmailPasswordResetGet updates the authenticated user's own password and revokes sessions.
 func PassportWebEmailPasswordResetGet(ctx context.Context, c *app.RequestContext) {
+	if _, ok := c.GetQuery("password"); ok {
+		invalidParamRequestResponse(c, "密码参数必须通过请求体提交，不支持 URL 参数传递")
+		return
+	}
+	if _, ok := c.GetQuery("old_password"); ok {
+		invalidParamRequestResponse(c, "密码参数必须通过请求体提交，不支持 URL 参数传递")
+		return
+	}
 	var req passport.PassportWebEmailPasswordResetGetRequest
-	if err := c.BindAndValidate(&req); err != nil {
+	if err := c.BindJSON(&req); err != nil {
 		invalidParamRequestResponse(c, err.Error())
 		return
 	}
@@ -157,10 +166,6 @@ func UserUpdateAvatar(ctx context.Context, c *app.RequestContext) {
 		invalidParamRequestResponse(c, "missing avatar file")
 		return
 	}
-	if !strings.HasPrefix(file.Header.Get("Content-Type"), "image/") {
-		invalidParamRequestResponse(c, "invalid file type, only image allowed")
-		return
-	}
 	src, err := file.Open()
 	if err != nil {
 		internalServerErrorResponse(ctx, c, err)
@@ -173,8 +178,19 @@ func UserUpdateAvatar(ctx context.Context, c *app.RequestContext) {
 		internalServerErrorResponse(ctx, c, err)
 		return
 	}
+	detectedType := http.DetectContentType(fileContent)
+	if idx := strings.IndexByte(detectedType, ';'); idx >= 0 {
+		detectedType = detectedType[:idx]
+	}
+	detectedType = strings.TrimSpace(detectedType)
+	switch detectedType {
+	case "image/png", "image/jpeg", "image/gif", "image/webp":
+	default:
+		invalidParamRequestResponse(c, "上传文件内容不是有效的图片格式")
+		return
+	}
 	req.Avatar = fileContent
-	resp, err := user.UserApplicationSVC.UserUpdateAvatar(ctx, file.Header.Get("Content-Type"), &req)
+	resp, err := user.UserApplicationSVC.UserUpdateAvatar(ctx, detectedType, &req)
 	if err != nil {
 		internalServerErrorResponse(ctx, c, err)
 		return
@@ -187,6 +203,14 @@ func UserUpdateProfile(ctx context.Context, c *app.RequestContext) {
 	if err := c.BindAndValidate(&req); err != nil {
 		invalidParamRequestResponse(c, err.Error())
 		return
+	}
+	if req.Name != nil {
+		trimmedName, err := usersvc.ValidateNickname(*req.Name)
+		if err != nil {
+			invalidParamRequestResponse(c, err.Error())
+			return
+		}
+		req.Name = &trimmedName
 	}
 	resp, err := user.UserApplicationSVC.UserUpdateProfile(ctx, &req)
 	if err != nil {

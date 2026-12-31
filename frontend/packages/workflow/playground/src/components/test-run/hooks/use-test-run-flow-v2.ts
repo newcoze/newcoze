@@ -17,7 +17,9 @@
 import { useCallback } from 'react';
 
 import { WorkflowMode } from '@newcoze-workflow/base/api';
+import { useValidationService } from '@newcoze-workflow/base/services';
 import { useService } from '@flowgram-adapter/free-layout-editor';
+import { Toast } from '@coze-arch/coze-design';
 
 import { WorkflowRunService } from '@/services';
 import { useValidateWorkflow } from '@/hooks/use-validate-workflow';
@@ -34,14 +36,23 @@ export const useTestRunFlowV2 = () => {
   const { getNode } = useGetStartNode();
 
   const { validate } = useValidateWorkflow();
+  const validationService = useValidationService();
   const { generate } = useTestFormSchema();
   const validateFlow = useCallback(async () => {
     const hasError = await validate();
     if (hasError) {
+      const errorsV2 = validationService.store.getState().errorsV2;
+      const firstErrorMsg = Object.values(errorsV2 || {})
+        .flatMap(item => Object.values(item?.errors || {}).flat())
+        .map(err => err?.errorInfo)
+        .find(msg => Boolean(msg));
+      if (firstErrorMsg) {
+        Toast.error(firstErrorMsg);
+      }
       floatLayoutService.open('problemPanel', 'bottom');
     }
     return hasError;
-  }, [validate, floatLayoutService]);
+  }, [validate, validationService, floatLayoutService]);
 
   const testRunFlow = useCallback(async () => {
     const node = getNode();

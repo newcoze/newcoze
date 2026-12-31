@@ -31,6 +31,8 @@ interface DocumentPreviewProps {
   chunk: Chunk;
   chunks: Chunk[];
   readonly?: boolean;
+  actionDisabled?: boolean;
+  actionDisabledTip?: string;
   locateId?: string;
   hoverEditBarActionsRegistry: HoverEditBarActionRegistry;
   previewContextMenuItemsRegistry: PreviewContextMenuItemRegistry;
@@ -42,6 +44,8 @@ const DocumentPreviewComponent: React.FC<DocumentPreviewProps> = props => {
     chunk,
     chunks,
     readonly = false,
+    actionDisabled = false,
+    actionDisabledTip,
     locateId,
     onActivateEditMode,
     hoverEditBarActionsRegistry,
@@ -61,14 +65,20 @@ const DocumentPreviewComponent: React.FC<DocumentPreviewProps> = props => {
           // layout
           'relative overflow-hidden',
         )}
-        onContextMenu={readonly ? undefined : e => openContextMenu(e)}
+        onContextMenu={
+          readonly || actionDisabled ? undefined : e => openContextMenu(e)
+        }
         onMouseEnter={
           readonly
             ? undefined
             : () => handleMouseEnter(chunk.text_knowledge_editor_chunk_uuid)
         }
         onMouseLeave={readonly ? undefined : handleMouseLeave}
-        onDoubleClick={readonly ? undefined : () => onActivateEditMode?.(chunk)}
+        onDoubleClick={
+          readonly || actionDisabled
+            ? undefined
+            : () => onActivateEditMode?.(chunk)
+        }
       >
         {/* The action bar displayed when hovering */}
         {hoveredChunk === chunk.text_knowledge_editor_chunk_uuid &&
@@ -76,6 +86,8 @@ const DocumentPreviewComponent: React.FC<DocumentPreviewProps> = props => {
           <HoverEditBar
             chunk={chunk}
             chunks={chunks}
+            disabled={actionDisabled}
+            disabledTip={actionDisabledTip}
             hoverEditBarActionsRegistry={hoverEditBarActionsRegistry}
           />
         ) : null}
@@ -84,7 +96,7 @@ const DocumentPreviewComponent: React.FC<DocumentPreviewProps> = props => {
       </div>
 
       {/* right-click menu */}
-      {contextMenuPosition ? (
+      {contextMenuPosition && !actionDisabled ? (
         <PreviewContextMenu
           previewContextMenuItemsRegistry={previewContextMenuItemsRegistry}
           x={contextMenuPosition.x}
@@ -104,7 +116,13 @@ export const DocumentPreview = React.memo(
   DocumentPreviewComponent,
   (prevProps, nextProps) => {
     // If the sharding content changes, it needs to be re-rendered
-    if (prevProps.chunk.content !== nextProps.chunk.content) {
+    if (
+      prevProps.chunk.content !== nextProps.chunk.content ||
+      prevProps.readonly !== nextProps.readonly ||
+      prevProps.actionDisabled !== nextProps.actionDisabled ||
+      prevProps.actionDisabledTip !== nextProps.actionDisabledTip ||
+      prevProps.locateId !== nextProps.locateId
+    ) {
       return false;
     }
 

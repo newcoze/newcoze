@@ -64,6 +64,12 @@ type UpdateServerRequest struct {
 	PassthroughHeaders []string
 	TimeoutMs          int
 	Status             *int16
+
+	// Provided flags distinguish "field omitted" from "explicitly set to zero value" in partial updates.
+	DescriptionProvided        bool
+	IconURIProvided            bool
+	PassthroughHeadersProvided bool
+	TimeoutMsProvided          bool
 }
 
 type TestConnectionRequest struct {
@@ -295,8 +301,14 @@ func (s *serviceImpl) UpdateServer(ctx context.Context, req *UpdateServerRequest
 	if strings.TrimSpace(cfg.AuthType) == "" {
 		cfg.AuthType = existing.AuthType
 	}
+	if !req.PassthroughHeadersProvided && req.PassthroughHeaders == nil {
+		cfg.PassthroughHeaders = existing.PassthroughHeaders
+	}
+	if !req.TimeoutMsProvided && req.TimeoutMs == 0 {
+		cfg.TimeoutMs = existing.TimeoutMs
+	}
 	if err := mcpclient.NormalizeAndValidate(&cfg, true); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("MCP 配置参数无效：%s", cleanMCPErrorText(err.Error()))
 	}
 
 	cipher := existing.AuthSecretCiphertext
@@ -331,9 +343,39 @@ func (s *serviceImpl) UpdateServer(ctx context.Context, req *UpdateServerRequest
 	if iconURI == "" {
 		iconURI = existing.IconURI
 	}
+	description := existing.Description
+	if req.DescriptionProvided || req.Description != "" {
+		description = strings.TrimSpace(req.Description)
+	}
+
+	// Connection-critical changes must pass a lightweight MCP handshake + tools/list probe before saving.
+	// Unchanged url/endpoint (even if explicitly re-sent) skips hard blocking so description-only edits never
+	// fail on temporary network抖动 of the existing server.
+	connectionChanged := strings.TrimSpace(cfg.Endpoint) != strings.TrimSpace(existing.Endpoint) ||
+		cfg.Transport != existing.Transport ||
+		cfg.AuthType != existing.AuthType ||
+		req.ClearSecret ||
+		strings.TrimSpace(req.BearerToken) != "" ||
+		len(req.Headers) > 0
+	if connectionChanged {
+		probeCfg := cfg
+		probeCfg.TimeoutMs = cfg.TimeoutMs
+		if probeCfg.TimeoutMs <= 0 || probeCfg.TimeoutMs > 10000 {
+			probeCfg.TimeoutMs = 10000
+		}
+		if sec, decErr := decryptAuthSecret(cipher); decErr == nil && sec != nil {
+			probeCfg.BearerToken = sec.BearerToken
+			probeCfg.Headers = sec.Headers
+		}
+		if _, _, probeErr := s.client.ListTools(ctx, probeCfg, nil); probeErr != nil {
+			return nil, fmt.Errorf("MCP 新地址连接失败（已拒绝保存并保留原配置）：%s", cleanMCPErrorText(probeErr.Error()))
+		}
+		existing.LastSyncError = ""
+		existing.LastSyncedAt = time.Now().UnixMilli()
+	}
 
 	existing.Name = name
-	existing.Description = strings.TrimSpace(req.Description)
+	existing.Description = description
 	existing.IconURI = iconURI
 	existing.Endpoint = cfg.Endpoint
 	existing.Transport = cfg.Transport
@@ -344,6 +386,20 @@ func (s *serviceImpl) UpdateServer(ctx context.Context, req *UpdateServerRequest
 	existing.Status = status
 
 	return s.repo.UpdateServer(ctx, existing)
+}
+
+func cleanMCPErrorText(s string) string {
+	for _, marker := range []string{"\nstack=", "\nstack:", " stack=", "goroutine ", "\ncause="} {
+		if idx := strings.Index(s, marker); idx >= 0 {
+			s = s[:idx]
+		}
+	}
+	s = strings.TrimSpace(s)
+	runes := []rune(s)
+	if len(runes) > 300 {
+		s = string(runes[:300]) + "..."
+	}
+	return s
 }
 
 func (s *serviceImpl) DeleteServer(ctx context.Context, serverID int64) error {

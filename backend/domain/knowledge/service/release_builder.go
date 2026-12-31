@@ -167,7 +167,12 @@ func (b *ReleaseBuilder) run(ctx context.Context, releaseID int64, explicit bool
 		if e == nil || errors.Is(e, errReleaseGone) {
 			return nil
 		}
-		msg := e.Error()
+		// 门禁失败已由 evaluateGateJSON 写入干净、精确的指标摘要到 last_error，避免被带 code/stack 的 error.Error() 覆盖。
+		var se errorx.StatusError
+		if errors.As(e, &se) && se.Code() == errno.ErrKnowledgeGateFailedCode {
+			return e
+		}
+		msg := sanitizePublicErrorMessage(e)
 		if len([]rune(msg)) > 480 {
 			msg = string([]rune(msg)[:480])
 		}

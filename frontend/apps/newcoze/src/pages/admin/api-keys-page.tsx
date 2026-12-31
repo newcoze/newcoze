@@ -96,14 +96,39 @@ const buildApiKeyColumns = ({
     title: tr('状态', 'Status'),
     width: 100,
     render: (_: unknown, r: AdminApiKey) => {
-      if (r.status === 1) {
+      if (r.status === 2) {
         return (
-          <Tag color="green" size="small">
-            {tr('启用中', 'Active')}
+          <Tag color="red" size="small">
+            {tr('已吊销', 'Revoked')}
           </Tag>
         );
       }
-      if (r.status === 0) {
+      const expiredAtMs = Number(r.expired_at_ms || r.expired_at || 0);
+      const hasExplicitStatus =
+        typeof r.expired === 'boolean' || Boolean(r.display_status);
+      const isExpired =
+        r.expired === true ||
+        r.display_status === 'expired' ||
+        (!hasExplicitStatus &&
+          r.status === 1 &&
+          expiredAtMs > 0 &&
+          expiredAtMs < Date.now());
+      if (isExpired) {
+        return (
+          <Tag
+            color="yellow"
+            size="small"
+            style={{
+              color: '#ad4e00',
+              backgroundColor: '#fff7e8',
+              borderColor: '#ffd591',
+            }}
+          >
+            {tr('已过期', 'Expired')}
+          </Tag>
+        );
+      }
+      if (r.status === 0 || r.display_status === 'disabled') {
         return (
           <Tag color="yellow" size="small">
             {tr('已禁用', 'Disabled')}
@@ -111,8 +136,8 @@ const buildApiKeyColumns = ({
         );
       }
       return (
-        <Tag color="red" size="small">
-          {tr('已吊销', 'Revoked')}
+        <Tag color="green" size="small">
+          {tr('启用中', 'Active')}
         </Tag>
       );
     },

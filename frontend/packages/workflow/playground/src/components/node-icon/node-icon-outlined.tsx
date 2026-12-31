@@ -17,7 +17,8 @@
 import { type FC, type CSSProperties } from 'react';
 
 import classnames from 'classnames';
-import { Image } from '@coze-arch/coze-design';
+
+import { SafeIconImg } from './safe-icon-img';
 
 import styles from './node-icon-outlined.module.less';
 export interface NodeIconOutlinedProps {
@@ -42,13 +43,12 @@ export const NodeIconOutlined: FC<NodeIconOutlinedProps> = ({
     className={classnames(className, styles['node-icon-wrapper'])}
     style={{ borderRadius, width: size, height: size, ...style }}
   >
-    <Image
+    <SafeIconImg
       className={styles['node-icon']}
-      style={{ borderRadius }}
+      style={{ borderRadius, display: 'block' }}
       width={size}
       height={size}
       src={icon}
-      preview={false}
     />
     {hideOutline ? null : (
       <div

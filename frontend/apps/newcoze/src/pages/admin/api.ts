@@ -121,7 +121,10 @@ export interface AdminApiKey {
   key_prefix: string;
   api_key?: string;
   status: number; // 1=active, 0=disabled, 2=revoked
+  expired?: boolean;
+  display_status?: string;
   expired_at_ms: number;
+  expired_at?: number;
   last_used_at_ms: number;
   created_by: string;
   created_at_ms: number;

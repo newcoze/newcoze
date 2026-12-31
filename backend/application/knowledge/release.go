@@ -208,9 +208,38 @@ func (k *KnowledgeApplicationService) SetLatestRelease(ctx context.Context, req 
 	return &dataset.ReleaseBaseResponse{}, nil
 }
 
+// checkReleaseOwningKBAccess ensures that when a caller references a release_id by its owning KB
+// that differs from dataset_id, the caller still has read permission on the release's real KB.
+func (k *KnowledgeApplicationService) checkReleaseOwningKBAccess(ctx context.Context, releaseID, datasetID int64) error {
+	if releaseID <= 0 {
+		return nil
+	}
+	var rows []struct {
+		KnowledgeID int64 `gorm:"column:knowledge_id"`
+	}
+	if err := appinfra.ActiveDeps().DB.WithContext(ctx).Raw(
+		`SELECT knowledge_id FROM knowledge_release WHERE id = ?`, releaseID).Scan(&rows).Error; err != nil {
+		return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+	}
+	if len(rows) == 0 {
+		return errorx.New(errno.ErrKnowledgeNotReleasedCode, errorx.KV("msg", "release not found"))
+	}
+	if rows[0].KnowledgeID != datasetID {
+		if _, _, err := k.checkKnowledgeAccess(ctx, rows[0].KnowledgeID, false, permission.ActionRead); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (k *KnowledgeApplicationService) DiffRelease(ctx context.Context, req *dataset.DiffReleaseRequest) (*dataset.DiffReleaseResponse, error) {
 	if _, _, err := k.checkKnowledgeAccess(ctx, req.GetDatasetID(), false, permission.ActionRead); err != nil {
 		return &dataset.DiffReleaseResponse{}, err
+	}
+	for _, rid := range []int64{req.GetBaseReleaseID(), req.GetTargetReleaseID()} {
+		if err := k.checkReleaseOwningKBAccess(ctx, rid, req.GetDatasetID()); err != nil {
+			return &dataset.DiffReleaseResponse{}, err
+		}
 	}
 	d, err := k.DomainSVC.DiffRelease(ctx, &service.DiffReleaseDomainRequest{
 		KnowledgeID:     req.GetDatasetID(),
@@ -243,6 +272,9 @@ func (k *KnowledgeApplicationService) DiffRelease(ctx context.Context, req *data
 
 func (k *KnowledgeApplicationService) ListReleaseSlices(ctx context.Context, req *dataset.ListReleaseSlicesRequest) (*dataset.ListReleaseSlicesResponse, error) {
 	if _, _, err := k.checkKnowledgeAccess(ctx, req.GetDatasetID(), false, permission.ActionRead); err != nil {
+		return &dataset.ListReleaseSlicesResponse{}, err
+	}
+	if err := k.checkReleaseOwningKBAccess(ctx, req.GetReleaseID(), req.GetDatasetID()); err != nil {
 		return &dataset.ListReleaseSlicesResponse{}, err
 	}
 	rows, total, err := k.DomainSVC.ListReleaseSlices(ctx, &service.ListReleaseSlicesDomainRequest{

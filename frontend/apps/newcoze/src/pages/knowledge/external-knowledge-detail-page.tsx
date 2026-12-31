@@ -20,7 +20,11 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { tr } from '@newcoze-arch/i18n';
 import { ResourceObjectIcon } from '@newcoze-arch/bot-icons';
-import { IconCozArrowLeft } from '@coze-arch/coze-design/icons';
+import {
+  IconCozArrowLeft,
+  IconCozPlus,
+  IconCozTrashCan,
+} from '@coze-arch/coze-design/icons';
 import {
   Button,
   IconButton,
@@ -49,6 +53,12 @@ interface ExternalConfig {
   external_knowledge_id?: string;
   timeout_ms?: number;
   score_threshold?: number;
+  headers?: Record<string, string>;
+}
+
+interface HeaderRow {
+  key: string;
+  value: string;
 }
 
 interface ExternalDetail {
@@ -86,6 +96,7 @@ interface ConfigCardProps {
   externalKnowledgeId: string;
   timeoutMs: number;
   scoreThreshold: number | undefined;
+  headerRows: HeaderRow[];
   onNameChange: (v: string) => void;
   onDescriptionChange: (v: string) => void;
   onEndpointChange: (v: string) => void;
@@ -93,6 +104,7 @@ interface ConfigCardProps {
   onExternalKnowledgeIdChange: (v: string) => void;
   onTimeoutChange: (v: number) => void;
   onScoreThresholdChange: (v: number | undefined) => void;
+  onHeaderRowsChange: (rows: HeaderRow[]) => void;
 }
 
 const ExternalConfigCard = ({
@@ -105,6 +117,7 @@ const ExternalConfigCard = ({
   externalKnowledgeId,
   timeoutMs,
   scoreThreshold,
+  headerRows,
   onNameChange,
   onDescriptionChange,
   onEndpointChange,
@@ -112,6 +125,7 @@ const ExternalConfigCard = ({
   onExternalKnowledgeIdChange,
   onTimeoutChange,
   onScoreThresholdChange,
+  onHeaderRowsChange,
 }: ConfigCardProps) => (
   <div className="coz-bg-max rounded-[12px] border border-solid coz-stroke-primary p-[20px] flex flex-col gap-[14px]">
     <div className="flex items-center justify-between">
@@ -229,6 +243,63 @@ const ExternalConfigCard = ({
             )
           }
         />
+      </div>
+    </div>
+    <div className="flex flex-col gap-[8px]" data-testid="external-headers-editor">
+      <div className="flex items-center justify-between">
+        <div className="text-[13px] font-medium leading-[20px] coz-fg-primary">
+          {tr('自定义请求头 (Headers)', 'Custom Headers')}
+        </div>
+        <Button
+          size="small"
+          theme="light"
+          color="primary"
+          icon={<IconCozPlus />}
+          disabled={!canEdit}
+          onClick={() =>
+            onHeaderRowsChange([...headerRows, { key: '', value: '' }])
+          }
+        >
+          {tr('添加请求头', 'Add Header')}
+        </Button>
+      </div>
+      {headerRows.map((row, idx) => (
+        <div key={idx} className="flex items-center gap-[8px]">
+          <Input
+            placeholder={tr('Header 名称，如 Authorization', 'Header key')}
+            value={row.key}
+            disabled={!canEdit}
+            onChange={v =>
+              onHeaderRowsChange(
+                headerRows.map((r, i) => (i === idx ? { ...r, key: v } : r)),
+              )
+            }
+          />
+          <Input
+            placeholder={tr('Header 值', 'Header value')}
+            value={row.value}
+            disabled={!canEdit}
+            onChange={v =>
+              onHeaderRowsChange(
+                headerRows.map((r, i) => (i === idx ? { ...r, value: v } : r)),
+              )
+            }
+          />
+          <IconButton
+            icon={<IconCozTrashCan />}
+            size="small"
+            disabled={!canEdit}
+            onClick={() =>
+              onHeaderRowsChange(headerRows.filter((_, i) => i !== idx))
+            }
+          />
+        </div>
+      ))}
+      <div className="text-[12px] coz-fg-secondary leading-[18px]">
+        {tr(
+          '显示为掩码的值保持不变，输入新值才会覆盖原密钥；未填写项保留原值',
+          'Masked values remain unchanged. Enter a new value only to overwrite the original key; unfilled items keep their original values.',
+        )}
       </div>
     </div>
   </div>
@@ -373,6 +444,7 @@ export const ExternalKnowledgeDetailPage = () => {
   const [enabled, setEnabled] = useState(true);
   const [endpoint, setEndpoint] = useState('');
   const [apiKey, setApiKey] = useState('');
+  const [headerRows, setHeaderRows] = useState<HeaderRow[]>([]);
   const [externalKnowledgeId, setExternalKnowledgeId] = useState('');
   const [timeoutMs, setTimeoutMs] = useState<number>(DEFAULT_TIMEOUT_MS);
   const [scoreThreshold, setScoreThreshold] = useState<number | undefined>(
@@ -416,6 +488,14 @@ export const ExternalKnowledgeDetailPage = () => {
       setTimeoutMs(d.external_config?.timeout_ms || DEFAULT_TIMEOUT_MS);
       setScoreThreshold(d.external_config?.score_threshold);
       setApiKey('');
+      setHeaderRows(
+        Object.entries(d.external_config?.headers ?? {}).map(
+          ([key, value]) => ({
+            key,
+            value: String(value ?? ''),
+          }),
+        ),
+      );
     } catch (e) {
       Toast.error((e as Error).message);
     } finally {
@@ -481,6 +561,24 @@ export const ExternalKnowledgeDetailPage = () => {
     return null;
   };
 
+  const buildHeadersPayload = (): Record<string, string> => {
+    const result: Record<string, string> = {};
+    headerRows.forEach(r => {
+      const k = r.key.trim();
+      if (k) {
+        result[k] = r.value;
+      }
+    });
+    if (
+      !Object.keys(result).length &&
+      detail?.external_config?.headers &&
+      Object.keys(detail.external_config.headers).length > 0
+    ) {
+      return { ...detail.external_config.headers };
+    }
+    return result;
+  };
+
   const handleSave = async () => {
     if (!name.trim()) {
       Toast.warning(
@@ -515,6 +613,7 @@ export const ExternalKnowledgeDetailPage = () => {
           external_knowledge_id: externalKnowledgeId.trim(),
           timeout_ms: timeoutMs || DEFAULT_TIMEOUT_MS,
           score_threshold: scoreThreshold,
+          headers: buildHeadersPayload(),
         },
       };
       if (apiKey.trim()) {
@@ -561,6 +660,7 @@ export const ExternalKnowledgeDetailPage = () => {
             external_knowledge_id: externalKnowledgeId.trim(),
             timeout_ms: timeoutMs || DEFAULT_TIMEOUT_MS,
             score_threshold: scoreThreshold,
+            headers: buildHeadersPayload(),
           },
           api_key: apiKey.trim(),
           query: testQuery.trim() || 'test',
@@ -681,6 +781,7 @@ export const ExternalKnowledgeDetailPage = () => {
             externalKnowledgeId={externalKnowledgeId}
             timeoutMs={timeoutMs}
             scoreThreshold={scoreThreshold}
+            headerRows={headerRows}
             onNameChange={setName}
             onDescriptionChange={setDescription}
             onEndpointChange={setEndpoint}
@@ -688,6 +789,7 @@ export const ExternalKnowledgeDetailPage = () => {
             onExternalKnowledgeIdChange={setExternalKnowledgeId}
             onTimeoutChange={setTimeoutMs}
             onScoreThresholdChange={setScoreThreshold}
+            onHeaderRowsChange={setHeaderRows}
           />
           <ExternalRetrieveTestCard
             query={testQuery}

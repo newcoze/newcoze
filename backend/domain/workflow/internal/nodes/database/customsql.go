@@ -82,6 +82,9 @@ type CustomSQL struct {
 }
 
 func (c *CustomSQL) Invoke(ctx context.Context, input map[string]any) (map[string]any, error) {
+	if err := validateCustomSQLSafety(c.sqlTemplate, isAllowFlagEnabled(input, allowDDLKey), isAllowFlagEnabled(input, allowFullTableKey)); err != nil {
+		return nil, err
+	}
 	res, err := crossdatasource.DefaultSVC().CustomSQL(ctx, &crossdatasource.CustomSQLRequest{
 		SpaceID:      getExecSpaceID(ctx),
 		ConnectionID: c.connectionID,

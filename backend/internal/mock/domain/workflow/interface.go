@@ -252,6 +252,65 @@ func (mr *MockRepositoryMockRecorder) Get(ctx, checkPointID any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockRepository)(nil).Get), ctx, checkPointID)
 }
 
+// GetMaxVersion mocks base method.
+func (m *MockRepository) GetMaxVersion(ctx context.Context, workflowID int64) (string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetMaxVersion", ctx, workflowID)
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetMaxVersion indicates an expected call of GetMaxVersion.
+func (mr *MockRepositoryMockRecorder) GetMaxVersion(ctx, workflowID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetMaxVersion", reflect.TypeOf((*MockRepository)(nil).GetMaxVersion), ctx, workflowID)
+}
+
+// ListVersionReferences mocks base method.
+func (m *MockRepository) ListVersionReferences(ctx context.Context, workflowID int64, version string) ([]*vo.WorkflowVersionReference, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListVersionReferences", ctx, workflowID, version)
+	ret0, _ := ret[0].([]*vo.WorkflowVersionReference)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListVersionReferences indicates an expected call of ListVersionReferences.
+func (mr *MockRepositoryMockRecorder) ListVersionReferences(ctx, workflowID, version any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListVersionReferences", reflect.TypeOf((*MockRepository)(nil).ListVersionReferences), ctx, workflowID, version)
+}
+
+// ListVersions mocks base method.
+func (m *MockRepository) ListVersions(ctx context.Context, workflowID int64) ([]*vo.VersionListItem, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListVersions", ctx, workflowID)
+	ret0, _ := ret[0].([]*vo.VersionListItem)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListVersions indicates an expected call of ListVersions.
+func (mr *MockRepositoryMockRecorder) ListVersions(ctx, workflowID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListVersions", reflect.TypeOf((*MockRepository)(nil).ListVersions), ctx, workflowID)
+}
+
+// UnpublishVersion mocks base method.
+func (m *MockRepository) UnpublishVersion(ctx context.Context, workflowID int64, version string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UnpublishVersion", ctx, workflowID, version)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// UnpublishVersion indicates an expected call of UnpublishVersion.
+func (mr *MockRepositoryMockRecorder) UnpublishVersion(ctx, workflowID, version any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UnpublishVersion", reflect.TypeOf((*MockRepository)(nil).UnpublishVersion), ctx, workflowID, version)
+}
+
 // GetConvRelatedInfo mocks base method.
 func (m *MockRepository) GetConvRelatedInfo(ctx context.Context, convID int64) (*entity.ConvRelatedInfo, bool, func() error, error) {
 	m.ctrl.T.Helper()

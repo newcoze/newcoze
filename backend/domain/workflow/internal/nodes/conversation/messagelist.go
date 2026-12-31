@@ -28,7 +28,6 @@ import (
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/execute"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/nodes"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/schema"
-	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
 type MessageListConfig struct{}
@@ -89,7 +88,7 @@ func (m *MessageList) Invoke(ctx context.Context, input map[string]any) (map[str
 		req.AfterID = &afterID
 	}
 	if req.BeforeID != nil && req.AfterID != nil {
-		return nil, vo.WrapError(errno.ErrInvalidParameter, fmt.Errorf("beforeId and afterId cannot be set at the same time"))
+		return nil, fmt.Errorf("beforeId and afterId cannot be set at the same time")
 	}
 
 	ml, err := crossmessage.DefaultSVC().MessageList(ctx, req)

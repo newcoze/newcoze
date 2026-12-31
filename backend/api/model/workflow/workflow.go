@@ -67553,6 +67553,30 @@ type NodePanelSearchData struct {
 	ResourcePlugin   *NodePanelPluginData   `thrift:"resource_plugin,4,optional" form:"resource_plugin" json:"resource_plugin,omitempty" query:"resource_plugin"`
 	ProjectPlugin    *NodePanelPluginData   `thrift:"project_plugin,5,optional" form:"project_plugin" json:"project_plugin,omitempty" query:"project_plugin"`
 	StorePlugin      *NodePanelPluginData   `thrift:"store_plugin,6,optional" form:"store_plugin" json:"store_plugin,omitempty" query:"store_plugin"`
+	// Optional backend-enriched lists; frontend ignores unknown fields and filters basic nodes locally.
+	NodeList  []*NodeTemplate        `thrift:"-" form:"node_list" json:"node_list,omitempty" query:"node_list"`
+	SkillList []*NodePanelSkill      `thrift:"-" form:"skill_list" json:"skill_list,omitempty" query:"skill_list"`
+	Workflows []*Workflow            `thrift:"-" form:"workflows" json:"workflows,omitempty" query:"workflows"`
+	List      []*NodePanelSearchItem `thrift:"-" form:"list" json:"list,omitempty" query:"list"`
+}
+
+// NodePanelSearchItem is a flattened search hit across nodes, workflows, and MCP plugins.
+type NodePanelSearchItem struct {
+	Kind    string `json:"kind"`
+	ID      string `json:"id"`
+	Type    int64  `json:"type,omitempty"`
+	Name    string `json:"name"`
+	Desc    string `json:"desc,omitempty"`
+	IconURL string `json:"icon_url,omitempty"`
+}
+
+// NodePanelSkill is a lightweight skill summary returned by node panel search.
+type NodePanelSkill struct {
+	ID      string `json:"id" query:"id"`
+	Name    string `json:"name" query:"name"`
+	Slug    string `json:"slug,omitempty" query:"slug"`
+	Desc    string `json:"desc,omitempty" query:"desc"`
+	IconURL string `json:"icon_url,omitempty" query:"icon_url"`
 }
 
 func NewNodePanelSearchData() *NodePanelSearchData {

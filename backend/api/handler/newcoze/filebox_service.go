@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"path"
 	"strconv"
 	"strings"
@@ -172,7 +173,7 @@ func ListFileBoxes(ctx context.Context, c *app.RequestContext) {
 	for _, b := range boxes {
 		dtos = append(dtos, toFileBoxDTO(ctx, b))
 	}
-	okJSON(c, map[string]any{"list": dtos, "total": total})
+	okJSON(c, map[string]any{"list": dtos, "boxes": dtos, "total": total})
 }
 
 // GetFileBoxDetail returns FileBox metadata, file entries, and referencing workflows.
@@ -525,7 +526,23 @@ func DownloadFileBoxFile(ctx context.Context, c *app.RequestContext) {
 	c.Header("Content-Type", entry.ContentType)
 	c.Header("X-Content-Type-Options", "nosniff")
 	c.Header("Content-Security-Policy", "sandbox")
-	c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=%q", path.Base(entry.Path)))
+	fname := path.Base(entry.Path)
+	// RFC 5987 / RFC 6266：提供 ASCII 安全回退 filename 与 UTF-8 百分号编码 filename*，避免中文名在 Latin-1 客户端乱码。
+	var fb strings.Builder
+	for _, r := range fname {
+		switch {
+		case (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '.' || r == '-' || r == '_':
+			fb.WriteRune(r)
+		default:
+			fb.WriteByte('_')
+		}
+	}
+	asciiName := strings.TrimLeft(fb.String(), ".")
+	if asciiName == "" || strings.Trim(asciiName, "_") == "" {
+		asciiName = "download"
+	}
+	escapedName := strings.ReplaceAll(url.PathEscape(fname), "+", "%2B")
+	c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s\"; filename*=UTF-8''%s", asciiName, escapedName))
 	c.Data(http.StatusOK, entry.ContentType, data)
 }
 

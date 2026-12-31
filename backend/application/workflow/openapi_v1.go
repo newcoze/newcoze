@@ -42,6 +42,7 @@ import (
 	"github.com/newcoze/newcoze/backend/domain/openauth/openapiauth"
 	"github.com/newcoze/newcoze/backend/domain/permission"
 	uploadservice "github.com/newcoze/newcoze/backend/domain/upload/service"
+	domainworkflow "github.com/newcoze/newcoze/backend/domain/workflow"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
@@ -99,21 +100,13 @@ func parseWorkflowParameters(raw any) (map[string]any, error) {
 		}
 		out := make(map[string]any)
 		if err := sonic.UnmarshalString(trimmed, &out); err != nil {
-			return nil, vo.WrapError(errno.ErrInvalidParameter, err)
+			return nil, vo.WrapError(errno.ErrInvalidParameter, errors.New("invalid parameters format: parameters must be a valid JSON object string"))
 		}
 		return out, nil
 	case map[string]any:
 		return v, nil
 	default:
-		b, err := sonic.Marshal(v)
-		if err != nil {
-			return nil, vo.WrapError(errno.ErrInvalidParameter, err)
-		}
-		out := make(map[string]any)
-		if err := sonic.Unmarshal(b, &out); err != nil {
-			return nil, vo.WrapError(errno.ErrInvalidParameter, err)
-		}
-		return out, nil
+		return nil, vo.WrapError(errno.ErrInvalidParameter, fmt.Errorf("invalid parameters type: expected JSON object or JSON object string, got %T", raw))
 	}
 }
 
@@ -421,7 +414,7 @@ func (w *ApplicationService) OpenAPIGetWorkflowInfoV1(ctx context.Context, req *
 		return nil, vo.NewError(errno.ErrUserAuthenticationFailed)
 	}
 	if req.IsDebug && apiKeyInfo.ID < openapiauth.WebImpersonationIDBase {
-		return nil, permission.ErrForbidden
+		return nil, ErrOpenAPIDebugForbidden
 	}
 	wfID, err := parseRequiredID("workflow_id", req.WorkflowID)
 	if err != nil {
@@ -574,11 +567,11 @@ func (w *ApplicationService) OpenAPIRunV1(ctx context.Context, req *OpenAPIRunRe
 	if err != nil {
 		return nil, err
 	}
-	if meta.LatestPublishedVersion == nil {
-		return nil, vo.NewError(errno.ErrWorkflowNotPublished)
-	}
 	if !apiKeyInfo.HasSpaceAccess(meta.SpaceID) {
 		return nil, permission.ErrSpaceMismatch
+	}
+	if meta.LatestPublishedVersion == nil || *meta.LatestPublishedVersion == "" {
+		return nil, vo.NewError(errno.ErrWorkflowNotPublished)
 	}
 
 	version := *meta.LatestPublishedVersion
@@ -643,21 +636,28 @@ type OpenAPIStreamEvent struct {
 	ErrorCode     *int64                `json:"error_code,omitempty"`
 	ErrorMessage  *string               `json:"error_message,omitempty"`
 	InterruptData *OpenAPIInterruptData `json:"interrupt_data,omitempty"`
+	LogID         string                `json:"logid,omitempty"`
 }
 
-func convertStreamEventV1(workflowID int64) func(*entity.Message) (*OpenAPIStreamEvent, error) {
+func convertStreamEventV1(ctx context.Context, workflowID, initSpaceID int64) func(*entity.Message) (*OpenAPIStreamEvent, error) {
 	var (
 		messageID  = 0
 		nodeID2Seq = make(map[string]int)
 		executeID  int64
-		spaceID    int64
+		spaceID    = initSpaceID
 	)
-	ctx := context.Background()
+	logID, _ := ctx.Value(consts.CtxLogIDKey).(string)
 	return func(msg *entity.Message) (*OpenAPIStreamEvent, error) {
 		var res *OpenAPIStreamEvent
 		if msg.StateMessage != nil {
+			if msg.StateMessage.ExecuteID > 0 && executeID == 0 {
+				executeID = msg.StateMessage.ExecuteID
+			}
 			if executeID > 0 && executeID != msg.StateMessage.ExecuteID {
 				return nil, schema.ErrNoValue
+			}
+			if msg.StateMessage.SpaceID > 0 {
+				spaceID = msg.StateMessage.SpaceID
 			}
 			switch msg.StateMessage.Status {
 			case entity.WorkflowSuccess:
@@ -670,27 +670,33 @@ func convertStreamEventV1(workflowID int64) func(*entity.Message) (*OpenAPIStrea
 				var wfe vo.WorkflowError
 				debugURL := debugutil.GetWorkflowDebugURL(ctx, workflowID, spaceID, executeID)
 				if msg.StateMessage.LastError != nil && errors.As(msg.StateMessage.LastError, &wfe) {
-					if u := wfe.DebugURL(); u != "" {
-						debugURL = u
+					msgText := SanitizeExternalErrorMessage(SpecificErrorMessage(msg.StateMessage.LastError))
+					if msgText == "" {
+						msgText = SanitizeExternalErrorMessage(wfe.Msg())
+					}
+					if msgText == "" {
+						msgText = "workflow execution failed"
 					}
 					res = &OpenAPIStreamEvent{
 						ID:           strconv.Itoa(messageID),
 						Event:        string(ErrEvent),
 						ErrorCode:    ptr.Of(int64(wfe.OpenAPICode())),
-						ErrorMessage: ptr.Of(wfe.Msg()),
+						ErrorMessage: ptr.Of(msgText),
 						DebugURL:     ptr.Of(debugURL),
+						LogID:        logID,
 					}
 				} else {
 					errMsg := "workflow execution failed"
 					if msg.StateMessage.LastError != nil {
-						errMsg = msg.StateMessage.LastError.Error()
+						errMsg = SpecificErrorMessage(msg.StateMessage.LastError)
 					}
 					res = &OpenAPIStreamEvent{
 						ID:           strconv.Itoa(messageID),
 						Event:        string(ErrEvent),
 						ErrorCode:    ptr.Of(int64(errno.ErrWorkflowExecuteFail)),
-						ErrorMessage: ptr.Of(errMsg),
+						ErrorMessage: ptr.Of(SanitizeExternalErrorMessage(errMsg)),
 						DebugURL:     ptr.Of(debugURL),
+						LogID:        logID,
 					}
 				}
 			case entity.WorkflowInterrupted:
@@ -714,8 +720,6 @@ func convertStreamEventV1(workflowID int64) func(*entity.Message) (*OpenAPIStrea
 					InterruptData: intData,
 				}
 			case entity.WorkflowRunning:
-				executeID = msg.StateMessage.ExecuteID
-				spaceID = msg.StateMessage.SpaceID
 				return nil, schema.ErrNoValue
 			default:
 				return nil, schema.ErrNoValue
@@ -723,10 +727,10 @@ func convertStreamEventV1(workflowID int64) func(*entity.Message) (*OpenAPIStrea
 		}
 
 		if msg.DataMessage != nil {
-			if msg.Type != entity.Answer {
-				return nil, schema.ErrNoValue
+			if msg.DataMessage.ExecuteID > 0 && executeID == 0 {
+				executeID = msg.DataMessage.ExecuteID
 			}
-			if executeID > 0 && executeID != msg.DataMessage.ExecuteID {
+			if msg.Type != entity.Answer {
 				return nil, schema.ErrNoValue
 			}
 			res = &OpenAPIStreamEvent{
@@ -790,11 +794,11 @@ func (w *ApplicationService) OpenAPIStreamRunV1(ctx context.Context, req *OpenAP
 	if err != nil {
 		return nil, err
 	}
-	if meta.LatestPublishedVersion == nil {
-		return nil, vo.NewError(errno.ErrWorkflowNotPublished)
-	}
 	if !apiKeyInfo.HasSpaceAccess(meta.SpaceID) {
 		return nil, permission.ErrSpaceMismatch
+	}
+	if meta.LatestPublishedVersion == nil || *meta.LatestPublishedVersion == "" {
+		return nil, vo.NewError(errno.ErrWorkflowNotPublished)
 	}
 
 	version := *meta.LatestPublishedVersion
@@ -823,7 +827,7 @@ func (w *ApplicationService) OpenAPIStreamRunV1(ctx context.Context, req *OpenAP
 	if err != nil {
 		return nil, err
 	}
-	return schema.StreamReaderWithConvert(sr, convertStreamEventV1(meta.ID)), nil
+	return schema.StreamReaderWithConvert(sr, convertStreamEventV1(ctx, meta.ID, meta.SpaceID)), nil
 }
 
 // ---------------- 5 & 6. POST /v1/workflows/resume & /v1/workflows/stream_resume ----------------
@@ -844,17 +848,21 @@ func (w *ApplicationService) parseAndValidateResume(ctx context.Context, req *Op
 	if err != nil {
 		return nil, nil, 0, 0, err
 	}
-	idSegments := strings.Split(strings.TrimSpace(req.EventID), "/")
+	trimmedEventID := strings.TrimSpace(req.EventID)
+	if trimmedEventID == "" {
+		return nil, nil, 0, 0, vo.WrapError(errno.ErrInvalidParameter, errors.New("parameter event_id is required"))
+	}
+	idSegments := strings.Split(trimmedEventID, "/")
 	if len(idSegments) != 2 {
-		return nil, nil, 0, 0, vo.WrapError(errno.ErrInvalidParameter, fmt.Errorf("invalid event_id: %s", req.EventID))
+		return nil, nil, 0, 0, vo.WrapError(errno.ErrInvalidParameter, fmt.Errorf("invalid event_id format: %q (expected <execute_id>/<event_id>)", req.EventID))
 	}
-	executeID, err := strconv.ParseInt(idSegments[0], 10, 64)
-	if err != nil {
-		return nil, nil, 0, 0, vo.WrapError(errno.ErrInvalidParameter, fmt.Errorf("invalid execute_id in event_id %s: %w", req.EventID, err))
+	executeID, err := strconv.ParseInt(strings.TrimSpace(idSegments[0]), 10, 64)
+	if err != nil || executeID <= 0 {
+		return nil, nil, 0, 0, vo.WrapError(errno.ErrInvalidParameter, fmt.Errorf("invalid event_id format: %q (invalid execute_id segment)", req.EventID))
 	}
-	eventID, err := strconv.ParseInt(idSegments[1], 10, 64)
-	if err != nil {
-		return nil, nil, 0, 0, vo.WrapError(errno.ErrInvalidParameter, fmt.Errorf("invalid event_id segment %s: %w", req.EventID, err))
+	eventID, err := strconv.ParseInt(strings.TrimSpace(idSegments[1]), 10, 64)
+	if err != nil || eventID <= 0 {
+		return nil, nil, 0, 0, vo.WrapError(errno.ErrInvalidParameter, fmt.Errorf("invalid event_id format: %q (invalid interrupt event id segment)", req.EventID))
 	}
 
 	meta, err := GetWorkflowDomainSVC().Get(ctx, &vo.GetPolicy{
@@ -868,6 +876,15 @@ func (w *ApplicationService) parseAndValidateResume(ctx context.Context, req *Op
 		return nil, nil, 0, 0, permission.ErrSpaceMismatch
 	}
 
+	if domainworkflow.GetRepository() != nil {
+		_, found, rErr := domainworkflow.GetRepository().GetWorkflowExecution(ctx, executeID)
+		if rErr != nil {
+			return nil, nil, 0, 0, rErr
+		}
+		if !found {
+			return nil, nil, 0, 0, vo.WrapError(errno.ErrWorkflowNotFound, fmt.Errorf("event_id %s not found: execution %d does not exist", trimmedEventID, executeID))
+		}
+	}
 	exeMeta, err := GetWorkflowDomainSVC().GetExecution(ctx, &entity.WorkflowExecution{
 		ID: executeID,
 	}, false)
@@ -966,7 +983,7 @@ func (w *ApplicationService) OpenAPIStreamResumeV1(ctx context.Context, req *Ope
 	if err != nil {
 		return nil, err
 	}
-	return schema.StreamReaderWithConvert(sr, convertStreamEventV1(exeMeta.WorkflowID)), nil
+	return schema.StreamReaderWithConvert(sr, convertStreamEventV1(ctx, exeMeta.WorkflowID, spaceID)), nil
 }
 
 // ---------------- 7. GET /v1/workflows/:workflow_id/run_histories/:execute_id ----------------
@@ -1019,6 +1036,15 @@ func (w *ApplicationService) OpenAPIGetWorkflowRunHistoryV1(ctx context.Context,
 		return nil, err
 	}
 
+	if domainworkflow.GetRepository() != nil {
+		_, found, rErr := domainworkflow.GetRepository().GetWorkflowExecution(ctx, execID)
+		if rErr != nil {
+			return nil, rErr
+		}
+		if !found {
+			return nil, vo.WrapError(errno.ErrWorkflowNotFound, fmt.Errorf("execute_id %d not found for workflow_id %d", execID, wfID))
+		}
+	}
 	exe, err := GetWorkflowDomainSVC().GetExecution(ctx, &entity.WorkflowExecution{
 		ID: execID,
 	}, false)
@@ -1072,7 +1098,7 @@ func (w *ApplicationService) OpenAPIGetWorkflowRunHistoryV1(ctx context.Context,
 				Usage:         usage,
 				DebugURL:      debugutil.GetWorkflowDebugURL(ctx, exe.WorkflowID, exe.SpaceID, exe.ID),
 				ErrorCode:     ptr.From(exe.ErrorCode),
-				ErrorMessage:  ptr.From(exe.FailReason),
+				ErrorMessage:  SanitizeExternalErrorMessage(ptr.From(exe.FailReason)),
 				LogID:         exe.LogID,
 			},
 		},
@@ -1329,7 +1355,7 @@ func (w *ApplicationService) OpenAPIChatFlowRunV1(ctx context.Context, req *Open
 	apiKeyID := apiKeyInfo.ID
 	isDebug := strings.EqualFold(strings.TrimSpace(req.ExecuteMode), "DEBUG")
 	if isDebug && apiKeyInfo.ID < openapiauth.WebImpersonationIDBase {
-		return nil, permission.ErrForbidden
+		return nil, ErrOpenAPIDebugForbidden
 	}
 
 	meta, err := GetWorkflowDomainSVC().Get(ctx, &vo.GetPolicy{
@@ -1354,7 +1380,7 @@ func (w *ApplicationService) OpenAPIChatFlowRunV1(ctx context.Context, req *Open
 	if isDebug {
 		locator = workflowModel.FromDraft
 	} else {
-		if meta.LatestPublishedVersion == nil {
+		if meta.LatestPublishedVersion == nil || *meta.LatestPublishedVersion == "" {
 			return nil, vo.NewError(errno.ErrWorkflowNotPublished)
 		}
 		if v := strings.TrimSpace(req.WorkflowVersion); v != "" {
@@ -1381,7 +1407,7 @@ func (w *ApplicationService) OpenAPIChatFlowRunV1(ctx context.Context, req *Open
 			return nil, gErr
 		}
 		if cInfo == nil || cInfo.Status != convmodel.ConversationStatusNormal {
-			return nil, vo.WrapError(errno.ErrInvalidParameter, errors.New("conversation not found"))
+			return nil, vo.WrapError(errno.ErrConversationOfAppNotFound, fmt.Errorf("conversation not found: conversation_id %s", rawConvID))
 		}
 		if cInfo.SpaceID != spaceID {
 			return nil, permission.ErrSpaceMismatch
@@ -1556,8 +1582,14 @@ func (w *ApplicationService) convertChatFlowV1SSE(ctx context.Context, info conv
 		}()
 
 		if msg.StateMessage != nil {
+			if msg.StateMessage.ExecuteID > 0 && executeID == 0 {
+				executeID = msg.StateMessage.ExecuteID
+			}
 			if executeID > 0 && executeID != msg.StateMessage.ExecuteID {
 				return nil, schema.ErrNoValue
+			}
+			if msg.StateMessage.SpaceID > 0 {
+				spaceID = msg.StateMessage.SpaceID
 			}
 			switch msg.StateMessage.Status {
 			case entity.WorkflowSuccess:
@@ -1642,13 +1674,13 @@ func (w *ApplicationService) convertChatFlowV1SSE(ctx context.Context, info conv
 				if msg.StateMessage.LastError != nil {
 					if errors.As(msg.StateMessage.LastError, &wfe) {
 						codeVal = int64(wfe.OpenAPICode())
-						errMsg = wfe.Msg()
-						if u := wfe.DebugURL(); u != "" {
-							debugURL = u
-						}
+						errMsg = SanitizeExternalErrorMessage(wfe.Msg())
 					} else {
-						errMsg = msg.StateMessage.LastError.Error()
+						errMsg = SanitizeExternalErrorMessage(msg.StateMessage.LastError.Error())
 					}
+				}
+				if errMsg == "" {
+					errMsg = "workflow execution failed"
 				}
 
 				failedData, _ := sonic.MarshalString(&vo.ChatFlowDetail{
@@ -1930,7 +1962,7 @@ func (w *ApplicationService) OpenAPIClearChatFlowContextV1(ctx context.Context, 
 		return nil, err
 	}
 	if cInfo == nil || cInfo.Status != convmodel.ConversationStatusNormal {
-		return nil, vo.WrapError(errno.ErrInvalidParameter, errors.New("conversation not found"))
+		return nil, vo.WrapError(errno.ErrConversationOfAppNotFound, fmt.Errorf("conversation not found: conversation_id %d", convID))
 	}
 	if !apiKeyInfo.HasSpaceAccess(cInfo.SpaceID) {
 		return nil, permission.ErrSpaceMismatch

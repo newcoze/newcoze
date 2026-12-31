@@ -92,21 +92,21 @@
         "inputs": {
           "inputParameters": [
             {
-              "name": "conversationName",
               "input": {
                 "type": "string",
                 "value": {
-                  "type": "ref",
                   "content": {
-                    "source": "block-output",
                     "blockID": "100001",
-                    "name": "input"
+                    "name": "input",
+                    "source": "block-output"
                   },
                   "rawMeta": {
                     "type": 1
-                  }
+                  },
+                  "type": "ref"
                 }
-              }
+              },
+              "name": "conversationId"
             }
           ]
         }

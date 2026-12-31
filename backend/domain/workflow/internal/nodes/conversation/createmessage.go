@@ -71,15 +71,15 @@ func (c *CreateMessage) Invoke(ctx context.Context, input map[string]any) (map[s
 
 	role, ok := input["role"].(string)
 	if !ok {
-		return nil, vo.WrapError(errno.ErrInvalidParameter, errors.New("role is required"))
+		return nil, errors.New("role is required")
 	}
 	if role != "user" && role != "assistant" {
-		return nil, vo.WrapError(errno.ErrInvalidParameter, fmt.Errorf("role must be user or assistant"))
+		return nil, fmt.Errorf("role must be user or assistant, got %q", role)
 	}
 
 	content, ok := input["content"].(string)
 	if !ok {
-		return nil, vo.WrapError(errno.ErrInvalidParameter, errors.New("content is required"))
+		return nil, errors.New("content is required")
 	}
 
 	cInfo, err := resolveOwnedConversation(ctx, execCtx, input)

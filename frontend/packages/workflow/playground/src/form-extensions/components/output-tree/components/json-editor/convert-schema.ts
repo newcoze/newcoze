@@ -114,7 +114,6 @@ export function convertSchema(object, maxDepth = 20, currentDepth = 1) {
         }
         break;
       default:
-        console.log('value,to default', value);
         throw new Error('ContainsInvalidValue');
     }
   });

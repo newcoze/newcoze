@@ -86,18 +86,11 @@
               "input": {
                 "type": "string",
                 "value": {
-                  "content": {
-                    "blockID": "100001",
-                    "name": "CONVERSATION_NAME",
-                    "source": "block-output"
-                  },
-                  "rawMeta": {
-                    "type": 1
-                  },
-                  "type": "ref"
+                  "content": "",
+                  "type": "literal"
                 }
               },
-              "name": "conversationName"
+              "name": "conversationId"
             }
           ]
         },
@@ -143,8 +136,8 @@
                 "type": "string",
                 "value": {
                   "content": {
-                    "blockID": "100001",
-                    "name": "CONVERSATION_NAME",
+                    "blockID": "100911",
+                    "name": "conversationId",
                     "source": "block-output"
                   },
                   "rawMeta": {
@@ -153,7 +146,7 @@
                   "type": "ref"
                 }
               },
-              "name": "conversationName"
+              "name": "conversationId"
             },
             {
               "input": {
@@ -236,8 +229,8 @@
                 "type": "string",
                 "value": {
                   "content": {
-                    "blockID": "100001",
-                    "name": "CONVERSATION_NAME",
+                    "blockID": "100911",
+                    "name": "conversationId",
                     "source": "block-output"
                   },
                   "rawMeta": {
@@ -246,7 +239,7 @@
                   "type": "ref"
                 }
               },
-              "name": "conversationName"
+              "name": "conversationId"
             },
             {
               "input": {

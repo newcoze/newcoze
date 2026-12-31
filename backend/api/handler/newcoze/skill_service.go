@@ -39,23 +39,23 @@ import (
 )
 
 type SkillDTO struct {
-	ID                   string                          `json:"id"`
-	SpaceID              string                          `json:"space_id"`
-	Slug                 string                          `json:"slug"`
-	Name                 string                          `json:"name"`
-	Description          string                          `json:"description"`
-	IconURI              string                          `json:"icon_uri"`
-	IconURL              string                          `json:"icon_url"`
-	Frontmatter          *entity.Frontmatter             `json:"frontmatter,omitempty"`
-	Status               int16                           `json:"status"`
-	LatestVersion        string                          `json:"latest_version"`
-	PublishedAt          int64                           `json:"published_at"`
-	FileCount            int                             `json:"file_count"`
-	CreatorID            string                          `json:"creator_id"`
-	CreatedAt            int64                           `json:"created_at"`
-	UpdatedAt            int64                           `json:"updated_at"`
-	Files                []*entity.SkillFile             `json:"files,omitempty"`
-	Versions             []*entity.SkillVersion          `json:"versions,omitempty"`
+	ID                   string                               `json:"id"`
+	SpaceID              string                               `json:"space_id"`
+	Slug                 string                               `json:"slug"`
+	Name                 string                               `json:"name"`
+	Description          string                               `json:"description"`
+	IconURI              string                               `json:"icon_uri"`
+	IconURL              string                               `json:"icon_url"`
+	Frontmatter          *entity.Frontmatter                  `json:"frontmatter,omitempty"`
+	Status               int16                                `json:"status"`
+	LatestVersion        string                               `json:"latest_version"`
+	PublishedAt          int64                                `json:"published_at"`
+	FileCount            int                                  `json:"file_count"`
+	CreatorID            string                               `json:"creator_id"`
+	CreatedAt            int64                                `json:"created_at"`
+	UpdatedAt            int64                                `json:"updated_at"`
+	Files                []*entity.SkillFile                  `json:"files,omitempty"`
+	Versions             []*entity.SkillVersion               `json:"versions,omitempty"`
 	ReferencingWorkflows []*crossworkflow.ReferencingWorkflow `json:"referencing_workflows,omitempty"`
 }
 
@@ -137,7 +137,7 @@ func CreateSkill(ctx context.Context, c *app.RequestContext) {
 		writeSkillErr(c, err)
 		return
 	}
-	okJSON(c, map[string]any{"skill": toSkillDTO(ctx, sk)})
+	okJSON(c, map[string]any{"skill": toSkillDTO(ctx, sk), "skill_id": strconv.FormatInt(sk.ID, 10)})
 }
 
 // ImportSkill imports an Agent Skills standard .zip archive or raw SKILL.md.
@@ -343,7 +343,13 @@ func GetSkillDetail(ctx context.Context, c *app.RequestContext) {
 			dto.ReferencingWorkflows = refs
 		}
 	}
-	okJSON(c, map[string]any{"skill": dto})
+	okJSON(c, map[string]any{
+		"skill":          dto,
+		"skill_id":       dto.ID,
+		"status":         sk.Status,
+		"latest_version": sk.LatestVersion,
+		"versions":       dto.Versions,
+	})
 }
 
 // UpdateSkill updates skill metadata (and syncs name/description back to SKILL.md frontmatter).
@@ -356,6 +362,8 @@ func UpdateSkill(ctx context.Context, c *app.RequestContext) {
 		Name        *string `json:"name"`
 		Description *string `json:"description"`
 		IconURI     *string `json:"icon_uri"`
+		SkillMD     string  `json:"skill_md"`
+		ReleaseNote string  `json:"release_note"`
 	}
 	if err := c.BindJSON(&req); err != nil {
 		errJSON(c, http.StatusBadRequest, err.Error())
@@ -383,12 +391,15 @@ func UpdateSkill(ctx context.Context, c *app.RequestContext) {
 		Name:        req.Name,
 		Description: req.Description,
 		IconURI:     req.IconURI,
+		SkillMD:     req.SkillMD,
+		ReleaseNote: req.ReleaseNote,
 	})
 	if err != nil {
 		writeSkillErr(c, err)
 		return
 	}
-	okJSON(c, map[string]any{"skill": toSkillDTO(ctx, sk)})
+	dto := toSkillDTO(ctx, sk)
+	okJSON(c, map[string]any{"skill": dto, "skill_id": dto.ID})
 }
 
 // DeleteSkill soft-deletes a Skill if not referenced by any workflow.
@@ -700,7 +711,7 @@ func UnpublishSkill(ctx context.Context, c *app.RequestContext) {
 		writeSkillErr(c, err)
 		return
 	}
-	okJSON(c, map[string]any{"skill": toSkillDTO(ctx, sk)})
+	okJSON(c, map[string]any{"skill": toSkillDTO(ctx, sk), "skill_id": strconv.FormatInt(sk.ID, 10)})
 }
 
 // ListSkillVersions lists all published versions of a Skill.

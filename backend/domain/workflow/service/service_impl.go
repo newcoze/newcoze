@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"time"
 
 	einoCompose "github.com/cloudwego/eino/compose"
 	"github.com/spf13/cast"
@@ -78,7 +79,7 @@ func (i *impl) ListNodeMeta(_ context.Context, nodeTypes map[entity.NodeType]boo
 
 	// Helper function to check if a type should be included based on the filter
 	shouldInclude := func(meta *entity.NodeTypeMeta) bool {
-		if meta.Disabled {
+		if meta.Disabled || meta.ID == 1000 {
 			return false
 		}
 		nodeType := meta.Key
@@ -660,7 +661,24 @@ func (i *impl) Publish(ctx context.Context, policy *vo.PublishPolicy) (err error
 	}
 
 	if !policy.Force && !draft.TestRunSuccess {
-		return fmt.Errorf("workflow %d's current draft needs to pass the test run before publishing", policy.ID)
+		// 试运行状态查询到成功后，草稿 test-run 成功标记可能仍在异步落库，短暂重试避免立即发布误拒。
+		for attempt := 0; attempt < 8 && !draft.TestRunSuccess; attempt++ {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			select {
+			case <-time.After(500 * time.Millisecond):
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+			fresh, rErr := i.repo.DraftV2(ctx, policy.ID, policy.CommitID)
+			if rErr == nil && fresh != nil {
+				draft = fresh
+			}
+		}
+		if !draft.TestRunSuccess {
+			return fmt.Errorf("workflow %d's current draft needs to pass the test run before publishing", policy.ID)
+		}
 	}
 
 	lockedCanvas, kbDeps, err := i.lockKnowledgeRefs(ctx, meta.SpaceID, draft.Canvas)

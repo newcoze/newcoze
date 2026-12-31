@@ -19,6 +19,7 @@ package conversation
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 
 	crossmessage "github.com/newcoze/newcoze/backend/crossdomain/message"
@@ -66,11 +67,11 @@ func (d *DeleteMessage) Invoke(ctx context.Context, input map[string]any) (map[s
 
 	messageStr, ok := input["messageId"].(string)
 	if !ok {
-		return nil, vo.WrapError(errno.ErrInvalidParameter, errors.New("messageId is required"))
+		return nil, errors.New("messageId is required")
 	}
 	messageID, err := strconv.ParseInt(messageStr, 10, 64)
 	if err != nil {
-		return nil, vo.WrapError(errno.ErrInvalidParameter, err)
+		return nil, fmt.Errorf("invalid messageId %q: %w", messageStr, err)
 	}
 
 	cInfo, err := resolveOwnedConversation(ctx, execCtx, input)

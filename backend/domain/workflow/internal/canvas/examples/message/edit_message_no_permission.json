@@ -87,14 +87,14 @@
                 "type": "string",
                 "value": {
                   "content": {
-                    "blockID": "100001",
-                    "name": "CONVERSATION_NAME",
+                    "blockID": "146209",
+                    "name": "conversationId",
                     "source": "block-output"
                   },
                   "type": "ref"
                 }
               },
-              "name": "conversationName"
+              "name": "conversationId"
             },
             {
               "input": {
@@ -157,18 +157,11 @@
               "input": {
                 "type": "string",
                 "value": {
-                  "content": {
-                    "blockID": "100001",
-                    "name": "CONVERSATION_NAME",
-                    "source": "block-output"
-                  },
-                  "rawMeta": {
-                    "type": 1
-                  },
-                  "type": "ref"
+                  "content": "",
+                  "type": "literal"
                 }
               },
-              "name": "conversationName"
+              "name": "conversationId"
             }
           ]
         },

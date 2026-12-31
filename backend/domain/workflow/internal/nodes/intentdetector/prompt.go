@@ -27,6 +27,7 @@ import (
 	"github.com/newcoze/newcoze/backend/api/model/workflow"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/execute"
+	"github.com/newcoze/newcoze/backend/domain/workflow/internal/nodes"
 	"github.com/newcoze/newcoze/backend/pkg/ctxcache"
 	"github.com/newcoze/newcoze/backend/pkg/logs"
 )
@@ -66,13 +67,15 @@ func (t *historyChatTemplate) Format(ctx context.Context, vs map[string]any, opt
 		return baseMessages, nil
 	}
 
-	historyMessages, ok := ctxcache.Get[[]*schema.Message](ctx, chatHistoryKey)
-	if !ok || len(historyMessages) == 0 {
-		logs.CtxWarnf(ctx, "conversation history is empty")
-		return baseMessages, nil
-	}
-
+	maxRounds := t.chatHistorySetting.ChatHistoryRound
+	historyMessages := chatHistoryFromExeCfg(ctx, maxRounds)
 	if len(historyMessages) == 0 {
+		if cached, ok := ctxcache.Get[[]*schema.Message](ctx, chatHistoryKey); ok && len(cached) > 0 {
+			historyMessages = cached
+		}
+	}
+	if len(historyMessages) == 0 {
+		logs.CtxWarnf(ctx, "conversation history is empty")
 		return baseMessages, nil
 	}
 
@@ -86,8 +89,71 @@ func (t *historyChatTemplate) Format(ctx context.Context, vs map[string]any, opt
 	return finalMessages, nil
 }
 
+func chatHistoryFromExeCfg(ctx context.Context, maxRounds int64) []*schema.Message {
+	exeCtx := execute.GetExeCtx(ctx)
+	if exeCtx == nil {
+		return nil
+	}
+
+	scMessages := exeCtx.ExeCfg.ConversationHistorySchemaMessages
+	if len(scMessages) == 0 && len(exeCtx.ExeCfg.ConversationHistory) > 0 {
+		sectionID := exeCtx.ExeCfg.SectionID
+		built := make([]*schema.Message, 0, len(exeCtx.ExeCfg.ConversationHistory))
+		for _, m := range exeCtx.ExeCfg.ConversationHistory {
+			if m == nil {
+				continue
+			}
+			if sectionID != nil && *sectionID != 0 && m.SectionID != 0 && m.SectionID != *sectionID {
+				continue
+			}
+			content, err := nodes.ConvertMessageToString(ctx, m)
+			if err != nil {
+				logs.CtxWarnf(ctx, "failed to convert history message to string: %v", err)
+				continue
+			}
+			built = append(built, &schema.Message{Role: m.Role, Content: content})
+		}
+		scMessages = built
+	}
+
+	if len(scMessages) == 0 {
+		return nil
+	}
+
+	if maxRounds > 0 {
+		count := 0
+		startIdx := 0
+		for i := len(scMessages) - 1; i >= 0; i-- {
+			if scMessages[i] != nil && scMessages[i].Role == schema.User {
+				count++
+			}
+			if count >= int(maxRounds) {
+				startIdx = i
+				break
+			}
+		}
+		if startIdx < len(scMessages) {
+			scMessages = scMessages[startIdx:]
+		}
+	}
+
+	out := make([]*schema.Message, 0, len(scMessages))
+	for _, m := range scMessages {
+		if m != nil {
+			cp := *m
+			out = append(out, &cp)
+		}
+	}
+	return out
+}
+
 func handleHistoryMessages(historyMessages []*schema.Message) []*schema.Message {
-	for _, msg := range historyMessages {
+	result := make([]*schema.Message, 0, len(historyMessages))
+	for _, src := range historyMessages {
+		if src == nil {
+			continue
+		}
+		msg := *src
 		var sb strings.Builder
 		if msg.Content != "" {
 			sb.WriteString(msg.Content)
@@ -112,6 +178,7 @@ func handleHistoryMessages(historyMessages []*schema.Message) []*schema.Message 
 		}
 		msg.Content = sb.String()
 		msg.MultiContent = nil
+		result = append(result, &msg)
 	}
-	return historyMessages
+	return result
 }

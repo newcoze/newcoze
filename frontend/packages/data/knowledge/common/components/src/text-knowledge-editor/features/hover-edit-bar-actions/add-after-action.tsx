@@ -30,6 +30,7 @@ export const AddAfterAction: React.FC<HoverEditBarActionProps> = ({
   chunk,
   chunks,
   disabled,
+  disabledTip,
 }) => {
   // Add new shardings after specific shardings
   const { addEmptyChunkAfter } = useAddEmptyChunkAction({
@@ -46,20 +47,30 @@ export const AddAfterAction: React.FC<HoverEditBarActionProps> = ({
 
   return (
     <Tooltip
-      content={I18n.t('knowledge_optimize_016')}
+      content={
+        disabled && disabledTip
+          ? disabledTip
+          : I18n.t('knowledge_optimize_016')
+      }
       clickToHide
       autoAdjustOverflow
     >
-      <IconButton
-        data-dtestid={`${KnowledgeE2e.SegmentDetailContentItemAddBottomIcon}.${chunk.text_knowledge_editor_chunk_uuid}`}
-        size="small"
-        color="secondary"
-        disabled={disabled}
-        icon={<IconCozDocumentAddBottom className="text-[14px]" />}
-        iconPosition="left"
-        className="coz-fg-secondary leading-none !w-6 !h-6"
-        onClick={() => addEmptyChunkAfter(chunk)}
-      />
+      <span className="inline-flex">
+        <IconButton
+          data-dtestid={`${KnowledgeE2e.SegmentDetailContentItemAddBottomIcon}.${chunk.text_knowledge_editor_chunk_uuid}`}
+          size="small"
+          color="secondary"
+          disabled={disabled}
+          icon={<IconCozDocumentAddBottom className="text-[14px]" />}
+          iconPosition="left"
+          className="coz-fg-secondary leading-none !w-6 !h-6"
+          onClick={() => {
+            if (!disabled) {
+              addEmptyChunkAfter(chunk);
+            }
+          }}
+        />
+      </span>
     </Tooltip>
   );
 };

@@ -39,8 +39,8 @@ func (k *knowledgeSVC) TestExternalKnowledge(ctx context.Context, req *TestExter
 		cfg = *req.ExternalConfig
 	}
 
-	// If testing an existing knowledge base and config or API key is omitted/masked, load from DB.
-	if req.KnowledgeID > 0 && (req.ExternalConfig == nil || secretbox.IsMaskedOrEmpty(apiKey)) {
+	// If testing an existing knowledge base, load stored config for merging omitted/masked fields and headers.
+	if req.KnowledgeID > 0 {
 		var row struct {
 			ExternalConfig           string `gorm:"column:external_config"`
 			ExternalAPIKeyCiphertext string `gorm:"column:external_api_key_ciphertext"`
@@ -57,9 +57,40 @@ func (k *knowledgeSVC) TestExternalKnowledge(ctx context.Context, req *TestExter
 		if res.RowsAffected == 0 {
 			return nil, errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", "knowledge not found"))
 		}
-		if req.ExternalConfig == nil && row.ExternalConfig != "" {
-			if err := sonic.UnmarshalString(row.ExternalConfig, &cfg); err != nil {
-				return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "invalid stored external_config"))
+		var storedCfg extknowledge.ExternalConfig
+		if row.ExternalConfig != "" {
+			_ = sonic.UnmarshalString(row.ExternalConfig, &storedCfg)
+		}
+		if req.ExternalConfig == nil {
+			cfg = storedCfg
+		} else {
+			if strings.TrimSpace(cfg.Protocol) == "" {
+				cfg.Protocol = storedCfg.Protocol
+			}
+			if strings.TrimSpace(cfg.Endpoint) == "" {
+				cfg.Endpoint = storedCfg.Endpoint
+			}
+			if strings.TrimSpace(cfg.ExternalKnowledgeID) == "" {
+				cfg.ExternalKnowledgeID = storedCfg.ExternalKnowledgeID
+			}
+			// detail 返回的掩码 headers 回填真实原值，保证前端直接拿 detail 配置测试仍能鉴权通过。
+			mergedHeaders := make(map[string]string)
+			for k, v := range storedCfg.Headers {
+				mergedHeaders[k] = v
+			}
+			for k, v := range cfg.Headers {
+				if v == "" || strings.HasPrefix(strings.TrimSpace(v), "****") {
+					if old, ok := storedCfg.Headers[k]; ok {
+						mergedHeaders[k] = old
+					} else {
+						mergedHeaders[k] = ""
+					}
+				} else {
+					mergedHeaders[k] = v
+				}
+			}
+			if len(mergedHeaders) > 0 {
+				cfg.Headers = mergedHeaders
 			}
 		}
 		if secretbox.IsMaskedOrEmpty(apiKey) && row.ExternalAPIKeyCiphertext != "" {
@@ -97,7 +128,7 @@ func (k *knowledgeSVC) TestExternalKnowledge(ctx context.Context, req *TestExter
 			OK:        false,
 			LatencyMs: latency.Milliseconds(),
 			Records:   []extknowledge.RetrieveRecord{},
-			Error:     err.Error(),
+			Error:     sanitizePublicErrorMessage(err),
 		}, nil
 	}
 	if records == nil {

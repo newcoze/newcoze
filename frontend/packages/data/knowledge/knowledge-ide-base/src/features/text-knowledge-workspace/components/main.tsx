@@ -17,7 +17,7 @@
 /* eslint-disable @newcoze-arch/max-line-per-function */
 
 /* eslint-disable complexity */
-import { type ReactNode, Suspense, useRef, useState } from 'react';
+import { type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 
 import classnames from 'classnames';
 import {
@@ -30,9 +30,14 @@ import {
   UnitType,
 } from '@newcoze-data/knowledge-resource-processor-core';
 import { SegmentMenu } from '@newcoze-data/knowledge-common-components';
-import { Spin } from '@coze-arch/coze-design';
+import { Banner, Spin } from '@coze-arch/coze-design';
 import { TabPane, Tabs } from '@newcoze-arch/bot-semi';
-import { ChunkType, DocumentSource, type DocumentInfo } from '@newcoze-arch/bot-api/knowledge';
+import {
+  ChunkType,
+  DocumentSource,
+  DocumentStatus,
+  type DocumentInfo,
+} from '@newcoze-arch/bot-api/knowledge';
 
 import { type ProgressMap } from '@/types';
 
@@ -90,6 +95,21 @@ const DocumentWorkspaceContent = ({
   // Documentation basic information
   const { curDoc, curDocId, isProcessing, processFinished, datasetId } =
     useDocumentInfo(progressMap);
+
+  // DocumentStatus.Resegment = 4: async embedding / vector index update in progress
+  const isVectorizing =
+    curDoc?.status === DocumentStatus.Resegment ||
+    Number(curDoc?.status) === 4;
+
+  useEffect(() => {
+    if (!isVectorizing) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      reloadDataset?.();
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [isVectorizing, reloadDataset]);
 
   // file preview
   const { showOriginalFile, handleToggleOriginalFile } =
@@ -233,9 +253,18 @@ const DocumentWorkspaceContent = ({
                 'px-[16px] pt-[16px]',
               )}
             >
+              {isVectorizing ? (
+                <Banner
+                  className="mb-[12px]"
+                  type="warning"
+                  fullMode={false}
+                  description="索引更新中：文档正在更新向量索引，请稍候"
+                />
+              ) : null}
               {curDoc?.chunk_strategy?.chunk_type === ChunkType.LevelChunk ? (
                 <LevelContent
                   isProcessing={isProcessing}
+                  isVectorizing={isVectorizing}
                   documentId={curDocId}
                   levelSegments={levelSegments}
                   selectionIDs={selectionIDs}
@@ -246,6 +275,7 @@ const DocumentWorkspaceContent = ({
                 <BaseContent
                   loading={loading}
                   isProcessing={isProcessing}
+                  isVectorizing={isVectorizing}
                   documentId={curDocId}
                   renderData={renderData}
                   onContentChange={handleContentChange}

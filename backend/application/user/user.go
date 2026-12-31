@@ -18,6 +18,7 @@ package user
 
 import (
 	"context"
+	"net/http"
 	"strconv"
 	"strings"
 
@@ -97,10 +98,15 @@ func (u *UserApplicationService) PassportAccountInfoV2(ctx context.Context, req 
 	}, nil
 }
 
-func (u *UserApplicationService) UserUpdateAvatar(ctx context.Context, mimeType string, req *passport.UserUpdateAvatarRequest) (*passport.UserUpdateAvatarResponse, error) {
+func (u *UserApplicationService) UserUpdateAvatar(ctx context.Context, _ string, req *passport.UserUpdateAvatarRequest) (*passport.UserUpdateAvatarResponse, error) {
+	detectedType := http.DetectContentType(req.GetAvatar())
+	if idx := strings.IndexByte(detectedType, ';'); idx >= 0 {
+		detectedType = detectedType[:idx]
+	}
+	detectedType = strings.TrimSpace(detectedType)
 	var ext string
-	switch mimeType {
-	case "image/jpeg", "image/jpg":
+	switch detectedType {
+	case "image/jpeg":
 		ext = "jpg"
 	case "image/png":
 		ext = "png"
@@ -109,7 +115,7 @@ func (u *UserApplicationService) UserUpdateAvatar(ctx context.Context, mimeType 
 	case "image/webp":
 		ext = "webp"
 	default:
-		return nil, errorx.New(errno.ErrUserInvalidParamCode, errorx.KV("msg", "unsupported image type"))
+		return nil, errorx.New(errno.ErrUserInvalidParamCode, errorx.KV("msg", "上传文件内容不是有效的图片格式"))
 	}
 	uid := ctxutil.MustGetUIDFromCtx(ctx)
 	url, err := u.DomainSVC.UpdateAvatar(ctx, uid, ext, req.GetAvatar())

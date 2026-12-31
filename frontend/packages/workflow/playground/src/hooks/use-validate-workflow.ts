@@ -67,6 +67,10 @@ export const useValidateWorkflow = () => {
       }
       lineService.validateAllLine();
       return beHasError;
+    } catch (error) {
+      // Never silently pass validation on unexpected errors
+      console.error('validate workflow error', error);
+      return true;
     } finally {
       validationService.validating = false;
     }

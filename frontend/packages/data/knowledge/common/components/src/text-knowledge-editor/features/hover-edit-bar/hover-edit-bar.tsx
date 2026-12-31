@@ -28,6 +28,7 @@ export interface HoverEditBarProps {
   chunk: Chunk;
   chunks: Chunk[];
   disabled?: boolean;
+  disabledTip?: string;
   hoverEditBarActionsRegistry: HoverEditBarActionRegistry;
   onChunksChange?: (chunks: Chunk[]) => void;
 }
@@ -36,6 +37,7 @@ export const HoverEditBar: React.FC<HoverEditBarProps> = ({
   chunk,
   chunks,
   disabled,
+  disabledTip,
   hoverEditBarActionsRegistry,
   onChunksChange,
 }) => {
@@ -48,27 +50,28 @@ export const HoverEditBar: React.FC<HoverEditBarProps> = ({
 
   return (
     <div className="absolute top-[2px] right-[2px] flex z-10">
-      {!disabled ? (
-        <div
-          className={classNames(
-            'p-1 coz-bg-plus rounded-lg',
-            'coz-shadow-default',
-          )}
-        >
-          <Space spacing={3}>
-            {hoverEditBarActionsRegistry
-              .entries()
-              .map(([key, { Component }]) => (
-                <Component
-                  key={key}
-                  chunk={chunk}
-                  chunks={chunks}
-                  onChunksChange={onChunksChange}
-                />
-              ))}
-          </Space>
-        </div>
-      ) : null}
+      <div
+        className={classNames(
+          'p-1 coz-bg-plus rounded-lg',
+          'coz-shadow-default',
+          disabled && 'opacity-70',
+        )}
+      >
+        <Space spacing={3}>
+          {hoverEditBarActionsRegistry
+            .entries()
+            .map(([key, { Component }]) => (
+              <Component
+                key={key}
+                chunk={chunk}
+                chunks={chunks}
+                disabled={disabled}
+                disabledTip={disabledTip}
+                onChunksChange={onChunksChange}
+              />
+            ))}
+        </Space>
+      </div>
 
       {isAudiFailed ? (
         <div

@@ -17,6 +17,8 @@
 import { useWorkflowNode } from '@newcoze-workflow/base';
 import { I18n } from '@newcoze-arch/i18n';
 
+import { SafeIconImg } from '@/components/node-icon';
+
 /**
  * Use the same useDataSetInfos as the knowledge list in the form.
  * useDataSetInfos will cache the data internally. When a new knowledge base is selected in the form, there is no need to resend the request to pull the data.
@@ -41,7 +43,10 @@ export function Knowledge() {
           // The operation and maintenance platform can directly display the ID, because the operation and maintenance platform cannot pull the actual knowledge base information.
           label: IS_BOT_OP ? d.dataset_id : d.name,
           icon: (
-            <img className="w-[16px] h-[16px] rounded-mini" src={d.icon_url} />
+            <SafeIconImg
+                  className="w-[16px] h-[16px] rounded-mini"
+                  src={d.icon_url}
+                />
           ),
         }))}
       />

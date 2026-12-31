@@ -14,7 +14,15 @@
  * limitations under the License.
  */
 
+import { useEffect, useMemo } from 'react';
+
 import { useShallow } from 'zustand/react/shallow';
+import { nanoid } from 'nanoid';
+import { variableUtils } from '@newcoze-workflow/variable';
+import {
+  ViewVariableType,
+  type ViewVariableTreeNode,
+} from '@newcoze-workflow/base';
 import { I18n } from '@newcoze-arch/i18n';
 import { type FormRenderProps } from '@flowgram-adapter/free-layout-editor';
 
@@ -29,6 +37,122 @@ import { usePluginNodeServiceStore } from './hooks/use-plugin-node-service';
 import { BATCH_MODE_PATH, INPUT_PARAMS_PATH } from './constants';
 import { ViewExample } from './components/view-example';
 import { PluginLink } from './components/plugin-link';
+
+interface JsonSchemaNode {
+  type?: string;
+  description?: string;
+  properties?: Record<string, JsonSchemaNode>;
+  items?: JsonSchemaNode;
+  required?: string[];
+}
+
+const jsonSchemaTypeToViewType = (
+  type?: string,
+): ViewVariableType => {
+  switch (type) {
+    case 'integer':
+      return ViewVariableType.Integer;
+    case 'number':
+      return ViewVariableType.Number;
+    case 'boolean':
+      return ViewVariableType.Boolean;
+    case 'object':
+      return ViewVariableType.Object;
+    case 'array':
+      return ViewVariableType.ArrayString;
+    default:
+      return ViewVariableType.String;
+  }
+};
+
+const jsonSchemaPropertiesToViewMetas = (
+  properties?: Record<string, JsonSchemaNode>,
+  requiredKeys?: string[],
+): ViewVariableTreeNode[] => {
+  if (!properties || typeof properties !== 'object') {
+    return [];
+  }
+  return Object.entries(properties)
+    .filter(([name]) => Boolean(name))
+    .map(([name, def]) => {
+      const nodeDef = def || {};
+      const isObject =
+        nodeDef.type === 'object' || Boolean(nodeDef.properties);
+      let type = jsonSchemaTypeToViewType(nodeDef.type);
+      let children: ViewVariableTreeNode[] | undefined;
+      if (isObject) {
+        type = ViewVariableType.Object;
+        children = jsonSchemaPropertiesToViewMetas(
+          nodeDef.properties,
+          nodeDef.required,
+        );
+      } else if (nodeDef.type === 'array') {
+        const itemType = nodeDef.items?.type;
+        if (itemType === 'object' || nodeDef.items?.properties) {
+          type = ViewVariableType.ArrayObject;
+          children = jsonSchemaPropertiesToViewMetas(
+            nodeDef.items?.properties,
+            nodeDef.items?.required,
+          );
+        } else if (itemType === 'integer') {
+          type = ViewVariableType.ArrayInteger;
+        } else if (itemType === 'number') {
+          type = ViewVariableType.ArrayNumber;
+        } else if (itemType === 'boolean') {
+          type = ViewVariableType.ArrayBoolean;
+        }
+      }
+      return {
+        key: nanoid(),
+        name,
+        type,
+        description: nodeDef.description,
+        ...(requiredKeys ? { required: requiredKeys.includes(name) } : {}),
+        ...(children ? { children } : {}),
+      };
+    });
+};
+
+const extractSchemaOutputMetas = (
+  apiDetail: unknown,
+): ViewVariableTreeNode[] => {
+  if (!apiDetail || typeof apiDetail !== 'object') {
+    return [];
+  }
+  const detail = apiDetail as {
+    outputs?: Parameters<typeof variableUtils.dtoMetaToViewMeta>[0][];
+    output_schema?: JsonSchemaNode;
+    outputSchema?: JsonSchemaNode;
+    tool?: { output_schema?: JsonSchemaNode };
+  };
+  const byName = new Map<string, ViewVariableTreeNode>();
+
+  (detail.outputs || []).forEach(meta => {
+    if (!meta?.name) {
+      return;
+    }
+    try {
+      byName.set(meta.name, variableUtils.dtoMetaToViewMeta(meta));
+    } catch {
+      // Ignore invalid meta entries and continue filling from raw output_schema
+    }
+  });
+
+  const rawSchema =
+    detail.output_schema || detail.outputSchema || detail.tool?.output_schema;
+  if (rawSchema?.properties) {
+    jsonSchemaPropertiesToViewMetas(
+      rawSchema.properties,
+      (rawSchema.required as unknown as string[]) || undefined,
+    ).forEach(item => {
+      if (!byName.has(item.name)) {
+        byName.set(item.name, item);
+      }
+    });
+  }
+
+  return Array.from(byName.values());
+};
 
 export const FormRender = ({ form }: FormRenderProps<ApiNodeFormData>) => {
   const { loading, getApiNodeDetail } = usePluginNodeServiceStore(
@@ -46,6 +170,70 @@ export const FormRender = ({ form }: FormRenderProps<ApiNodeFormData>) => {
   const inputsDef = apiDetail?.inputs ?? [];
 
   const batchMode = useWatch<string>(BATCH_MODE_PATH);
+  const outputs = useWatch<ViewVariableTreeNode[] | undefined>('outputs');
+
+  const schemaOutputMetas = useMemo(
+    () => extractSchemaOutputMetas(apiDetail),
+    [apiDetail],
+  );
+
+  useEffect(() => {
+    if (loading || !apiDetail || !schemaOutputMetas.length) {
+      return;
+    }
+    const latestFormOutputs = (
+      form.getValueIn ? form.getValueIn('outputs') : undefined
+    ) as ViewVariableTreeNode[] | undefined;
+    const currentOutputs = Array.isArray(latestFormOutputs)
+      ? latestFormOutputs
+      : Array.isArray(outputs)
+        ? outputs
+        : [];
+    const isBatchWrapped =
+      batchMode === 'batch' &&
+      currentOutputs.length > 0 &&
+      currentOutputs[0]?.type === ViewVariableType.ArrayObject &&
+      Array.isArray(currentOutputs[0]?.children);
+    const targetList = isBatchWrapped
+      ? currentOutputs[0].children || []
+      : currentOutputs;
+
+    const existingNames = new Set(
+      targetList.map(item => item?.name).filter(Boolean),
+    );
+    const missingMetas: ViewVariableTreeNode[] = [];
+    const addedNames = new Set<string>();
+    schemaOutputMetas.forEach(meta => {
+      if (
+        meta?.name &&
+        !existingNames.has(meta.name) &&
+        !addedNames.has(meta.name)
+      ) {
+        addedNames.add(meta.name);
+        missingMetas.push({ ...meta, key: meta.key || nanoid() });
+      }
+    });
+
+    if (!missingMetas.length) {
+      return;
+    }
+
+    const nextOutputs = isBatchWrapped
+      ? [
+          {
+            ...currentOutputs[0],
+            children: [...targetList, ...missingMetas],
+          },
+          ...currentOutputs.slice(1),
+        ]
+      : [...targetList, ...missingMetas];
+
+    try {
+      form.setValueIn('outputs', nextOutputs);
+    } catch {
+      // Form may be disposing during node switch
+    }
+  }, [apiDetail, batchMode, form, loading, outputs, schemaOutputMetas]);
 
   if (loading) {
     return null;

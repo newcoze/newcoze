@@ -18,6 +18,7 @@ package service
 
 import (
 	"context"
+	"sort"
 	"time"
 	"unicode/utf8"
 
@@ -166,7 +167,7 @@ func (k *knowledgeSVC) CreateSlice(ctx context.Context, request *CreateSliceRequ
 			return err
 		}
 		if info.DocStatus != int32(entity.DocumentStatusEnable) {
-			return errorx.New(errno.ErrKnowledgeDocNotReadyCode, errorx.KV("msg", "only ready documents (status=1) allow manual slice creation"))
+			return errorx.New(errno.ErrKnowledgeDocNotReadyCode, errorx.KV("msg", "文档正在更新向量索引，请稍后 2~5 秒重试该操作"))
 		}
 		var curCnt int64
 		if err := tx.Raw("SELECT COUNT(*) FROM knowledge_draft_slice WHERE document_id = ?", request.DocumentID).Scan(&curCnt).Error; err != nil {
@@ -254,7 +255,7 @@ func (k *knowledgeSVC) UpdateSlice(ctx context.Context, request *UpdateSliceRequ
 			return err
 		}
 		if info.DocStatus != int32(entity.DocumentStatusEnable) {
-			return errorx.New(errno.ErrKnowledgeDocNotReadyCode, errorx.KV("msg", "only ready documents (status=1) allow manual slice editing"))
+			return errorx.New(errno.ErrKnowledgeDocNotReadyCode, errorx.KV("msg", "文档正在更新向量索引，请稍后 2~5 秒重试该操作"))
 		}
 		rows, err := loadOrderedSlicesTx(tx, docID)
 		if err != nil {
@@ -336,7 +337,7 @@ func (k *knowledgeSVC) DeleteSlice(ctx context.Context, request *DeleteSliceRequ
 			return err
 		}
 		if info.DocStatus != int32(entity.DocumentStatusEnable) {
-			return errorx.New(errno.ErrKnowledgeDocNotReadyCode, errorx.KV("msg", "only ready documents (status=1) allow manual slice deletion"))
+			return errorx.New(errno.ErrKnowledgeDocNotReadyCode, errorx.KV("msg", "文档正在更新向量索引，请稍后 2~5 秒重试该操作"))
 		}
 		now := time.Now().UnixMilli()
 		del := tx.Exec("DELETE FROM knowledge_draft_slice WHERE id = ? AND document_id = ?", request.SliceID, docID)
@@ -374,6 +375,147 @@ func (k *knowledgeSVC) DeleteSlice(ctx context.Context, request *DeleteSliceRequ
 		// 纯删除不使任何邻居向量失效（content_hash/index_text 不变），直接收敛为就绪，不发 embed 事件。
 		return tx.Exec("UPDATE knowledge_document SET status = 1, draft_rev = ?, indexed_draft_rev = GREATEST(indexed_draft_rev, ?), fail_reason = NULL, updated_at = ? WHERE id = ?",
 			newRev, newRev, now, docID).Error
+	})
+}
+
+// DeleteSlices 批量切片删除：先统一预校验所有目标切片与所属文档状态（任一不满足立即整体返回、0 切片删除），
+// 再在单个数据库事务中完成全部删除与计数/序号/上下文收敛，保证跨文档删除的原子性（全删或全不删）。
+func (k *knowledgeSVC) DeleteSlices(ctx context.Context, sliceIDs []int64) error {
+	uniq := make(map[int64]struct{}, len(sliceIDs))
+	ids := make([]int64, 0, len(sliceIDs))
+	for _, id := range sliceIDs {
+		if id <= 0 {
+			return errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "slice_id is invalid"))
+		}
+		if _, ok := uniq[id]; !ok {
+			uniq[id] = struct{}{}
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "slice_ids must not be empty"))
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+
+	type sliceRow struct {
+		ID         int64 `gorm:"column:id"`
+		DocumentID int64 `gorm:"column:document_id"`
+	}
+	srows := make([]sliceRow, 0, len(ids))
+	if err := k.db.WithContext(ctx).Raw("SELECT id, document_id FROM knowledge_draft_slice WHERE id IN ?", ids).Scan(&srows).Error; err != nil {
+		return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+	}
+	if len(srows) != len(ids) {
+		return errorx.New(errno.ErrKnowledgeSliceNotExistCode, errorx.KV("msg", "部分切片不存在或已被删除，本次未删除任何切片"))
+	}
+
+	docSet := make(map[int64][]int64)
+	docIDs := make([]int64, 0)
+	for _, r := range srows {
+		if r.DocumentID <= 0 {
+			return errorx.New(errno.ErrKnowledgeSliceNotExistCode, errorx.KV("msg", "切片所属文档非法，本次未删除任何切片"))
+		}
+		if _, ok := docSet[r.DocumentID]; !ok {
+			docIDs = append(docIDs, r.DocumentID)
+		}
+		docSet[r.DocumentID] = append(docSet[r.DocumentID], r.ID)
+	}
+	sort.Slice(docIDs, func(i, j int) bool { return docIDs[i] < docIDs[j] })
+
+	type docRow struct {
+		ID          int64 `gorm:"column:id"`
+		KnowledgeID int64 `gorm:"column:knowledge_id"`
+		Status      int32 `gorm:"column:status"`
+	}
+	drows := make([]docRow, 0, len(docIDs))
+	if err := k.db.WithContext(ctx).Raw("SELECT id, knowledge_id, status FROM knowledge_document WHERE id IN ? AND deleted_at IS NULL", docIDs).Scan(&drows).Error; err != nil {
+		return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+	}
+	if len(drows) != len(docIDs) {
+		return errorx.New(errno.ErrKnowledgeDocumentNotExistCode, errorx.KV("msg", "部分所属文档不存在，本次未删除任何切片"))
+	}
+	docKB := make(map[int64]int64, len(drows))
+	kbSet := make(map[int64]bool)
+	kbIDs := make([]int64, 0)
+	for _, d := range drows {
+		if d.Status != int32(entity.DocumentStatusEnable) {
+			return errorx.New(errno.ErrKnowledgeDocNotReadyCode, errorx.KV("msg", "文档正在更新向量索引，请稍后 2~5 秒重试该操作"))
+		}
+		docKB[d.ID] = d.KnowledgeID
+		if !kbSet[d.KnowledgeID] {
+			kbSet[d.KnowledgeID] = true
+			kbIDs = append(kbIDs, d.KnowledgeID)
+		}
+	}
+	sort.Slice(kbIDs, func(i, j int) bool { return kbIDs[i] < kbIDs[j] })
+
+	return k.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		now := time.Now().UnixMilli()
+		kbDraftRev := make(map[int64]int64, len(kbIDs))
+		for _, kbID := range kbIDs {
+			var rev int64
+			kr := tx.Raw("SELECT draft_rev FROM knowledge WHERE id = ? AND deleted_at IS NULL FOR UPDATE", kbID).Scan(&rev)
+			if kr.Error != nil || kr.RowsAffected == 0 {
+				return errorx.New(errno.ErrKnowledgeNotExistCode, errorx.KV("msg", "知识库不存在"))
+			}
+			kbDraftRev[kbID] = rev
+		}
+		for _, docID := range docIDs {
+			var curStatus int32
+			dr := tx.Raw("SELECT status FROM knowledge_document WHERE id = ? AND deleted_at IS NULL FOR UPDATE", docID).Scan(&curStatus)
+			if dr.Error != nil || dr.RowsAffected == 0 {
+				return errorx.New(errno.ErrKnowledgeDocumentNotExistCode, errorx.KV("msg", "文档不存在，本次未删除任何切片"))
+			}
+			if curStatus != int32(entity.DocumentStatusEnable) {
+				return errorx.New(errno.ErrKnowledgeDocNotReadyCode, errorx.KV("msg", "文档正在更新向量索引，请稍后 2~5 秒重试该操作"))
+			}
+		}
+		for _, docID := range docIDs {
+			kbID := docKB[docID]
+			docSliceIDs := docSet[docID]
+			del := tx.Exec("DELETE FROM knowledge_draft_slice WHERE document_id = ? AND id IN ?", docID, docSliceIDs)
+			if del.Error != nil {
+				return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", del.Error.Error()))
+			}
+			if del.RowsAffected != int64(len(docSliceIDs)) {
+				return errorx.New(errno.ErrKnowledgeSliceNotExistCode, errorx.KV("msg", "切片已被并发删除，本次事务已回滚，未删除任何切片"))
+			}
+			if err := tx.Exec("DELETE FROM knowledge_slice_hit_stat WHERE release_id = 0 AND knowledge_id = ? AND slice_id IN ?", kbID, docSliceIDs).Error; err != nil {
+				return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+			}
+			if err := compactRenumberSequencesTx(tx, docID, now); err != nil {
+				return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+			}
+			rows, err := loadOrderedSlicesTx(tx, docID)
+			if err != nil {
+				return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+			}
+			if err := refreshNeighborContextsTx(tx, docID, rows, now); err != nil {
+				return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+			}
+			cnt, err := updateDocSliceStatsTx(tx, docID, now)
+			if err != nil {
+				return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+			}
+			newRev := kbDraftRev[kbID] + 1
+			kbDraftRev[kbID] = newRev
+			if cnt == 0 {
+				if err := tx.Exec("UPDATE knowledge_document SET status = 4, draft_rev = ?, updated_at = ? WHERE id = ?", newRev, now, docID).Error; err != nil {
+					return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+				}
+			} else {
+				if err := tx.Exec("UPDATE knowledge_document SET status = 1, draft_rev = ?, indexed_draft_rev = GREATEST(indexed_draft_rev, ?), fail_reason = NULL, updated_at = ? WHERE id = ?",
+					newRev, newRev, now, docID).Error; err != nil {
+					return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+				}
+			}
+		}
+		for _, kbID := range kbIDs {
+			if err := tx.Exec("UPDATE knowledge SET draft_rev = ?, updated_at = ? WHERE id = ?", kbDraftRev[kbID], now, kbID).Error; err != nil {
+				return errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+			}
+		}
+		return nil
 	})
 }
 

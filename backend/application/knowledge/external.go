@@ -49,21 +49,27 @@ type ExternalKnowledgeDetailReq struct {
 	DatasetID string `json:"dataset_id"`
 }
 
+// MaskedExternalConfigView 在保持 external_config 原字段结构的同时对 headers 值脱敏，并标记 headers_masked=true。
+type MaskedExternalConfigView struct {
+	*extknowledge.ExternalConfig
+	HeadersMasked bool `json:"headers_masked"`
+}
+
 type ExternalKnowledgeDetailResp struct {
-	DatasetID      string                       `json:"dataset_id"`
-	SpaceID        string                       `json:"space_id"`
-	Name           string                       `json:"name"`
-	Description    string                       `json:"description"`
-	IconURI        string                       `json:"icon_uri"`
-	IconURL        string                       `json:"icon_url"`
-	Status         int32                        `json:"status"`
-	SourceType     int32                        `json:"source_type"`
-	ExternalConfig *extknowledge.ExternalConfig `json:"external_config"`
-	APIKeyMasked   string                       `json:"api_key_masked"`
-	HasAPIKey      bool                         `json:"has_api_key"`
-	CanEdit        bool                         `json:"can_edit"`
-	CreatedAt      int64                        `json:"created_at"`
-	UpdatedAt      int64                        `json:"updated_at"`
+	DatasetID      string                    `json:"dataset_id"`
+	SpaceID        string                    `json:"space_id"`
+	Name           string                    `json:"name"`
+	Description    string                    `json:"description"`
+	IconURI        string                    `json:"icon_uri"`
+	IconURL        string                    `json:"icon_url"`
+	Status         int32                     `json:"status"`
+	SourceType     int32                     `json:"source_type"`
+	ExternalConfig *MaskedExternalConfigView `json:"external_config"`
+	APIKeyMasked   string                    `json:"api_key_masked"`
+	HasAPIKey      bool                      `json:"has_api_key"`
+	CanEdit        bool                      `json:"can_edit"`
+	CreatedAt      int64                     `json:"created_at"`
+	UpdatedAt      int64                     `json:"updated_at"`
 }
 
 type UpdateExternalKnowledgeReq struct {
@@ -74,6 +80,8 @@ type UpdateExternalKnowledgeReq struct {
 	Status         *int32                       `json:"status"`
 	ExternalConfig *extknowledge.ExternalConfig `json:"external_config"`
 	APIKey         *string                      `json:"api_key"`
+	// ClearHeaders 显式清空所有 headers；默认采用合并语义（nil headers 保留，掩码/空值保留该项原值，非掩码新值覆盖）。
+	ClearHeaders bool `json:"clear_headers"`
 }
 
 type TestExternalKnowledgeAppReq struct {
@@ -135,6 +143,8 @@ func (k *KnowledgeApplicationService) GetExternalKnowledgeDetail(ctx context.Con
 	if kn.ExternalConfig != "" {
 		_ = sonic.UnmarshalString(kn.ExternalConfig, &extCfg)
 	}
+	// headers 值脱敏后返回，绝不外泄明文密钥。
+	extCfg.Headers = maskExternalHeaders(extCfg.Headers)
 	return &ExternalKnowledgeDetailResp{
 		DatasetID:      strconv.FormatInt(kn.ID, 10),
 		SpaceID:        strconv.FormatInt(kn.SpaceID, 10),
@@ -144,7 +154,7 @@ func (k *KnowledgeApplicationService) GetExternalKnowledgeDetail(ctx context.Con
 		IconURL:        kn.IconURL,
 		Status:         int32(kn.Status),
 		SourceType:     kn.SourceType,
-		ExternalConfig: &extCfg,
+		ExternalConfig: &MaskedExternalConfigView{ExternalConfig: &extCfg, HeadersMasked: true},
 		APIKeyMasked:   kn.ExternalAPIKeyMasked,
 		HasAPIKey:      kn.HasExternalAPIKey,
 		CanEdit:        canEdit,
@@ -168,18 +178,111 @@ func (k *KnowledgeApplicationService) UpdateExternalKnowledge(ctx context.Contex
 	if kn.SourceType != model.KnowledgeSourceTypeExternal {
 		return errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "dataset is not an external knowledge base"))
 	}
+	mergedCfg := mergeExternalConfigUpdate(req, kn.ExternalConfig)
 	uReq := &service.UpdateKnowledgeRequest{
 		KnowledgeID:    kbID,
 		Name:           req.Name,
 		Description:    req.Description,
 		IconUri:        req.IconURI,
-		ExternalConfig: req.ExternalConfig,
+		ExternalConfig: mergedCfg,
 		ExternalAPIKey: req.APIKey,
 	}
 	if req.Status != nil {
 		uReq.Status = ptr.Of(model.KnowledgeStatus(*req.Status))
 	}
 	return k.DomainSVC.UpdateKnowledge(ctx, uReq)
+}
+
+func maskHeaderValue(v string) string {
+	if len(v) < 4 {
+		return "****"
+	}
+	return "****" + v[len(v)-4:]
+}
+
+func maskExternalHeaders(in map[string]string) map[string]string {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(in))
+	for k, v := range in {
+		out[k] = maskHeaderValue(v)
+	}
+	return out
+}
+
+func copyStringMap(in map[string]string) map[string]string {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(in))
+	for k, v := range in {
+		out[k] = v
+	}
+	return out
+}
+
+// mergeExternalConfigUpdate 合并 external/update 的 external_config：
+// - 未传 external_config 且不 clear_headers：返回 nil（领域层不改 external_config，原样保留）。
+// - clear_headers=true：headers 置空。
+// - headers=nil：保留原 headers。
+// - headers 非 nil map：逐项合并，掩码（**** 开头）或空串保留该项原值（原 map 无此 key 才存空），非掩码新值覆盖。
+// - protocol/endpoint/external_knowledge_id/timeout_ms/score_threshold 未传（空值/nil）时保留原值。
+func mergeExternalConfigUpdate(req *UpdateExternalKnowledgeReq, existingJSON string) *extknowledge.ExternalConfig {
+	if req.ExternalConfig == nil && !req.ClearHeaders {
+		return nil
+	}
+	var existing extknowledge.ExternalConfig
+	if strings.TrimSpace(existingJSON) != "" {
+		_ = sonic.UnmarshalString(existingJSON, &existing)
+	}
+	merged := extknowledge.ExternalConfig{Protocol: existing.Protocol, Endpoint: existing.Endpoint,
+		ExternalKnowledgeID: existing.ExternalKnowledgeID, TimeoutMs: existing.TimeoutMs, ScoreThreshold: existing.ScoreThreshold}
+	if req.ExternalConfig != nil {
+		in := req.ExternalConfig
+		if strings.TrimSpace(in.Protocol) != "" {
+			merged.Protocol = in.Protocol
+		}
+		if strings.TrimSpace(in.Endpoint) != "" {
+			merged.Endpoint = strings.TrimSpace(in.Endpoint)
+		}
+		if strings.TrimSpace(in.ExternalKnowledgeID) != "" {
+			merged.ExternalKnowledgeID = strings.TrimSpace(in.ExternalKnowledgeID)
+		}
+		if in.TimeoutMs != 0 {
+			merged.TimeoutMs = in.TimeoutMs
+		}
+		if in.ScoreThreshold != nil {
+			merged.ScoreThreshold = in.ScoreThreshold
+		}
+	}
+	switch {
+	case req.ClearHeaders:
+		merged.Headers = nil
+	case req.ExternalConfig == nil || req.ExternalConfig.Headers == nil:
+		merged.Headers = copyStringMap(existing.Headers)
+	default:
+		mergedHeaders := copyStringMap(existing.Headers)
+		if mergedHeaders == nil {
+			mergedHeaders = make(map[string]string, len(req.ExternalConfig.Headers))
+		}
+		for k, v := range req.ExternalConfig.Headers {
+			if v == "" || strings.HasPrefix(strings.TrimSpace(v), "****") {
+				if old, ok := existing.Headers[k]; ok {
+					mergedHeaders[k] = old
+				} else {
+					mergedHeaders[k] = ""
+				}
+			} else {
+				mergedHeaders[k] = v
+			}
+		}
+		if len(mergedHeaders) == 0 {
+			mergedHeaders = nil
+		}
+		merged.Headers = mergedHeaders
+	}
+	return &merged
 }
 
 func (k *KnowledgeApplicationService) TestExternalKnowledge(ctx context.Context, req *TestExternalKnowledgeAppReq) (*service.TestExternalKnowledgeResponse, error) {
@@ -192,8 +295,12 @@ func (k *KnowledgeApplicationService) TestExternalKnowledge(ctx context.Context,
 		if err != nil || id <= 0 {
 			return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "invalid dataset_id"))
 		}
-		if _, _, err := k.checkKnowledgeAccess(ctx, id, false, permission.ActionRead); err != nil {
+		kn, _, err := k.checkKnowledgeAccess(ctx, id, false, permission.ActionRead)
+		if err != nil {
 			return nil, err
+		}
+		if kn.SourceType != model.KnowledgeSourceTypeExternal {
+			return nil, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "该知识库为内置知识库，不是外部知识库，请使用内置知识库检索测试接口"))
 		}
 		kbID = id
 	} else {

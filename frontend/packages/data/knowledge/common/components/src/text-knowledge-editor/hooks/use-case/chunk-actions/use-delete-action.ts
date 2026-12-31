@@ -16,6 +16,8 @@
 
 import { useCallback, useRef, useEffect } from 'react';
 
+import { Toast } from '@coze-arch/coze-design';
+
 import { type Chunk } from '@/text-knowledge-editor/types/chunk';
 import { useDeleteChunk } from '@/text-knowledge-editor/hooks/inner/use-delete-chunk';
 
@@ -57,12 +59,19 @@ export const useDeleteAction = ({
       if (!chunk.slice_id) {
         return;
       }
-      deleteSlice(chunk.slice_id).then(() => {
-        onChunksChange?.({
-          chunks: updatedChunks,
-          targetChunk: chunk,
+      deleteSlice(chunk.slice_id)
+        .then(() => {
+          onChunksChange?.({
+            chunks: updatedChunks,
+            targetChunk: chunk,
+          });
+        })
+        .catch((error: unknown) => {
+          const err = error as { msg?: string; message?: string } | null;
+          Toast.error(
+            err?.msg || err?.message || '切片删除失败，请稍后重试',
+          );
         });
-      });
     },
     [onChunksChange, deleteSlice],
   );

@@ -125,12 +125,76 @@ func (w *wfErr) Level() ErrorLevel {
 	return LevelError
 }
 
+func (w *wfErr) Msg() string {
+	if w.StatusError == nil {
+		return ""
+	}
+	if w.StatusError.Code() == errno.ErrSchemaConversionFail {
+		return schemaConversionDetailMsg(w.cause)
+	}
+	return w.StatusError.Msg()
+}
+
 func (w *wfErr) Error() string {
+	if w.StatusError == nil {
+		return ""
+	}
+	if w.StatusError.Code() == errno.ErrSchemaConversionFail {
+		return fmt.Sprintf("code=%d, message=%s", w.StatusError.Code(), w.Msg())
+	}
 	if w.cause == nil {
 		return w.StatusError.Error()
 	}
 
 	return fmt.Sprintf("%s, cause: %s", w.StatusError.Error(), w.cause.Error())
+}
+
+func schemaConversionDetailMsg(cause error) string {
+	const defaultMsg = "schema conversion failed"
+	if cause == nil {
+		return defaultMsg
+	}
+
+	cleanPart := func(s string) string {
+		s = strings.TrimSpace(s)
+		s = strings.ReplaceAll(s, "please contact support team", "")
+		s = strings.ReplaceAll(s, "schema conversion failed, ", "schema conversion failed: ")
+		s = strings.TrimRight(s, " ,:，：")
+		return strings.TrimSpace(s)
+	}
+
+	parts := make([]string, 0, 4)
+	for cur := cause; cur != nil; cur = errors.Unwrap(cur) {
+		if _, ok := cur.(errorx.StatusError); ok {
+			continue
+		}
+		s := cleanPart(cur.Error())
+		if s != "" && s != defaultMsg {
+			parts = append(parts, s)
+		}
+	}
+
+	joined := ""
+	for _, p := range parts {
+		if joined == "" {
+			joined = p
+			continue
+		}
+		if !strings.Contains(joined, p) {
+			joined += ": " + p
+		}
+	}
+	if joined == "" {
+		root := cause
+		for errors.Unwrap(root) != nil {
+			root = errors.Unwrap(root)
+		}
+		joined = cleanPart(root.Error())
+	}
+	if joined == "" {
+		return defaultMsg
+	}
+	return joined
 }
 
 func (w *wfErr) OpenAPICode() int {
@@ -605,13 +669,16 @@ func (f *FieldInfo) IsRefGlobalVariable() bool {
 }
 
 func ParseVariable(v any) (*Variable, error) {
-	if va, ok := v.(*Variable); ok {
+	if va, ok := v.(*Variable); ok && va != nil {
 		return va, nil
+	}
+	if v == nil {
+		return nil, errors.New("variable schema is missing (nil): 变量 schema 未配置，list 类型变量必须配置元素 schema，object 类型请配置有效的子字段 schema")
 	}
 
 	m, ok := v.(map[string]any)
 	if !ok {
-		return nil, fmt.Errorf("invalid content type: %T when parse Variable", v)
+		return nil, fmt.Errorf("invalid variable schema type %T when parse Variable: expected variable object (list 的 schema 应为单个元素 Variable 对象而非数组)", v)
 	}
 
 	marshaled, err := sonic.Marshal(m)
@@ -621,6 +688,9 @@ func ParseVariable(v any) (*Variable, error) {
 
 	p := &Variable{}
 	if err := sonic.Unmarshal(marshaled, p); err != nil {
+		if name, ok := m["name"].(string); ok && name != "" {
+			return nil, fmt.Errorf("变量字段 %q schema 配置无效: %w", name, err)
+		}
 		return nil, err
 	}
 

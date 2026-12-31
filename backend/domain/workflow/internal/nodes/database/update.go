@@ -95,6 +95,9 @@ func (u *Update) Invoke(ctx context.Context, in map[string]any) (map[string]any,
 	if err != nil {
 		return nil, err
 	}
+	if (cg == nil || len(cg.Conditions) == 0) && !isAllowFlagEnabled(in, allowFullTableKey) {
+		return nil, errors.New("删除/更新数据节点必须配置非空过滤条件（禁止全表无条件操作）；如确需全表执行请显式开启 allow_full_table")
+	}
 	res, err := crossdatasource.DefaultSVC().Update(ctx, &crossdatasource.UpdateRequest{
 		SpaceID:      getExecSpaceID(ctx),
 		ConnectionID: u.connectionID,

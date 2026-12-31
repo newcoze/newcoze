@@ -119,6 +119,7 @@ export default function WorkflowSLTextArea(props: WorkflowSLTextAreaProps) {
         position={'top'}
         showArrow
         mouseEnterDelay={300}
+        mouseLeaveDelay={300}
         trigger="hover"
       >
         <TextArea

@@ -25,6 +25,7 @@ import (
 	crossmcp "github.com/newcoze/newcoze/backend/crossdomain/mcp"
 	workflowModel "github.com/newcoze/newcoze/backend/crossdomain/workflow/model"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
+	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
@@ -33,37 +34,44 @@ func ExecutePlugin(ctx context.Context, input map[string]any, pe *vo.PluginEntit
 	toolID int64, _ workflowModel.ExecuteConfig) (map[string]any, error) {
 	svc := crossmcp.DefaultSVC()
 	if svc == nil {
-		return nil, vo.WrapError(errno.ErrMCPExecFailedCode, fmt.Errorf("mcp service not initialized"))
+		return nil, vo.NewError(errno.ErrMCPExecFailedCode, errorx.KV("msg", "mcp service not initialized"))
 	}
 
-	res, tool, err := svc.CallTool(ctx, &crossmcp.CallToolRequest{
+	res, _, err := svc.CallTool(ctx, &crossmcp.CallToolRequest{
 		ServerID:  pe.PluginID,
 		ToolID:    toolID,
 		Arguments: input,
 	})
 	if err != nil {
-		return nil, vo.WrapError(errno.ErrMCPExecFailedCode, err)
+		return nil, vo.WrapError(errno.ErrMCPExecFailedCode, err, errorx.KV("msg", vo.UnwrapRootErr(err).Error()))
+	}
+	if res == nil {
+		return nil, vo.NewError(errno.ErrMCPExecFailedCode, errorx.KV("msg", "mcp tool returned nil response"))
 	}
 	if res.IsError {
-		return nil, vo.WrapError(errno.ErrMCPExecFailedCode, fmt.Errorf("MCP tool error: %s", res.Text))
+		return nil, vo.NewError(errno.ErrMCPExecFailedCode, errorx.KV("msg", fmt.Sprintf("MCP tool error: %s", res.Text)))
 	}
 
-	if len(res.StructuredContent) > 0 {
-		return res.StructuredContent, nil
-	}
+	// Merge all real fields returned by the tool (both structured content and JSON object text),
+	// regardless of whether the node canvas declared each field in outputs.
+	out := make(map[string]any)
 
-	// If the tool declares an outputSchema with properties and returned a JSON object in text content,
-	// parse it into the output map so downstream nodes can wire individual fields.
-	if tool != nil && len(tool.OutputSchema) > 0 {
-		if props, ok := tool.OutputSchema["properties"].(map[string]any); ok && len(props) > 0 {
-			trimmed := strings.TrimSpace(res.Text)
-			if strings.HasPrefix(trimmed, "{") {
-				var parsed map[string]any
-				if err := json.Unmarshal([]byte(trimmed), &parsed); err == nil && parsed != nil {
-					return parsed, nil
-				}
+	trimmed := strings.TrimSpace(res.Text)
+	if strings.HasPrefix(trimmed, "{") {
+		var parsed map[string]any
+		if err := json.Unmarshal([]byte(trimmed), &parsed); err == nil && parsed != nil {
+			for k, v := range parsed {
+				out[k] = v
 			}
 		}
+	}
+
+	for k, v := range res.StructuredContent {
+		out[k] = v
+	}
+
+	if len(out) > 0 {
+		return out, nil
 	}
 
 	return map[string]any{

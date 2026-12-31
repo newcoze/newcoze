@@ -145,17 +145,21 @@
         "inputs": {
           "inputParameters": [
             {
-              "name": "conversationName",
               "input": {
                 "type": "string",
                 "value": {
-                  "type": "literal",
-                  "content": "template_v1",
+                  "content": {
+                    "blockID": "100001",
+                    "name": "input",
+                    "source": "block-output"
+                  },
                   "rawMeta": {
                     "type": 1
-                  }
+                  },
+                  "type": "ref"
                 }
-              }
+              },
+              "name": "conversationId"
             },
             {
               "name": "newConversationName",

@@ -38,6 +38,7 @@ func validateWorkflowTree(ctx context.Context, config vo.ValidateTreeConfig) ([]
 		return nil, vo.WrapError(errno.ErrSerializationDeserializationFail,
 			fmt.Errorf("failed to unmarshal canvas schema: %w", err))
 	}
+	typeIssues := checkRefParamTypeCompatibility(c)
 
 	c.Nodes, c.Edges = adaptor.PruneIsolatedNodes(c.Nodes, c.Edges, nil)
 	validator, err := validate.NewCanvasValidator(ctx, &validate.Config{
@@ -57,7 +58,7 @@ func validateWorkflowTree(ctx context.Context, config vo.ValidateTreeConfig) ([]
 		return nil, fmt.Errorf("failed to check connectivity : %w", err)
 	}
 	if len(issues) > 0 {
-		return issues, nil
+		return append(issues, typeIssues...), nil
 	}
 
 	issues, err = validator.DetectCycles(ctx)
@@ -65,7 +66,7 @@ func validateWorkflowTree(ctx context.Context, config vo.ValidateTreeConfig) ([]
 		return nil, fmt.Errorf("failed to check loops: %w", err)
 	}
 	if len(issues) > 0 {
-		return issues, nil
+		return append(issues, typeIssues...), nil
 	}
 
 	issues, err = validator.ValidateNestedFlows(ctx)
@@ -73,7 +74,7 @@ func validateWorkflowTree(ctx context.Context, config vo.ValidateTreeConfig) ([]
 		return nil, fmt.Errorf("failed to check nested batch or recurse: %w", err)
 	}
 	if len(issues) > 0 {
-		return issues, nil
+		return append(issues, typeIssues...), nil
 	}
 
 	issues, err = validator.CheckRefVariable(ctx)
@@ -81,7 +82,7 @@ func validateWorkflowTree(ctx context.Context, config vo.ValidateTreeConfig) ([]
 		return nil, fmt.Errorf("failed to check ref variable: %w", err)
 	}
 	if len(issues) > 0 {
-		return issues, nil
+		return append(issues, typeIssues...), nil
 	}
 
 	issues, err = validator.CheckGlobalVariables(ctx)
@@ -89,7 +90,7 @@ func validateWorkflowTree(ctx context.Context, config vo.ValidateTreeConfig) ([]
 		return nil, fmt.Errorf("failed to check global variables: %w", err)
 	}
 	if len(issues) > 0 {
-		return issues, nil
+		return append(issues, typeIssues...), nil
 	}
 
 	issues, err = validator.CheckSubWorkFlowTerminatePlanType(ctx)
@@ -97,7 +98,7 @@ func validateWorkflowTree(ctx context.Context, config vo.ValidateTreeConfig) ([]
 		return nil, fmt.Errorf("failed to check sub workflow terminate plan type: %w", err)
 	}
 	if len(issues) > 0 {
-		return issues, nil
+		return append(issues, typeIssues...), nil
 	}
 
 	issues, err = validator.CheckSubWorkflowMode(ctx)
@@ -105,7 +106,7 @@ func validateWorkflowTree(ctx context.Context, config vo.ValidateTreeConfig) ([]
 		return nil, fmt.Errorf("failed to check sub workflow mode: %w", err)
 	}
 	if len(issues) > 0 {
-		return issues, nil
+		return append(issues, typeIssues...), nil
 	}
 
 	issues, err = validator.CheckDatasourceRefs(ctx, config.SpaceID)
@@ -113,10 +114,117 @@ func validateWorkflowTree(ctx context.Context, config vo.ValidateTreeConfig) ([]
 		return nil, fmt.Errorf("failed to check datasource refs: %w", err)
 	}
 	if len(issues) > 0 {
-		return issues, nil
+		return append(issues, typeIssues...), nil
 	}
 
-	return issues, nil
+	return append(issues, typeIssues...), nil
+}
+
+// checkRefParamTypeCompatibility reports input-parameter references whose source output type
+// is incompatible with the parameter's declared variable type (e.g. string ref into integer).
+func checkRefParamTypeCompatibility(c *vo.Canvas) []*validate.Issue {
+	out := make([]*validate.Issue, 0)
+	if c == nil {
+		return out
+	}
+
+	outputsByNode := make(map[string]map[string]vo.VariableType)
+	var collectOutputs func(nodes []*vo.Node)
+	collectOutputs = func(nodes []*vo.Node) {
+		for _, n := range nodes {
+			if n == nil {
+				continue
+			}
+			if n.Data != nil && len(n.Data.Outputs) > 0 {
+				m := outputsByNode[n.ID]
+				if m == nil {
+					m = make(map[string]vo.VariableType)
+					outputsByNode[n.ID] = m
+				}
+				for _, raw := range n.Data.Outputs {
+					if v, err := vo.ParseVariable(raw); err == nil && v != nil && v.Name != "" {
+						m[v.Name] = v.Type
+					}
+				}
+			}
+			if len(n.Blocks) > 0 {
+				collectOutputs(n.Blocks)
+			}
+		}
+	}
+	collectOutputs(c.Nodes)
+
+	var walkNodes func(nodes []*vo.Node)
+	walkNodes = func(nodes []*vo.Node) {
+		for _, n := range nodes {
+			if n == nil {
+				continue
+			}
+			if n.Data != nil && n.Data.Inputs != nil {
+				for _, p := range n.Data.Inputs.InputParameters {
+					if p == nil || p.Input == nil || p.Input.Value == nil || p.Input.Value.Type != vo.BlockInputValueTypeRef {
+						continue
+					}
+					if p.Input.AssistType != vo.AssistTypeNotSet {
+						continue
+					}
+					refBytes, mErr := sonic.Marshal(p.Input.Value.Content)
+					if mErr != nil {
+						continue
+					}
+					ref := &vo.BlockInputReference{}
+					if uErr := sonic.Unmarshal(refBytes, ref); uErr != nil {
+						continue
+					}
+					if ref.Source != vo.RefSourceTypeBlockOutput || ref.BlockID == "" || ref.Name == "" || len(ref.Path) > 0 {
+						continue
+					}
+					srcType, ok := outputsByNode[ref.BlockID][ref.Name]
+					if !ok || variableTypesCompatible(srcType, p.Input.Type) {
+						continue
+					}
+					title := n.ID
+					if n.Data.Meta != nil && n.Data.Meta.Title != "" {
+						title = n.Data.Meta.Title
+					}
+					out = append(out, &validate.Issue{
+						NodeErr: &validate.NodeErr{NodeID: n.ID, NodeName: title},
+						Message: fmt.Sprintf("input parameter %q type mismatch (类型不匹配): expected %s, but referenced output %s is %s", p.Name, p.Input.Type, ref.Name, srcType),
+					})
+				}
+			}
+			if len(n.Blocks) > 0 {
+				walkNodes(n.Blocks)
+			}
+		}
+	}
+	walkNodes(c.Nodes)
+	return out
+}
+
+func variableTypesCompatible(src, dst vo.VariableType) bool {
+	if src == "" || dst == "" {
+		return true
+	}
+	if strings.EqualFold(string(src), "any") || strings.EqualFold(string(dst), "any") ||
+		strings.EqualFold(string(src), "unknown") || strings.EqualFold(string(dst), "unknown") {
+		return true
+	}
+	if src == dst {
+		return true
+	}
+	if src == vo.VariableTypeInteger && dst == vo.VariableTypeFloat {
+		return true
+	}
+	// Any combination among known concrete primitive/container types that differs is incompatible.
+	known := func(t vo.VariableType) bool {
+		switch t {
+		case vo.VariableTypeString, vo.VariableTypeInteger, vo.VariableTypeFloat, vo.VariableTypeBoolean, vo.VariableTypeObject, vo.VariableTypeList:
+			return true
+		}
+		return false
+	}
+	return !(known(src) && known(dst))
 }
 
 func convertToValidationError(issue *validate.Issue) *workflow.ValidateErrorData {

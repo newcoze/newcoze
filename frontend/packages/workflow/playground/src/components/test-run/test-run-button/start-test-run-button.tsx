@@ -19,7 +19,8 @@ import React, { useState } from 'react';
 import { useEntity } from '@flowgram-adapter/free-layout-editor';
 import { BaseTestButton } from '@newcoze-workflow/test-run';
 import { I18n } from '@newcoze-arch/i18n';
-import { type ButtonProps } from '@coze-arch/coze-design';
+import { useSpaceStore } from '@newcoze-arch/bot-studio-store';
+import { Tooltip, type ButtonProps } from '@coze-arch/coze-design';
 
 import { useTestRunReporterService, useGlobalState } from '@/hooks';
 
@@ -37,22 +38,40 @@ export const StartTestRunButton: React.FC<StartTestRunButtonProps> = props => {
   const {
     config: { frozen },
   } = testFormState;
-  const { projectId, projectCommitVersion } = useGlobalState();
+  const { projectId, projectCommitVersion, spaceId } = useGlobalState();
+  const roleType = useSpaceStore(s => {
+    const matched = s.spaceList?.find(
+      item => String(item.id) === String(spaceId),
+    );
+    return (
+      (matched as unknown as { role_type?: number } | undefined)?.role_type ??
+      (s.space as unknown as { role_type?: number } | null | undefined)
+        ?.role_type
+    );
+  });
+  const isViewer = Number(roleType) === 2;
 
-  const disabled = !!frozen || loading || !!(projectId && projectCommitVersion);
+  const disabled =
+    isViewer || !!frozen || loading || !!(projectId && projectCommitVersion);
   const testRunReporterService = useTestRunReporterService();
   const { testRunFlow } = useTestRunFlowV2();
 
-  return (
+  const button = (
     <BaseTestButton
       disabled={disabled}
       onClick={async () => {
+        if (isViewer) {
+          return;
+        }
         testRunReporterService.tryStart({
           scene: 'toolbar',
         });
         try {
           setLoading(true);
           await testRunFlow();
+        } catch (error) {
+          // Errors are toasted by validation/run layer; avoid silent unhandled rejection
+          console.error('test run failed', error);
         } finally {
           setLoading(false);
         }
@@ -62,4 +81,14 @@ export const StartTestRunButton: React.FC<StartTestRunButtonProps> = props => {
       {I18n.t('workflow_detail_title_testrun')}
     </BaseTestButton>
   );
+
+  if (isViewer) {
+    return (
+      <Tooltip content="只读成员无试运行执行权限">
+        <span className="inline-flex">{button}</span>
+      </Tooltip>
+    );
+  }
+
+  return button;
 };

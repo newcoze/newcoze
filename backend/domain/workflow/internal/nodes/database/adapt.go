@@ -73,6 +73,21 @@ func setDatabaseInputsForNodeSchema(n *vo.Node, ns *schema.NodeSchema) (err erro
 			return err
 		}
 	}
+	for _, param := range n.Data.Inputs.InputParameters {
+		if param == nil || param.Name != allowFullTableKey || param.Input == nil {
+			continue
+		}
+		tInfo, err := convert.CanvasBlockInputToTypeInfo(param.Input)
+		if err != nil {
+			return err
+		}
+		ns.SetInputType(param.Name, tInfo)
+		sources, err := convert.CanvasBlockInputToFieldInfo(param.Input, einoCompose.FieldPath{param.Name}, n.Parent())
+		if err != nil {
+			return err
+		}
+		ns.AddInputSource(sources...)
+	}
 	return nil
 }
 

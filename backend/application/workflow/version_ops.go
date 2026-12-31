@@ -25,6 +25,7 @@ import (
 	"github.com/newcoze/newcoze/backend/application/base/ctxutil"
 	"github.com/newcoze/newcoze/backend/domain/permission"
 	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
+	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
 type WorkflowVersionListReq struct {
@@ -63,8 +64,14 @@ type WorkflowVersionRefDTO struct {
 
 func (w *ApplicationService) ListWorkflowVersions(ctx context.Context, req *WorkflowVersionListReq) ([]*WorkflowVersionItemDTO, error) {
 	userID := ctxutil.MustGetUIDFromCtx(ctx)
-	spaceID := mustParseInt64(req.SpaceID)
-	wfID := mustParseInt64(req.WorkflowID)
+	spaceID, err := parseRequiredID("space_id", req.SpaceID)
+	if err != nil {
+		return nil, err
+	}
+	wfID, err := parseRequiredID("workflow_id", req.WorkflowID)
+	if err != nil {
+		return nil, err
+	}
 	if err := requireWorkflowAccess(ctx, userID, spaceID, wfID, permission.ActionRead); err != nil {
 		return nil, err
 	}
@@ -88,11 +95,17 @@ func (w *ApplicationService) ListWorkflowVersions(ctx context.Context, req *Work
 
 func (w *ApplicationService) GetWorkflowVersionReferences(ctx context.Context, req *WorkflowVersionRefReq) ([]*WorkflowVersionRefDTO, error) {
 	userID := ctxutil.MustGetUIDFromCtx(ctx)
-	spaceID := mustParseInt64(req.SpaceID)
-	wfID := mustParseInt64(req.WorkflowID)
+	spaceID, err := parseRequiredID("space_id", req.SpaceID)
+	if err != nil {
+		return nil, err
+	}
+	wfID, err := parseRequiredID("workflow_id", req.WorkflowID)
+	if err != nil {
+		return nil, err
+	}
 	ver := strings.TrimSpace(req.Version)
 	if ver == "" {
-		return nil, fmt.Errorf("version is required")
+		return nil, vo.WrapError(errno.ErrInvalidParameter, fmt.Errorf("version 参数不能为空 (version is required)"))
 	}
 	if err := requireWorkflowAccess(ctx, userID, spaceID, wfID, permission.ActionRead); err != nil {
 		return nil, err
@@ -116,11 +129,17 @@ func (w *ApplicationService) GetWorkflowVersionReferences(ctx context.Context, r
 
 func (w *ApplicationService) UnpublishWorkflowVersion(ctx context.Context, req *WorkflowVersionUnpublishReq) error {
 	userID := ctxutil.MustGetUIDFromCtx(ctx)
-	spaceID := mustParseInt64(req.SpaceID)
-	wfID := mustParseInt64(req.WorkflowID)
+	spaceID, err := parseRequiredID("space_id", req.SpaceID)
+	if err != nil {
+		return err
+	}
+	wfID, err := parseRequiredID("workflow_id", req.WorkflowID)
+	if err != nil {
+		return err
+	}
 	ver := strings.TrimSpace(req.Version)
 	if ver == "" {
-		return fmt.Errorf("version is required")
+		return vo.WrapError(errno.ErrInvalidParameter, fmt.Errorf("version 参数不能为空 (version is required)"))
 	}
 	if err := requireWorkflowAccess(ctx, userID, spaceID, wfID, permission.ActionWrite); err != nil {
 		return err

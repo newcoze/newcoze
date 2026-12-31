@@ -65,7 +65,7 @@ func (e *EditMessage) Invoke(ctx context.Context, input map[string]any) (map[str
 
 	messageStr, ok := input["messageId"].(string)
 	if !ok {
-		return nil, vo.WrapError(errno.ErrInvalidParameter, errors.New("messageId is required"))
+		return nil, errors.New("messageId is required")
 	}
 	messageID, err := strconv.ParseInt(messageStr, 10, 64)
 	if err != nil {
@@ -74,7 +74,7 @@ func (e *EditMessage) Invoke(ctx context.Context, input map[string]any) (map[str
 
 	newContent, ok := input["newContent"].(string)
 	if !ok {
-		return nil, vo.WrapError(errno.ErrInvalidParameter, errors.New("newContent is required"))
+		return nil, errors.New("newContent is required")
 	}
 
 	cInfo, err := resolveOwnedConversation(ctx, execCtx, input)

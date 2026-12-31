@@ -18,7 +18,9 @@ package database
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -192,24 +194,130 @@ func objectFormatted(props map[string]*vo.TypeInfo, obj map[string]any) map[stri
 
 func responseFormatted(configOutput map[string]*vo.TypeInfo, result *extdb.QueryResult) (map[string]any, error) {
 	ret := make(map[string]any)
-	outputListTypeInfo, ok := configOutput[outputListKey]
-	if !ok {
-		return ret, fmt.Errorf("outputList key is required")
+	if result == nil {
+		result = &extdb.QueryResult{}
 	}
-	if outputListTypeInfo.Type != vo.DataTypeArray || outputListTypeInfo.ElemTypeInfo == nil || outputListTypeInfo.ElemTypeInfo.Type != vo.DataTypeObject {
-		return nil, fmt.Errorf("outputList must be an array of objects")
+	if outputListTypeInfo, ok := configOutput[outputListKey]; ok && outputListTypeInfo != nil {
+		if outputListTypeInfo.Type != vo.DataTypeArray || outputListTypeInfo.ElemTypeInfo == nil || outputListTypeInfo.ElemTypeInfo.Type != vo.DataTypeObject {
+			return nil, fmt.Errorf("outputList must be an array of objects")
+		}
+		props := outputListTypeInfo.ElemTypeInfo.Properties
+		list := make([]any, 0, len(result.Rows))
+		for _, row := range result.Rows {
+			list = append(list, objectFormatted(props, row))
+		}
+		ret[outputListKey] = list
+	} else {
+		ret[outputListKey] = make([]any, 0)
 	}
-	props := outputListTypeInfo.ElemTypeInfo.Properties
-	list := make([]any, 0, len(result.Rows))
-	for _, row := range result.Rows {
-		list = append(list, objectFormatted(props, row))
-	}
-	ret[outputListKey] = list
 	ret[rowNumKey] = result.RowNum
 	if _, hasTruncated := configOutput[truncatedKey]; hasTruncated {
 		ret[truncatedKey] = result.Truncated
 	}
 	return ret, nil
+}
+
+const (
+	allowFullTableKey = "allow_full_table"
+	allowDDLKey       = "allow_ddl"
+)
+
+func isAllowFlagEnabled(in map[string]any, key string) bool {
+	if in == nil {
+		return false
+	}
+	v, ok := in[key]
+	if !ok || v == nil {
+		return false
+	}
+	b, err := toBool(v)
+	if err != nil {
+		if s, isStr := v.(string); isStr {
+			switch strings.ToLower(strings.TrimSpace(s)) {
+			case "yes", "y", "on", "allow":
+				return true
+			}
+		}
+		return false
+	}
+	bv, ok := b.(bool)
+	return ok && bv
+}
+
+var (
+	sqlDDLKeywordRegexp   = regexp.MustCompile(`(?i)\b(DROP|TRUNCATE|ALTER)\b`)
+	sqlUpdateDeleteRegexp = regexp.MustCompile(`(?i)\b(UPDATE|DELETE)\b`)
+	sqlWhereKeywordRegexp = regexp.MustCompile(`(?i)\bWHERE\b`)
+)
+
+func stripSQLLiteralsAndComments(sql string) string {
+	var sb strings.Builder
+	sb.Grow(len(sql))
+	for i := 0; i < len(sql); {
+		c := sql[i]
+		switch {
+		case c == '\'' || c == '"':
+			quote := c
+			i++
+			for i < len(sql) {
+				if sql[i] == '\\' && i+1 < len(sql) {
+					i += 2
+					continue
+				}
+				if sql[i] == quote {
+					if i+1 < len(sql) && sql[i+1] == quote {
+						i += 2
+						continue
+					}
+					i++
+					break
+				}
+				i++
+			}
+			sb.WriteString(" '' ")
+		case c == '-' && i+1 < len(sql) && sql[i+1] == '-':
+			i += 2
+			for i < len(sql) && sql[i] != '\n' {
+				i++
+			}
+			sb.WriteByte(' ')
+		case c == '/' && i+1 < len(sql) && sql[i+1] == '*':
+			i += 2
+			for i+1 < len(sql) && !(sql[i] == '*' && sql[i+1] == '/') {
+				i++
+			}
+			if i+1 < len(sql) {
+				i += 2
+			} else {
+				i = len(sql)
+			}
+			sb.WriteByte(' ')
+		default:
+			sb.WriteByte(c)
+			i++
+		}
+	}
+	return sb.String()
+}
+
+func validateCustomSQLSafety(sqlTemplate string, allowDDL, allowFullTable bool) error {
+	cleaned := stripSQLLiteralsAndComments(sqlTemplate)
+	if !allowDDL {
+		if m := sqlDDLKeywordRegexp.FindString(cleaned); m != "" {
+			return fmt.Errorf("自定义SQL节点默认禁止执行高危 DDL 语句（检测到 %s，禁止 DROP/TRUNCATE/ALTER）；如确需执行请显式开启 allow_ddl: true", strings.ToUpper(m))
+		}
+	}
+	if !allowFullTable {
+		for _, stmt := range strings.Split(cleaned, ";") {
+			if strings.TrimSpace(stmt) == "" {
+				continue
+			}
+			if sqlUpdateDeleteRegexp.MatchString(stmt) && !sqlWhereKeywordRegexp.MatchString(stmt) {
+				return errors.New("自定义SQL节点默认禁止不带 WHERE 条件的 UPDATE/DELETE 操作；如确需全表执行请显式开启 allow_full_table: true")
+			}
+		}
+	}
+	return nil
 }
 
 func notNeedTakeMapValue(op extdb.Operator) bool {

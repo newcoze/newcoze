@@ -95,7 +95,7 @@ func WorkflowSchemaFromNode(ctx context.Context, c *vo.Canvas, nodeID string) (
 	}
 
 	if ns == nil {
-		panic("impossible")
+		return nil, fmt.Errorf("批量节点 %s 的内部子节点不存在", n.ID)
 	}
 
 	const inputFillerKey = "input_filler"

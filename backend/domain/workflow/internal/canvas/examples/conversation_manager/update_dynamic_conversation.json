@@ -150,21 +150,14 @@
         "inputs": {
           "inputParameters": [
             {
-              "name": "conversationName",
               "input": {
                 "type": "string",
                 "value": {
-                  "type": "ref",
-                  "content": {
-                    "source": "block-output",
-                    "blockID": "100001",
-                    "name": "input"
-                  },
-                  "rawMeta": {
-                    "type": 1
-                  }
+                  "content": "",
+                  "type": "literal"
                 }
-              }
+              },
+              "name": "conversationId"
             }
           ]
         }
@@ -204,21 +197,21 @@
         "inputs": {
           "inputParameters": [
             {
-              "name": "conversationName",
               "input": {
                 "type": "string",
                 "value": {
-                  "type": "ref",
                   "content": {
-                    "source": "block-output",
-                    "blockID": "100001",
-                    "name": "input"
+                    "blockID": "139551",
+                    "name": "conversationId",
+                    "source": "block-output"
                   },
                   "rawMeta": {
                     "type": 1
-                  }
+                  },
+                  "type": "ref"
                 }
-              }
+              },
+              "name": "conversationId"
             },
             {
               "name": "newConversationName",

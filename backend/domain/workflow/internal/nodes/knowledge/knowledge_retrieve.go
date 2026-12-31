@@ -335,8 +335,44 @@ func (kr *Retrieve) GetChatHistoryOrNil(ctx context.Context, ChatHistorySetting 
 		return nil
 	}
 
-	historyMessages, ok := ctxcache.Get[[]*einoSchema.Message](ctx, chatHistoryKey)
+	scMessages := exeCtx.ExeCfg.ConversationHistorySchemaMessages
+	if len(scMessages) == 0 && len(exeCtx.ExeCfg.ConversationHistory) > 0 {
+		sectionID := exeCtx.ExeCfg.SectionID
+		for _, m := range exeCtx.ExeCfg.ConversationHistory {
+			if m == nil {
+				continue
+			}
+			if sectionID != nil && *sectionID != 0 && m.SectionID != 0 && m.SectionID != *sectionID {
+				continue
+			}
+			content, err := nodes.ConvertMessageToString(ctx, m)
+			if err != nil {
+				continue
+			}
+			scMessages = append(scMessages, &einoSchema.Message{Role: m.Role, Content: content})
+		}
+	}
+	if maxRounds := ChatHistorySetting.ChatHistoryRound; maxRounds > 0 && len(scMessages) > 0 {
+		count := 0
+		startIdx := 0
+		for i := len(scMessages) - 1; i >= 0; i-- {
+			if scMessages[i] != nil && scMessages[i].Role == einoSchema.User {
+				count++
+			}
+			if count >= int(maxRounds) {
+				startIdx = i
+				break
+			}
+		}
+		if startIdx < len(scMessages) {
+			scMessages = scMessages[startIdx:]
+		}
+	}
+	if len(scMessages) > 0 {
+		return scMessages
+	}
 
+	historyMessages, ok := ctxcache.Get[[]*einoSchema.Message](ctx, chatHistoryKey)
 	if !ok || len(historyMessages) == 0 {
 		logs.CtxWarnf(ctx, "conversation history is empty")
 		return nil
@@ -369,24 +405,28 @@ func (kr *Retrieve) toCallbackInputBase(ctx context.Context, in map[string]any) 
 		return &nodes.StructuredCallbackInput{Input: ret}, nil
 	}
 
-	if sectionID != nil && messages[0].SectionID != *sectionID {
+	if sectionID != nil && *sectionID != 0 && messages[0] != nil && messages[0].SectionID != 0 && messages[0].SectionID != *sectionID {
 		return &nodes.StructuredCallbackInput{Input: ret}, nil
 	}
 
 	maxRounds := int(kr.ChatHistorySetting.ChatHistoryRound)
-	if execCtx != nil && execCtx.ExeCfg.MaxHistoryRounds != nil {
-		maxRounds = min(int(*execCtx.ExeCfg.MaxHistoryRounds), maxRounds)
+	if execCtx != nil && execCtx.ExeCfg.MaxHistoryRounds != nil && *execCtx.ExeCfg.MaxHistoryRounds > 0 {
+		if maxRounds <= 0 || int(*execCtx.ExeCfg.MaxHistoryRounds) < maxRounds {
+			maxRounds = int(*execCtx.ExeCfg.MaxHistoryRounds)
+		}
 	}
 
 	count := 0
 	startIdx := 0
-	for i := len(messages) - 1; i >= 0; i-- {
-		if messages[i].Role == einoSchema.User {
-			count++
-		}
-		if count >= maxRounds {
-			startIdx = i
-			break
+	if maxRounds > 0 {
+		for i := len(messages) - 1; i >= 0; i-- {
+			if messages[i].Role == einoSchema.User {
+				count++
+			}
+			if count >= maxRounds {
+				startIdx = i
+				break
+			}
 		}
 	}
 
@@ -402,7 +442,11 @@ func (kr *Retrieve) toCallbackInputBase(ctx context.Context, in map[string]any) 
 			"content": content,
 		})
 	}
-	ctxcache.Store(ctx, chatHistoryKey, scMessages[startIdx:])
+	scStartIdx := startIdx
+	if scStartIdx > len(scMessages) {
+		scStartIdx = len(scMessages)
+	}
+	ctxcache.Store(ctx, chatHistoryKey, scMessages[scStartIdx:])
 
 	ret["chatHistory"] = historyMessages
 	return &nodes.StructuredCallbackInput{Input: ret}, nil

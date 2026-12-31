@@ -173,19 +173,29 @@ func (w *ApplicationService) GetNodeTemplateList(ctx context.Context, req *workf
 	}
 
 	resp := &workflow.NodeTemplateListResponse{
-		Data: &workflow.NodeTemplateListData{},
+		Data: &workflow.NodeTemplateListData{
+			TemplateList: make([]*workflow.NodeTemplate, 0),
+			CateList:     make([]*workflow.NodeCategory, 0),
+		},
 	}
 
 	categoryMap := make(map[string]*workflow.NodeCategory)
 
 	for category, nodeMetaList := range category2NodeMetaList {
 		categoryMap[category] = &workflow.NodeCategory{
-			Name: category,
+			Name:         category,
+			NodeTypeList: make([]string, 0, len(nodeMetaList)),
 		}
 		for _, nodeMeta := range nodeMetaList {
+			if nodeMeta.ID == 1000 || entity.IDStrToNodeType(fmt.Sprintf("%d", nodeMeta.ID)) == entity.NodeTypeLambda {
+				continue
+			}
 			nodeID := fmt.Sprintf("%d", nodeMeta.ID)
 			nodeType := entity.IDStrToNodeType(nodeID)
 			url := nodeIconURLCache[string(nodeType)]
+			if url == "" && nodeMeta.ID == 31 {
+				url = "/api/default_icon/workflow_icon/icon-text.jpg"
+			}
 			tpl := &workflow.NodeTemplate{
 				ID:           nodeID,
 				Type:         workflow.NodeTemplateType(nodeMeta.ID),
@@ -527,10 +537,10 @@ func (w *ApplicationService) TestRun(ctx context.Context, req *workflow.WorkFlow
 	if !ok {
 		return nil, permission.ErrForbidden
 	}
-	if err := permission.CheckRoleForAction(role, permission.ActionRead); err != nil {
+	if err := permission.CheckRoleForAction(role, permission.ActionWrite); err != nil {
 		return nil, err
 	}
-	if err := requireWorkflowAccess(ctx, uID, spaceID, wfID, permission.ActionRead); err != nil {
+	if err := requireWorkflowAccess(ctx, uID, spaceID, wfID, permission.ActionWrite); err != nil {
 		return nil, err
 	}
 
@@ -593,10 +603,10 @@ func (w *ApplicationService) NodeDebug(ctx context.Context, req *workflow.Workfl
 	if !ok {
 		return nil, permission.ErrForbidden
 	}
-	if err := permission.CheckRoleForAction(role, permission.ActionRead); err != nil {
+	if err := permission.CheckRoleForAction(role, permission.ActionWrite); err != nil {
 		return nil, err
 	}
-	if err := requireWorkflowAccess(ctx, uID, spaceID, wfID, permission.ActionRead); err != nil {
+	if err := requireWorkflowAccess(ctx, uID, spaceID, wfID, permission.ActionWrite); err != nil {
 		return nil, err
 	}
 
@@ -654,23 +664,47 @@ func (w *ApplicationService) GetProcess(ctx context.Context, req *workflow.GetWo
 		}
 	}()
 
-	spaceID := mustParseInt64(req.GetSpaceID())
-	wfID := mustParseInt64(req.GetWorkflowID())
+	spaceID, err := parseRequiredID("space_id", req.GetSpaceID())
+	if err != nil {
+		return nil, err
+	}
+	wfID, err := parseRequiredID("workflow_id", req.GetWorkflowID())
+	if err != nil {
+		return nil, err
+	}
 	if err := requireWorkflowAccess(ctx, ctxutil.MustGetUIDFromCtx(ctx), spaceID, wfID, permission.ActionRead); err != nil {
 		return nil, err
+	}
+
+	rootExecID, err := parseRequiredID("execute_id", req.GetExecuteID())
+	if err != nil {
+		return nil, err
+	}
+	if domainWorkflow.GetRepository() != nil {
+		_, found, rErr := domainWorkflow.GetRepository().GetWorkflowExecution(ctx, rootExecID)
+		if rErr != nil {
+			return nil, err
+		}
+		if !found {
+			return nil, errors.New(fmt.Sprintf("execute_id %d 对应的执行记录不存在", rootExecID))
+		}
 	}
 
 	var wfExeEntity *entity.WorkflowExecution
 	if req.SubExecuteID == nil {
 		wfExeEntity = &entity.WorkflowExecution{
-			ID:         mustParseInt64(req.GetExecuteID()),
+			ID:         rootExecID,
 			WorkflowID: wfID,
 		}
 	} else {
+		subExecID, pErr := parseRequiredID("sub_execute_id", req.GetSubExecuteID())
+		if pErr != nil {
+			return nil, pErr
+		}
 		wfExeEntity = &entity.WorkflowExecution{
-			ID:              mustParseInt64(req.GetSubExecuteID()),
+			ID:              subExecID,
 			WorkflowID:      wfID,
-			RootExecutionID: mustParseInt64(req.GetExecuteID()),
+			RootExecutionID: rootExecID,
 		}
 	}
 
@@ -678,13 +712,23 @@ func (w *ApplicationService) GetProcess(ctx context.Context, req *workflow.GetWo
 	if err != nil {
 		return nil, err
 	}
+	if wfExeEntity == nil || wfExeEntity.SpaceID == 0 {
+		return nil, fmt.Errorf("execute_id %d 对应的执行记录不存在", rootExecID)
+	}
 	if err = permission.AssertResourceInSpace(wfExeEntity.SpaceID, spaceID); err != nil {
 		return nil, err
 	}
 
 	status := wfExeEntity.Status
+	exeHistoryStatus := workflow.WorkflowExeHistoryStatus_HasHistory
 	if status == entity.WorkflowInterrupted {
+		// get_process 的 executeStatus 对外保持 WorkflowExeStatus 枚举（1=Running..4=Cancel），
+		// 中断等待期的执行实例对外报告 Running(1)；exeHistoryStatus 为独立枚举（1=NoHistory, 2=HasHistory），保持 HasHistory。
 		status = entity.WorkflowRunning
+	}
+	reason := wfExeEntity.FailReason
+	if reason != nil {
+		reason = sanitizePtrString(reason)
 	}
 
 	resp := &workflow.GetWorkflowProcessResponse{
@@ -692,9 +736,9 @@ func (w *ApplicationService) GetProcess(ctx context.Context, req *workflow.GetWo
 			WorkFlowId:       fmt.Sprintf("%d", wfExeEntity.WorkflowID),
 			ExecuteId:        fmt.Sprintf("%d", wfExeEntity.ID),
 			ExecuteStatus:    workflow.WorkflowExeStatus(status),
-			ExeHistoryStatus: workflow.WorkflowExeHistoryStatus_HasHistory,
+			ExeHistoryStatus: exeHistoryStatus,
 			WorkflowExeCost:  fmt.Sprintf("%.3fs", wfExeEntity.Duration.Seconds()),
-			Reason:           wfExeEntity.FailReason,
+			Reason:           reason,
 			LogID:            wfExeEntity.LogID,
 			NodeEvents:       make([]*workflow.NodeEvent, 0),
 		},
@@ -995,7 +1039,7 @@ func convertNodeExecution(nodeExe *entity.NodeExecution) (*workflow.NodeResult, 
 		NodeName:    nodeExe.NodeName,
 		NodeType:    entity.NodeMetaByNodeType(nodeExe.NodeType).GetDisplayKey(),
 		NodeStatus:  workflow.NodeExeStatus(nodeExe.Status),
-		ErrorInfo:   ptr.FromOrDefault(nodeExe.ErrorInfo, ""),
+		ErrorInfo:   SanitizeExternalErrorMessage(ptr.FromOrDefault(nodeExe.ErrorInfo, "")),
 		Input:       ptr.FromOrDefault(nodeExe.Input, ""),
 		Output:      ptr.FromOrDefault(nodeExe.Output, ""),
 		NodeExeCost: fmt.Sprintf("%.3fs", nodeExe.Duration.Seconds()),
@@ -1222,7 +1266,7 @@ func (w *ApplicationService) TestResume(ctx context.Context, req *workflow.Workf
 	if !ok {
 		return nil, permission.ErrForbidden
 	}
-	if err := permission.CheckRoleForAction(role, permission.ActionRead); err != nil {
+	if err := permission.CheckRoleForAction(role, permission.ActionWrite); err != nil {
 		return nil, err
 	}
 	exeMeta, err := GetWorkflowDomainSVC().GetExecution(ctx, &entity.WorkflowExecution{
@@ -2406,16 +2450,77 @@ func (w *ApplicationService) GetHistorySchema(ctx context.Context, req *workflow
 		}
 	}()
 
-	spaceID := mustParseInt64(req.GetSpaceID())
-	workflowID := mustParseInt64(req.GetWorkflowID())
+	spaceID, err := parseRequiredID("space_id", req.GetSpaceID())
+	if err != nil {
+		return nil, err
+	}
+	workflowID, err := parseRequiredID("workflow_id", req.GetWorkflowID())
+	if err != nil {
+		return nil, err
+	}
 	if err = requireWorkflowAccess(ctx, ctxutil.MustGetUIDFromCtx(ctx), spaceID, workflowID, permission.ActionRead); err != nil {
 		return nil, err
 	}
-	executeID := mustParseInt64(req.GetExecuteID())
 
+	if strings.TrimSpace(req.GetExecuteID()) == "" {
+		version := strings.TrimSpace(ptr.FromOrDefault(req.WorkflowVersion, ""))
+		if version == "" && req.Type == workflow.OperateType_PublishOperate {
+			meta, mErr := GetWorkflowDomainSVC().Get(ctx, &vo.GetPolicy{ID: workflowID, MetaOnly: true})
+			if mErr == nil && meta != nil && meta.LatestPublishedVersion != nil {
+				version = strings.TrimSpace(*meta.LatestPublishedVersion)
+			}
+		}
+		if version == "" {
+			return nil, errors.New("缺少必填参数 execute_id 或未指定有效的 workflow_version")
+		}
+		wfEntity, gErr := GetWorkflowDomainSVC().Get(ctx, &vo.GetPolicy{
+			ID:      workflowID,
+			QType:   workflowModel.FromSpecificVersion,
+			Version: version,
+		})
+		if gErr != nil {
+			return nil, errors.New("查询工作流版本 " + version + " 的 schema 失败: " + SanitizeExternalErrorMessage(gErr.Error()))
+		}
+		return &workflow.GetHistorySchemaResponse{
+			Data: &workflow.GetHistorySchemaData{
+				Name:         wfEntity.Name,
+				Describe:     wfEntity.Desc,
+				URL:          wfEntity.IconURL,
+				Schema:       wfEntity.Canvas,
+				FlowMode:     wfEntity.Mode,
+				WorkflowID:   req.GetWorkflowID(),
+				CommitID:     wfEntity.CommitID,
+				ExecuteID:    req.ExecuteID,
+				SubExecuteID: req.SubExecuteID,
+			},
+		}, nil
+	}
+
+	executeID, pErr := parseRequiredID("execute_id", req.GetExecuteID())
+	if pErr != nil {
+		return nil, pErr
+	}
 	var subExecuteID *int64
 	if req.IsSetSubExecuteID() {
-		subExecuteID = ptr.Of(mustParseInt64(req.GetSubExecuteID()))
+		subID, sErr := parseRequiredID("sub_execute_id", req.GetSubExecuteID())
+		if sErr != nil {
+			return nil, sErr
+		}
+		subExecuteID = ptr.Of(subID)
+	}
+
+	lookupID := executeID
+	if subExecuteID != nil {
+		lookupID = *subExecuteID
+	}
+	if domainWorkflow.GetRepository() != nil {
+		_, found, rErr := domainWorkflow.GetRepository().GetWorkflowExecution(ctx, lookupID)
+		if rErr != nil {
+			return nil, rErr
+		}
+		if !found {
+			return nil, fmt.Errorf("execute_id %d 对应的执行记录不存在", lookupID)
+		}
 	}
 
 	exe := &entity.WorkflowExecution{
@@ -2591,9 +2696,24 @@ func (w *ApplicationService) CopyWkTemplateApi(ctx context.Context, req *workflo
 		Data: map[int64]*workflow.WkPluginBasicData{},
 	}
 	for _, widStr := range req.GetWorkflowIds() {
-		wid, err := strconv.ParseInt(widStr, 10, 64)
-		if err != nil {
-			return nil, err
+		wid, err := strconv.ParseInt(strings.TrimSpace(widStr), 10, 64)
+		if err != nil || wid <= 0 {
+			return nil, fmt.Errorf("invalid workflow_id %q", widStr)
+		}
+		srcMeta, mErr := GetWorkflowDomainSVC().Get(ctx, &vo.GetPolicy{ID: wid, MetaOnly: true})
+		if mErr != nil {
+			return nil, mErr
+		}
+		allowedSource := srcMeta != nil && srcMeta.ContentType == workflow.WorkFlowType_GuanFang
+		if !allowedSource && srcMeta != nil && srcMeta.SpaceID > 0 {
+			if role, ok, rErr := crossuser.DefaultSVC().GetSpaceUserRole(ctx, srcMeta.SpaceID, ctxutil.MustGetUIDFromCtx(ctx)); rErr == nil && ok {
+				if permission.CheckRoleForAction(role, permission.ActionRead) == nil {
+					allowedSource = true
+				}
+			}
+		}
+		if !allowedSource {
+			return nil, permission.ErrForbidden
 		}
 		wf, err := w.copyWorkflow(ctx, wid, vo.CopyWorkflowPolicy{
 			ShouldModifyWorkflowName: true,
@@ -2704,11 +2824,11 @@ func mustParseInt64(s string) int64 {
 func parseRequiredID(name, raw string) (int64, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
-		return 0, fmt.Errorf("%s is required", name)
+		return 0, vo.WrapError(errno.ErrInvalidParameter, fmt.Errorf("parameter %s is required", name))
 	}
 	v, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil || v <= 0 {
-		return 0, fmt.Errorf("invalid %s: %q", name, raw)
+		return 0, vo.WrapError(errno.ErrInvalidParameter, fmt.Errorf("invalid %s format: %q (must be a positive integer)", name, raw))
 	}
 	return v, nil
 }

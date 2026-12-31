@@ -35,7 +35,7 @@ func ListWorkflowVersions(ctx context.Context, c *app.RequestContext) {
 	}
 	items, err := appworkflow.SVC.ListWorkflowVersions(ctx, &req)
 	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
+		writeWebBusinessError(ctx, c, err)
 		return
 	}
 	c.JSON(consts.StatusOK, map[string]any{
@@ -57,7 +57,7 @@ func GetWorkflowVersionReferences(ctx context.Context, c *app.RequestContext) {
 	}
 	refs, err := appworkflow.SVC.GetWorkflowVersionReferences(ctx, &req)
 	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
+		writeWebBusinessError(ctx, c, err)
 		return
 	}
 	c.JSON(consts.StatusOK, map[string]any{
@@ -78,7 +78,7 @@ func UnpublishWorkflowVersion(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 	if err := appworkflow.SVC.UnpublishWorkflowVersion(ctx, &req); err != nil {
-		internalServerErrorResponse(ctx, c, err)
+		writeWebBusinessError(ctx, c, err)
 		return
 	}
 	c.JSON(consts.StatusOK, map[string]any{

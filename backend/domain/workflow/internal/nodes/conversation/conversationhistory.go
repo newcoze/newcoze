@@ -64,7 +64,7 @@ func (ch *ConversationHistory) Invoke(ctx context.Context, input map[string]any)
 
 	rounds, ok := input["rounds"].(int64)
 	if !ok {
-		return nil, vo.WrapError(errno.ErrInvalidParameter, errors.New("rounds is required"))
+		return nil, errors.New("rounds is required (must be a positive integer)")
 	}
 
 	cInfo, err := resolveOwnedConversation(ctx, execCtx, input)

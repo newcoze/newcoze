@@ -41,6 +41,8 @@ type GateResultView struct {
 	ForceReason       string              `json:"force_reason,omitempty"`
 	EvaluatedAt       int64               `json:"evaluated_at"`
 	Reason            string              `json:"reason,omitempty"`
+	EffectiveTopK     int32               `json:"effective_top_k,omitempty"`
+	IrrelevantCases   int32               `json:"irrelevant_cases,omitempty"`
 }
 
 type ReleaseView struct {

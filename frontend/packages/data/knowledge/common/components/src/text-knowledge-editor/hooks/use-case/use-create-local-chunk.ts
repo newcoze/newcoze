@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { Toast } from '@coze-arch/coze-design';
+
 import { type Chunk } from '@/text-knowledge-editor/types/chunk';
 import { updateLocalChunk } from '@/text-knowledge-editor/services/inner/chunk-op.service';
 import { useCreateChunk } from '@/text-knowledge-editor/hooks/inner/use-create-chunk';
@@ -42,17 +44,24 @@ export const useCreateLocalChunk = ({
     if (!chunk.local_slice_id) {
       return;
     }
-    const newChunk = await createChunk({
-      content: chunk.content ?? '',
-      sequence: chunk.sequence ?? '1',
-    });
-    const newChunks = updateLocalChunk({
-      chunks,
-      localChunkSliceId: chunk.local_slice_id,
-      newChunk,
-    });
-    onAddChunk?.(newChunk);
-    onChunksChange?.(newChunks);
+    try {
+      const newChunk = await createChunk({
+        content: chunk.content ?? '',
+        sequence: chunk.sequence ?? '1',
+      });
+      const newChunks = updateLocalChunk({
+        chunks,
+        localChunkSliceId: chunk.local_slice_id,
+        newChunk,
+      });
+      onAddChunk?.(newChunk);
+      onChunksChange?.(newChunks);
+    } catch (error) {
+      const err = error as { msg?: string; message?: string } | null;
+      Toast.error(
+        err?.msg || err?.message || '切片创建失败，请稍后重试',
+      );
+    }
   };
 
   return {

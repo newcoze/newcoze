@@ -90,7 +90,7 @@ export const ChatHistoryPanel = withField(() => {
         value={VALUE}
         defaultCollapse
         onChange={() => {
-          console.log('OutputTree change');
+          // Local value update handled by form binding
         }}
         withDescription={false}
         withRequired={false}

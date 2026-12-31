@@ -34,26 +34,36 @@ import { type HoverEditBarActionProps } from './module';
 export const EditAction: React.FC<HoverEditBarActionProps> = ({
   chunk,
   disabled,
+  disabledTip,
 }) => (
   <Tooltip
-    content={I18n.t('datasets_segment_edit')}
+    content={
+      disabled && disabledTip
+        ? disabledTip
+        : I18n.t('datasets_segment_edit')
+    }
     clickToHide
     autoAdjustOverflow
   >
-    <IconButton
-      data-dtestid={`${KnowledgeE2e.SegmentDetailContentItemEditIcon}.${chunk.text_knowledge_editor_chunk_uuid}`}
-      size="small"
-      color="secondary"
-      disabled={disabled}
-      icon={<IconCozEdit className="text-[14px]" />}
-      iconPosition="left"
-      className="coz-fg-secondary leading-none !w-6 !h-6"
-      onClick={() => {
-        eventBus.emit('hoverEditBarAction', {
-          type: 'edit',
-          targetChunk: chunk,
-        });
-      }}
-    />
+    <span className="inline-flex">
+      <IconButton
+        data-dtestid={`${KnowledgeE2e.SegmentDetailContentItemEditIcon}.${chunk.text_knowledge_editor_chunk_uuid}`}
+        size="small"
+        color="secondary"
+        disabled={disabled}
+        icon={<IconCozEdit className="text-[14px]" />}
+        iconPosition="left"
+        className="coz-fg-secondary leading-none !w-6 !h-6"
+        onClick={() => {
+          if (disabled) {
+            return;
+          }
+          eventBus.emit('hoverEditBarAction', {
+            type: 'edit',
+            targetChunk: chunk,
+          });
+        }}
+      />
+    </span>
   </Tooltip>
 );

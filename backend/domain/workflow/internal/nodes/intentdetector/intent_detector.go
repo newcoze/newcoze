@@ -69,11 +69,27 @@ func (c *Config) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptOption) (*
 	}
 
 	llmParam, ok := param.(vo.IntentDetectorLLMParam)
-	if !ok {
-		return nil, fmt.Errorf("llm node's llmParam must be LLMParam, got %v", llmParam)
+	if !ok || llmParam == nil {
+		llmParamMap := map[string]any{}
+		rawBytes, err := sonic.Marshal(param)
+		if err != nil {
+			return nil, fmt.Errorf("llmParam must be a map, got %T: %w", param, err)
+		}
+		if err := sonic.Unmarshal(rawBytes, &llmParamMap); err != nil {
+			return nil, fmt.Errorf("llmParam must be a map, got %T: %w", param, err)
+		}
+		llmParam = llmParamMap
 	}
 
-	paramBytes, err := sonic.Marshal(param)
+	if mt, exists := llmParam["modelType"]; exists && mt != nil {
+		id, convErr := cast.ToInt64E(mt)
+		if convErr != nil {
+			return nil, fmt.Errorf("intent detector modelType %v is invalid: %w", mt, convErr)
+		}
+		llmParam["modelType"] = id
+	}
+
+	paramBytes, err := sonic.Marshal(llmParam)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +107,9 @@ func (c *Config) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptOption) (*
 	modelLLMParams.Temperature = intentDetectorConfig.Temperature
 	modelLLMParams.MaxTokens = intentDetectorConfig.MaxTokens
 	modelLLMParams.ResponseFormat = vo.ResponseFormat(intentDetectorConfig.ResponseFormat)
-	modelLLMParams.SystemPrompt = intentDetectorConfig.SystemPrompt.Value.Content.(string)
+	if intentDetectorConfig.SystemPrompt.Value != nil && intentDetectorConfig.SystemPrompt.Value.Content != nil {
+		modelLLMParams.SystemPrompt = cast.ToString(intentDetectorConfig.SystemPrompt.Value.Content)
+	}
 
 	c.LLMParams = modelLLMParams
 	c.SystemPrompt = modelLLMParams.SystemPrompt
@@ -372,24 +390,28 @@ func (id *IntentDetector) ToCallbackInput(ctx context.Context, in map[string]any
 	if len(messages) == 0 {
 		return &nodes.StructuredCallbackInput{Input: ret}, nil
 	}
-	if sectionID != nil && messages[0].SectionID != *sectionID {
+	if sectionID != nil && *sectionID != 0 && messages[0] != nil && messages[0].SectionID != 0 && messages[0].SectionID != *sectionID {
 		return &nodes.StructuredCallbackInput{Input: ret}, nil
 	}
 
 	maxRounds := int(id.ChatHistorySetting.ChatHistoryRound)
-	if execCtx != nil && execCtx.ExeCfg.MaxHistoryRounds != nil {
-		maxRounds = min(int(*execCtx.ExeCfg.MaxHistoryRounds), maxRounds)
+	if execCtx != nil && execCtx.ExeCfg.MaxHistoryRounds != nil && *execCtx.ExeCfg.MaxHistoryRounds > 0 {
+		if maxRounds <= 0 || int(*execCtx.ExeCfg.MaxHistoryRounds) < maxRounds {
+			maxRounds = int(*execCtx.ExeCfg.MaxHistoryRounds)
+		}
 	}
 
 	count := 0
 	startIdx := 0
-	for i := len(messages) - 1; i >= 0; i-- {
-		if messages[i].Role == schema.User {
-			count++
-		}
-		if count >= maxRounds {
-			startIdx = i
-			break
+	if maxRounds > 0 {
+		for i := len(messages) - 1; i >= 0; i-- {
+			if messages[i].Role == schema.User {
+				count++
+			}
+			if count >= maxRounds {
+				startIdx = i
+				break
+			}
 		}
 	}
 
@@ -406,7 +428,11 @@ func (id *IntentDetector) ToCallbackInput(ctx context.Context, in map[string]any
 		})
 	}
 
-	ctxcache.Store(ctx, chatHistoryKey, scMessages[startIdx:])
+	scStartIdx := startIdx
+	if scStartIdx > len(scMessages) {
+		scStartIdx = len(scMessages)
+	}
+	ctxcache.Store(ctx, chatHistoryKey, scMessages[scStartIdx:])
 
 	ret["chatHistory"] = historyMessages
 	return &nodes.StructuredCallbackInput{Input: ret}, nil

@@ -136,6 +136,13 @@ func (bs *BranchSchema) GetFullBranch(ctx context.Context, bb BranchBuilder) (*c
 			}
 
 			if isDefault {
+				if len(bs.DefaultMapping) == 0 {
+					if hb, ok := bb.(interface{ MissingDefaultBranchError() error }); ok {
+						if err := hb.MissingDefaultBranchError(); err != nil {
+							return nil, err
+						}
+					}
+				}
 				return bs.DefaultMapping, nil
 			}
 
@@ -172,6 +179,13 @@ func (bs *BranchSchema) GetFullBranch(ctx context.Context, bb BranchBuilder) (*c
 		}
 
 		if isDefault {
+			if len(bs.DefaultMapping) == 0 {
+				if hb, ok := bb.(interface{ MissingDefaultBranchError() error }); ok {
+					if err := hb.MissingDefaultBranchError(); err != nil {
+						return nil, err
+					}
+				}
+			}
 			return bs.DefaultMapping, nil
 		}
 

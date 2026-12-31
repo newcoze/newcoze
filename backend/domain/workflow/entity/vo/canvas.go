@@ -17,6 +17,8 @@
 package vo
 
 import (
+	"encoding/json"
+
 	"github.com/newcoze/newcoze/backend/api/model/app/bot_common"
 	"github.com/newcoze/newcoze/backend/api/model/workflow"
 	"github.com/newcoze/newcoze/backend/pkg/i18n"
@@ -575,6 +577,71 @@ type BlockInputValue struct {
 	Type    BlockInputValueType `json:"type"`
 	Content any                 `json:"content,omitempty"` // either string for text such as template, or BlockInputReference
 	RawMeta any                 `json:"rawMeta,omitempty"`
+}
+
+// UnmarshalJSON supports both the canonical BlockInput form
+// {"type":"string","value":{"type":"literal","content":"..."}} and the shorthand
+// literal form {"type":"literal","content":...} (or {"type":"string","content":...}).
+func (b *BlockInput) UnmarshalJSON(data []byte) error {
+	type plain BlockInput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	*b = BlockInput(p)
+
+	if b.Value != nil {
+		return nil
+	}
+
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(data, &m); err != nil {
+		return err
+	}
+	rawContent, hasContent := m["content"]
+	if !hasContent {
+		return nil
+	}
+
+	var typeStr string
+	if rawType, ok := m["type"]; ok {
+		_ = json.Unmarshal(rawType, &typeStr)
+	}
+
+	var content any
+	if err := json.Unmarshal(rawContent, &content); err != nil {
+		return err
+	}
+
+	switch BlockInputValueType(typeStr) {
+	case BlockInputValueTypeLiteral:
+		b.Type = inferLiteralVariableType(content, b.Type)
+		b.Value = &BlockInputValue{Type: BlockInputValueTypeLiteral, Content: content}
+	default:
+		b.Value = &BlockInputValue{Type: BlockInputValueTypeLiteral, Content: content}
+	}
+	return nil
+}
+
+func inferLiteralVariableType(content any, current VariableType) VariableType {
+	switch current {
+	case VariableTypeString, VariableTypeInteger, VariableTypeFloat, VariableTypeBoolean, VariableTypeObject, VariableTypeList:
+		return current
+	}
+	switch content.(type) {
+	case bool:
+		return VariableTypeBoolean
+	case int, int64:
+		return VariableTypeInteger
+	case float64:
+		return VariableTypeInteger
+	case map[string]any:
+		return VariableTypeObject
+	case []any:
+		return VariableTypeList
+	default:
+		return VariableTypeString
+	}
 }
 
 type BlockInputReference struct {

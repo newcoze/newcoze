@@ -29,7 +29,6 @@ import (
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/execute"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/nodes"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/schema"
-	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
 type UpdateConversationConfig struct{}
@@ -64,7 +63,7 @@ func (c *UpdateConversation) Invoke(ctx context.Context, in map[string]any) (map
 
 	newConversationName, ok := in["newConversationName"].(string)
 	if !ok {
-		return nil, vo.WrapError(errno.ErrInvalidParameter, errors.New("newConversationName is required"))
+		return nil, errors.New("newConversationName is required")
 	}
 
 	cInfo, err := resolveOwnedConversation(ctx, execCtx, in)

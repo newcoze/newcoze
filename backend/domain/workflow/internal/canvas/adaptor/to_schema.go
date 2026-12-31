@@ -62,6 +62,7 @@ import (
 	"github.com/newcoze/newcoze/backend/pkg/lang/ternary"
 	"github.com/newcoze/newcoze/backend/pkg/safego"
 	"github.com/newcoze/newcoze/backend/pkg/sonic"
+	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
 func CanvasToWorkflowSchema(ctx context.Context, s *vo.Canvas) (sc *schema.WorkflowSchema, err error) {
@@ -233,9 +234,13 @@ func NodeToNodeSchema(ctx context.Context, n *vo.Node, c *vo.Canvas) ([]*schema.
 
 	na, ok := nodes.GetNodeAdaptor(et)
 	if ok {
+		if err := preCheckListBlockInputSchemas(n); err != nil {
+			return nil, nil, err
+		}
+
 		ns, err := na.Adapt(ctx, n, nodes.WithCanvas(c))
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, wrapNodeSchemaConversionError(n, err)
 		}
 
 		if ns.ExceptionConfigs, err = toExceptionConfig(n, ns.Type); err != nil {
@@ -463,6 +468,19 @@ func parseBatchMode(n *vo.Node) (
 
 	enabled = true
 
+	nodeTitle := n.ID
+	if n.Data.Meta != nil && n.Data.Meta.Title != "" {
+		nodeTitle = n.Data.Meta.Title
+	}
+	// 批量配置不合法或不支持时降级为普通单次执行（保持 test_run 与运行链路不 panic、不报硬错误）。
+	_ = nodeTitle
+	if et := entity.IDStrToNodeType(n.Type); batchUnsupportedNodeType(et) || len(n.Blocks) > 0 {
+		return nil, false, nil
+	}
+	if len(batchInfo.InputLists) == 0 {
+		return nil, false, nil
+	}
+
 	var (
 		innerOutput []*vo.Variable
 		outerOutput []*vo.Param
@@ -471,37 +489,37 @@ func parseBatchMode(n *vo.Node) (
 	)
 
 	if len(n.Data.Outputs) != 1 {
-		return nil, false, fmt.Errorf("node batch mode output should be one list, actual count: %d", len(n.Data.Outputs))
+		return nil, false, nil
 	}
 
 	out := n.Data.Outputs[0] // extract original output type info from batch output list
 
 	v, err := vo.ParseVariable(out)
 	if err != nil {
-		return nil, false, err
+		return nil, false, nil
 	}
 
 	if v.Type != vo.VariableTypeList {
-		return nil, false, fmt.Errorf("node batch mode output should be list, actual type: %s", v.Type)
+		return nil, false, nil
 	}
 
 	objV, err := vo.ParseVariable(v.Schema)
 	if err != nil {
-		return nil, false, fmt.Errorf("node batch mode output schema should be variable, parse err: %w", err)
+		return nil, false, nil
 	}
 
 	if objV.Type != vo.VariableTypeObject {
-		return nil, false, fmt.Errorf("node batch mode output element should be object, actual type: %s", objV.Type)
+		return nil, false, nil
 	}
 
 	objFieldStr, err := sonic.MarshalString(objV.Schema)
 	if err != nil {
-		return nil, false, err
+		return nil, false, nil
 	}
 
 	err = sonic.UnmarshalString(objFieldStr, &innerOutput)
 	if err != nil {
-		return nil, false, fmt.Errorf("failed to unmarshal obj schema into variable list: %w", err)
+		return nil, false, nil
 	}
 
 	outerOutputP := &vo.Param{ // convert batch output from vo.Variable to vo.Param, adding field mapping
@@ -522,12 +540,21 @@ func parseBatchMode(n *vo.Node) (
 
 	outerOutput = append(outerOutput, outerOutputP)
 
+	batchSizeVal := batchInfo.BatchSize
+	if batchSizeVal <= 0 {
+		batchSizeVal = 50
+	}
+	concurrentSizeVal := batchInfo.ConcurrentSize
+	if concurrentSizeVal <= 0 {
+		concurrentSizeVal = 10
+	}
+
 	parentN := &vo.Node{
 		ID:   n.ID,
 		Type: entity.NodeTypeBatch.IDStr(),
 		Data: &vo.Data{
 			Meta: &vo.NodeMetaFE{
-				Title: n.Data.Meta.Title,
+				Title: nodeTitle,
 			},
 			Inputs: &vo.Inputs{
 				InputParameters: outerInput,
@@ -536,14 +563,14 @@ func parseBatchMode(n *vo.Node) (
 						Type: vo.VariableTypeInteger,
 						Value: &vo.BlockInputValue{
 							Type:    vo.BlockInputValueTypeLiteral,
-							Content: strconv.FormatInt(batchInfo.BatchSize, 10),
+							Content: strconv.FormatInt(batchSizeVal, 10),
 						},
 					},
 					ConcurrentSize: &vo.BlockInput{
 						Type: vo.VariableTypeInteger,
 						Value: &vo.BlockInputValue{
 							Type:    vo.BlockInputValueTypeLiteral,
-							Content: strconv.FormatInt(batchInfo.ConcurrentSize, 10),
+							Content: strconv.FormatInt(concurrentSizeVal, 10),
 						},
 					},
 				},
@@ -554,25 +581,32 @@ func parseBatchMode(n *vo.Node) (
 		},
 	}
 
+	// Clone the full node config so every embedded pointer / parameter field
+	// (CodeRunner, HTTPRequester, QA, TextProcessor, Json, VariableAssigner, etc.)
+	// is preserved on the inline inner node, instead of nil pointer panics.
+	innerData := *n.Data
+	innerMeta := vo.NodeMetaFE{Title: nodeTitle + "_inner"}
+	if n.Data.Meta != nil {
+		innerMeta = *n.Data.Meta
+		innerMeta.Title = nodeTitle + "_inner"
+	}
+	innerData.Meta = &innerMeta
+
+	innerInputs := *n.Data.Inputs
+	innerInputs.InputParameters = innerInput
+	innerInputs.NodeBatchInfo = nil
+	innerInputs.Batch = nil
+	innerData.Inputs = &innerInputs
+	innerData.Outputs = slices.Transform(innerOutput, func(a *vo.Variable) any {
+		return a
+	})
+
 	innerN := &vo.Node{
-		ID:   n.ID + "_inner",
-		Type: n.Type,
-		Data: &vo.Data{
-			Meta: &vo.NodeMetaFE{
-				Title: n.Data.Meta.Title + "_inner",
-			},
-			Inputs: &vo.Inputs{
-				InputParameters: innerInput,
-				LLMParam:        n.Data.Inputs.LLMParam,       // for llm node
-				LLM:             n.Data.Inputs.LLM,            // for llm node
-				SettingOnError:  n.Data.Inputs.SettingOnError, // for llm, sub-workflow and plugin nodes
-				SubWorkflow:     n.Data.Inputs.SubWorkflow,    // for sub-workflow node
-				PluginAPIParam:  n.Data.Inputs.PluginAPIParam, // for plugin node
-			},
-			Outputs: slices.Transform(innerOutput, func(a *vo.Variable) any {
-				return a
-			}),
-		},
+		ID:      n.ID + "_inner",
+		Type:    n.Type,
+		Version: n.Version,
+		Meta:    n.Meta,
+		Data:    &innerData,
 	}
 
 	parentN.Blocks = []*vo.Node{innerN}
@@ -592,6 +626,71 @@ func parseBatchMode(n *vo.Node) (
 	innerN.SetParent(parentN)
 
 	return parentN, true, nil
+}
+
+func batchUnsupportedNodeType(t entity.NodeType) bool {
+	switch t {
+	case entity.NodeTypeBatch, entity.NodeTypeLoop,
+		entity.NodeTypeContinue, entity.NodeTypeBreak,
+		entity.NodeTypeEntry, entity.NodeTypeExit, entity.NodeTypeComment:
+		return true
+	default:
+		return false
+	}
+}
+
+func preCheckListBlockInputSchemas(n *vo.Node) error {
+	if n.Data == nil || n.Data.Inputs == nil {
+		return nil
+	}
+	title := n.ID
+	if n.Data.Meta != nil && n.Data.Meta.Title != "" {
+		title = n.Data.Meta.Title
+	}
+	for _, param := range n.Data.Inputs.InputParameters {
+		if param == nil || param.Input == nil || param.Input.Type != vo.VariableTypeList {
+			continue
+		}
+		if _, err := vo.ParseVariable(param.Input.Schema); err != nil {
+			return vo.WrapError(errno.ErrSchemaConversionFail,
+				fmt.Errorf("节点「%s」(id=%s, type=%s) 入参 list 字段 %q 的元素 schema 配置无效（list 的 schema 应为元素 Variable 对象）: %w",
+					title, n.ID, n.Type, param.Name, err))
+		}
+	}
+	return nil
+}
+
+func wrapNodeSchemaConversionError(n *vo.Node, err error) error {
+	if err == nil {
+		return nil
+	}
+	isSchemaErr := false
+	var wfe vo.WorkflowError
+	if errors.As(err, &wfe) && wfe.Code() == errno.ErrSchemaConversionFail {
+		isSchemaErr = true
+	} else {
+		msg := err.Error()
+		for _, marker := range []string{
+			"variable schema is missing",
+			"when parse Variable",
+			"unsupported variable type",
+			"can not parse schema from",
+		} {
+			if strings.Contains(msg, marker) {
+				isSchemaErr = true
+				break
+			}
+		}
+	}
+	if !isSchemaErr {
+		return err
+	}
+	title := n.ID
+	if n.Data != nil && n.Data.Meta != nil && n.Data.Meta.Title != "" {
+		title = n.Data.Meta.Title
+	}
+	return vo.WrapError(errno.ErrSchemaConversionFail,
+		fmt.Errorf("节点「%s」(id=%s, type=%s) 变量/字段 schema 配置无效: %w", title, n.ID, n.Type, err))
 }
 
 // RegisterAllNodeAdaptors register all NodeType's NodeAdaptor.

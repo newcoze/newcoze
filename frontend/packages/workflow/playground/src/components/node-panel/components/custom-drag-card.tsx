@@ -160,6 +160,7 @@ export function CustomDragCard({
         content={nodeDesc}
         position={tooltipPosition}
         mouseEnterDelay={500}
+        mouseLeaveDelay={500}
       >
         {baseContent}
       </Tooltip>

@@ -287,6 +287,31 @@ export const ResourceTable = ({
                         </Tag>
                       ) : null}
                     </div>
+                    {isSkill ? (
+                      <div
+                        className="flex items-center flex-wrap gap-[10px] text-[12px] leading-[18px] mt-[4px] coz-fg-secondary"
+                        data-testid={`skill-slug-version-${r.res_id}`}
+                      >
+                        {r.slug ? (
+                          <span className="font-mono select-all">
+                            slug: {r.slug}
+                          </span>
+                        ) : null}
+                        {r.latest_version ? (
+                          <span>
+                            {tr('版本', 'Version')}: v
+                            {r.latest_version.replace(/^v/i, '')}
+                          </span>
+                        ) : null}
+                        <span>
+                          {r.biz_status === 2
+                            ? tr('已发布', 'Published')
+                            : r.biz_status === 3
+                              ? tr('已下线', 'Offline')
+                              : tr('草稿', 'Draft')}
+                        </span>
+                      </div>
+                    ) : null}
                     <div className="text-[12px] leading-[18px] font-normal coz-fg-dim truncate mt-[2px]">
                       {isDatabase && r.host
                         ? `${r.host}:${r.port}/${r.database_name}`

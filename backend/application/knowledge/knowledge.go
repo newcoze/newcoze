@@ -682,11 +682,9 @@ func (k *KnowledgeApplicationService) DeleteSlice(ctx context.Context, req *data
 	if _, err := k.checkSliceAccess(ctx, sliceIDs, permission.ActionWrite); err != nil {
 		return dataset.NewDeleteSliceResponse(), err
 	}
-	// 领域 DeleteSlice 保持单切片 DTO 签名，逐条独立原子执行（每条失败时已完成的删除已落库，调用方按返回错误重新拉取列表）。
-	for _, sliceID := range sliceIDs {
-		if err := k.DomainSVC.DeleteSlice(ctx, &service.DeleteSliceRequest{SliceID: sliceID}); err != nil {
-			return dataset.NewDeleteSliceResponse(), err
-		}
+	// 批量删除整体预校验 + 单事务原子执行：任一切片或所属文档状态不满足则 0 个切片被删除。
+	if err := k.DomainSVC.DeleteSlices(ctx, sliceIDs); err != nil {
+		return dataset.NewDeleteSliceResponse(), err
 	}
 	return &dataset.DeleteSliceResponse{}, nil
 }

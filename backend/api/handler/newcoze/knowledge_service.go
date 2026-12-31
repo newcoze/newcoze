@@ -266,10 +266,26 @@ func DeleteSlice(ctx context.Context, c *app.RequestContext) {
 	resp := new(dataset.DeleteSliceResponse)
 	resp, err = application.KnowledgeSVC.DeleteSlice(ctx, &req)
 	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
+		sliceMutationErrorResponse(ctx, c, err)
 		return
 	}
 	c.JSON(consts.StatusOK, resp)
+}
+
+// sliceMutationErrorResponse 对切片编辑中的文档向量索引更新状态返回友好可操作文案与 retry_after_ms。
+func sliceMutationErrorResponse(ctx context.Context, c *app.RequestContext, err error) {
+	var se errorx.StatusError
+	if errors.As(err, &se) && se.Code() == errno.ErrKnowledgeDocNotReadyCode {
+		msg := "文档正在更新向量索引，请稍后 2~5 秒重试该操作"
+		c.JSON(consts.StatusOK, map[string]any{
+			"code":   se.Code(),
+			"msg":    msg,
+			"detail": "文档正在更新向量索引，请稍后 2~5 秒重试",
+			"data":   map[string]any{"retry_after_ms": 3000},
+		})
+		return
+	}
+	internalServerErrorResponse(ctx, c, err)
 }
 
 // CreateSlice .
@@ -286,7 +302,7 @@ func CreateSlice(ctx context.Context, c *app.RequestContext) {
 	resp := new(dataset.CreateSliceResponse)
 	resp, err = application.KnowledgeSVC.CreateSlice(ctx, &req)
 	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
+		sliceMutationErrorResponse(ctx, c, err)
 		return
 	}
 	c.JSON(consts.StatusOK, resp)
@@ -306,7 +322,7 @@ func UpdateSlice(ctx context.Context, c *app.RequestContext) {
 	resp := new(dataset.UpdateSliceResponse)
 	resp, err = application.KnowledgeSVC.UpdateSlice(ctx, &req)
 	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
+		sliceMutationErrorResponse(ctx, c, err)
 		return
 	}
 	c.JSON(consts.StatusOK, resp)

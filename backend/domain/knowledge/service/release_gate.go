@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -123,6 +124,87 @@ func aggregateGateMetrics(hits, rrs, recalls []float64) *GateMetricsView {
 	return &GateMetricsView{HitRate: h / nf, MRR: m / nf, Recall: r / nf}
 }
 
+const (
+	// gateSemanticCosineThreshold 期望文档最高余弦相似度语义相关阈值：实测正常语义问句约 0.44~0.85，乱码问句约 0.25~0.41。
+	gateSemanticCosineThreshold = 0.42
+	// gateMaxIrrelevantCaseRatio 低相关（疑似乱码）评测问题占比达到 50% 时，门禁绝对质量不达标（即使与基线 drop 为 0）。
+	gateMaxIrrelevantCaseRatio = 0.5
+)
+
+// effectiveGateTopK 收缩小库评测 top_k：min(configTopK, max(1, totalSlices/2))，避免小库默认 top_k=10 无差别全召回。
+func effectiveGateTopK(configTopK int, totalSlices int64) int {
+	if configTopK < 1 {
+		configTopK = 1
+	}
+	half := int(totalSlices) / 2
+	if half < 1 {
+		half = 1
+	}
+	if configTopK > half {
+		return half
+	}
+	return configTopK
+}
+
+// gateCaseRelevant 判断单条评测问题对期望文档是否具备真实相关性（非随机乱码撞上 top_k 全召回）：
+// 满足任一即视为相关：期望文档有切片被 BM25 真实命中，或期望文档切片的最高向量余弦相似度 >= gateSemanticCosineThreshold。
+func gateCaseRelevant(bmRows, vecRows []retrieveCandidateRow, expected map[int64]bool) bool {
+	for _, r := range bmRows {
+		if expected[r.DocumentID] {
+			return true
+		}
+	}
+	for _, vr := range vecRows {
+		if expected[vr.DocumentID] && vr.CosineSim >= gateSemanticCosineThreshold {
+			return true
+		}
+	}
+	return false
+}
+
+func (k *knowledgeSVC) retrieveGateCaseOnPartition(ctx context.Context, part string, profileID int64, dim int32, query, vecStr string, effTopK int, expected map[int64]bool) ([]int64, bool, error) {
+	candidateK := int64(effTopK * 3)
+	if candidateK < 50 {
+		candidateK = 50
+	}
+	if candidateK > 200 {
+		candidateK = 200
+	}
+	var bmRows, vecRows []retrieveCandidateRow
+	err := k.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		b, err := queryReleaseBM25(tx, part, query, candidateK)
+		if err != nil {
+			return err
+		}
+		bmRows = b
+		v, err := queryReleaseVector(tx, part, dim, profileID, vecStr, 2.0, candidateK)
+		if err != nil {
+			return err
+		}
+		vecRows = v
+		return nil
+	})
+	if err != nil {
+		return nil, false, errorx.New(errno.ErrKnowledgeRetrieveExecFailCode, errorx.KV("msg", err.Error()))
+	}
+	relevant := gateCaseRelevant(bmRows, vecRows, expected)
+	resolved := knowledgeModel.ResolvedTarget{ReleaseID: 0, Version: "gate"}
+	channels := [][]*rerank.Data{rowsToRerankData(bmRows, resolved), rowsToRerankData(vecRows, resolved)}
+	tn := int64(effTopK)
+	resp, err := rrf.NewRRFReranker(60).Rerank(ctx, &rerank.Request{Data: channels, TopN: &tn})
+	if err != nil {
+		return nil, false, err
+	}
+	docIDs := make([]int64, 0, len(resp.SortedData))
+	for _, d := range resp.SortedData {
+		if d == nil || d.Document == nil {
+			continue
+		}
+		docIDs = append(docIDs, metaInt64(d.Document.MetaData, "document_id"))
+	}
+	return docIDs, relevant, nil
+}
+
 func (k *knowledgeSVC) retrieveDocIDsOnPartition(ctx context.Context, part string, profileID int64, dim int32, query, vecStr string, topK int) ([]int64, error) {
 	candidateK := int64(topK * 3)
 	if candidateK < 20 {
@@ -201,18 +283,29 @@ func (k *knowledgeSVC) embedQueriesForProfile(ctx context.Context, profileID int
 	return out, nil
 }
 
-func (k *knowledgeSVC) evalPartitionMetrics(ctx context.Context, part string, profileID int64, dim int32, queries []string, vecStrs []string, expectedList []map[int64]bool, topK int) (*GateMetricsView, error) {
+func (k *knowledgeSVC) evalPartitionMetrics(ctx context.Context, part string, profileID int64, dim int32, queries []string, vecStrs []string, expectedList []map[int64]bool, configTopK int) (*GateMetricsView, int32, int, error) {
+	var totalSlices int64
+	if err := k.db.WithContext(ctx).Raw("SELECT COUNT(*) FROM " + part).Scan(&totalSlices).Error; err != nil {
+		return nil, 0, configTopK, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", err.Error()))
+	}
+	effTopK := effectiveGateTopK(configTopK, totalSlices)
 	hits := make([]float64, len(queries))
 	rrs := make([]float64, len(queries))
 	recalls := make([]float64, len(queries))
+	var irrelevantCount int32
 	for i, q := range queries {
-		ranked, err := k.retrieveDocIDsOnPartition(ctx, part, profileID, dim, q, vecStrs[i], topK)
+		ranked, relevant, err := k.retrieveGateCaseOnPartition(ctx, part, profileID, dim, q, vecStrs[i], effTopK, expectedList[i])
 		if err != nil {
-			return nil, err
+			return nil, 0, effTopK, err
+		}
+		if !relevant {
+			// 低相关/乱码问题即使因 top_k 召回到期望文档，也不计入有效命中，防止指标虚高恒为 1.0。
+			irrelevantCount++
+			continue
 		}
 		hits[i], rrs[i], recalls[i] = caseHitStats(ranked, expectedList[i])
 	}
-	return aggregateGateMetrics(hits, rrs, recalls), nil
+	return aggregateGateMetrics(hits, rrs, recalls), irrelevantCount, effTopK, nil
 }
 
 // evaluateGateJSON 执行 G1–G7 门禁判定；返回可落库的 gate_result JSON，或（G6 failed 已写回）105000047。
@@ -300,11 +393,13 @@ func (k *knowledgeSVC) evaluateGateJSON(ctx context.Context, rel *releaseBuildRo
 	if err != nil {
 		return nil, err
 	}
-	candM, err := k.evalPartitionMetrics(ctx, candPart, rel.EmbeddingProfileID, rel.EmbeddingDim, queries, candVecs, expectedList, cfg.TopK)
+	candM, candIrrelevant, candEffTopK, err := k.evalPartitionMetrics(ctx, candPart, rel.EmbeddingProfileID, rel.EmbeddingDim, queries, candVecs, expectedList, cfg.TopK)
 	if err != nil {
 		return nil, err
 	}
 	gv.Candidate = candM
+	gv.EffectiveTopK = int32(candEffTopK)
+	gv.IrrelevantCases = candIrrelevant
 	gv.HitDrop = 0
 	gv.MrrDrop = 0
 
@@ -327,7 +422,7 @@ func (k *knowledgeSVC) evaluateGateJSON(ctx context.Context, rel *releaseBuildRo
 				return nil, err
 			}
 		}
-		baseM, err := k.evalPartitionMetrics(ctx, basePart, baseRow.EmbeddingProfileID, baseRow.EmbeddingDim, queries, baseVecs, expectedList, cfg.TopK)
+		baseM, _, _, err := k.evalPartitionMetrics(ctx, basePart, baseRow.EmbeddingProfileID, baseRow.EmbeddingDim, queries, baseVecs, expectedList, cfg.TopK)
 		if err != nil {
 			return nil, err
 		}
@@ -340,11 +435,33 @@ func (k *knowledgeSVC) evaluateGateJSON(ctx context.Context, rel *releaseBuildRo
 		}
 	}
 
-	// G3：未超阈值（<=，含等号；首次发布无基线 drop=0 恒满足）恒 passed（即使 force_gate=true）。
-	if gv.HitDrop <= cfg.MaxHitRateDrop && gv.MrrDrop <= cfg.MaxMrrDrop {
+	// 绝对相关性门禁：防止乱码问题在候选库与基线库同时"伪命中"导致 hit_drop=0 放行。
+	irrelevantRatio := 0.0
+	if len(queries) > 0 {
+		irrelevantRatio = float64(candIrrelevant) / float64(len(queries))
+	}
+	absRelevanceFailed := irrelevantRatio >= gateMaxIrrelevantCaseRatio
+	dropFailed := gv.HitDrop > cfg.MaxHitRateDrop || gv.MrrDrop > cfg.MaxMrrDrop
+
+	reasonParts := make([]string, 0, 3)
+	if gv.HitDrop > cfg.MaxHitRateDrop {
+		reasonParts = append(reasonParts, fmt.Sprintf("hit_drop=%.4f > max_hit_rate_drop=%.4f", gv.HitDrop, cfg.MaxHitRateDrop))
+	}
+	if gv.MrrDrop > cfg.MaxMrrDrop {
+		reasonParts = append(reasonParts, fmt.Sprintf("mrr_drop=%.4f > max_mrr_drop=%.4f", gv.MrrDrop, cfg.MaxMrrDrop))
+	}
+	if absRelevanceFailed {
+		reasonParts = append(reasonParts, fmt.Sprintf(
+			"低相关或疑似乱码评测问题占比 %.2f%%（%d/%d 条期望文档无 BM25 命中且最高余弦相似度低于 %.2f）>= 阈值 %.2f%%",
+			irrelevantRatio*100, candIrrelevant, len(queries), gateSemanticCosineThreshold, gateMaxIrrelevantCaseRatio*100))
+	}
+
+	// G3：未超相对阈值且满足绝对相关性要求（<=，含等号）恒 passed（即使 force_gate=true）。
+	if !dropFailed && !absRelevanceFailed {
 		gv.Status = "passed"
 		return finish()
 	}
+	gv.Reason = strings.Join(reasonParts, "; ")
 	// G4：超阈值且 force_gate=true -> forced。
 	if rel.ForceGate {
 		gv.Status = "forced"
@@ -361,7 +478,7 @@ func (k *knowledgeSVC) evaluateGateJSON(ctx context.Context, rel *releaseBuildRo
 	if jerr != nil {
 		return nil, jerr
 	}
-	lastErr := fmt.Sprintf("gate failed: hit_drop=%.4f > %.4f or mrr_drop=%.4f > %.4f", gv.HitDrop, cfg.MaxHitRateDrop, gv.MrrDrop, cfg.MaxMrrDrop)
+	lastErr := "gate failed: " + gv.Reason
 	now := time.Now().UnixMilli()
 	if err := k.db.WithContext(ctx).Exec(`UPDATE knowledge_release
 		SET gate_result = CAST(? AS jsonb), last_error = ?, updated_at = ?

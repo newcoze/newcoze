@@ -2,21 +2,89 @@
   padding: 12px;
 }
 
-.test-form-header {
+.config-panel {
+  position: relative;
+  z-index: 1;
+
+  overflow: hidden;
   display: flex;
-  flex-grow: 1;
+  flex: 0 1 auto;
+  flex-direction: column;
+
+  width: 100%;
+  min-height: 0;
+  max-height: 60%;
+
+  background: var(--coz-bg-max, #fff);
+  border-bottom: 1px solid var(--coz-stroke-primary, #e6e8f2);
+}
+
+.config-panel-header {
+  cursor: pointer;
+  user-select: none;
+
+  display: flex;
+  flex-shrink: 0;
+  column-gap: 8px;
   align-items: center;
   justify-content: space-between;
 
-  width: 0;
-  padding-right: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+
+  border-bottom: 1px solid transparent;
+
+  &:hover {
+    background: var(--coz-bg-plus, rgba(242, 243, 245, 100%));
+  }
 }
 
-.resizable-panel {
-  // 覆盖在 chat 组件输入框上方
-  // chat 组件输入框 z-index 为 50
-  z-index: 51;
-  background: var(--coz-bg-plus, rgba(252, 252, 255, 100%));
+.config-header-left {
+  display: flex;
+  flex: 1;
+  column-gap: 8px;
+  align-items: center;
+
+  min-width: 0;
+}
+
+.config-header-right {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+.config-collapsed-tip {
+  overflow: hidden;
+
+  font-size: 12px;
+  color: var(--coz-fg-secondary, #646a73);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.config-chevron {
+  flex-shrink: 0;
+  font-size: 14px;
+  color: var(--coz-fg-secondary, #646a73);
+  transition: transform 0.2s;
+}
+
+.config-panel-body {
+  overflow-y: auto;
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: 8px 12px 12px;
+}
+
+.config-panel-footer {
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+
+  padding: 8px 12px;
+
+  border-top: 1px solid var(--coz-stroke-primary, #e6e8f2);
 }
 
 .form-input-operate {

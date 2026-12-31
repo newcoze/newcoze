@@ -18,7 +18,6 @@ package conversation
 
 import (
 	"context"
-	"fmt"
 	"sync/atomic"
 
 	crossconversation "github.com/newcoze/newcoze/backend/crossdomain/conversation"
@@ -79,7 +78,7 @@ func (c *ClearConversationHistory) Invoke(ctx context.Context, in map[string]any
 		return nil, vo.WrapError(errno.ErrConversationNodeOperationFail, err, errorx.KV("cause", vo.UnwrapRootErr(err).Error()))
 	}
 	if resp == nil {
-		return nil, vo.WrapError(errno.ErrConversationNodeOperationFail, fmt.Errorf("clear conversation history failed, response is nil"))
+		return nil, vo.NewError(errno.ErrConversationNodeOperationFail, errorx.KV("cause", "clear conversation history failed, response is nil"))
 	}
 	if execCtx.ExeCfg.ConversationID != nil && *execCtx.ExeCfg.ConversationID == cInfo.ID && execCtx.ExeCfg.SectionID != nil {
 		atomic.StoreInt64(execCtx.ExeCfg.SectionID, resp.SectionID)

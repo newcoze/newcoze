@@ -112,6 +112,9 @@ export const SkillDetailPage = () => {
   const [pubVersion, setPubVersion] = useState('');
   const [pubNote, setPubNote] = useState('');
   const [publishing, setPublishing] = useState(false);
+  const [relaunchingVersion, setRelaunchingVersion] = useState<string | null>(
+    null,
+  );
 
   const [versionsOpen, setVersionsOpen] = useState(false);
 
@@ -475,12 +478,44 @@ export const SkillDetailPage = () => {
     }
   };
 
+  const handleRelaunchVersion = async (rawVersion: string) => {
+    if (!space_id || !skill_id || !rawVersion || relaunchingVersion) {
+      return;
+    }
+    const version = rawVersion.startsWith('v') ? rawVersion : `v${rawVersion}`;
+    if (!SEMVER_RE.test(version)) {
+      Toast.warning(
+        tr('版本号格式不正确', 'Invalid version format'),
+      );
+      return;
+    }
+    setRelaunchingVersion(version);
+    try {
+      const resp = await skillApi.publishSkill({
+        space_id,
+        skill_id,
+        version,
+      });
+      Toast.success(
+        tr(
+          `已上线版本 ${resp.version?.version || version}，关联该版本的线上调用已恢复`,
+          `Version ${resp.version?.version || version} is now live`,
+        ),
+      );
+      await loadDetail();
+    } catch (e) {
+      Toast.error((e as Error).message);
+    } finally {
+      setRelaunchingVersion(null);
+    }
+  };
+
   const handleUnpublish = () => {
     Modal.confirm({
       title: tr('确认下架该 Skill？', 'Unlist this Skill?'),
       content: tr(
-        '下架操作不可逆，下架后该 Skill 将无法被调用。',
-        'This action is irreversible. Once unlisted, this Skill can no longer be invoked.',
+        '下架后该 Skill 将暂停被调用；后续可在详情页或版本列表重新上线原版本。',
+        'Once unlisted, this Skill will stop serving calls. You can relaunch an existing version later.',
       ),
       okText: tr('确认下架', 'Unlist'),
       cancelText: tr('取消', 'Cancel'),
@@ -691,6 +726,24 @@ export const SkillDetailPage = () => {
           {canEdit && skill.status === 2 ? (
             <Button color="primary" size="default" onClick={handleUnpublish}>
               {tr('下架', 'Unlist')}
+            </Button>
+          ) : null}
+          {canEdit && skill.latest_version && skill.status !== 2 ? (
+            <Button
+              size="default"
+              color="primary"
+              loading={
+                relaunchingVersion !== null &&
+                relaunchingVersion ===
+                  (skill.latest_version.startsWith('v')
+                    ? skill.latest_version
+                    : `v${skill.latest_version}`)
+              }
+              onClick={() => handleRelaunchVersion(skill.latest_version)}
+            >
+              {skill.status === 3
+                ? tr('重新上线', 'Relaunch')
+                : tr('上线', 'Go Live')}
             </Button>
           ) : null}
           {canEdit ? (
@@ -1085,7 +1138,7 @@ export const SkillDetailPage = () => {
             type="danger"
             fullMode={false}
             description={tr(
-              `检测到以下 ${unpublishStep2Refs?.length ?? 0} 个工作流或对话流正在引用该 Skill！继续下架将导致引用了该资源的流程版本损坏并不可用，且下架操作不可逆。`,
+              `检测到以下 ${unpublishStep2Refs?.length ?? 0} 个工作流或对话流正在引用该 Skill！继续下架将暂停这些流程引用版本的线上调用；后续可在详情页通过「重新上线」恢复原版本。`,
               `${unpublishStep2Refs?.length ?? 0} flows reference this Skill! Unlisting will break those referencing versions and make them unavailable. This action is irreversible.`,
             )}
           />
@@ -1169,6 +1222,24 @@ export const SkillDetailPage = () => {
                   >
                     {tr('导出', 'Export')}
                   </Button>
+                  {canEdit &&
+                  (skill.status !== 2 ||
+                    v.version.replace(/^v/, '') !==
+                      skill.latest_version.replace(/^v/, '')) ? (
+                    <Button
+                      color="green"
+                      size="small"
+                      loading={
+                        relaunchingVersion !== null &&
+                        relaunchingVersion ===
+                          (v.version.startsWith('v') ? v.version : `v${v.version}`)
+                      }
+                      disabled={relaunchingVersion !== null}
+                      onClick={() => handleRelaunchVersion(v.version)}
+                    >
+                      {tr('上线此版本', 'Publish This Version')}
+                    </Button>
+                  ) : null}
                   {canEdit ? (
                     <Button
                       color="primary"

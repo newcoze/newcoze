@@ -44,7 +44,6 @@ import {
   ChatFlowTestFormProvider,
   useChatFlowTestFormStore,
 } from './test-form-provider';
-import { TestFormFloatButton } from './test-form-float-button';
 import { ChatFlowTestForm } from './test-form';
 import { ConversationSelect } from './conversation-select';
 
@@ -58,8 +57,9 @@ const ChatFlowTestRunHistory = (props: {
   projectInfo?: IntelligenceBasicInfo;
   showInputArea?: boolean;
 }) => {
-  const { formData } = useChatFlowTestFormStore(store => ({
+  const { formData, startDebug } = useChatFlowTestFormStore(store => ({
     formData: store.formData,
+    startDebug: store.startDebug,
   }));
   const { projectInfo, ...restProps } = props;
   const { config } = useGlobalState();
@@ -112,6 +112,7 @@ const ChatFlowTestRunHistory = (props: {
         conversation_id: conversationInfo?.conversationId,
       }}
       onGetChatFlowExecuteId={(executeId: string) => {
+        startDebug();
         // Help backend @zhangshiqi.live compatibility logic
         // Do not use the newly given executeId when there is already a polling in progress
         if (
@@ -122,9 +123,7 @@ const ChatFlowTestRunHistory = (props: {
         runService.clearTestRun();
         runService.getRTProcessResult({ executeId });
       }}
-      topSlot={(isChatError?: boolean) => (
-        <TestFormFloatButton isChatError={isChatError} />
-      )}
+      onMessageSended={startDebug}
       defaultText={defaultText}
       {...restProps}
     />
@@ -132,22 +131,22 @@ const ChatFlowTestRunHistory = (props: {
 };
 
 const ChatflowFormPanel = ({ node }: ChatFlowTestFormPanelProps) => {
-  const { visible, patch } = useChatFlowTestFormStore(store => ({
-    visible: store.visible,
+  const { hasForm, patch } = useChatFlowTestFormStore(store => ({
+    hasForm: store.hasForm,
     patch: store.patch,
   }));
   const { generate } = useTestFormSchema();
   const init = useMemoizedFn(async () => {
     const schema = await generate();
     if (schema?.fields.length) {
-      patch({ visible: true, hasForm: true });
+      patch({ hasForm: true });
     }
   });
   useEffect(() => {
     // Open by default
     init();
   }, []);
-  return visible ? <ChatFlowTestForm node={node} /> : null;
+  return hasForm ? <ChatFlowTestForm node={node} /> : null;
 };
 
 export const ChatFlowTestFormPanel: React.FC<ChatFlowTestFormPanelProps> = ({
@@ -165,11 +164,13 @@ export const ChatFlowTestFormPanel: React.FC<ChatFlowTestFormPanelProps> = ({
           <FormPanelLayout className={css['test-form']}>
             <TestFormHeader />
             <ConversationSelect />
-            <ChatFlowTestRunHistory
-              projectInfo={projectInfo}
-              showInputArea={true}
-            />
             <ChatflowFormPanel node={node} />
+            <div className={css['chat-history-container']}>
+              <ChatFlowTestRunHistory
+                projectInfo={projectInfo}
+                showInputArea={true}
+              />
+            </div>
           </FormPanelLayout>
         </ResizableSidePanel>
       </ChatFlowTestFormProvider>

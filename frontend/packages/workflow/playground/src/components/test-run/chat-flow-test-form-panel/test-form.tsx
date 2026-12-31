@@ -19,7 +19,6 @@ import { useRef } from 'react';
 
 import { TestFormFieldName } from '@newcoze-workflow/test-run-next';
 import {
-  ResizablePanel,
   TestsetEditPanel,
   TestsetManageProvider,
   FormItemSchemaType,
@@ -30,7 +29,7 @@ import {
   PremiumPaywallBannerScene,
 } from '@newcoze/premium-components-adapter';
 import { I18n } from '@newcoze-arch/i18n';
-import { IconCozPlayFill } from '@coze-arch/coze-design/icons';
+import { IconCozArrowDown, IconCozPlayFill } from '@coze-arch/coze-design/icons';
 import { Button, Toast, Typography } from '@coze-arch/coze-design';
 
 import { type WorkflowNodeEntity } from '@/test-run-kit';
@@ -62,16 +61,19 @@ export const ChatFlowTestForm: React.FC<TestWorkflowFormPanelProps> = ({
 }) => {
   const formApiRef = useRef<any>(null);
   const globalState = useGlobalState();
-  const { patch, formData } = useChatFlowTestFormStore(store => ({
-    patch: store.patch,
-    formData: store.formData,
-  }));
+  const { configExpanded, toggleConfig, startDebug, collapseConfig, patch } =
+    useChatFlowTestFormStore(store => ({
+      configExpanded: store.configExpanded,
+      toggleConfig: store.toggleConfig,
+      startDebug: store.startDebug,
+      collapseConfig: store.collapseConfig,
+      patch: store.patch,
+    }));
   const userInfo = userStoreService.useUserInfo();
   const { getNode } = useGetStartNode();
   const reporter = useTestRunReporterService();
   const { validate } = useValidateWorkflow();
   const floatLayoutService = useFloatLayoutService();
-  const panelRef = useRef<any>(null);
   const bizCtx = useTestsetBizCtx();
 
   const testRunChatFlowV3 = async () => {
@@ -116,11 +118,18 @@ export const ChatFlowTestForm: React.FC<TestWorkflowFormPanelProps> = ({
       }
     }
     patch({ formData: values });
-    panelRef.current?.close();
+    startDebug();
   };
 
-  const handleClose = () => {
-    patch({ visible: false });
+  const handleToggleExpand = () => {
+    toggleConfig();
+  };
+
+  const handleHeaderKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      toggleConfig();
+    }
   };
 
   return (
@@ -137,44 +146,68 @@ export const ChatFlowTestForm: React.FC<TestWorkflowFormPanelProps> = ({
         [FormItemSchemaType.OBJECT]: JsonEditorSemi as any,
       }}
     >
-      <ResizablePanel
-        animation={'translateY'}
-        header={
-          <div className={css['test-form-header']}>
-            <Typography.Text strong fontSize="16px">
+      <div
+        className={css['config-panel']}
+        data-testid="chatflow-test-config-panel"
+      >
+        <div
+          className={css['config-panel-header']}
+          data-testid="chatflow-config-toggle"
+          role="button"
+          tabIndex={0}
+          aria-expanded={configExpanded}
+          onClick={handleToggleExpand}
+          onKeyDown={handleHeaderKeyDown}
+        >
+          <div className={css['config-header-left']}>
+            <Typography.Text strong fontSize="14px">
               {I18n.t('wf_chatflow_71')}
             </Typography.Text>
+            {!configExpanded ? (
+              <span className={css['config-collapsed-tip']}>
+                试运行配置（已收起，点击修改）
+              </span>
+            ) : null}
           </div>
-        }
-        headerExtra={
+          <IconCozArrowDown
+            className={css['config-chevron']}
+            style={{
+              transform: configExpanded ? 'rotate(180deg)' : 'none',
+            }}
+          />
+        </div>
+        <div
+          className={css['config-panel-body']}
+          style={{ display: configExpanded ? 'block' : 'none' }}
+        >
           <PremiumPaywallBanner scene={PremiumPaywallBannerScene.Token} />
-        }
-        className={css['resizable-panel']}
-        footer={
+          <TestFormV3 node={node} onMounted={v => (formApiRef.current = v)} />
+        </div>
+        <div
+          className={css['config-panel-footer']}
+          style={{ display: configExpanded ? 'flex' : 'none' }}
+        >
           <Button
             color="green"
             className="w-full"
             icon={<IconCozPlayFill />}
-            onClick={() => {
+            onClick={e => {
+              e.stopPropagation();
               testRunChatFlowV3();
             }}
           >
             {I18n.t('wf_chatflow_75')}
           </Button>
-        }
-        ref={panelRef}
-        hideClose={!formData}
-        onClose={handleClose}
-      >
-        <TestFormV3 node={node} onMounted={v => (formApiRef.current = v)} />
-
-        <TestsetEditPanel
-          isChatFlow
-          onParentClose={() => {
-            panelRef.current.close();
+        </div>
+        <div
+          style={{
+            display: configExpanded ? 'block' : 'none',
+            position: 'static',
           }}
-        />
-      </ResizablePanel>
+        >
+          <TestsetEditPanel isChatFlow onParentClose={collapseConfig} />
+        </div>
+      </div>
     </TestsetManageProvider>
   );
 };

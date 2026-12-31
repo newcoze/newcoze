@@ -631,7 +631,18 @@ export const ReleasePanel = () => {
       dataIndex: 'op',
       width: 420,
       render: (_: unknown, r: ReleaseInfo) => {
-        const viewable = r.status === 2 || r.status === 3;
+        const isGateFailed = r.gate_result?.status === 'failed';
+        const dataCopied = Boolean(
+          r.data_copied ??
+            (r as ReleaseInfo & { dataCopied?: boolean }).dataCopied,
+        );
+        const viewable =
+          r.status === 2 ||
+          r.status === 3 ||
+          isGateFailed ||
+          dataCopied;
+        const notCopiedYet =
+          Boolean(r.last_error) && !dataCopied && r.status !== 2 && r.status !== 3;
         return (
           <Space wrap spacing="tight">
             {viewable ? (
@@ -654,10 +665,17 @@ export const ReleasePanel = () => {
               </>
             ) : (
               <Tooltip
-                content={tr(
-                  '版本构建完成后才可查看收录片段与对比差异',
-                  'Chunks and version comparison are available once building finishes',
-                )}
+                content={
+                  notCopiedYet
+                    ? tr(
+                        '版本数据尚未复制完成，请稍后重试或联系管理员',
+                        'Version data is not copied yet, please retry later or contact admin',
+                      )
+                    : tr(
+                        '版本构建完成后才可查看收录片段与对比差异',
+                        'Chunks and version comparison are available once building finishes',
+                      )
+                }
               >
                 <span className="inline-flex gap-[4px]">
                   <Button size="small" disabled>
@@ -669,6 +687,14 @@ export const ReleasePanel = () => {
                 </span>
               </Tooltip>
             )}
+            {r.gate_result ? (
+              <Button
+                size="small"
+                onClick={() => setGateDetail(r.gate_result || null)}
+              >
+                {tr('发布门禁报告', 'Gate Report')}
+              </Button>
+            ) : null}
             {r.status === 2 && !r.is_latest ? (
               <Popconfirm
                 title={tr('设为默认线上版本', 'Set as Default Live Version')}
@@ -1073,7 +1099,7 @@ export const ReleasePanel = () => {
             {tr('关闭', 'Close')}
           </Button>
         }
-        title={tr('发布门禁召回质量对比', 'Quality Gate Evaluation Results')}
+        title={tr('发布门禁报告 · 召回质量对比', 'Release Gate Report')}
       >
         {gateDetail ? (
           <div className="space-y-[8px] text-xs">

@@ -18,6 +18,7 @@ package llm
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/newcoze/newcoze/backend/domain/workflow/internal/knowledgeref"
@@ -247,16 +248,12 @@ func (c *Config) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptOption) (*
 
 	if se := n.Data.Inputs.SettingOnError; se != nil {
 		if se.Ext != nil && len(se.Ext.BackupLLMParam) > 0 {
-			var backupLLMParam vo.SimpleLLMParam
-			if err = sonic.UnmarshalString(se.Ext.BackupLLMParam, &backupLLMParam); err != nil {
-				return nil, err
+			backupModel, bErr := parseBackupLLMParamString(se.Ext.BackupLLMParam)
+			if bErr != nil {
+				logs.Warnf("invalid backupLLMParam in settingOnError.ext, ignore it: %v", bErr)
+			} else {
+				c.BackupLLMParams = backupModel
 			}
-
-			backupModel, err := simpleLLMParamsToLLMParams(backupLLMParam)
-			if err != nil {
-				return nil, err
-			}
-			c.BackupLLMParams = backupModel
 		}
 	}
 
@@ -288,11 +285,26 @@ func llmParamContent(param *vo.Param) (any, bool) {
 // llmParamString reads a LLM param that is expected to hold a string.
 func llmParamString(param *vo.Param) (string, bool) {
 	content, ok := llmParamContent(param)
-	if !ok {
+	if !ok || content == nil {
 		return "", false
 	}
-	strVal, ok := content.(string)
-	return strVal, ok
+	switch v := content.(type) {
+	case string:
+		return v, true
+	case int:
+		return strconv.Itoa(v), true
+	case int64:
+		return strconv.FormatInt(v, 10), true
+	case float64:
+		if v == float64(int64(v)) {
+			return strconv.FormatInt(int64(v), 10), true
+		}
+		return strconv.FormatFloat(v, 'f', -1, 64), true
+	case json.Number:
+		return v.String(), true
+	default:
+		return "", false
+	}
 }
 
 func llmParamsToLLMParam(params vo.LLMParam) (*vo.LLMParams, error) {
@@ -410,6 +422,72 @@ func llmParamsToLLMParam(params vo.LLMParam) (*vo.LLMParams, error) {
 	return p, nil
 }
 
+func flexibleInt64(v any) (int64, error) {
+	switch val := v.(type) {
+	case int:
+		return int64(val), nil
+	case int64:
+		return val, nil
+	case float64:
+		return int64(val), nil
+	case json.Number:
+		return val.Int64()
+	case string:
+		return strconv.ParseInt(strings.TrimSpace(val), 10, 64)
+	default:
+		return 0, fmt.Errorf("cannot convert %T to int64", v)
+	}
+}
+
+func parseBackupLLMParamString(raw string) (*vo.LLMParams, error) {
+	var m map[string]any
+	if err := sonic.UnmarshalString(raw, &m); err == nil && m != nil {
+		if mt, ok := m["modelType"]; ok && mt != nil {
+			id, err := flexibleInt64(mt)
+			if err != nil {
+				return nil, fmt.Errorf("invalid backupLLMParam modelType: %w", err)
+			}
+			m["modelType"] = id
+		}
+		bs, err := sonic.Marshal(m)
+		if err != nil {
+			return nil, err
+		}
+		var simple vo.SimpleLLMParam
+		if err := sonic.Unmarshal(bs, &simple); err == nil && simple.ModelType != 0 {
+			return simpleLLMParamsToLLMParams(simple)
+		}
+	}
+	var listParam vo.LLMParam
+	if err := sonic.UnmarshalString(raw, &listParam); err == nil && len(listParam) > 0 {
+		return llmParamsToLLMParam(listParam)
+	}
+	return nil, errors.New("backupLLMParam has no valid modelType")
+}
+
+type unavailableModel struct {
+	err error
+}
+
+func (u *unavailableModel) Generate(_ context.Context, _ []*schema.Message, _ ...model.Option) (*schema.Message, error) {
+	return nil, u.err
+}
+
+func (u *unavailableModel) Stream(_ context.Context, _ []*schema.Message, _ ...model.Option) (*schema.StreamReader[*schema.Message], error) {
+	return nil, u.err
+}
+
+func (u *unavailableModel) WithTools(_ []*schema.ToolInfo) (model.ToolCallingChatModel, error) {
+	return u, nil
+}
+
+func hasDefaultDataOnError(ns *schema2.NodeSchema) bool {
+	return ns != nil && ns.ExceptionConfigs != nil &&
+		ns.ExceptionConfigs.ProcessType != nil &&
+		*ns.ExceptionConfigs.ProcessType == vo.ErrorProcessTypeReturnDefaultData &&
+		strings.TrimSpace(ns.ExceptionConfigs.DataOnErr) != ""
+}
+
 func simpleLLMParamsToLLMParams(params vo.SimpleLLMParam) (*vo.LLMParams, error) {
 	p := &vo.LLMParams{}
 	p.ModelName = params.ModelName
@@ -437,9 +515,35 @@ func (c *Config) Build(ctx context.Context, ns *schema2.NodeSchema, _ ...schema2
 		knowledgeRecallConfig *KnowledgeRecallConfig
 	)
 
+	if c.LLMParams == nil {
+		return nil, errors.New("llm params is nil")
+	}
 	chatModel, info, err = modelbuilder.BuildModelByID(ctx, c.LLMParams.ModelType, c.LLMParams.ToModelBuilderLLMParams())
 	if err != nil {
-		return nil, err
+		primaryErr := err
+		recoveredByBackup := false
+		backupModelParams := c.BackupLLMParams
+		if backupModelParams != nil && backupModelParams.ModelType > 0 {
+			bm, bi, berr := modelbuilder.BuildModelByID(ctx, backupModelParams.ModelType, backupModelParams.ToModelBuilderLLMParams())
+			if berr == nil {
+				logs.CtxWarnf(ctx, "primary model %d unavailable at build time (%v), fallback to backup model %d", c.LLMParams.ModelType, primaryErr, backupModelParams.ModelType)
+				chatModel, info = bm, bi
+				recoveredByBackup = true
+			} else {
+				logs.CtxWarnf(ctx, "backup model %d also failed to build at build time: %v", backupModelParams.ModelType, berr)
+			}
+		}
+
+		if recoveredByBackup {
+			c.BackupLLMParams = nil
+		} else if hasDefaultDataOnError(ns) {
+			logs.CtxWarnf(ctx, "primary model unavailable at build time, defer to settingOnError at runtime: %v", primaryErr)
+			chatModel = &unavailableModel{err: errors.New("primary model unavailable, fallback to settingOnError")}
+			info = nil
+			c.BackupLLMParams = nil
+		} else {
+			return nil, primaryErr
+		}
 	}
 
 	exceptionConf := ns.ExceptionConfigs
@@ -1221,23 +1325,27 @@ func (l *LLM) ToCallbackInput(ctx context.Context, input map[string]any) (
 		return &nodes.StructuredCallbackInput{Input: ret, Extra: knowledgeCallbackExtra(ctx)}, nil
 	}
 
-	if sectionID != nil && messages[0].SectionID != *sectionID {
+	if sectionID != nil && *sectionID != 0 && messages[0] != nil && messages[0].SectionID != 0 && messages[0].SectionID != *sectionID {
 		return &nodes.StructuredCallbackInput{Input: ret, Extra: knowledgeCallbackExtra(ctx)}, nil
 	}
 
 	maxRounds := int(l.chatHistorySetting.ChatHistoryRound)
-	if execCtx != nil && execCtx.ExeCfg.MaxHistoryRounds != nil {
-		maxRounds = min(int(*execCtx.ExeCfg.MaxHistoryRounds), maxRounds)
+	if execCtx != nil && execCtx.ExeCfg.MaxHistoryRounds != nil && *execCtx.ExeCfg.MaxHistoryRounds > 0 {
+		if maxRounds <= 0 || int(*execCtx.ExeCfg.MaxHistoryRounds) < maxRounds {
+			maxRounds = int(*execCtx.ExeCfg.MaxHistoryRounds)
+		}
 	}
 	count := 0
 	startIdx := 0
-	for i := len(messages) - 1; i >= 0; i-- {
-		if messages[i].Role == schema.User {
-			count++
-		}
-		if count >= maxRounds {
-			startIdx = i
-			break
+	if maxRounds > 0 {
+		for i := len(messages) - 1; i >= 0; i-- {
+			if messages[i].Role == schema.User {
+				count++
+			}
+			if count >= maxRounds {
+				startIdx = i
+				break
+			}
 		}
 	}
 
@@ -1253,7 +1361,11 @@ func (l *LLM) ToCallbackInput(ctx context.Context, input map[string]any) (
 			"content": content,
 		})
 	}
-	ctxcache.Store(ctx, chatHistoryKey, scMessages[startIdx:])
+	scStartIdx := startIdx
+	if scStartIdx > len(scMessages) {
+		scStartIdx = len(scMessages)
+	}
+	ctxcache.Store(ctx, chatHistoryKey, scMessages[scStartIdx:])
 
 	ret["chatHistory"] = historyMessages
 	return &nodes.StructuredCallbackInput{Input: ret, Extra: knowledgeCallbackExtra(ctx)}, nil

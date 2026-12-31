@@ -28,6 +28,7 @@ import styles from '../styles/index.module.less';
 export interface BaseContentProps {
   loading: boolean;
   isProcessing: boolean;
+  isVectorizing?: boolean;
   documentId: string;
   renderData: DocumentChunk[];
   onContentChange: (chunks: DocumentChunk[]) => void;
@@ -38,6 +39,7 @@ export interface BaseContentProps {
 export const BaseContent: React.FC<BaseContentProps> = ({
   loading,
   isProcessing,
+  isVectorizing,
   documentId,
   renderData,
   onContentChange,
@@ -77,6 +79,10 @@ export const BaseContent: React.FC<BaseContentProps> = ({
         chunks={renderData}
         documentId={documentId}
         readonly={!canEdit}
+        actionDisabled={isVectorizing}
+        actionDisabledTip={
+          isVectorizing ? '文档正在更新向量索引，请稍候' : undefined
+        }
         onChange={onContentChange}
         onAddChunk={onAddChunk}
         onDeleteChunk={onDeleteChunk}

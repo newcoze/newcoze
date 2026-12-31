@@ -93,7 +93,7 @@ func toReleaseView(r *releaseRowViewScan, inUseCount int64) *ReleaseView {
 		IndexesReady:       r.IndexesReady,
 		ForceGate:          r.ForceGate,
 		ForceReason:        r.ForceReason,
-		LastError:          r.LastError,
+		LastError:          sanitizePublicErrorText(r.LastError),
 		CreatorID:          r.CreatorID,
 		CreatedAt:          r.CreatedAt,
 		PublishedAt:        r.PublishedAt,
@@ -356,8 +356,9 @@ func (k *knowledgeSVC) CancelRelease(ctx context.Context, knowledgeID, releaseID
 			return errorx.New(errno.ErrKnowledgeNotReleasedCode, errorx.KV("msg", "release not found"))
 		}
 		if status != ReleaseStatusBuilding {
-			return errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "only building release can be canceled"))
+			return errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "只有构建中（building）状态的版本可以取消"))
 		}
+		// 取消通过硬删版本行与分区实现（版本号在创建时已占用 knowledge.last_release_version 序列，取消后版本号不复用属于设计保留行为）。
 		part, err := PartitionName(releaseID)
 		if err != nil {
 			return err
@@ -553,18 +554,23 @@ func (k *knowledgeSVC) loadDiffSide(releaseID, knowledgeID int64) ([]diffSideRow
 			WHERE s.knowledge_id = ? ORDER BY s.id ASC`, knowledgeID).Scan(&rows).Error
 		return rows, err
 	}
-	var st int32
-	r := k.db.Raw("SELECT status FROM knowledge_release WHERE id = ? AND knowledge_id = ?", releaseID, knowledgeID).Scan(&st)
+	var meta struct {
+		Status     int32 `gorm:"column:status"`
+		DataCopied bool  `gorm:"column:data_copied"`
+	}
+	r := k.db.Raw("SELECT status, COALESCE(data_copied, false) AS data_copied FROM knowledge_release WHERE id = ?", releaseID).Scan(&meta)
 	if r.RowsAffected == 0 {
 		return nil, errorx.New(errno.ErrKnowledgeNotReleasedCode, errorx.KV("msg", "release not found for diff"))
 	}
+	st := meta.Status
 	if st == ReleaseStatusBuilding {
-		return nil, errorx.New(errno.ErrKnowledgeNotReleasedCode, errorx.KV("msg", "building release cannot be diffed until active"))
-	}
-	if st == ReleaseStatusPurged {
+		// 门禁拦截后的候选版本（data_copied=true）切片分区已生成，允许查看 diff 以便定位问题。
+		if !meta.DataCopied {
+			return nil, errorx.New(errno.ErrKnowledgeNotReleasedCode, errorx.KV("msg", "候选版本切片数据尚未构建完成，请稍后重试"))
+		}
+	} else if st == ReleaseStatusPurged {
 		return nil, errorx.New(errno.ErrKnowledgeReleaseRevokedCode, errorx.KV("msg", "purged release partition has been dropped"))
-	}
-	if st != ReleaseStatusActive && st != ReleaseStatusRevoked {
+	} else if st != ReleaseStatusActive && st != ReleaseStatusRevoked {
 		return nil, errorx.New(errno.ErrKnowledgeNotReleasedCode, errorx.KV("msg", "release cannot be diffed in current status"))
 	}
 	part, err := PartitionName(releaseID)
@@ -671,18 +677,23 @@ func (k *knowledgeSVC) ListReleaseSlices(ctx context.Context, req *ListReleaseSl
 	if req == nil || req.KnowledgeID <= 0 || req.ReleaseID <= 0 {
 		return nil, 0, errorx.New(errno.ErrKnowledgeInvalidParamCode, errorx.KV("msg", "dataset_id and release_id are required"))
 	}
-	var st int32
-	r := k.db.WithContext(ctx).Raw("SELECT status FROM knowledge_release WHERE id = ? AND knowledge_id = ?", req.ReleaseID, req.KnowledgeID).Scan(&st)
+	var meta struct {
+		Status     int32 `gorm:"column:status"`
+		DataCopied bool  `gorm:"column:data_copied"`
+	}
+	r := k.db.WithContext(ctx).Raw("SELECT status, COALESCE(data_copied, false) AS data_copied FROM knowledge_release WHERE id = ?", req.ReleaseID).Scan(&meta)
 	if r.RowsAffected == 0 {
 		return nil, 0, errorx.New(errno.ErrKnowledgeNotReleasedCode, errorx.KV("msg", "release not found"))
 	}
+	st := meta.Status
 	if st == ReleaseStatusBuilding {
-		return nil, 0, errorx.New(errno.ErrKnowledgeNotReleasedCode, errorx.KV("msg", "release is still building"))
-	}
-	if st == ReleaseStatusPurged {
+		// 门禁拦截后停放的候选版本（status=1, data_copied=true）分区切片已生成，允许直接查询候选切片。
+		if !meta.DataCopied {
+			return nil, 0, errorx.New(errno.ErrKnowledgeNotReleasedCode, errorx.KV("msg", "候选版本切片数据正在构建中，请稍后重试"))
+		}
+	} else if st == ReleaseStatusPurged {
 		return nil, 0, errorx.New(errno.ErrKnowledgeReleaseRevokedCode, errorx.KV("msg", "release is purged"))
-	}
-	if st != ReleaseStatusActive && st != ReleaseStatusRevoked {
+	} else if st != ReleaseStatusActive && st != ReleaseStatusRevoked {
 		return nil, 0, errorx.New(errno.ErrKnowledgeNotReleasedCode, errorx.KV("msg", "release is not readable"))
 	}
 	part, err := PartitionName(req.ReleaseID)
@@ -902,37 +913,81 @@ func (k *knowledgeSVC) AdminTestEmbeddingProfile(ctx context.Context, req *TestE
 	if req == nil {
 		return nil, invalidProfileErr("request is nil")
 	}
+	providerIn := strings.TrimSpace(req.Provider)
+	modelIn := strings.TrimSpace(req.Model)
+	dimIn := req.Dim
+	cfgIn := req.Config
 	apiKey := strings.TrimSpace(req.APIKey)
-	if apiKey == "" && req.ProfileID > 0 {
-		var ct string
-		r := k.db.WithContext(ctx).Raw("SELECT api_key_ciphertext FROM knowledge_embedding_profile WHERE id = ?", req.ProfileID).Scan(&ct)
+	if req.ProfileID > 0 {
+		var profRow struct {
+			Provider         string `gorm:"column:provider"`
+			Model            string `gorm:"column:model"`
+			Dim              int32  `gorm:"column:dim"`
+			ConfigText       string `gorm:"column:config_text"`
+			APIKeyCiphertext string `gorm:"column:api_key_ciphertext"`
+		}
+		r := k.db.WithContext(ctx).Raw(`SELECT provider, model, COALESCE(dim, 0) AS dim,
+			COALESCE(config::text, '{}') AS config_text, COALESCE(api_key_ciphertext, '') AS api_key_ciphertext
+			FROM knowledge_embedding_profile WHERE id = ?`, req.ProfileID).Scan(&profRow)
 		if r.Error != nil {
-			return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", r.Error.Error()))
+			return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", sanitizePublicErrorText(r.Error.Error())))
 		}
-		if ct != "" {
-			plain, err := secretbox.Decrypt(ct)
-			if err != nil {
-				return nil, errorx.New(errno.ErrKnowledgeSystemCode, errorx.KV("msg", "decrypt stored api_key failed"))
+		if r.RowsAffected == 0 {
+			return &TestEmbeddingProfileResult{OK: false, Error: fmt.Sprintf("向量模型配置（profile_id=%d）不存在或已删除", req.ProfileID)}, nil
+		}
+		// 仅传 profile_id（或部分字段缺省/掩码）时，从已保存配置完整回填 provider/model/dim/config/api_key。
+		if providerIn == "" {
+			providerIn = profRow.Provider
+		}
+		if modelIn == "" {
+			modelIn = profRow.Model
+		}
+		if dimIn <= 0 {
+			dimIn = profRow.Dim
+		}
+		storedCfg, _ := parseProfileConfigJSON(profRow.ConfigText)
+		if storedCfg == nil && strings.TrimSpace(profRow.ConfigText) != "" {
+			// 兜底宽松解析历史 JSON 配置，避免因新增未知字段导致 BaseURL 等配置丢失。
+			var loose EmbeddingProfileConfig
+			if jsonErr := json.Unmarshal([]byte(profRow.ConfigText), &loose); jsonErr == nil {
+				storedCfg = &loose
 			}
-			apiKey = plain
+		}
+		if cfgIn == nil {
+			cfgIn = storedCfg
+		} else {
+			copied := *cfgIn
+			cfgIn = &copied
+			if strings.TrimSpace(cfgIn.BaseURL) == "" && storedCfg != nil {
+				cfgIn.BaseURL = storedCfg.BaseURL
+			}
+		}
+		if apiKey == "" || strings.Contains(apiKey, "***") {
+			if profRow.APIKeyCiphertext != "" {
+				plain, err := secretbox.Decrypt(profRow.APIKeyCiphertext)
+				if err != nil {
+					return &TestEmbeddingProfileResult{OK: false, Error: "读取已保存的 API Key 失败，请重新输入 API Key"}, nil
+				}
+				apiKey = plain
+			}
 		}
 	}
-	provider, modelName, cfg, err := normalizeAndValidateProfileInput(req.Provider, req.Model, req.Dim, req.Config, apiKey, true)
+	provider, modelName, cfg, err := normalizeAndValidateProfileInput(providerIn, modelIn, dimIn, cfgIn, apiKey, true)
 	if err != nil {
-		return &TestEmbeddingProfileResult{OK: false, Error: err.Error()}, nil
+		return &TestEmbeddingProfileResult{OK: false, Error: sanitizePublicErrorMessage(err)}, nil
 	}
-	spec := buildProfileSpec(provider, modelName, req.Dim, cfg, apiKey)
+	spec := buildProfileSpec(provider, modelName, dimIn, cfg, apiKey)
 	start := time.Now()
 	tctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	emb, err := embeddingimpl.GetEmbeddingByProfile(tctx, spec)
 	if err != nil {
-		return &TestEmbeddingProfileResult{OK: false, LatencyMs: time.Since(start).Milliseconds(), Error: err.Error()}, nil
+		return &TestEmbeddingProfileResult{OK: false, LatencyMs: time.Since(start).Milliseconds(), Error: sanitizePublicErrorMessage(err)}, nil
 	}
 	vecs, err := emb.EmbedStrings(embedding.WithPurpose(tctx, embedding.PurposeDocument), []string{"test"})
 	latency := time.Since(start).Milliseconds()
 	if err != nil {
-		return &TestEmbeddingProfileResult{OK: false, LatencyMs: latency, Error: err.Error()}, nil
+		return &TestEmbeddingProfileResult{OK: false, LatencyMs: latency, Error: sanitizePublicErrorMessage(err)}, nil
 	}
 	if len(vecs) == 0 || len(vecs[0]) == 0 {
 		return &TestEmbeddingProfileResult{OK: false, LatencyMs: latency, Error: "upstream returned empty embedding vector"}, nil

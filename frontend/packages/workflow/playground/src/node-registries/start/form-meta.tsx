@@ -50,7 +50,6 @@ export const START_FORM_META: FormMetaV2<FormData> = {
     }),
 
     'trigger.dynamicInputs.*': ({ value, formValues, context, name }) => {
-      console.log('gjy dynamicInputs', value, name);
       if (formValues?.trigger?.isOpen) {
         const triggerService =
           context.node.getService<TriggerService>(TriggerService);

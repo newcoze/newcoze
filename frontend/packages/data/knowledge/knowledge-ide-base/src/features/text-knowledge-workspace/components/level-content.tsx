@@ -30,6 +30,7 @@ import styles from '../styles/index.module.less';
 
 export interface LevelContentProps {
   isProcessing: boolean;
+  isVectorizing?: boolean;
   documentId: string;
   levelSegments: ILevelSegment[];
   selectionIDs: string[];
@@ -39,6 +40,7 @@ export interface LevelContentProps {
 
 export const LevelContent: React.FC<LevelContentProps> = ({
   isProcessing,
+  isVectorizing,
   documentId,
   levelSegments,
   selectionIDs,
@@ -83,6 +85,10 @@ export const LevelContent: React.FC<LevelContentProps> = ({
       selectionIDs={selectionIDs}
       documentId={documentId}
       readonly={!canEdit}
+      actionDisabled={isVectorizing}
+      actionDisabledTip={
+        isVectorizing ? '文档正在更新向量索引，请稍候' : undefined
+      }
       onChange={onLevelSegmentsChange}
       onDeleteChunk={onLevelSegmentDelete}
     />

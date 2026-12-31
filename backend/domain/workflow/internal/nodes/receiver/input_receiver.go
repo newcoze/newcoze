@@ -20,6 +20,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/bytedance/sonic"
@@ -146,17 +147,9 @@ func (i *InputReceiver) Invoke(ctx context.Context, _ map[string]any) (map[strin
 		})
 	}
 
-	exeCfg := execute.GetExeCtx(ctx).ExeCfg
-	if exeCfg.BizType == workflowModel.BizTypeAgent || exeCfg.WorkflowMode == workflow0.WorkflowMode_ChatFlow {
-		m := make(map[string]any)
-		sList := strings.Split(resumeData, "\n")
-		for _, s := range sList {
-			firstColon := strings.Index(s, ":")
-			k := s[:firstColon]
-			v := s[firstColon+1:]
-			m[k] = v
-		}
-		resumeData, err = sonic.MarshalString(m)
+	execCtx := execute.GetExeCtx(ctx)
+	if execCtx != nil && (execCtx.ExeCfg.BizType == workflowModel.BizTypeAgent || execCtx.ExeCfg.WorkflowMode == workflow0.WorkflowMode_ChatFlow) {
+		resumeData, err = normalizeChatResumeData(resumeData, i.outputTypes)
 		if err != nil {
 			return nil, err
 		}
@@ -168,6 +161,94 @@ func (i *InputReceiver) Invoke(ctx context.Context, _ map[string]any) (map[strin
 	}
 
 	return out, nil
+}
+
+func findColonSeparator(s string) (int, int) {
+	halfIdx := strings.Index(s, ":")
+	fullIdx := strings.Index(s, "：")
+	switch {
+	case halfIdx >= 0 && fullIdx >= 0:
+		if halfIdx < fullIdx {
+			return halfIdx, 1
+		}
+		return fullIdx, len("：")
+	case halfIdx >= 0:
+		return halfIdx, 1
+	case fullIdx >= 0:
+		return fullIdx, len("：")
+	default:
+		return -1, 0
+	}
+}
+
+func normalizeChatResumeData(resumeData string, outputTypes map[string]*vo.TypeInfo) (string, error) {
+	trimmed := strings.TrimSpace(resumeData)
+	if trimmed == "" {
+		return "{}", nil
+	}
+
+	if strings.HasPrefix(trimmed, "{") {
+		var jsonMap map[string]any
+		if err := sonic.UnmarshalString(trimmed, &jsonMap); err == nil && jsonMap != nil {
+			return trimmed, nil
+		}
+	}
+
+	sortedKeys := make([]string, 0, len(outputTypes))
+	for k := range outputTypes {
+		sortedKeys = append(sortedKeys, k)
+	}
+	slices.Sort(sortedKeys)
+
+	m := make(map[string]any)
+	filled := make(map[string]bool, len(sortedKeys))
+	unassigned := make([]string, 0)
+	lines := strings.Split(trimmed, "\n")
+	for _, rawLine := range lines {
+		line := strings.TrimSpace(rawLine)
+		if line == "" {
+			continue
+		}
+		idx, sepLen := findColonSeparator(line)
+		if idx > 0 {
+			k := strings.TrimSpace(line[:idx])
+			v := strings.TrimSpace(line[idx+sepLen:])
+			_, declared := outputTypes[k]
+			if k != "" && (declared || len(outputTypes) == 0) {
+				m[k] = v
+				filled[k] = true
+				continue
+			}
+		}
+		unassigned = append(unassigned, line)
+	}
+
+	if len(unassigned) > 0 {
+		if len(sortedKeys) == 1 {
+			onlyKey := sortedKeys[0]
+			if !filled[onlyKey] {
+				m[onlyKey] = trimmed
+			}
+		} else {
+			missingKeys := make([]string, 0, len(sortedKeys))
+			for _, k := range sortedKeys {
+				if !filled[k] {
+					missingKeys = append(missingKeys, k)
+				}
+			}
+			if len(missingKeys) == 0 {
+				return "", fmt.Errorf("输入恢复格式错误：存在无法归属的内容 %q，请使用 \"参数名: 参数值\" 格式（支持全角冒号）", unassigned[0])
+			}
+			for j, line := range unassigned {
+				if j >= len(missingKeys) {
+					return "", fmt.Errorf("输入恢复格式错误：无法归属第 %d 行内容 %q，请使用 \"参数名: 参数值\" 格式（支持全角冒号），待收集参数：%s", j+1, line, strings.Join(missingKeys, ", "))
+				}
+				m[missingKeys[j]] = line
+			}
+		}
+	}
+
+	return sonic.MarshalString(m)
 }
 
 func jsonParseRelaxed(ctx context.Context, data string, schema_ map[string]*vo.TypeInfo) (map[string]any, error) {

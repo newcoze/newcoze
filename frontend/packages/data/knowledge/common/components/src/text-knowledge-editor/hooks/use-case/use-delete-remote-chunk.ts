@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { Toast } from '@coze-arch/coze-design';
+
 import { type Chunk } from '@/text-knowledge-editor/types/chunk';
 import { deleteRemoteChunk as deleteRemoteChunkService } from '@/text-knowledge-editor/services/inner/chunk-op.service';
 import { useDeleteChunk } from '@/text-knowledge-editor/hooks/inner/use-delete-chunk';
@@ -38,10 +40,17 @@ export const useDeleteRemoteChunk = ({
     if (!chunk.slice_id) {
       return;
     }
-    await deleteSlice(chunk.slice_id);
-    const newChunks = deleteRemoteChunkService(chunks, chunk.slice_id);
-    onChunksChange?.(newChunks);
-    onDeleteChunk?.(chunk);
+    try {
+      await deleteSlice(chunk.slice_id);
+      const newChunks = deleteRemoteChunkService(chunks, chunk.slice_id);
+      onChunksChange?.(newChunks);
+      onDeleteChunk?.(chunk);
+    } catch (error) {
+      const err = error as { msg?: string; message?: string } | null;
+      Toast.error(
+        err?.msg || err?.message || '切片删除失败，请稍后重试',
+      );
+    }
   };
 
   return {

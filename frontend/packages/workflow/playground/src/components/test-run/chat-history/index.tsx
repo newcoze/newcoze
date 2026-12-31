@@ -50,6 +50,7 @@ export interface ChatHistoryProps {
   defaultText?: string;
   topSlot?: (isChatError?: boolean) => React.ReactNode;
   onGetChatFlowExecuteId?: (executeId: string) => void;
+  onMessageSended?: () => void;
 }
 
 /** Backend @qiangshunliang definition, display empty state when no dialogue exists */
@@ -64,6 +65,7 @@ export const ChatHistory = ({
   // Default does not show dialog box
   showInputArea = false,
   onGetChatFlowExecuteId,
+  onMessageSended,
   defaultText = '',
   topSlot,
 }: ChatHistoryProps) => {
@@ -120,6 +122,7 @@ export const ChatHistory = ({
         project={projectInfo}
         eventCallbacks={{
           onGetChatFlowExecuteId,
+          onMessageSended,
         }}
         areaUi={{
           isNeedClearContext: true,

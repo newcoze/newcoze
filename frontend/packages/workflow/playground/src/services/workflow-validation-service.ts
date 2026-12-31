@@ -41,6 +41,7 @@ import {
 } from '@newcoze-workflow/base/services';
 import { workflowApi, StandardNodeType } from '@newcoze-workflow/base';
 import { I18n } from '@newcoze-arch/i18n';
+import { Toast } from '@coze-arch/coze-design';
 import {
   ValidateErrorType,
   type ValidateTreeRequest,
@@ -81,7 +82,10 @@ const formatSchemaError2ValidateError = (
       nodeId,
       targetNodeId,
       errorType,
-      errorInfo: item.message || '',
+      errorInfo:
+        item.message ||
+        (item as unknown as { msg?: string })?.msg ||
+        '工作流校验未通过，请检查节点配置',
       errorLevel: 'error',
     };
     const errors = map[nodeId] || [];
@@ -91,21 +95,69 @@ const formatSchemaError2ValidateError = (
 
   return map;
 };
-const formatSchemaError2WorkflowError = (data?: ValidateTreeInfo[]) => {
-  const map: WorkflowValidateErrorMap = {};
-  if (!data) {
-    return map;
+const normalizeValidateTreeErrors = (
+  data: unknown,
+  fallbackWorkflowId: string,
+): Array<{ workflow_id: string; errors: ValidateErrorData[] }> => {
+  if (!Array.isArray(data) || !data.length) {
+    return [];
   }
-  data.forEach(item => {
-    const { errors, workflow_id, ...rest } = item;
-    if (!errors?.length || !workflow_id) {
+  const normalized: Array<{
+    workflow_id: string;
+    errors: ValidateErrorData[];
+  }> = [];
+  data.forEach(raw => {
+    if (!raw || typeof raw !== 'object') {
+      if (typeof raw === 'string' && raw) {
+        normalized.push({
+          workflow_id: fallbackWorkflowId,
+          errors: [{ message: raw } as ValidateErrorData],
+        });
+      }
       return;
     }
-    map[workflow_id] = {
-      workflowId: workflow_id,
-      ...rest,
-      errors: formatSchemaError2ValidateError(errors),
-    };
+    const item = raw as ValidateTreeInfo & Partial<ValidateErrorData>;
+    if (Array.isArray(item.errors)) {
+      if (item.errors.length) {
+        normalized.push({
+          workflow_id: item.workflow_id || fallbackWorkflowId,
+          errors: item.errors,
+        });
+      }
+      return;
+    }
+    if (item.message || item.node_error || item.path_error) {
+      normalized.push({
+        workflow_id:
+          (item as unknown as { workflow_id?: string }).workflow_id ||
+          fallbackWorkflowId,
+        errors: [item as ValidateErrorData],
+      });
+    }
+  });
+  return normalized;
+};
+
+const formatSchemaError2WorkflowError = (
+  normalized: Array<{ workflow_id: string; errors: ValidateErrorData[] }>,
+) => {
+  const map: WorkflowValidateErrorMap = {};
+  normalized.forEach(({ errors, workflow_id }) => {
+    if (!errors?.length) {
+      return;
+    }
+    const nextNodeErrors = formatSchemaError2ValidateError(errors);
+    const existing = map[workflow_id];
+    if (!existing) {
+      map[workflow_id] = {
+        workflowId: workflow_id,
+        errors: nextNodeErrors,
+      } as WorkflowValidateErrorMap[string];
+    } else {
+      Object.entries(nextNodeErrors).forEach(([nodeId, list]) => {
+        existing.errors[nodeId] = [...(existing.errors[nodeId] || []), ...list];
+      });
+    }
   });
   return map;
 };
@@ -234,8 +286,8 @@ export class WorkflowValidationService implements ValidationService {
           if (name === 'ZodError' && issues?.[0]?.message) {
             feedbackText = issues?.[0].message;
           }
-        } catch (e) {
-          console.log(e);
+        } catch {
+          // Fallback to original feedbackText when not valid JSON
         }
         return {
           errorInfo: feedbackText,
@@ -412,6 +464,16 @@ export class WorkflowValidationService implements ValidationService {
     };
   }
 
+  private lastValidateApiToastAt = 0;
+
+  private toastValidateApiError(msg: string) {
+    const now = Date.now();
+    if (now - this.lastValidateApiToastAt > 3000) {
+      this.lastValidateApiToastAt = now;
+      Toast.error(msg);
+    }
+  }
+
   /** New validation canvas schema */
   public async validateSchemaV2() {
     const params: ValidateTreeRequest = {
@@ -422,19 +484,44 @@ export class WorkflowValidationService implements ValidationService {
     } else {
       params.bind_bot_id = this.globalVariable.state.id;
     }
-    const json = await this.document.toJSON();
-    const { data } = await workflowApi.ValidateTree({
-      schema: JSON.stringify(json),
-      ...params,
-    });
+    try {
+      const json = await this.document.toJSON();
+      const resp = await workflowApi.ValidateTree({
+        schema: JSON.stringify(json),
+        ...params,
+      });
+      const respCode = (resp as unknown as { code?: number })?.code;
+      if (typeof respCode === 'number' && respCode !== 0) {
+        const errMsg =
+          (resp as unknown as { msg?: string })?.msg ||
+          `工作流校验接口返回错误 (code: ${respCode})`;
+        this.toastValidateApiError(errMsg);
+        return { hasError: true, errors: {} };
+      }
 
-    const errors = formatSchemaError2WorkflowError(data);
-    const hasError = !!Object.keys(errors).length;
+      const data = resp?.data;
+      const normalized = normalizeValidateTreeErrors(
+        data,
+        this.globalState.workflowId || '0',
+      );
+      const errors = formatSchemaError2WorkflowError(normalized);
+      const hasError = Object.values(errors).some(workflowErrors =>
+        Object.values(workflowErrors.errors || {}).some(
+          list => Array.isArray(list) && list.length > 0,
+        ),
+      );
 
-    return {
-      hasError,
-      errors,
-    };
+      return {
+        hasError,
+        errors,
+      };
+    } catch (error) {
+      const err = error as { msg?: string; message?: string } | null;
+      const errMsg =
+        err?.msg || err?.message || '工作流校验请求失败，请稍后重试';
+      this.toastValidateApiError(errMsg);
+      return { hasError: true, errors: {} };
+    }
   }
 
   getErrors(id: string) {

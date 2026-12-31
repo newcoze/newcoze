@@ -37,6 +37,7 @@ export const DeleteAction: React.FC<HoverEditBarActionProps> = ({
   chunk,
   chunks = [],
   disabled,
+  disabledTip,
 }) => {
   // Remove specific shardings
   const { deleteChunk } = useDeleteAction({
@@ -52,19 +53,29 @@ export const DeleteAction: React.FC<HoverEditBarActionProps> = ({
 
   return (
     <Tooltip
-      content={I18n.t('knowledge_level_028')}
+      content={
+        disabled && disabledTip
+          ? disabledTip
+          : I18n.t('knowledge_level_028')
+      }
       clickToHide
       autoAdjustOverflow
     >
-      <IconButton
-        size="small"
-        color="secondary"
-        disabled={disabled}
-        icon={<IconCozTrashCan className="text-[14px]" />}
-        iconPosition="left"
-        className="coz-fg-secondary leading-none !w-6 !h-6"
-        onClick={() => deleteChunk(chunk)}
-      />
+      <span className="inline-flex">
+        <IconButton
+          size="small"
+          color="secondary"
+          disabled={disabled}
+          icon={<IconCozTrashCan className="text-[14px]" />}
+          iconPosition="left"
+          className="coz-fg-secondary leading-none !w-6 !h-6"
+          onClick={() => {
+            if (!disabled) {
+              deleteChunk(chunk);
+            }
+          }}
+        />
+      </span>
     </Tooltip>
   );
 };

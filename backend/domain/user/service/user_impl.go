@@ -184,8 +184,22 @@ func (u *userImpl) GetUserInfo(ctx context.Context, userID int64) (*userEntity.U
 }
 
 func (u *userImpl) UpdateAvatar(ctx context.Context, userID int64, ext string, imagePayload []byte) (string, error) {
+	var contentType string
+	switch ext {
+	case "png":
+		contentType = "image/png"
+	case "jpg", "jpeg":
+		ext = "jpg"
+		contentType = "image/jpeg"
+	case "gif":
+		contentType = "image/gif"
+	case "webp":
+		contentType = "image/webp"
+	default:
+		return "", errorx.New(errno.ErrUserInvalidParamCode, errorx.KV("msg", "上传文件内容不是有效的图片格式"))
+	}
 	avatarKey := "user_avatar/" + strconv.FormatInt(userID, 10) + "." + ext
-	if err := u.IconOSS.PutObject(ctx, avatarKey, imagePayload); err != nil {
+	if err := u.IconOSS.PutObject(ctx, avatarKey, imagePayload, storage.WithContentType(contentType)); err != nil {
 		return "", err
 	}
 	if err := u.UserRepo.UpdateAvatar(ctx, userID, avatarKey); err != nil {
@@ -221,6 +235,18 @@ func (u *userImpl) ValidateProfileUpdate(ctx context.Context, req *ValidateProfi
 	return &ValidateProfileUpdateResponse{Code: ValidateSuccess, Msg: "success"}, nil
 }
 
+const nicknameInvalidMsg = "昵称长度需为 1~64 个字符且不能包含 HTML 标签"
+
+// ValidateNickname trims surrounding whitespace and enforces plain-text nicknames of 1~64 characters.
+func ValidateNickname(name string) (string, error) {
+	trimmed := strings.TrimSpace(name)
+	charNum := utf8.RuneCountInString(trimmed)
+	if charNum < 1 || charNum > 64 || strings.ContainsAny(trimmed, "<>") {
+		return "", errors.New(nicknameInvalidMsg)
+	}
+	return trimmed, nil
+}
+
 func (u *userImpl) UpdateProfile(ctx context.Context, req *UpdateProfileRequest) error {
 	updates := map[string]any{"updated_at": time.Now().UnixMilli()}
 	if req.UniqueName != nil {
@@ -234,7 +260,11 @@ func (u *userImpl) UpdateProfile(ctx context.Context, req *UpdateProfileRequest)
 		updates["unique_name"] = ptr.From(req.UniqueName)
 	}
 	if req.Name != nil {
-		updates["name"] = strings.TrimSpace(ptr.From(req.Name))
+		trimmedName, err := ValidateNickname(ptr.From(req.Name))
+		if err != nil {
+			return errorx.New(errno.ErrUserInvalidParamCode, errorx.KV("msg", nicknameInvalidMsg))
+		}
+		updates["name"] = trimmedName
 	}
 	if req.Description != nil {
 		updates["description"] = ptr.From(req.Description)
@@ -532,7 +562,11 @@ func (u *userImpl) AdminUpdateUser(ctx context.Context, userID int64, name, desc
 	}
 	updates := map[string]any{}
 	if name != nil {
-		updates["name"] = strings.TrimSpace(*name)
+		trimmedName, err := ValidateNickname(*name)
+		if err != nil {
+			return errorx.New(errno.ErrUserInvalidParamCode, errorx.KV("msg", nicknameInvalidMsg))
+		}
+		updates["name"] = trimmedName
 	}
 	if description != nil {
 		updates["description"] = *description

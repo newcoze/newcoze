@@ -34,6 +34,7 @@ import (
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
 	"github.com/newcoze/newcoze/backend/pkg/lang/slices"
+	"github.com/newcoze/newcoze/backend/pkg/logs"
 	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
@@ -102,13 +103,17 @@ func (c *Config) Adapt(ctx context.Context, n *vo.Node, opts ...nodes.AdaptOptio
 	return ns, nil
 }
 
-func (c *Config) Build(_ context.Context, _ *schema.NodeSchema, _ ...schema.BuildOption) (any, error) {
-	return &Plugin{
+func (c *Config) Build(_ context.Context, ns *schema.NodeSchema, _ ...schema.BuildOption) (any, error) {
+	p := &Plugin{
 		pluginID:      c.PluginID,
 		toolID:        c.ToolID,
 		pluginVersion: c.PluginVersion,
 		pluginFrom:    c.PluginFrom,
-	}, nil
+	}
+	if ns != nil {
+		p.outputTypes = ns.OutputTypes
+	}
+	return p, nil
 }
 
 type Plugin struct {
@@ -116,6 +121,7 @@ type Plugin struct {
 	toolID        int64
 	pluginVersion string
 	pluginFrom    *bot_common.PluginFrom
+	outputTypes   map[string]*vo.TypeInfo
 }
 
 func (p *Plugin) Invoke(ctx context.Context, parameters map[string]any) (ret map[string]any, err error) {
@@ -137,6 +143,18 @@ func (p *Plugin) Invoke(ctx context.Context, parameters map[string]any) (ret map
 		return nil, err
 	}
 
-	return result, nil
+	out := make(map[string]any, len(result)+len(p.outputTypes))
+	for k, v := range result {
+		out[k] = v
+	}
+	for key := range p.outputTypes {
+		v, ok := result[key]
+		if !ok || v == nil {
+			logs.CtxWarnf(ctx, "MCP plugin node output field %q declared in node outputs is missing or null in tool response (toolID=%d, pluginID=%d)",
+				key, p.toolID, p.pluginID)
+			out[key] = nil
+		}
+	}
 
+	return out, nil
 }

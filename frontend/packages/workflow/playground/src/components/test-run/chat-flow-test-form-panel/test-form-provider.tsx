@@ -21,6 +21,8 @@ import { shallow } from 'zustand/shallow';
 
 interface ChatFlowTestFormState {
   visible: boolean;
+  configExpanded: boolean;
+  hasStarted: boolean;
   hasForm: boolean;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   formData: null | Record<string, any>;
@@ -29,16 +31,34 @@ interface ChatFlowTestFormState {
 interface ChatFlowTestFormAction {
   patch: (next: Partial<ChatFlowTestFormState>) => void;
   getFormData: () => ChatFlowTestFormState['formData'];
+  toggleConfig: (expanded?: boolean) => void;
+  collapseConfig: () => void;
+  startDebug: () => void;
 }
 
 const createChatFlowTestFormStore = () =>
   createWithEqualityFn<ChatFlowTestFormState & ChatFlowTestFormAction>(
     (set, get) => ({
-      visible: false,
+      visible: true,
+      configExpanded: true,
+      hasStarted: false,
       hasForm: false,
       formData: null,
       patch: next => set(() => next),
       getFormData: () => get().formData,
+      toggleConfig: expanded =>
+        set(state => {
+          const nextExpanded = expanded ?? !state.configExpanded;
+          return { configExpanded: nextExpanded, visible: nextExpanded };
+        }),
+      collapseConfig: () =>
+        set(() => ({ configExpanded: false, visible: false })),
+      startDebug: () =>
+        set(state =>
+          state.hasStarted
+            ? {}
+            : { hasStarted: true, configExpanded: false, visible: false },
+        ),
     }),
     shallow,
   );

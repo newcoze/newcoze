@@ -27,6 +27,7 @@ import (
 
 	"github.com/cloudwego/eino/compose"
 	"github.com/cloudwego/eino/schema"
+	"github.com/spf13/cast"
 
 	"github.com/newcoze/newcoze/backend/bizpkg/llm/modelbuilder"
 	"github.com/newcoze/newcoze/backend/domain/workflow"
@@ -96,18 +97,37 @@ func (c *Config) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptOption) (*
 		if err != nil {
 			return nil, err
 		}
+		var rawMap map[string]any
+		if jsonErr := sonic.Unmarshal(llmParamBytes, &rawMap); jsonErr == nil && rawMap != nil {
+			if mt, exists := rawMap["modelType"]; exists && mt != nil {
+				if idStr, isStr := mt.(string); isStr && strings.TrimSpace(idStr) == "" {
+					delete(rawMap, "modelType")
+				} else {
+					id, convErr := cast.ToInt64E(mt)
+					if convErr != nil {
+						return nil, fmt.Errorf("qa modelType %v is invalid: %w", mt, convErr)
+					}
+					rawMap["modelType"] = id
+				}
+			}
+			llmParamBytes, err = sonic.Marshal(rawMap)
+			if err != nil {
+				return nil, err
+			}
+		}
 		var qaLLMParams vo.SimpleLLMParam
 		err = sonic.Unmarshal(llmParamBytes, &qaLLMParams)
 		if err != nil {
 			return nil, err
 		}
 
-		llmParams, err = convertLLMParams(qaLLMParams)
-		if err != nil {
-			return nil, err
+		if qaLLMParams.ModelType > 0 {
+			llmParams, err = convertLLMParams(qaLLMParams)
+			if err != nil {
+				return nil, err
+			}
+			c.LLMParams = llmParams
 		}
-
-		c.LLMParams = llmParams
 	}
 
 	answerType, err := convertAnswerType(qaConf.AnswerType)
@@ -458,6 +478,7 @@ func (q *QuestionAnswer) Invoke(ctx context.Context, in map[string]any) (out map
 				if lastAnswer == choice {
 					out[OptionIDKey] = intToAlphabet(i)
 					out[OptionContentKey] = choice
+					out[UserResponseKey] = choice
 					return out, nil
 				}
 			}
@@ -467,14 +488,16 @@ func (q *QuestionAnswer) Invoke(ctx context.Context, in map[string]any) (out map
 				return nil, err
 			}
 
-			if index >= 0 {
+			if index >= 0 && index < len(choices) {
 				out[OptionIDKey] = intToAlphabet(index)
 				out[OptionContentKey] = choices[index]
+				out[UserResponseKey] = choices[index]
 				return out, nil
 			}
 
 			out[OptionIDKey] = "other"
 			out[OptionContentKey] = lastAnswer
+			out[UserResponseKey] = lastAnswer
 			return out, nil
 		}
 
@@ -520,6 +543,9 @@ func (q *QuestionAnswer) Invoke(ctx context.Context, in map[string]any) (out map
 
 func (q *QuestionAnswer) extractFromAnswer(ctx context.Context, in map[string]any, questions []map[string]any,
 	answers []string) (map[string]any, error) {
+	if q.model == nil {
+		return nil, errors.New("问答节点未配置大模型，无法从用户回答中提取结构化参数")
+	}
 	fieldInfo := "FieldInfo"
 	s, err := vo.TypeInfoToJSONSchema(q.outputFields, &fieldInfo)
 	if err != nil {
@@ -669,7 +695,47 @@ func (q *QuestionAnswer) extractCurrentState(ctx context.Context) (
 	return qResult, aResult, false, len(qResult) == len(aResult)+1, nil
 }
 
+func matchChoiceLocally(answer string, choices []string) int {
+	trimmed := strings.TrimSpace(answer)
+	if trimmed == "" {
+		return -1
+	}
+	lower := strings.ToLower(trimmed)
+
+	for i, choice := range choices {
+		tc := strings.ToLower(strings.TrimSpace(choice))
+		if (tc != "" && lower == tc) || lower == strings.ToLower(intToAlphabet(i)) {
+			return i
+		}
+	}
+
+	bestIdx := -1
+	bestLen := 0
+	for i, choice := range choices {
+		tc := strings.ToLower(strings.TrimSpace(choice))
+		if len([]rune(tc)) < 2 {
+			continue
+		}
+		if len(tc) > bestLen && strings.Contains(lower, tc) {
+			bestIdx = i
+			bestLen = len(tc)
+		}
+	}
+	return bestIdx
+}
+
+func (c *Config) MissingDefaultBranchError() error {
+	if len(c.FixedChoices) > 0 {
+		return fmt.Errorf("问答选项未匹配成功，且未连接 default 默认分支。可选选项：%s", strings.Join(c.FixedChoices, "、"))
+	}
+	return errors.New("问答选项未匹配成功，且未连接 default 默认分支，请回复有效选项内容")
+}
+
 func (q *QuestionAnswer) intentDetect(ctx context.Context, answer string, choices []string) (int, error) {
+	if q.model == nil {
+		return matchChoiceLocally(answer, choices), nil
+	}
+
 	type option struct {
 		Option   string `json:"option"`
 		OptionID int    `json:"option_id"`
@@ -696,7 +762,7 @@ func (q *QuestionAnswer) intentDetect(ctx context.Context, answer string, choice
 		return -1, err
 	}
 
-	index, err := strconv.Atoi(out.Content)
+	index, err := strconv.Atoi(strings.TrimSpace(out.Content))
 	if err != nil {
 		return -1, err
 	}

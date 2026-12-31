@@ -67,6 +67,7 @@ export const OptionItem: React.FC<OptionItemProps> = ({
         trigger="hover"
         // Add a delay to prevent accidental touch
         mouseEnterDelay={1000 * 0.3}
+        mouseLeaveDelay={300}
         className={'max-w-[224px] px-[12px] py-[8px]'}
         content={
           <ModelDescription

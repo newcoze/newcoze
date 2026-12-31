@@ -138,8 +138,13 @@ export default function WorkflowSLInput(props: WorkflowSLInputProps) {
           content={$state.value}
           position={'top'}
           showArrow
-          mouseEnterDelay={300}
+          mouseEnterDelay={props.tooltipProps?.mouseEnterDelay ?? 300}
           {...props.tooltipProps}
+          mouseLeaveDelay={
+            props.tooltipProps?.mouseLeaveDelay ??
+            props.tooltipProps?.mouseEnterDelay ??
+            300
+          }
         >
           <div
             className={cs(props?.errorMsg ? s['error-wrapper'] : null)}

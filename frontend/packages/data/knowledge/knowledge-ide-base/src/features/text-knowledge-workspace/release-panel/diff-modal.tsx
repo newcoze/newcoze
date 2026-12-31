@@ -103,7 +103,12 @@ export const DiffModal = ({
           deleted: s?.deleted_count ?? 0,
         });
       } catch (e) {
-        Toast.error(tr('对比请求网络异常', 'Network error while comparing versions'));
+        const err = e as { msg?: string; message?: string } | null;
+        Toast.error(
+          err?.msg ||
+            err?.message ||
+            tr('对比请求网络异常', 'Network error while comparing versions'),
+        );
       } finally {
         setLoading(false);
       }
@@ -126,10 +131,23 @@ export const DiffModal = ({
   const options = [
     { label: tr('当前草稿', 'Current Draft'), value: '0' },
     ...releases
-      .filter(r => r.status === 2 || r.status === 3)
+      .filter(
+        r =>
+          r.status === 2 ||
+          r.status === 3 ||
+          Boolean(
+            r.data_copied ??
+              (r as ReleaseInfo & { dataCopied?: boolean }).dataCopied,
+          ) ||
+          r.gate_result?.status === 'failed',
+      )
       .map(r => ({
-        label: `${r.version || ''}${
-          r.status === 3 ? tr('（已下架）', ' (unlisted)') : ''
+        label: `${r.version || r.release_id || ''}${
+          r.status === 3
+            ? tr('（已下架）', ' (unlisted)')
+            : r.status !== 2
+              ? tr('（门禁候选）', ' (candidate)')
+              : ''
         }`,
         value: r.release_id || '',
       })),
@@ -318,7 +336,12 @@ export const SlicesDrawer = ({
         setTotal(Number(res.total || 0));
         setPage(p);
       } catch (e) {
-        Toast.error(tr('加载内容片段时网络异常', 'Network error while loading chunks'));
+        const err = e as { msg?: string; message?: string } | null;
+        Toast.error(
+          err?.msg ||
+            err?.message ||
+            tr('加载内容片段时网络异常', 'Network error while loading chunks'),
+        );
       } finally {
         setLoading(false);
       }

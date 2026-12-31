@@ -51,13 +51,13 @@ import (
 )
 
 const (
-	blobKeyPrefix       = "filebox/blobs/"
-	sandboxBlobPurpose  = "sandbox_blob_hmac_v1"
-	maxZipUploadBytes   = 200 * 1024 * 1024 // 200 MiB compressed archive
-	maxZipExtractBytes  = 512 * 1024 * 1024 // 512 MiB extracted guard
-	maxZipEntryCount    = 1000
-	defaultBlobSignTTL  = 15 * time.Minute
-	defaultFileBoxIcon  = "default_icon/default_dataset_icon.png"
+	blobKeyPrefix      = "filebox/blobs/"
+	sandboxBlobPurpose = "sandbox_blob_hmac_v1"
+	maxZipUploadBytes  = 200 * 1024 * 1024 // 200 MiB compressed archive
+	maxZipExtractBytes = 512 * 1024 * 1024 // 512 MiB extracted guard
+	maxZipEntryCount   = 1000
+	defaultBlobSignTTL = 15 * time.Minute
+	defaultFileBoxIcon = "default_icon/default_dataset_icon.png"
 )
 
 var slugRegex = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
@@ -469,9 +469,13 @@ func (s *serviceImpl) UploadFiles(ctx context.Context, spaceID, boxID, operatorI
 			fmt.Sprintf("文件总数超过上限 (%d)", entity.MaxFilesPerBox)))
 	}
 	if projectedBytes > box.QuotaBytes {
+		const mbUnit = 1024.0 * 1024.0
+		usedMB := float64(box.UsedBytes) / mbUnit
+		addMB := float64(projectedBytes-box.UsedBytes) / mbUnit
+		quotaMB := float64(box.QuotaBytes) / mbUnit
 		return nil, errorx.New(errno.ErrFileBoxQuotaExceededCode, errorx.KV("msg",
-			fmt.Sprintf("超出文件库容量配额（已用+新增 %d MB > 配额 %d MB）",
-				(projectedBytes+1024*1024-1)/(1024*1024), box.QuotaBytes/(1024*1024))))
+			fmt.Sprintf("超出文件库容量配额：已使用 %.2f MB + 本次新增 %.2f MB = %.2f MB，超过配额 %.2f MB",
+				usedMB, addMB, usedMB+addMB, quotaMB)))
 	}
 
 	ids, err := s.idgen.GenMultiIDs(ctx, len(order))
@@ -553,7 +557,22 @@ func ExtractSafeZipEntries(zipBytes []byte, prefix string) ([]UploadFileItem, er
 		totalBytes int64
 	)
 	for _, zf := range zr.File {
-		if zf.FileInfo().IsDir() {
+		rawName := zf.Name
+		name := strings.ReplaceAll(rawName, "\\", "/")
+		// 明确拒绝绝对路径条目（/ 或 \ 开头、Windows 盘符 C:）与 .. 目录穿越段，不做静默去斜杠落盘。
+		isDriveAbs := len(name) >= 2 && name[1] == ':' &&
+			((name[0] >= 'a' && name[0] <= 'z') || (name[0] >= 'A' && name[0] <= 'Z'))
+		if strings.HasPrefix(rawName, "/") || strings.HasPrefix(rawName, "\\") || isDriveAbs {
+			return nil, errorx.New(errno.ErrFileBoxInvalidParamCode, errorx.KV("msg",
+				fmt.Sprintf("zip 包含非法绝对路径条目: %s", rawName)))
+		}
+		for _, seg := range strings.Split(name, "/") {
+			if seg == ".." {
+				return nil, errorx.New(errno.ErrFileBoxInvalidParamCode, errorx.KV("msg",
+					fmt.Sprintf("zip 包含非法目录穿越（..）条目: %s", rawName)))
+			}
+		}
+		if zf.FileInfo().IsDir() || strings.HasSuffix(name, "/") {
 			continue
 		}
 		// Reject symlinks completely to prevent symlink escape attacks.
@@ -561,7 +580,6 @@ func ExtractSafeZipEntries(zipBytes []byte, prefix string) ([]UploadFileItem, er
 			return nil, errorx.New(errno.ErrFileBoxInvalidParamCode, errorx.KV("msg",
 				fmt.Sprintf("出于安全考虑，禁止导入包含符号链接的 ZIP 条目: %s", zf.Name)))
 		}
-		name := strings.ReplaceAll(zf.Name, "\\", "/")
 		if strings.HasPrefix(name, "__MACOSX/") || strings.HasSuffix(name, "/.DS_Store") || name == ".DS_Store" {
 			continue
 		}

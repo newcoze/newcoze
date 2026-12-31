@@ -47,6 +47,7 @@ type Knowledge interface {
 	CreateSlice(ctx context.Context, request *CreateSliceRequest) (response *CreateSliceResponse, err error)
 	UpdateSlice(ctx context.Context, request *UpdateSliceRequest) error
 	DeleteSlice(ctx context.Context, request *DeleteSliceRequest) error
+	DeleteSlices(ctx context.Context, sliceIDs []int64) error
 	ListSlice(ctx context.Context, request *ListSliceRequest) (response *ListSliceResponse, err error)
 	GetSlice(ctx context.Context, request *GetSliceRequest) (response *GetSliceResponse, err error)
 	MGetSlice(ctx context.Context, request *MGetSliceRequest) (response *MGetSliceResponse, err error)

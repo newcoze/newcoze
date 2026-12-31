@@ -95,6 +95,7 @@ export const MCPDetailPage = () => {
 
   const [loading, setLoading] = useState(true);
   const [server, setServer] = useState<MCPServerDTO | null>(null);
+  const isServerDisabled = server ? server.status !== STATUS_ENABLED : false;
   const [tools, setTools] = useState<MCPToolDTO[]>([]);
   const [refs, setRefs] = useState<ReferencingWorkflow[]>([]);
   const [canEdit, setCanEdit] = useState(false);
@@ -353,6 +354,12 @@ export const MCPDetailPage = () => {
 
   const handleRunDebug = async () => {
     if (!selectedTool) {
+      return;
+    }
+    if (isServerDisabled) {
+      Toast.warning(
+        tr('服务已停用，请先启用服务后再调试', 'Server is disabled, please enable it before debugging'),
+      );
       return;
     }
     let parsed: Record<string, unknown> = {};
@@ -833,6 +840,19 @@ export const MCPDetailPage = () => {
                               className="flex items-center gap-[6px] shrink-0"
                               onClick={e => e.stopPropagation()}
                             >
+                              {isServerDisabled ? (
+                                <Tag
+                                  size="small"
+                                  color="yellow"
+                                  style={{
+                                    color: '#ad4e00',
+                                    backgroundColor: '#fff7e8',
+                                    borderColor: '#ffd591',
+                                  }}
+                                >
+                                  {tr('所属服务已停用', 'Server Disabled')}
+                                </Tag>
+                              ) : null}
                               <Switch
                                 size="small"
                                 checked={t.enabled}
@@ -864,15 +884,35 @@ export const MCPDetailPage = () => {
                     {tr('工具联调测试台', 'Live Tool Test Bench')}
                     {selectedTool ? ` · ${selectedTool.name}` : ''}
                   </span>
-                  <Button
-                    color="hgltplus"
-                    className="nc-btn-primary"
-                    disabled={!selectedTool}
-                    loading={debugging}
-                    onClick={handleRunDebug}
-                  >
-                    {tr('发起测试调用', 'Run Tool Call')}
-                  </Button>
+                  {isServerDisabled ? (
+                    <Tooltip
+                      content={tr(
+                        '服务已停用，请先启用服务后再调试',
+                        'Server is disabled. Please enable the server before debugging.',
+                      )}
+                    >
+                      <span className="inline-flex">
+                        <Button
+                          color="hgltplus"
+                          className="nc-btn-primary"
+                          disabled
+                          onClick={handleRunDebug}
+                        >
+                          {tr('发起测试调用', 'Run Tool Call')}
+                        </Button>
+                      </span>
+                    </Tooltip>
+                  ) : (
+                    <Button
+                      color="hgltplus"
+                      className="nc-btn-primary"
+                      disabled={!selectedTool}
+                      loading={debugging}
+                      onClick={handleRunDebug}
+                    >
+                      {tr('发起测试调用', 'Run Tool Call')}
+                    </Button>
+                  )}
                 </div>
 
                 {selectedTool ? (

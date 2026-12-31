@@ -30,8 +30,8 @@ interface EditorThemeState {
 // eslint-disable-next-line @typescript-eslint/naming-convention
 export const EditorThemeContext = createContext<EditorThemeState>({
   editorTheme: EditorTheme.Light,
-  setEditorTheme: _next => {
-    console.log(_next);
+  setEditorTheme: () => {
+    // Default noop setter before provider mounts
   },
   isDarkTheme: false,
 });

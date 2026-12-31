@@ -46,10 +46,17 @@ export const useUpdateRemoteChunk = ({
       onChunksChange?.(chunks);
       return;
     }
-    await updateSlice(chunk.slice_id, chunk.content ?? '');
-    const newChunks = updateChunks(chunks, chunk);
-    onUpdateChunk?.(chunk);
-    onChunksChange?.(newChunks);
+    try {
+      await updateSlice(chunk.slice_id, chunk.content ?? '');
+      const newChunks = updateChunks(chunks, chunk);
+      onUpdateChunk?.(chunk);
+      onChunksChange?.(newChunks);
+    } catch (error) {
+      const err = error as { msg?: string; message?: string } | null;
+      Toast.error(
+        err?.msg || err?.message || '切片更新失败，请稍后重试',
+      );
+    }
   };
 
   return {

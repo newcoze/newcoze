@@ -46,6 +46,8 @@ export interface LevelTextKnowledgeEditorProps {
   documentId: string;
   chunks: LevelDocumentChunk[];
   readonly?: boolean;
+  actionDisabled?: boolean;
+  actionDisabledTip?: string;
   selectionIDs?: string[];
   onChange?: (chunks: LevelDocumentChunk[]) => void;
   onDeleteChunk?: (chunk: LevelDocumentChunk) => void;
@@ -54,6 +56,8 @@ export const LevelTextKnowledgeEditor: React.FC<
   LevelTextKnowledgeEditorProps
 > = ({
   readonly,
+  actionDisabled,
+  actionDisabledTip,
   chunks: initialChunks,
   documentId,
   selectionIDs,
@@ -98,29 +102,41 @@ export const LevelTextKnowledgeEditor: React.FC<
   // Monitor right-click menu events
   useEventListener(
     'previewContextMenuItemAction',
-    useCallback(({ type, targetChunk, chunks: newChunks }) => {
-      if (type === 'delete') {
-        onDeleteChunk?.(targetChunk as LevelDocumentChunk);
-        newChunks && onChange?.(newChunks as LevelDocumentChunk[]);
-      }
-      if (type === 'edit') {
-        setActiveChunkWithLevel(targetChunk as LevelDocumentTreeNode);
-      }
-    }, []),
+    useCallback(
+      ({ type, targetChunk, chunks: newChunks }) => {
+        if (actionDisabled) {
+          return;
+        }
+        if (type === 'delete') {
+          onDeleteChunk?.(targetChunk as LevelDocumentChunk);
+          newChunks && onChange?.(newChunks as LevelDocumentChunk[]);
+        }
+        if (type === 'edit') {
+          setActiveChunkWithLevel(targetChunk as LevelDocumentTreeNode);
+        }
+      },
+      [actionDisabled],
+    ),
   );
 
   // Monitor floating edit bar events
   useEventListener(
     'hoverEditBarAction',
-    useCallback(({ type, targetChunk, chunks: newChunks }) => {
-      if (type === 'delete') {
-        onDeleteChunk?.(targetChunk as LevelDocumentChunk);
-        newChunks && onChange?.(newChunks as LevelDocumentChunk[]);
-      }
-      if (type === 'edit') {
-        setActiveChunkWithLevel(targetChunk as LevelDocumentTreeNode);
-      }
-    }, []),
+    useCallback(
+      ({ type, targetChunk, chunks: newChunks }) => {
+        if (actionDisabled) {
+          return;
+        }
+        if (type === 'delete') {
+          onDeleteChunk?.(targetChunk as LevelDocumentChunk);
+          newChunks && onChange?.(newChunks as LevelDocumentChunk[]);
+        }
+        if (type === 'edit') {
+          setActiveChunkWithLevel(targetChunk as LevelDocumentTreeNode);
+        }
+      },
+      [actionDisabled],
+    ),
   );
 
   useEffect(() => {
@@ -144,6 +160,8 @@ export const LevelTextKnowledgeEditor: React.FC<
           setActiveChunkWithLevel={setActiveChunkWithLevel}
           selectionIDs={selectionIDs}
           readonly={readonly}
+          actionDisabled={actionDisabled}
+          actionDisabledTip={actionDisabledTip}
           saveChunk={saveChunk}
           setChunks={setChunks}
         />
@@ -154,6 +172,8 @@ export const LevelTextKnowledgeEditor: React.FC<
 interface SingleContentProps {
   editor: Editor | null;
   readonly?: boolean;
+  actionDisabled?: boolean;
+  actionDisabledTip?: string;
   chunks: LevelDocumentChunk[];
   levelDocumentTree?: LevelDocumentTreeNode;
   selectionIDs?: string[];
@@ -172,6 +192,8 @@ const RenderContent = ({
   isActiveChunk,
   setActiveChunkWithLevel,
   readonly,
+  actionDisabled,
+  actionDisabledTip,
   editor,
   saveChunk,
   setChunks,
@@ -192,6 +214,8 @@ const RenderContent = ({
             isActiveChunk={isActiveChunk}
             setActiveChunkWithLevel={setActiveChunkWithLevel}
             readonly={readonly}
+            actionDisabled={actionDisabled}
+            actionDisabledTip={actionDisabledTip}
             setChunks={setChunks}
           />
         ))}
@@ -240,6 +264,9 @@ const RenderContent = ({
                   editor={editor}
                   editorContextMenuItemsRegistry={editorContextActionRegistry}
                   onBlur={newContent => {
+                    if (actionDisabled) {
+                      return;
+                    }
                     saveChunk?.(
                       updateChunkContent(
                         levelDocumentTree,
@@ -254,6 +281,8 @@ const RenderContent = ({
               <DocumentPreview
                 chunk={levelDocumentTree}
                 readonly={readonly}
+                actionDisabled={actionDisabled}
+                actionDisabledTip={actionDisabledTip}
                 chunks={chunks}
                 locateId={createLocateChunkId(levelDocumentTree.id)}
                 hoverEditBarActionsRegistry={hoverEditBarActionsContributes}

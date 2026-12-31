@@ -22,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 
+	"gopkg.in/yaml.v3"
 	"gorm.io/gorm"
 
 	crossworkflow "github.com/newcoze/newcoze/backend/crossdomain/workflow"
@@ -61,6 +62,8 @@ type UpdateSkillRequest struct {
 	Name        *string
 	Description *string
 	IconURI     *string
+	SkillMD     string // 非空时真实写入当前草稿 SKILL.md（支持完整含 frontmatter 的 Markdown 或纯正文）
+	ReleaseNote string // 可选透传字段，发布时由 publish 的 release_note 记录
 }
 
 type UpsertFileRequest struct {
@@ -194,47 +197,63 @@ func (s *serviceImpl) CreateSkill(ctx context.Context, req *CreateSkillRequest) 
 	if req == nil || req.SpaceID <= 0 {
 		return nil, errorx.New(errno.ErrSkillInvalidParamCode, errorx.KV("msg", "space_id is required"))
 	}
-	name := strings.TrimSpace(req.Name)
+	displayName := strings.TrimSpace(req.Name)
 	desc := strings.TrimSpace(req.Description)
 	skillMD := strings.TrimSpace(req.SkillMD)
 
-	var fm *entity.Frontmatter
-	var err error
+	var (
+		parsedFM *entity.Frontmatter
+		err      error
+	)
 	if skillMD != "" {
-		fm, _, err = ParseSkillMD(skillMD)
+		parsedFM, _, err = ParseSkillMD(skillMD)
+		if err != nil && !strings.HasPrefix(strings.TrimSpace(strings.TrimPrefix(skillMD, "\uFEFF")), "---") {
+			// 兼容纯 Markdown 正文入参（未写 frontmatter）：先补临时 frontmatter 解析，
+			// 后续统一用 slug 与 description 重写标准 frontmatter。
+			phName := strings.TrimSpace(req.Slug)
+			if ValidateSlug(phName) != nil {
+				phName = Slugify(displayName)
+			}
+			if ValidateSlug(phName) != nil {
+				phName = "skill"
+			}
+			phDesc := desc
+			if phDesc == "" {
+				phDesc = "Skill description"
+			}
+			yml, mErr := yaml.Marshal(map[string]any{"name": phName, "description": phDesc})
+			if mErr != nil {
+				return nil, errorx.New(errno.ErrSkillInvalidParamCode, errorx.KV("msg", mErr.Error()))
+			}
+			skillMD = fmt.Sprintf("---\n%s---\n\n%s", string(yml), skillMD)
+			parsedFM, _, err = ParseSkillMD(skillMD)
+		}
 		if err != nil {
 			return nil, errorx.New(errno.ErrSkillInvalidParamCode, errorx.KV("msg", err.Error()))
 		}
-		if name == "" {
-			name = fm.Name
+		if displayName == "" {
+			displayName = parsedFM.Name
 		}
 		if desc == "" {
-			desc = fm.Description
-		}
-		if name != fm.Name || desc != fm.Description {
-			skillMD, fm, err = UpdateSkillMDFrontmatter(skillMD, name, desc)
-			if err != nil {
-				return nil, errorx.New(errno.ErrSkillInvalidParamCode, errorx.KV("msg", err.Error()))
-			}
+			desc = parsedFM.Description
 		}
 	} else {
-		if name == "" {
+		if displayName == "" {
 			return nil, errorx.New(errno.ErrSkillInvalidParamCode, errorx.KV("msg", "name is required"))
 		}
 		if desc == "" {
 			return nil, errorx.New(errno.ErrSkillInvalidParamCode, errorx.KV("msg", "description is required"))
-		}
-		skillMD = GenerateDefaultSkillMD(name, desc)
-		fm, _, err = ParseSkillMD(skillMD)
-		if err != nil {
-			return nil, err
 		}
 	}
 
 	slugInput := strings.TrimSpace(req.Slug)
 	autoSuffix := false
 	if slugInput == "" {
-		slugInput = Slugify(name)
+		if parsedFM != nil && ValidateSlug(parsedFM.Name) == nil {
+			slugInput = parsedFM.Name
+		} else {
+			slugInput = Slugify(displayName)
+		}
 		autoSuffix = true
 	}
 	slug, err := s.ensureUniqueSlug(ctx, req.SpaceID, slugInput, autoSuffix)
@@ -242,11 +261,23 @@ func (s *serviceImpl) CreateSkill(ctx context.Context, req *CreateSkillRequest) 
 		return nil, err
 	}
 
+	// frontmatter.name 必须等于合法 slug，平台显示名（如中文名）单独存于 sk.Name，不占用 frontmatter name。
+	var fm *entity.Frontmatter
+	if skillMD != "" {
+		skillMD, fm, err = UpdateSkillMDFrontmatter(skillMD, slug, desc)
+	} else {
+		skillMD = GenerateDefaultSkillMD(slug, desc)
+		fm, _, err = ParseSkillMD(skillMD)
+	}
+	if err != nil {
+		return nil, errorx.New(errno.ErrSkillInvalidParamCode, errorx.KV("msg", err.Error()))
+	}
+
 	skillBytes := []byte(skillMD)
 	sk := &entity.Skill{
 		SpaceID:     req.SpaceID,
 		Slug:        slug,
-		Name:        fm.Name,
+		Name:        displayName,
 		Description: fm.Description,
 		IconURI:     strings.TrimSpace(req.IconURI),
 		Frontmatter: fm,
@@ -326,6 +357,18 @@ func (s *serviceImpl) ImportSkill(ctx context.Context, req *ImportSkillRequest) 
 		return nil, err
 	}
 
+	// 导入落盘时同样保证 SKILL.md frontmatter name 与目录 slug 一致。
+	for _, rf := range rawFiles {
+		if rf.Path == entity.SkillMDPath && !rf.IsBinary {
+			rebuilt, _, uErr := UpdateSkillMDFrontmatter(string(rf.Data), slug, "")
+			if uErr != nil {
+				return nil, errorx.New(errno.ErrSkillInvalidParamCode, errorx.KV("msg", uErr.Error()))
+			}
+			rf.Data = []byte(rebuilt)
+			rf.SHA256 = SHA256Hex(rf.Data)
+		}
+	}
+
 	skillID, err := s.repo.GenID(ctx)
 	if err != nil {
 		return nil, err
@@ -389,11 +432,22 @@ func (s *serviceImpl) ExportSkillZip(ctx context.Context, spaceID, skillID int64
 		}
 	}
 
+	zipSlug := sk.Slug
+	if err := ValidateSlug(zipSlug); err != nil {
+		zipSlug = Slugify(zipSlug)
+	}
 	rawFiles := make([]*RawImportFile, 0, len(files))
 	for _, f := range files {
 		data, readErr := s.ReadFileBytes(ctx, f)
 		if readErr != nil {
 			return "", nil, readErr
+		}
+		// 导出包内 SKILL.md 的 frontmatter.name 统一规范为合法 slug（兼容历史快照中中文 name），
+		// 目录名同为 <slug>/，其余 description/扩展字段与附加参考文件原样保留。
+		if f.Path == entity.SkillMDPath && !f.IsBinary {
+			if rebuilt, _, uErr := UpdateSkillMDFrontmatter(string(data), zipSlug, ""); uErr == nil {
+				data = []byte(rebuilt)
+			}
 		}
 		rawFiles = append(rawFiles, &RawImportFile{
 			Path:        f.Path,
@@ -401,14 +455,14 @@ func (s *serviceImpl) ExportSkillZip(ctx context.Context, spaceID, skillID int64
 			ContentType: f.ContentType,
 			Data:        data,
 			IsBinary:    f.IsBinary,
-			SHA256:      f.SHA256,
+			SHA256:      SHA256Hex(data),
 		})
 	}
-	zipBytes, err := BuildZipArchive(sk.Slug, rawFiles)
+	zipBytes, err := BuildZipArchive(zipSlug, rawFiles)
 	if err != nil {
 		return "", nil, err
 	}
-	filename := fmt.Sprintf("%s-%s.zip", sk.Slug, verLabel)
+	filename := fmt.Sprintf("%s-%s.zip", zipSlug, verLabel)
 	return filename, zipBytes, nil
 }
 
@@ -482,47 +536,101 @@ func (s *serviceImpl) UpdateSkill(ctx context.Context, req *UpdateSkillRequest) 
 		sk.IconURI = strings.TrimSpace(*req.IconURI)
 	}
 
-	needSyncSkillMD := false
-	newName := sk.Name
-	newDesc := sk.Description
+	needSyncSkillMD := strings.TrimSpace(req.SkillMD) != "" || req.Slug != nil
 	if req.Name != nil && strings.TrimSpace(*req.Name) != "" && strings.TrimSpace(*req.Name) != sk.Name {
-		newName = strings.TrimSpace(*req.Name)
-		needSyncSkillMD = true
+		sk.Name = strings.TrimSpace(*req.Name)
 	}
-	if req.Description != nil && strings.TrimSpace(*req.Description) != "" && strings.TrimSpace(*req.Description) != sk.Description {
-		newDesc = strings.TrimSpace(*req.Description)
-		needSyncSkillMD = true
+	if req.Description != nil && strings.TrimSpace(*req.Description) != "" {
+		if strings.TrimSpace(*req.Description) != sk.Description || strings.TrimSpace(req.SkillMD) == "" {
+			needSyncSkillMD = true
+		}
+		sk.Description = strings.TrimSpace(*req.Description)
+	}
+	if strings.TrimSpace(sk.Name) == "" {
+		sk.Name = sk.Slug
 	}
 
-	if needSyncSkillMD {
-		skillMDFile, err := s.repo.GetFile(ctx, sk.ID, entity.SkillMDPath)
-		if err != nil {
-			return nil, err
-		}
-		if skillMDFile != nil {
-			rebuilt, fm, err := UpdateSkillMDFrontmatter(skillMDFile.Content, newName, newDesc)
-			if err != nil {
-				return nil, errorx.New(errno.ErrSkillInvalidParamCode, errorx.KV("msg", err.Error()))
-			}
-			b := []byte(rebuilt)
-			sk.Name = fm.Name
-			sk.Description = fm.Description
-			sk.Frontmatter = fm
-			skillMDFile.Content = rebuilt
-			skillMDFile.SizeBytes = int64(len(b))
-			skillMDFile.SHA256 = SHA256Hex(b)
-			if _, err := s.repo.UpsertFile(ctx, skillMDFile, sk); err != nil {
-				return nil, err
-			}
-		} else {
-			sk.Name = newName
-			sk.Description = newDesc
-		}
-	}
+	// 先持久化元数据（slug/显示名/描述/icon），保证随后 UpsertFile 内部重读到的 slug 与显示名一致。
 	if err := s.repo.UpdateSkill(ctx, sk); err != nil {
 		return nil, err
 	}
+	if needSyncSkillMD {
+		descPtr := ""
+		hasDesc := req.Description != nil && strings.TrimSpace(*req.Description) != ""
+		if hasDesc {
+			descPtr = *req.Description
+		}
+		updated, err := s.updateSkillMDBody(ctx, sk, req.SkillMD, descPtr, hasDesc)
+		if err != nil {
+			return nil, err
+		}
+		return updated, nil
+	}
+	sk, err = s.mustGetSkillInSpace(ctx, req.SpaceID, req.ID)
+	if err != nil {
+		return nil, err
+	}
 	return sk, nil
+}
+
+// updateSkillMDBody 处理 skill/update 携带 skill_md 的正文写入：复用 file/upsert 的 UpsertFile 路径落盘草稿。
+func (s *serviceImpl) updateSkillMDBody(ctx context.Context, sk *entity.Skill, skillMDIn, explicitDesc string, hasExplicitDesc bool) (*entity.Skill, error) {
+	newDesc := sk.Description
+	if hasExplicitDesc && strings.TrimSpace(explicitDesc) != "" {
+		newDesc = strings.TrimSpace(explicitDesc)
+	}
+
+	targetMD := strings.TrimSpace(skillMDIn)
+	if targetMD != "" {
+		// 兼容直接传纯正文（无 --- frontmatter）的调用方式：用 slug 与描述包裹 frontmatter 保留原 description/扩展字段。
+		if _, _, pErr := ParseSkillMD(targetMD); pErr != nil {
+			baseDesc := newDesc
+			if baseDesc == "" {
+				baseDesc = "Skill description"
+			}
+			yml, mErr := yaml.Marshal(map[string]any{"name": sk.Slug, "description": baseDesc})
+			if mErr != nil {
+				return nil, errorx.New(errno.ErrSkillInvalidParamCode, errorx.KV("msg", mErr.Error()))
+			}
+			targetMD = fmt.Sprintf("---\n%s---\n\n%s\n", string(yml), strings.TrimSpace(skillMDIn))
+		}
+		descArg := ""
+		if hasExplicitDesc {
+			descArg = newDesc
+		}
+		rebuilt, fm, uErr := UpdateSkillMDFrontmatter(targetMD, sk.Slug, descArg)
+		if uErr != nil {
+			return nil, errorx.New(errno.ErrSkillInvalidParamCode, errorx.KV("msg", uErr.Error()))
+		}
+		targetMD = rebuilt
+		newDesc = fm.Description
+	} else {
+		// 未传 skill_md 仅改元数据时，也同步把草稿 frontmatter.name 归一为 slug。
+		skillMDFile, fErr := s.repo.GetFile(ctx, sk.ID, entity.SkillMDPath)
+		if fErr != nil {
+			return nil, fErr
+		}
+		if skillMDFile != nil {
+			rebuilt, fm, uErr := UpdateSkillMDFrontmatter(skillMDFile.Content, sk.Slug, newDesc)
+			if uErr != nil {
+				return nil, errorx.New(errno.ErrSkillInvalidParamCode, errorx.KV("msg", uErr.Error()))
+			}
+			targetMD = rebuilt
+			newDesc = fm.Description
+		} else {
+			targetMD = GenerateDefaultSkillMD(sk.Slug, newDesc)
+		}
+	}
+
+	if _, err := s.UpsertFile(ctx, &UpsertFileRequest{
+		SkillID: sk.ID,
+		SpaceID: sk.SpaceID,
+		Path:    entity.SkillMDPath,
+		Content: []byte(targetMD),
+	}); err != nil {
+		return nil, err
+	}
+	return s.mustGetSkillInSpace(ctx, sk.SpaceID, sk.ID)
 }
 
 func (s *serviceImpl) DeleteSkill(ctx context.Context, spaceID, id int64) error {
@@ -651,19 +759,30 @@ func (s *serviceImpl) UpsertFile(ctx context.Context, req *UpsertFileRequest) (*
 		return nil, errorx.New(errno.ErrSkillInvalidParamCode, errorx.KV("msg", fmt.Sprintf("skill cannot exceed %d files", MaxSkillFiles)))
 	}
 
+	contentBytes := req.Content
 	var updateSkillMeta *entity.Skill
 	if norm == entity.SkillMDPath {
-		fm, _, parseErr := ParseSkillMD(string(req.Content))
+		fm, _, parseErr := ParseSkillMD(string(contentBytes))
 		if parseErr != nil {
 			return nil, errorx.New(errno.ErrSkillInvalidParamCode, errorx.KV("msg", parseErr.Error()))
 		}
-		sk.Name = fm.Name
+		if fm.Name != sk.Slug {
+			rebuilt, fm2, uErr := UpdateSkillMDFrontmatter(string(contentBytes), sk.Slug, "")
+			if uErr != nil {
+				return nil, errorx.New(errno.ErrSkillInvalidParamCode, errorx.KV("msg", uErr.Error()))
+			}
+			contentBytes = []byte(rebuilt)
+			fm = fm2
+		}
+		if strings.TrimSpace(sk.Name) == "" {
+			sk.Name = sk.Slug
+		}
 		sk.Description = fm.Description
 		sk.Frontmatter = fm
 		updateSkillMeta = sk
 	}
 
-	content, objKey, err := s.storeBinaryIfNeeded(ctx, sk.SpaceID, sk.ID, norm, req.Content, isBin)
+	content, objKey, err := s.storeBinaryIfNeeded(ctx, sk.SpaceID, sk.ID, norm, contentBytes, isBin)
 	if err != nil {
 		return nil, err
 	}
@@ -673,8 +792,8 @@ func (s *serviceImpl) UpsertFile(ctx context.Context, req *UpsertFileRequest) (*
 		Path:        norm,
 		Category:    ClassifyFilePath(norm),
 		ContentType: DetectContentType(norm, isBin),
-		SizeBytes:   int64(len(req.Content)),
-		SHA256:      SHA256Hex(req.Content),
+		SizeBytes:   int64(len(contentBytes)),
+		SHA256:      SHA256Hex(contentBytes),
 		IsBinary:    isBin,
 		Content:     content,
 		ObjectKey:   objKey,
@@ -772,10 +891,24 @@ func (s *serviceImpl) PublishSkill(ctx context.Context, req *PublishSkillRequest
 	if skillMD == "" {
 		return nil, errorx.New(errno.ErrSkillInvalidParamCode, errorx.KV("msg", "SKILL.md is missing"))
 	}
-	fm, _, err := ParseSkillMD(skillMD)
+	// 发布快照同样规范 SKILL.md 的 frontmatter name 为 slug，并保留正文与扩展字段。
+	normalizedMD, fm, err := UpdateSkillMDFrontmatter(skillMD, sk.Slug, "")
 	if err != nil {
 		return nil, errorx.New(errno.ErrSkillInvalidParamCode, errorx.KV("msg", err.Error()))
 	}
+	snapshotFiles := make([]*entity.SkillFile, 0, len(files))
+	for _, f := range files {
+		if f.Path == entity.SkillMDPath {
+			cp := *f
+			cp.Content = normalizedMD
+			cp.SizeBytes = int64(len(normalizedMD))
+			cp.SHA256 = SHA256Hex([]byte(cp.Content))
+			snapshotFiles = append(snapshotFiles, &cp)
+		} else {
+			snapshotFiles = append(snapshotFiles, f)
+		}
+	}
+	files = snapshotFiles
 
 	verStr := strings.TrimSpace(req.Version)
 	if verStr == "" {
@@ -789,7 +922,19 @@ func (s *serviceImpl) PublishSkill(ctx context.Context, req *PublishSkillRequest
 		return nil, err
 	}
 	if existing != nil {
-		return nil, errorx.New(errno.ErrSkillConflictCode, errorx.KV("msg", fmt.Sprintf("version %q already exists", verStr)))
+		// 已下线 Skill 或已下线历史版本允许原版本号重新上线；当前在线 Skill 的同名在线版本仍拒绝冲突。
+		if sk.Status != entity.StatusOffline && existing.Status == entity.VersionStatusActive {
+			return nil, errorx.New(errno.ErrSkillConflictCode, errorx.KV("msg", fmt.Sprintf("version %q already exists and is online", verStr)))
+		}
+		releaseNote := strings.TrimSpace(req.ReleaseNote)
+		if err := s.repo.ActivateExistingVersion(ctx, sk.ID, verStr, releaseNote); err != nil {
+			return nil, errorx.New(errno.ErrSkillExecFailedCode, errorx.KV("msg", "版本重新上线失败，请稍后重试"))
+		}
+		if releaseNote != "" {
+			existing.ReleaseNote = releaseNote
+		}
+		existing.Status = entity.VersionStatusActive
+		return existing, nil
 	}
 
 	v := &entity.SkillVersion{
@@ -797,14 +942,21 @@ func (s *serviceImpl) PublishSkill(ctx context.Context, req *PublishSkillRequest
 		SpaceID:       sk.SpaceID,
 		Version:       verStr,
 		ReleaseNote:   strings.TrimSpace(req.ReleaseNote),
-		Name:          fm.Name,
+		Name:          sk.Name,
 		Description:   fm.Description,
 		Frontmatter:   fm,
 		FilesSnapshot: files,
 		Status:        entity.VersionStatusActive,
 		PublisherID:   req.PublisherID,
 	}
-	return s.repo.CreateVersion(ctx, v, true)
+	created, err := s.repo.CreateVersion(ctx, v, true)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.repo.SyncActiveVersionStatus(ctx, sk.ID, verStr); err != nil {
+		return nil, err
+	}
+	return created, nil
 }
 
 func (s *serviceImpl) UnpublishSkill(ctx context.Context, spaceID, skillID int64) (*entity.Skill, error) {
@@ -814,6 +966,9 @@ func (s *serviceImpl) UnpublishSkill(ctx context.Context, spaceID, skillID int64
 	}
 	sk.Status = entity.StatusOffline
 	if err := s.repo.UpdateSkill(ctx, sk); err != nil {
+		return nil, err
+	}
+	if err := s.repo.SetAllVersionsStatus(ctx, sk.ID, entity.VersionStatusOffline); err != nil {
 		return nil, err
 	}
 	return sk, nil

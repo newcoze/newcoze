@@ -23,6 +23,11 @@ import { type WithCustomStyle } from '@newcoze-workflow/base/types';
 import { CustomError } from '@newcoze-arch/bot-error';
 
 import { useObjectNodeIconUrl } from '@/utils/object-node-icon';
+import { SafeIconImg } from './safe-icon-img';
+export {
+  SafeIconImg,
+  type SafeIconImgProps,
+} from './safe-icon-img';
 export {
   NodeIconOutlined,
   type NodeIconOutlinedProps,
@@ -55,13 +60,13 @@ export const NodeIcon: FC<WithCustomStyle<NodeIconProps>> = props => {
   const objectIconUrl = useObjectNodeIconUrl(nodeData);
   const src = objectIconUrl || (nodeData?.icon as string | undefined);
 
-  if (!nodeEntity || !src) {
+  if (!nodeEntity) {
     return null;
   }
 
   return (
     <div className={className}>
-      <img
+      <SafeIconImg
         className="object-cover"
         src={src}
         alt={alt}

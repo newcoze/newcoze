@@ -18,6 +18,7 @@ package newcoze
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -65,8 +66,10 @@ type MCPToolDTO struct {
 	InputSchema  map[string]any `json:"input_schema"`
 	OutputSchema map[string]any `json:"output_schema"`
 	Enabled      bool           `json:"enabled"`
-	CreatedAt    int64          `json:"created_at"`
-	UpdatedAt    int64          `json:"updated_at"`
+	// EffectiveEnabled reflects serverEnabled && toolEnabled so callers can tell when a tool is unusable due to server disable.
+	EffectiveEnabled bool  `json:"effective_enabled"`
+	CreatedAt        int64 `json:"created_at"`
+	UpdatedAt        int64 `json:"updated_at"`
 }
 
 func toMCPServerDTO(ctx context.Context, svc service.Service, s *entity.Server) MCPServerDTO {
@@ -110,16 +113,17 @@ func toMCPToolDTO(t *entity.Tool) MCPToolDTO {
 		outSchema = map[string]any{}
 	}
 	return MCPToolDTO{
-		ID:           strconv.FormatInt(t.ID, 10),
-		ServerID:     strconv.FormatInt(t.ServerID, 10),
-		SpaceID:      strconv.FormatInt(t.SpaceID, 10),
-		Name:         t.Name,
-		Description:  t.Description,
-		InputSchema:  inSchema,
-		OutputSchema: outSchema,
-		Enabled:      t.Enabled,
-		CreatedAt:    t.CreatedAt,
-		UpdatedAt:    t.UpdatedAt,
+		ID:               strconv.FormatInt(t.ID, 10),
+		ServerID:         strconv.FormatInt(t.ServerID, 10),
+		SpaceID:          strconv.FormatInt(t.SpaceID, 10),
+		Name:             t.Name,
+		Description:      t.Description,
+		InputSchema:      inSchema,
+		OutputSchema:     outSchema,
+		Enabled:          t.Enabled,
+		EffectiveEnabled: t.Enabled,
+		CreatedAt:        t.CreatedAt,
+		UpdatedAt:        t.UpdatedAt,
 	}
 }
 
@@ -220,7 +224,10 @@ func UpdateMCPServer(ctx context.Context, c *app.RequestContext) {
 		TimeoutMs          int               `json:"timeout_ms"`
 		Status             *int16            `json:"status"`
 	}
-	if err := c.BindJSON(&req); err != nil {
+	rawBody := c.Request.Body()
+	var rawFields map[string]json.RawMessage
+	_ = json.Unmarshal(rawBody, &rawFields)
+	if err := json.Unmarshal(rawBody, &req); err != nil {
 		errJSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -244,20 +251,28 @@ func UpdateMCPServer(ctx context.Context, c *app.RequestContext) {
 		errJSON(c, http.StatusForbidden, "需要工作空间编辑权限")
 		return
 	}
+	_, descProvided := rawFields["description"]
+	_, iconProvided := rawFields["icon_uri"]
+	_, ptProvided := rawFields["passthrough_headers"]
+	_, timeoutProvided := rawFields["timeout_ms"]
 	updated, err := svc.UpdateServer(ctx, &service.UpdateServerRequest{
-		ID:                 serverID,
-		Name:               req.Name,
-		Description:        req.Description,
-		IconURI:            req.IconURI,
-		Endpoint:           req.Endpoint,
-		Transport:          req.Transport,
-		AuthType:           req.AuthType,
-		BearerToken:        req.BearerToken,
-		Headers:            req.Headers,
-		ClearSecret:        req.ClearSecret,
-		PassthroughHeaders: req.PassthroughHeaders,
-		TimeoutMs:          req.TimeoutMs,
-		Status:             req.Status,
+		ID:                         serverID,
+		Name:                       req.Name,
+		Description:                req.Description,
+		IconURI:                    req.IconURI,
+		Endpoint:                   req.Endpoint,
+		Transport:                  req.Transport,
+		AuthType:                   req.AuthType,
+		BearerToken:                req.BearerToken,
+		Headers:                    req.Headers,
+		ClearSecret:                req.ClearSecret,
+		PassthroughHeaders:         req.PassthroughHeaders,
+		TimeoutMs:                  req.TimeoutMs,
+		Status:                     req.Status,
+		DescriptionProvided:        descProvided,
+		IconURIProvided:            iconProvided,
+		PassthroughHeadersProvided: ptProvided,
+		TimeoutMsProvided:          timeoutProvided,
 	})
 	if err != nil {
 		writeMCPErr(c, err)
@@ -346,7 +361,9 @@ func GetMCPServerDetail(ctx context.Context, c *app.RequestContext) {
 
 	toolsDTO := make([]MCPToolDTO, 0, len(tools))
 	for _, t := range tools {
-		toolsDTO = append(toolsDTO, toMCPToolDTO(t))
+		dto := toMCPToolDTO(t)
+		dto.EffectiveEnabled = srv.IsEnabled() && t.Enabled
+		toolsDTO = append(toolsDTO, dto)
 	}
 	okJSON(c, map[string]any{
 		"server":                toMCPServerDTO(ctx, svc, srv),
@@ -424,6 +441,10 @@ func ListMCPServersWithTools(ctx context.Context, c *app.RequestContext) {
 		tools := toolsByServer[s.ID]
 		if tools == nil {
 			tools = []MCPToolDTO{}
+		} else {
+			for i := range tools {
+				tools[i].EffectiveEnabled = s.IsEnabled() && tools[i].Enabled
+			}
 		}
 		out = append(out, serverWithTools{
 			MCPServerDTO: toMCPServerDTO(ctx, svc, s),
@@ -637,6 +658,7 @@ func DebugMCPTool(ctx context.Context, c *app.RequestContext) {
 		ToolID       string            `json:"tool_id"`
 		Arguments    map[string]any    `json:"arguments"`
 		ExtraHeaders map[string]string `json:"extra_headers"`
+		ForceDebug   bool              `json:"force_debug"`
 	}
 	if err := c.BindJSON(&req); err != nil {
 		errJSON(c, http.StatusBadRequest, err.Error())
@@ -654,8 +676,28 @@ func DebugMCPTool(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 	uid := ctxutil.MustGetUIDFromCtx(ctx)
-	if err := permission.RequireSpaceRole(ctx, tool.SpaceID, uid, permission.ActionRead); err != nil {
-		errJSON(c, http.StatusForbidden, "无权访问该工作空间")
+	if err := permission.RequireSpaceRole(ctx, tool.SpaceID, uid, permission.ActionWrite); err != nil {
+		errJSON(c, http.StatusForbidden, "需要工作空间编辑权限")
+		return
+	}
+	srv, err := svc.GetServer(ctx, tool.ServerID)
+	if err != nil || srv == nil {
+		errJSON(c, http.StatusNotFound, "MCP 服务不存在")
+		return
+	}
+	if req.ForceDebug {
+		// force_debug bypasses disabled switches: restrict to server creator with edit permission.
+		if srv.CreatorID != uid {
+			errJSON(c, http.StatusForbidden, "强制调试（force_debug）仅限该 MCP 服务创建者且具备工作空间编辑权限的用户使用")
+			return
+		}
+	} else if !srv.IsEnabled() || !tool.Enabled {
+		msg := "该 MCP 服务/工具已停用，请先启用后再调试"
+		c.JSON(http.StatusOK, map[string]any{
+			"code": errno.ErrMCPExecFailedCode,
+			"msg":  msg,
+			"data": map[string]any{"ok": false, "error": msg},
+		})
 		return
 	}
 	res, _, err := svc.CallTool(ctx, &service.CallToolRequest{
@@ -663,7 +705,7 @@ func DebugMCPTool(ctx context.Context, c *app.RequestContext) {
 		ToolID:        tool.ID,
 		Arguments:     req.Arguments,
 		ExtraHeaders:  req.ExtraHeaders,
-		AllowDisabled: true,
+		AllowDisabled: req.ForceDebug,
 	})
 	if err != nil {
 		okJSON(c, map[string]any{

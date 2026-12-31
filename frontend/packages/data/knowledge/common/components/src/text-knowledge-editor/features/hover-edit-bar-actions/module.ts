@@ -22,6 +22,7 @@ export interface HoverEditBarActionProps {
   chunk: Chunk;
   chunks?: Chunk[];
   disabled?: boolean;
+  disabledTip?: string;
   onChunksChange?: (chunks: Chunk[]) => void;
 }
 

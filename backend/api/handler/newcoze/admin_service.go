@@ -99,17 +99,17 @@ func GetPublicConfig(ctx context.Context, c *app.RequestContext) {
 // ---------------- Users (Admin Only) ----------------
 
 type adminUserDTO struct {
-	UserID      string             `json:"user_id"`
-	Name        string             `json:"name"`
-	UniqueName  string             `json:"unique_name"`
-	Email       string             `json:"email"`
-	Description string             `json:"description"`
-	AvatarURL   string             `json:"avatar_url"`
-	Locale      string             `json:"locale"`
-	IsAdmin     bool               `json:"is_admin"`
-	Status      int16              `json:"status"`
-	CreatedAt   int64              `json:"created_at"`
-	UpdatedAt   int64              `json:"updated_at"`
+	UserID      string              `json:"user_id"`
+	Name        string              `json:"name"`
+	UniqueName  string              `json:"unique_name"`
+	Email       string              `json:"email"`
+	Description string              `json:"description"`
+	AvatarURL   string              `json:"avatar_url"`
+	Locale      string              `json:"locale"`
+	IsAdmin     bool                `json:"is_admin"`
+	Status      int16               `json:"status"`
+	CreatedAt   int64               `json:"created_at"`
+	UpdatedAt   int64               `json:"updated_at"`
 	Spaces      []adminUserSpaceDTO `json:"spaces"`
 }
 
@@ -229,6 +229,10 @@ func AdminResetUserPassword(ctx context.Context, c *app.RequestContext) {
 	uid, err := parseIDParam(c.Param("id"))
 	if err != nil {
 		errJSON(c, http.StatusBadRequest, "invalid user id")
+		return
+	}
+	if _, ok := c.GetQuery("password"); ok {
+		errJSON(c, http.StatusBadRequest, "密码参数必须通过请求体提交，不支持 URL 参数传递")
 		return
 	}
 	var req struct {
@@ -409,6 +413,53 @@ func AdminReplaceSpaceMembers(ctx context.Context, c *app.RequestContext) {
 
 // ---------------- Space-bound API Keys (Admin Only) ----------------
 
+type adminAPIKeyDTO struct {
+	ID            int64                   `json:"id,string"`
+	SpaceID       int64                   `json:"space_id,string"`
+	AllSpaces     bool                    `json:"all_spaces"`
+	SpaceIDs      entity.Int64StringSlice `json:"space_ids"`
+	Name          string                  `json:"name"`
+	KeyPrefix     string                  `json:"key_prefix"`
+	PlainKey      string                  `json:"api_key,omitempty"`
+	Scopes        []string                `json:"scopes"`
+	Status        int16                   `json:"status"`
+	ExpiredAtMs   int64                   `json:"expired_at_ms"`
+	LastUsedAtMs  int64                   `json:"last_used_at_ms"`
+	CreatedBy     int64                   `json:"created_by,string"`
+	CreatedAtMs   int64                   `json:"created_at_ms"`
+	UpdatedAtMs   int64                   `json:"updated_at_ms"`
+	Expired       bool                    `json:"expired"`
+	DisplayStatus string                  `json:"display_status"`
+}
+
+func newAdminAPIKeyDTO(k *entity.ApiKey, nowMs int64) adminAPIKeyDTO {
+	expired := k.ExpiredAtMs > 0 && nowMs > k.ExpiredAtMs
+	displayStatus := "disabled"
+	if expired {
+		displayStatus = "expired"
+	} else if k.Status == entity.ApiKeyStatusActive {
+		displayStatus = "enabled"
+	}
+	return adminAPIKeyDTO{
+		ID:            k.ID,
+		SpaceID:       k.SpaceID,
+		AllSpaces:     k.AllSpaces,
+		SpaceIDs:      k.SpaceIDs,
+		Name:          k.Name,
+		KeyPrefix:     k.KeyPrefix,
+		PlainKey:      k.PlainKey,
+		Scopes:        k.Scopes,
+		Status:        k.Status,
+		ExpiredAtMs:   k.ExpiredAtMs,
+		LastUsedAtMs:  k.LastUsedAtMs,
+		CreatedBy:     k.CreatedBy,
+		CreatedAtMs:   k.CreatedAtMs,
+		UpdatedAtMs:   k.UpdatedAtMs,
+		Expired:       expired,
+		DisplayStatus: displayStatus,
+	}
+}
+
 func AdminListAPIKeys(ctx context.Context, c *app.RequestContext) {
 	page, pageSize := parsePageParams(c)
 	var spaceID int64
@@ -429,7 +480,15 @@ func AdminListAPIKeys(ctx context.Context, c *app.RequestContext) {
 		errJSON(c, http.StatusInternalServerError, err.Error())
 		return
 	}
-	okJSON(c, map[string]any{"list": resp.ApiKeys, "total": resp.Total, "page": page, "page_size": pageSize})
+	nowMs := time.Now().UnixMilli()
+	list := make([]adminAPIKeyDTO, 0, len(resp.ApiKeys))
+	for _, k := range resp.ApiKeys {
+		if k == nil {
+			continue
+		}
+		list = append(list, newAdminAPIKeyDTO(k, nowMs))
+	}
+	okJSON(c, map[string]any{"list": list, "total": resp.Total, "page": page, "page_size": pageSize})
 }
 
 func AdminCreateAPIKey(ctx context.Context, c *app.RequestContext) {
@@ -440,10 +499,25 @@ func AdminCreateAPIKey(ctx context.Context, c *app.RequestContext) {
 		Name        string   `json:"name"`
 		Scopes      []string `json:"scopes"`
 		ExpiredAtMs int64    `json:"expired_at_ms"`
+		ExpiredDays int64    `json:"expired_days"`
 	}
 	if err := c.BindJSON(&req); err != nil {
 		errJSON(c, http.StatusBadRequest, err.Error())
 		return
+	}
+	if req.ExpiredDays < 0 {
+		errJSON(c, http.StatusBadRequest, "expired_days 必须为正整数，0 表示未指定")
+		return
+	}
+	expiredAtMs := req.ExpiredAtMs
+	if req.ExpiredDays > 0 && expiredAtMs == 0 {
+		const dayMs int64 = 24 * 3600 * 1000
+		nowMs := time.Now().UnixMilli()
+		if req.ExpiredDays > 365000 {
+			errJSON(c, http.StatusBadRequest, "expired_days 超出有效范围，必须为正整数且不超过 365000")
+			return
+		}
+		expiredAtMs = nowMs + req.ExpiredDays*dayMs
 	}
 	var (
 		sid      int64
@@ -488,14 +562,14 @@ func AdminCreateAPIKey(ctx context.Context, c *app.RequestContext) {
 		SpaceIDs:    spaceIDs,
 		Name:        strings.TrimSpace(req.Name),
 		Scopes:      req.Scopes,
-		ExpiredAtMs: req.ExpiredAtMs,
+		ExpiredAtMs: expiredAtMs,
 		CreatedBy:   creatorID,
 	})
 	if err != nil {
 		errJSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	okJSON(c, created)
+	okJSON(c, newAdminAPIKeyDTO(created, time.Now().UnixMilli()))
 }
 
 func AdminUpdateAPIKeySpaces(ctx context.Context, c *app.RequestContext) {

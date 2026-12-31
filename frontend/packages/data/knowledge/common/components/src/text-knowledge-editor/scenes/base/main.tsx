@@ -30,6 +30,8 @@ export interface BaseTextKnowledgeEditorProps {
   chunks: DocumentChunk[];
   documentId: string;
   readonly?: boolean;
+  actionDisabled?: boolean;
+  actionDisabledTip?: string;
   onChange?: (chunks: DocumentChunk[]) => void;
   onAddChunk?: (chunk: DocumentChunk) => void;
   onDeleteChunk?: (chunk: DocumentChunk) => void;
@@ -39,6 +41,8 @@ export const BaseTextKnowledgeEditor = ({
   chunks: initialChunks,
   documentId,
   readonly = false,
+  actionDisabled = false,
+  actionDisabledTip,
   onChange,
   onAddChunk,
   onDeleteChunk,
@@ -68,6 +72,9 @@ export const BaseTextKnowledgeEditor = ({
     'previewContextMenuItemAction',
     useCallback(
       ({ type, newChunk, chunks: newChunks, targetChunk }) => {
+        if (actionDisabled) {
+          return;
+        }
         if (type === 'add-after') {
           newChunk && setActiveChunk(newChunk);
           newChunks && setChunks(newChunks);
@@ -84,7 +91,7 @@ export const BaseTextKnowledgeEditor = ({
           setActiveChunk(targetChunk);
         }
       },
-      [onDeleteChunk, onChange],
+      [actionDisabled, onDeleteChunk, onChange],
     ),
   );
 
@@ -93,6 +100,9 @@ export const BaseTextKnowledgeEditor = ({
     'hoverEditBarAction',
     useCallback(
       ({ type, targetChunk, chunks: newChunks, newChunk }) => {
+        if (actionDisabled) {
+          return;
+        }
         if (type === 'add-after') {
           newChunk && setActiveChunk(newChunk);
           newChunks && setChunks(newChunks);
@@ -109,7 +119,7 @@ export const BaseTextKnowledgeEditor = ({
           setActiveChunk(targetChunk);
         }
       },
-      [onDeleteChunk, onChange],
+      [actionDisabled, onDeleteChunk, onChange],
     ),
   );
 
@@ -132,6 +142,10 @@ export const BaseTextKnowledgeEditor = ({
                   editor={editor}
                   editorContextMenuItemsRegistry={editorContextActionRegistry}
                   onBlur={content => {
+                    if (actionDisabled) {
+                      setActiveChunk(null);
+                      return;
+                    }
                     saveChunk({
                       ...activeChunk,
                       content,
@@ -145,6 +159,8 @@ export const BaseTextKnowledgeEditor = ({
                 chunk={chunk}
                 chunks={chunks}
                 readonly={readonly}
+                actionDisabled={actionDisabled}
+                actionDisabledTip={actionDisabledTip}
                 onActivateEditMode={setActiveChunk}
                 hoverEditBarActionsRegistry={hoverEditBarActionsContributes}
                 previewContextMenuItemsRegistry={

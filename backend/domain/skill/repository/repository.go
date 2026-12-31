@@ -643,3 +643,45 @@ func (r *Repository) ListVersions(ctx context.Context, skillID int64, includeSna
 	}
 	return out, nil
 }
+
+// SetAllVersionsStatus updates status for all versions of a skill (used when unpublishing).
+func (r *Repository) SetAllVersionsStatus(ctx context.Context, skillID int64, status int16) error {
+	return r.db.WithContext(ctx).Model(&skillVersionModel{}).Where("skill_id = ?", skillID).Update("status", status).Error
+}
+
+// SyncActiveVersionStatus keeps only the currently published version in VersionStatusActive and others offline.
+func (r *Repository) SyncActiveVersionStatus(ctx context.Context, skillID int64, activeVersion string) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&skillVersionModel{}).Where("skill_id = ?", skillID).Update("status", entity.VersionStatusOffline).Error; err != nil {
+			return err
+		}
+		if activeVersion == "" {
+			return nil
+		}
+		return tx.Model(&skillVersionModel{}).Where("skill_id = ? AND version = ?", skillID, activeVersion).
+			Update("status", entity.VersionStatusActive).Error
+	})
+}
+
+// ActivateExistingVersion re-activates an existing historical version and updates the Skill publish pointer atomically.
+func (r *Repository) ActivateExistingVersion(ctx context.Context, skillID int64, version, releaseNote string) error {
+	now := time.Now().UnixMilli()
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&skillVersionModel{}).Where("skill_id = ?", skillID).Update("status", entity.VersionStatusOffline).Error; err != nil {
+			return err
+		}
+		vUpdates := map[string]any{"status": entity.VersionStatusActive}
+		if strings.TrimSpace(releaseNote) != "" {
+			vUpdates["release_note"] = strings.TrimSpace(releaseNote)
+		}
+		if err := tx.Model(&skillVersionModel{}).Where("skill_id = ? AND version = ?", skillID, version).Updates(vUpdates).Error; err != nil {
+			return err
+		}
+		return tx.Model(&skillModel{}).Where("id = ?", skillID).Updates(map[string]any{
+			"status":         entity.StatusPublished,
+			"latest_version": version,
+			"published_at":   now,
+			"updated_at":     now,
+		}).Error
+	})
+}

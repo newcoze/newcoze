@@ -19,6 +19,7 @@ package conversation
 import (
 	"context"
 	"strconv"
+	"strings"
 
 	crossconversation "github.com/newcoze/newcoze/backend/crossdomain/conversation"
 	conventity "github.com/newcoze/newcoze/backend/domain/conversation/conversation/entity"
@@ -57,18 +58,69 @@ func (c *ConversationListConfig) Build(_ context.Context, ns *schema.NodeSchema,
 	return &ConversationList{}, nil
 }
 
-func (c *ConversationList) Invoke(ctx context.Context, _ map[string]any) (map[string]any, error) {
+func optionalNonNegativeInt(in map[string]any, key string, def int) int {
+	v, ok := in[key]
+	if !ok || v == nil {
+		return def
+	}
+	switch n := v.(type) {
+	case int:
+		if n >= 0 {
+			return n
+		}
+	case int64:
+		if n >= 0 {
+			return int(n)
+		}
+	case float64:
+		if n >= 0 {
+			return int(n)
+		}
+	case string:
+		if parsed, err := strconv.Atoi(strings.TrimSpace(n)); err == nil && parsed >= 0 {
+			return parsed
+		}
+	}
+	return def
+}
+
+func (c *ConversationList) Invoke(ctx context.Context, in map[string]any) (map[string]any, error) {
 	execCtx := execute.GetExeCtx(ctx)
+
+	limit := optionalNonNegativeInt(in, "limit", 100)
+	if limit <= 0 {
+		limit = 100
+	}
+	if limit > 1000 {
+		limit = 1000
+	}
+	offset := optionalNonNegativeInt(in, "offset", 0)
+
+	queryLimit := limit
+	if offset > 0 {
+		queryLimit = offset + limit
+	}
 
 	convs, _, err := crossconversation.DefaultSVC().List(ctx, &conventity.ListMeta{
 		SpaceID:    execCtx.ExeCfg.SpaceID,
 		WorkflowID: execCtx.ExeCfg.ID,
 		Env:        execEnvString(execCtx.ExeCfg.Mode),
-		Limit:      100,
+		Limit:      queryLimit,
 		Page:       1,
 	})
 	if err != nil {
 		return nil, err
+	}
+
+	if offset > 0 {
+		if offset >= len(convs) {
+			convs = convs[:0]
+		} else {
+			convs = convs[offset:]
+		}
+	}
+	if len(convs) > limit {
+		convs = convs[:limit]
 	}
 
 	resultList := make([]any, len(convs))

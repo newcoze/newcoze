@@ -142,9 +142,84 @@ func newPromptsWithChatHistory(prompts *prompts, cfg *vo.ChatHistorySetting, mod
 }
 
 func getModelProcessingInfo(ctx context.Context, mwi ModelWithInfo) (*developer_api.ModelAbility, bool) {
+	if mwi == nil {
+		return &developer_api.ModelAbility{}, false
+	}
 	mInfo := mwi.Info(ctx)
+	if mInfo == nil {
+		return &developer_api.ModelAbility{}, false
+	}
 
 	return mInfo.Capability, mInfo.EnableBase64URL
+}
+
+func cloneSchemaMessage(msg *schema.Message) *schema.Message {
+	if msg == nil {
+		return nil
+	}
+	cp := *msg
+	if msg.MultiContent != nil {
+		cp.MultiContent = make([]schema.ChatMessagePart, len(msg.MultiContent))
+		copy(cp.MultiContent, msg.MultiContent)
+	}
+	return &cp
+}
+
+func chatHistoryFromExeCfg(ctx context.Context, maxRounds int64) []*schema.Message {
+	exeCtx := execute.GetExeCtx(ctx)
+	if exeCtx == nil {
+		return nil
+	}
+
+	scMessages := exeCtx.ExeCfg.ConversationHistorySchemaMessages
+	if len(scMessages) == 0 && len(exeCtx.ExeCfg.ConversationHistory) > 0 {
+		sectionID := exeCtx.ExeCfg.SectionID
+		built := make([]*schema.Message, 0, len(exeCtx.ExeCfg.ConversationHistory))
+		for _, m := range exeCtx.ExeCfg.ConversationHistory {
+			if m == nil {
+				continue
+			}
+			if sectionID != nil && *sectionID != 0 && m.SectionID != 0 && m.SectionID != *sectionID {
+				continue
+			}
+			content, err := nodes.ConvertMessageToString(ctx, m)
+			if err != nil {
+				logs.CtxWarnf(ctx, "failed to convert history message to string: %v", err)
+				continue
+			}
+			built = append(built, &schema.Message{Role: m.Role, Content: content})
+		}
+		scMessages = built
+	}
+
+	if len(scMessages) == 0 {
+		return nil
+	}
+
+	if maxRounds > 0 {
+		count := 0
+		startIdx := 0
+		for i := len(scMessages) - 1; i >= 0; i-- {
+			if scMessages[i] != nil && scMessages[i].Role == schema.User {
+				count++
+			}
+			if count >= int(maxRounds) {
+				startIdx = i
+				break
+			}
+		}
+		if startIdx < len(scMessages) {
+			scMessages = scMessages[startIdx:]
+		}
+	}
+
+	out := make([]*schema.Message, 0, len(scMessages))
+	for _, m := range scMessages {
+		if cp := cloneSchemaMessage(m); cp != nil {
+			out = append(out, cp)
+		}
+	}
+	return out
 }
 
 func (pl *promptTpl) render(ctx context.Context, vs map[string]any,
@@ -417,14 +492,19 @@ func (p *promptsWithChatHistory) Format(ctx context.Context, vs map[string]any, 
 		return baseMessages, nil
 	}
 
-	historyMessages, ok := ctxcache.Get[[]*schema.Message](ctx, chatHistoryKey)
-
-	if !ok || len(historyMessages) == 0 {
-		logs.CtxWarnf(ctx, "conversation history is empty")
-		return baseMessages, nil
+	historyMessages := chatHistoryFromExeCfg(ctx, p.cfg.ChatHistoryRound)
+	if len(historyMessages) == 0 {
+		if cached, ok := ctxcache.Get[[]*schema.Message](ctx, chatHistoryKey); ok && len(cached) > 0 {
+			for _, m := range cached {
+				if cp := cloneSchemaMessage(m); cp != nil {
+					historyMessages = append(historyMessages, cp)
+				}
+			}
+		}
 	}
 
 	if len(historyMessages) == 0 {
+		logs.CtxWarnf(ctx, "conversation history is empty")
 		return baseMessages, nil
 	}
 

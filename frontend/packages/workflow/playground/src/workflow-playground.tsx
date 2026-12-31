@@ -67,7 +67,6 @@ export const WorkflowPlayground = forwardRef<
   WorkflowPlaygroundRef,
   WorkflowPlaygroundProps
 >(({ spaceId = PUBLIC_SPACE_ID, parentContainer, ...props }, ref) => {
-  console.log('debugger workflow playground');
   const { spaceList, setSpace, fetchSpaces, checkSpaceID, inited } =
     useSpaceStore(
       useShallow(store => ({
