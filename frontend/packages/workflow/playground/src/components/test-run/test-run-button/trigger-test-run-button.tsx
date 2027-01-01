@@ -20,7 +20,7 @@
 import { useMemo, useState } from 'react';
 
 import { getTriggerId } from '@newcoze-workflow/nodes';
-import { I18n } from '@newcoze-arch/i18n';
+import { I18n, type I18nKeysNoOptionsType } from '@newcoze-arch/i18n';
 import {
   IconCozPlayCircle,
   IconCozStopCircle,
@@ -36,6 +36,8 @@ import {
   useFloatLayoutService,
   useTestRunReporterService,
 } from '@/hooks';
+
+import { useIsSpaceViewer } from '../hooks/use-is-space-viewer';
 
 type TriggerTestRunButtonProps = Pick<
   ButtonProps,
@@ -66,6 +68,7 @@ export const TriggerTestRunButton: React.FC<
   } = execState;
 
   const [canceling, setCanceling] = useState(false);
+  const isViewer = useIsSpaceViewer();
   /** The triggerId is directly obtained from a cache map, not reactive, and may not be available when the component is initialized */
   const [innerTriggerId, setInnerTriggerId] = useState(
     props.triggerId ?? getTriggerId(workflowId),
@@ -73,10 +76,14 @@ export const TriggerTestRunButton: React.FC<
 
   /**
    * No practice running
-   * 1. Saving process
-   * 2. Process in freeze
+   * 1. Viewer role
+   * 2. Saving process
+   * 3. Process in freeze
    */
-  const disabled = useMemo(() => saving || !!frozen, [saving, frozen]);
+  const disabled = useMemo(
+    () => isViewer || saving || !!frozen,
+    [isViewer, saving, frozen],
+  );
 
   /**
    * Cancel practice run
@@ -90,6 +97,9 @@ export const TriggerTestRunButton: React.FC<
   );
 
   const handleTestRun = async () => {
+    if (isViewer) {
+      return;
+    }
     testRunReporterService.tryStart({
       scene: 'trigger',
     });
@@ -130,7 +140,7 @@ export const TriggerTestRunButton: React.FC<
     );
   }
 
-  return (
+  const button = (
     <IconButton
       color="secondary"
       disabled={disabled}
@@ -139,4 +149,20 @@ export const TriggerTestRunButton: React.FC<
       {...props}
     />
   );
+
+  if (isViewer) {
+    return (
+      <Tooltip
+        content={I18n.t(
+          'workflow_testrun_viewer_disabled_tip' as I18nKeysNoOptionsType,
+          {},
+          '只读成员无试运行执行权限',
+        )}
+      >
+        <span className="inline-flex">{button}</span>
+      </Tooltip>
+    );
+  }
+
+  return button;
 };

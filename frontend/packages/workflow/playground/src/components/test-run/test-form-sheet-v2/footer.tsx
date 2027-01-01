@@ -16,17 +16,18 @@
 
 import React, { useMemo } from 'react';
 
-import { I18n } from '@newcoze-arch/i18n';
+import { I18n, type I18nKeysNoOptionsType } from '@newcoze-arch/i18n';
 import {
   IconCozPlayFill,
   IconCozStopCircle,
 } from '@coze-arch/coze-design/icons';
-import { Button } from '@coze-arch/coze-design';
+import { Button, Tooltip } from '@coze-arch/coze-design';
 import { type FlowNodeEntity } from '@flowgram-adapter/free-layout-editor';
 
 import { useExecStateEntity } from '@/hooks';
 
 import { useTestRunStatus } from '../hooks/use-test-run-status';
+import { useIsSpaceViewer } from '../hooks/use-is-space-viewer';
 import { useCancelTestRun } from '../hooks/use-cancel-test-run';
 import { START_NODE_ID } from '../constants';
 
@@ -34,14 +35,17 @@ import styles from './styles.module.less';
 
 interface TestFormSheetFooterV2Props {
   node?: FlowNodeEntity;
+  disabled?: boolean;
   onClick?: (e: React.MouseEvent) => void;
 }
 
 const TestRunFlowButton: React.FC<{
+  disabled?: boolean;
   onClick?: (e: React.MouseEvent) => void;
-}> = ({ onClick }) => {
+}> = ({ disabled: customDisabled, onClick }) => {
   const { loading, disabled, saveLoading, running } =
     useTestRunStatus(START_NODE_ID);
+  const isViewer = useIsSpaceViewer();
   const { cancelTestRun, canceling } = useCancelTestRun();
   const {
     config: { executeId },
@@ -55,26 +59,43 @@ const TestRunFlowButton: React.FC<{
     [saveLoading],
   );
   // It is running and has an execution id to cancel.
-  return running ? (
+  if (running) {
+    return (
+      <Button
+        icon={<IconCozStopCircle />}
+        onClick={cancelTestRun}
+        disabled={canceling || (!executeId && disabled)}
+        color="primary"
+      >
+        {I18n.t('devops_publish_changelog_generate_stop')}
+      </Button>
+    );
+  }
+  const button = (
     <Button
-      icon={<IconCozStopCircle />}
-      onClick={cancelTestRun}
-      disabled={canceling || (!executeId && disabled)}
-      color="primary"
-    >
-      {I18n.t('devops_publish_changelog_generate_stop')}
-    </Button>
-  ) : (
-    <Button
-      disabled={disabled}
+      disabled={disabled || customDisabled || isViewer}
       loading={loading}
       icon={<IconCozPlayFill />}
       color="green"
-      onClick={onClick}
+      onClick={isViewer ? undefined : onClick}
     >
       {text}
     </Button>
   );
+  if (isViewer) {
+    return (
+      <Tooltip
+        content={I18n.t(
+          'workflow_testrun_viewer_disabled_tip' as I18nKeysNoOptionsType,
+          {},
+          '只读成员无试运行执行权限',
+        )}
+      >
+        <span className="inline-flex">{button}</span>
+      </Tooltip>
+    );
+  }
+  return button;
 };
 export const TestRunNodeButton: React.FC<{
   node: FlowNodeEntity;
@@ -113,13 +134,14 @@ export const TestRunNodeButton: React.FC<{
 
 export const TestFormSheetFooterV2: React.FC<TestFormSheetFooterV2Props> = ({
   node,
+  disabled,
   onClick,
 }) => (
   <div className={styles['test-form-sheet-footer-v2']}>
     {node ? (
-      <TestRunNodeButton node={node} onClick={onClick} />
+      <TestRunNodeButton node={node} disabled={disabled} onClick={onClick} />
     ) : (
-      <TestRunFlowButton onClick={onClick} />
+      <TestRunFlowButton disabled={disabled} onClick={onClick} />
     )}
   </div>
 );

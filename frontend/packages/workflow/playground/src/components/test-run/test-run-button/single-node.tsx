@@ -23,7 +23,7 @@ import {
 import { type WorkflowNodeEntity } from '@flowgram-adapter/free-layout-editor';
 import { useValidationService } from '@newcoze-workflow/base/services';
 import { StandardNodeType, useNodeTestId } from '@newcoze-workflow/base';
-import { I18n } from '@newcoze-arch/i18n';
+import { I18n, type I18nKeysNoOptionsType } from '@newcoze-arch/i18n';
 import {
   IconCozPlayFill,
   IconCozStopCircle,
@@ -35,6 +35,7 @@ import { LayoutPanelKey } from '@/constants';
 
 import { useTestRunStatus } from '../hooks/use-test-run-status';
 import { useTestFormSchema } from '../hooks/use-test-form-schema';
+import { useIsSpaceViewer } from '../hooks/use-is-space-viewer';
 import { useCancelTestRun } from '../hooks/use-cancel-test-run';
 import {
   useGlobalState,
@@ -55,6 +56,7 @@ export const TestRunSingleNodeButton: React.FC = () => {
   const { playgroundProps } = useGlobalState();
 
   const { loading, disabled, isMineRunning } = useTestRunStatus(node.id);
+  const isViewer = useIsSpaceViewer();
   const testFormState = useTestFormState();
   const { cancelTestRun, canceling } = useCancelTestRun();
   const { generate } = useTestFormSchema(node);
@@ -62,6 +64,10 @@ export const TestRunSingleNodeButton: React.FC = () => {
   const handleOpenTestFormV2 = useCallback(
     async e => {
       e.stopPropagation();
+
+      if (isViewer) {
+        return;
+      }
 
       testRunReporterService.tryStart({
         scene: 'node',
@@ -101,7 +107,7 @@ export const TestRunSingleNodeButton: React.FC = () => {
       runService.clearTestRun();
       runService.testRunOneNode({ nodeId: node.id });
     },
-    [testFormState],
+    [isViewer, testFormState],
   );
 
   /**
@@ -135,6 +141,29 @@ export const TestRunSingleNodeButton: React.FC = () => {
           disabled={canceling}
           data-testid={getNodeSetterId('testonenode_cancel')}
         />
+      </Tooltip>
+    );
+  }
+
+  if (isViewer) {
+    return (
+      <Tooltip
+        key={`${node.id}-test-run-viewer-disabled`}
+        content={I18n.t(
+          'workflow_testrun_viewer_disabled_tip' as I18nKeysNoOptionsType,
+          {},
+          '只读成员无试运行执行权限',
+        )}
+      >
+        <span className="inline-flex">
+          <IconButton
+            color="secondary"
+            size={isNodeSideSheet ? 'default' : 'small'}
+            disabled={true}
+            icon={<IconCozPlayFill />}
+            data-testid={getNodeSetterId('testonenode')}
+          />
+        </span>
       </Tooltip>
     );
   }

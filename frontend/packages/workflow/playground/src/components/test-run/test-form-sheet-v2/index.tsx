@@ -59,6 +59,7 @@ import { QuestionForm } from '../question-form';
 import { InputForm } from '../input-form';
 import { useTestsetBizCtx } from '../hooks/use-testset-biz-ctx';
 import { useTestRunStatus } from '../hooks/use-test-run-status';
+import { useIsSpaceViewer } from '../hooks/use-is-space-viewer';
 import useLogView from '../hooks/use-log-view';
 import { useGetStartNode } from '../hooks/use-get-start-node';
 import { START_NODE_ID } from '../constants';
@@ -95,6 +96,7 @@ const TestFormSheetV2: React.FC<TestWorkflowFormPanelProps> = ({ node }) => {
   const { sessionInfo } = useChatflowInfo();
 
   const { running } = useTestRunStatus(START_NODE_ID);
+  const isViewer = useIsSpaceViewer();
 
   const { updateRunStatus, logNodeRef, logView } = useLogView();
 
@@ -172,6 +174,9 @@ const TestFormSheetV2: React.FC<TestWorkflowFormPanelProps> = ({ node }) => {
   };
 
   const handleSubmit = async () => {
+    if (isViewer) {
+      return;
+    }
     // The result of closing a practice run first
     runService.clearTestRun();
     await testRunFlowV3();
@@ -207,7 +212,10 @@ const TestFormSheetV2: React.FC<TestWorkflowFormPanelProps> = ({ node }) => {
 
           {running ? <RunningPanel /> : null}
         </div>
-        <TestFormSheetFooterV2 onClick={() => handleSubmit()} />
+        <TestFormSheetFooterV2
+          disabled={isViewer}
+          onClick={() => handleSubmit()}
+        />
         <TestsetEditPanel />
         <QuestionForm />
         <InputForm />

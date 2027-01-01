@@ -279,6 +279,7 @@ func matchDollarQuoteTag(sql string, pos int) (string, bool) {
 func stripSQLLiteralsAndComments(sql string) string {
 	var sb strings.Builder
 	sb.Grow(len(sql))
+	inExecComment := false
 	for i := 0; i < len(sql); {
 		c := sql[i]
 		switch {
@@ -292,6 +293,20 @@ func stripSQLLiteralsAndComments(sql string) string {
 				}
 				if sql[i] == quote {
 					if i+1 < len(sql) && sql[i+1] == quote {
+						i += 2
+						continue
+					}
+					i++
+					break
+				}
+				i++
+			}
+			sb.WriteString(" '' ")
+		case c == '`':
+			i++
+			for i < len(sql) {
+				if sql[i] == '`' {
+					if i+1 < len(sql) && sql[i+1] == '`' {
 						i += 2
 						continue
 					}
@@ -327,6 +342,15 @@ func stripSQLLiteralsAndComments(sql string) string {
 			}
 			sb.WriteByte(' ')
 		case c == '/' && i+1 < len(sql) && sql[i+1] == '*':
+			if i+2 < len(sql) && sql[i+2] == '!' {
+				i += 3
+				for i < len(sql) && sql[i] >= '0' && sql[i] <= '9' {
+					i++
+				}
+				inExecComment = true
+				sb.WriteByte(' ')
+				continue
+			}
 			i += 2
 			for i+1 < len(sql) && !(sql[i] == '*' && sql[i+1] == '/') {
 				i++
@@ -336,6 +360,10 @@ func stripSQLLiteralsAndComments(sql string) string {
 			} else {
 				i = len(sql)
 			}
+			sb.WriteByte(' ')
+		case inExecComment && c == '*' && i+1 < len(sql) && sql[i+1] == '/':
+			inExecComment = false
+			i += 2
 			sb.WriteByte(' ')
 		default:
 			sb.WriteByte(c)

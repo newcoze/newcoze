@@ -33,6 +33,7 @@ import { ResizableSidePanel } from '@/components/resizable-side-panel';
 
 import { TestFormHeader } from '../test-form-header';
 import { useTestFormSchema } from '../hooks/use-test-form-schema';
+import { useIsSpaceViewer } from '../hooks/use-is-space-viewer';
 import {
   useGetStartNode,
   useGetStartNodeOutputs,
@@ -153,6 +154,7 @@ export const ChatFlowTestFormPanel: React.FC<ChatFlowTestFormPanelProps> = ({
   node,
 }) => {
   const { getProjectApi } = useGlobalState();
+  const isViewer = useIsSpaceViewer();
   const projectInfo = getProjectApi()?.ideGlobalStore(
     store => store.projectInfo?.projectInfo,
   );
@@ -168,7 +170,7 @@ export const ChatFlowTestFormPanel: React.FC<ChatFlowTestFormPanelProps> = ({
             <div className={css['chat-history-container']}>
               <ChatFlowTestRunHistory
                 projectInfo={projectInfo}
-                showInputArea={true}
+                showInputArea={!isViewer}
               />
             </div>
           </FormPanelLayout>

@@ -215,6 +215,36 @@ func TestValidateCustomSQLSafety(t *testing.T) {
 			allowFullTable: true,
 			wantErr:        false,
 		},
+		{
+			name:    "mysql_exec_comment_ddl_rejected",
+			sql:     "/*!50000 DROP TABLE users */",
+			wantErr: true,
+		},
+		{
+			name:    "mysql_exec_comment_unconditional_delete_rejected",
+			sql:     "/*! DELETE FROM users */",
+			wantErr: true,
+		},
+		{
+			name:    "backtick_where_table_unconditional_delete_rejected",
+			sql:     "DELETE FROM `where`",
+			wantErr: true,
+		},
+		{
+			name:    "backtick_where_column_unconditional_update_rejected",
+			sql:     "UPDATE users SET `where` = 1",
+			wantErr: true,
+		},
+		{
+			name:    "backtick_where_table_with_where_clause_accepted",
+			sql:     "DELETE FROM `where` WHERE id = 1",
+			wantErr: false,
+		},
+		{
+			name:    "normal_block_comment_ddl_accepted",
+			sql:     "/* DROP TABLE users */ SELECT 1",
+			wantErr: false,
+		},
 	}
 
 	for _, tc := range tests {

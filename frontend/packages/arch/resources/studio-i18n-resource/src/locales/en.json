@@ -2915,5 +2915,16 @@
   "workspace_library_search": "Search resources",
   "workspace_no_permission_access": "No permission to access this workspace.",
   "plugin_edit_page_plugin_list_plugin_n_bots_using": "{n} workflows/chatflows using",
-  "knowledge_min_score_rerank_required": "Full-text and hybrid search require a Rerank model to filter by minimum relevance score—set minimum score to 0 or enable a Rerank model in Admin."
+  "knowledge_min_score_rerank_required": "Full-text and hybrid search require a Rerank model to filter by minimum relevance score—set minimum score to 0 or enable a Rerank model in Admin.",
+  "knowledge_chunk_create_failed": "Failed to create chunk. Please try again later.",
+  "knowledge_chunk_delete_failed": "Failed to delete chunk. Please try again later.",
+  "knowledge_chunk_update_failed": "Failed to update chunk. Please try again later.",
+  "knowledge_vectorizing_action_disabled_tip": "Updating document vector index. Please wait.",
+  "knowledge_vectorizing_banner_desc": "Updating index: the document vector index is being updated. Please wait.",
+  "wf_chatflow_test_config_collapsed_tip": "Test run config (collapsed, click to edit)",
+  "workflow_testrun_interrupt_duration_tip": "This duration includes the interruption time waiting for user input",
+  "workflow_testrun_viewer_disabled_tip": "Read-only members do not have permission to run tests",
+  "workflow_validation_failed_check_node": "Workflow validation failed. Please check node configuration.",
+  "workflow_validation_api_error": "Workflow validation API returned an error (code: {code})",
+  "workflow_validation_request_failed": "Workflow validation request failed. Please try again later."
 }

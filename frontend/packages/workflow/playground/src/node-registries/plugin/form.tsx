@@ -231,13 +231,13 @@ export const FormRender = ({ form }: FormRenderProps<ApiNodeFormData>) => {
         },
         ...currentOutputs.slice(1),
       ];
-    } else if (isBatchMode && currentOutputs.length === 0) {
+    } else if (isBatchMode) {
       nextOutputs = [
         {
           key: nanoid(),
           type: ViewVariableType.ArrayObject,
           name: variableUtils.DEFAULT_OUTPUT_NAME[BatchMode.Batch],
-          children: missingMetas,
+          children: [...targetList, ...missingMetas],
         },
       ];
     } else {

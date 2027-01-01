@@ -2914,5 +2914,16 @@
   "worklfow_without_run": "工作流未运行",
   "workspace_library_search": "搜索资源",
   "workspace_no_permission_access": "无法查看空间",
-  "knowledge_min_score_rerank_required": "全文检索或混合检索在未启用精排模型（Rerank）时不支持按相关度分值过滤，请将最低相关度设为 0 或在管理后台启用精排模型"
+  "knowledge_min_score_rerank_required": "全文检索或混合检索在未启用精排模型（Rerank）时不支持按相关度分值过滤，请将最低相关度设为 0 或在管理后台启用精排模型",
+  "knowledge_chunk_create_failed": "切片创建失败，请稍后重试",
+  "knowledge_chunk_delete_failed": "切片删除失败，请稍后重试",
+  "knowledge_chunk_update_failed": "切片更新失败，请稍后重试",
+  "knowledge_vectorizing_action_disabled_tip": "文档正在更新向量索引，请稍候",
+  "knowledge_vectorizing_banner_desc": "索引更新中：文档正在更新向量索引，请稍候",
+  "wf_chatflow_test_config_collapsed_tip": "试运行配置（已收起，点击修改）",
+  "workflow_testrun_interrupt_duration_tip": "该耗时包含等待用户输入的中断时长",
+  "workflow_testrun_viewer_disabled_tip": "只读成员无试运行执行权限",
+  "workflow_validation_failed_check_node": "工作流校验未通过，请检查节点配置",
+  "workflow_validation_api_error": "工作流校验接口返回错误 (code: {code})",
+  "workflow_validation_request_failed": "工作流校验请求失败，请稍后重试"
 }

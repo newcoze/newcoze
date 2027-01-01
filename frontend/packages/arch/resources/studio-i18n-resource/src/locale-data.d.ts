@@ -161,6 +161,7 @@ export interface I18nOptionsMap {
   'workflow_testset_invalid_tip': { testsetName: ReactNode /* string */ };
   'workflow_testset_required_tip': { param_name: ReactNode /* string */ };
   'workflow_testset_upload_content': { xx: ReactNode /* string */ };
+  'workflow_validation_api_error': { code: ReactNode /* string */ };
   'workflow_var_type_same': { type: ReactNode /* string */ };
   'workflow_version_add_model_content': { oldVersion: ReactNode /* string */, newVersion: ReactNode /* string */ };
   'workflow_version_update_model_content': { myVersion: ReactNode /* string */, latestVersion: ReactNode /* string */ };
@@ -2943,7 +2944,17 @@ export type I18nKeysNoOptionsType =
   | 'worklfow_trigger_bind_delete'
   | 'worklfow_without_run'
   | 'workspace_library_search'
-  | 'workspace_no_permission_access';
+  | 'workspace_no_permission_access'
+  | 'knowledge_chunk_create_failed'
+  | 'knowledge_chunk_delete_failed'
+  | 'knowledge_chunk_update_failed'
+  | 'knowledge_vectorizing_action_disabled_tip'
+  | 'knowledge_vectorizing_banner_desc'
+  | 'wf_chatflow_test_config_collapsed_tip'
+  | 'workflow_testrun_interrupt_duration_tip'
+  | 'workflow_testrun_viewer_disabled_tip'
+  | 'workflow_validation_failed_check_node'
+  | 'workflow_validation_request_failed';
 // #endregion
 
 // #region LocaleData

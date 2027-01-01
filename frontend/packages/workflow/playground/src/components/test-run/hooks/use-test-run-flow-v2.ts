@@ -27,6 +27,7 @@ import { useFloatLayoutService, useSaveService } from '@/hooks';
 import { LayoutPanelKey } from '@/constants';
 
 import { useTestFormSchema } from './use-test-form-schema';
+import { useIsSpaceViewer } from './use-is-space-viewer';
 import { useGetStartNode } from './use-get-start-node';
 
 export const useTestRunFlowV2 = () => {
@@ -38,6 +39,7 @@ export const useTestRunFlowV2 = () => {
   const { validate } = useValidateWorkflow();
   const validationService = useValidationService();
   const { generate } = useTestFormSchema();
+  const isViewer = useIsSpaceViewer();
   const validateFlow = useCallback(async () => {
     const hasError = await validate();
     if (hasError) {
@@ -55,6 +57,9 @@ export const useTestRunFlowV2 = () => {
   }, [validate, validationService, floatLayoutService]);
 
   const testRunFlow = useCallback(async () => {
+    if (isViewer) {
+      return;
+    }
     const node = getNode();
     if (!node) {
       return;
@@ -87,7 +92,7 @@ export const useTestRunFlowV2 = () => {
       return;
     }
     runService.testRun();
-  }, [validateFlow, runService, floatLayoutService]);
+  }, [isViewer, validateFlow, runService, floatLayoutService]);
 
   return { testRunFlow };
 };
