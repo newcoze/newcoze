@@ -34,10 +34,7 @@ import { getApiNodeIdentifier } from './utils';
 import { type ApiNodeFormData } from './types';
 import { test } from './node-test';
 import { PLUGIN_FORM_META } from './form-meta';
-import {
-  INPUT_PARAMS_PATH,
-  NOT_FREE_PLUGINS_APINAME_DOC_MAP,
-} from './constants';
+import { INPUT_PARAMS_PATH } from './constants';
 import { createPluginLink } from './components/plugin-link';
 
 type ApiNodeData = WorkflowNodeJSON<ApiNodeDataDTO['data']>;
@@ -63,9 +60,7 @@ export const PLUGIN_NODE_REGISTRY: WorkflowNodeRegistry<NodeTestMeta> = {
     batchPath: DEFAULT_BATCH_PATH,
     inputParametersPath: INPUT_PARAMS_PATH, // Imported parameter path, practice running and other functions rely on this path to extract parameters
     test,
-    helpLink: ({ apiName }) =>
-      NOT_FREE_PLUGINS_APINAME_DOC_MAP[apiName] ||
-      '/open/docs/guides/plugin_node',
+    helpLink: '/open/docs/guides/plugin_node',
   },
   formMeta: PLUGIN_FORM_META,
 

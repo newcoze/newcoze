@@ -31,7 +31,6 @@ export const IMAGE_GENERATE_NODE_REGISTRY: WorkflowNodeRegistry<NodeTestMeta> =
     meta: {
       nodeDTOType: StandardNodeType.ImageGenerate,
       test,
-      helpLink: '/open/docs/guides/image_generation_node',
     },
     formMeta: IMAGE_GENERATE_FORM_META,
   };

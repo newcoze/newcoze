@@ -39,7 +39,6 @@ export const TRIGGER_UPSERT_NODE_REGISTRY: WorkflowNodeRegistry<NodeTestMeta> =
       outputsPath: DEFAULT_OUTPUTS_PATH,
       inputParametersPath: INPUT_PATH, // Imported parameter path, practice running and other functions rely on this path to extract parameters
       test,
-      helpLink: '/open/docs/guides/set_timed_trigger',
     },
     variablesMeta: {
       inputsPathList: [],

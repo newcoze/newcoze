@@ -16,7 +16,6 @@
 
 import { I18n } from '@newcoze-arch/i18n';
 import { STARTNODE } from '@newcoze-agent-ide/bot-plugin-tools/pluginModal/config';
-import { PluginDocs } from '@newcoze-agent-ide/bot-plugin-export/pluginDocs';
 
 import s from './index.module.less';
 
@@ -26,6 +25,5 @@ export const SecurityCheckFailed = ({ step }) => (
     {step !== STARTNODE
       ? I18n.t('plugin_parameter_create_modal_safe_error')
       : I18n.t('plugin_tool_create_modal_safe_error')}
-    <PluginDocs />
   </div>
 );

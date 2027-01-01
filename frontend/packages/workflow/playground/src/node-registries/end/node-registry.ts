@@ -35,7 +35,7 @@ export const END_NODE_REGISTRY: WorkflowNodeRegistry = {
     nodeMetaPath: DEFAULT_NODE_META_PATH,
     inputParametersPath: INPUT_PATH, // Imported parameter path, practice running and other functions rely on this path to extract parameters
     defaultPorts: [{ type: 'input' }],
-    helpLink: '/open/docs/guides/start_end_node',
+    helpLink: '/open/docs/guides/end_node',
   },
   formMeta: END_FORM_META,
 };

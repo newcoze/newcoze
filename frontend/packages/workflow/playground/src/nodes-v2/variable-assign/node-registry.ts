@@ -37,7 +37,6 @@ export const VARIABLE_ASSIGN_NODE_REGISTRY: WorkflowNodeRegistry<NodeTestMeta> =
       nodeMetaPath: DEFAULT_NODE_META_PATH,
       inputParametersPath: '/$$input_decorator$$/inputParameters',
       test,
-      helpLink: '/open/docs/guides/variable_assign_node',
     },
     variablesMeta: {
       outputsPathList: [],

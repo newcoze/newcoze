@@ -38,7 +38,6 @@ export const TEXT_PROCESS_NODE_REGISTRY: WorkflowNodeRegistry<NodeTestMeta> = {
     nodeMetaPath: DEFAULT_NODE_META_PATH,
     outputsPath: DEFAULT_OUTPUTS_PATH,
     test,
-    helpLink: '/open/docs/guides/text_processing_node',
   },
   formMeta: FORM_META,
 };

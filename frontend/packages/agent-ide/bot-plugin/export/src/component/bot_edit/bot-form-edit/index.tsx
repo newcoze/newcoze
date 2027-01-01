@@ -44,7 +44,6 @@ import {
 } from '@coze-arch/coze-design';
 
 import s from '../index.module.less';
-import { PluginDocs } from '../../plugin-docs';
 import { ImportModal } from './import-modal';
 import { CodeModal } from './code-modal';
 
@@ -213,7 +212,6 @@ export const CreateFormPluginModal: FC<CreatePluginFormProps> = props => {
                 <span className="mx-[4px]">
                   {I18n.t('plugin_create_draft_desc')}
                 </span>
-                <PluginDocs />
               </Typography.Paragraph>
               <div>
                 <Button

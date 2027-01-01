@@ -38,7 +38,6 @@ export const IMAGE_CANVAS_NODE_REGISTRY: WorkflowNodeRegistry<NodeTestMeta> = {
     outputsPath: DEFAULT_OUTPUTS_PATH,
     inputParametersPath: INPUT_PATH, // Imported parameter path, practice running and other functions rely on this path to extract parameters
     test,
-    helpLink: '/open/docs/guides/canvas_node',
   },
   formMeta: IMAGE_CANVAS_FORM_META,
   variablesMeta: {

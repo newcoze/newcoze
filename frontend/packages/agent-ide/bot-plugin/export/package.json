@@ -13,8 +13,7 @@
     "./pluginFeatModal/featButton": "./src/component/plugin-feat-modal/feat-button/index.tsx",
     "./botEdit": "./src/component/bot_edit/index.ts",
     "./fileImport": "./src/component/file-import/index.tsx",
-    "./editor": "./src/component/editor/index.ts",
-    "./pluginDocs": "./src/component/plugin-docs/index.tsx"
+    "./editor": "./src/component/editor/index.ts"
   },
   "main": "src/index.tsx",
   "typesVersions": {
@@ -39,9 +38,6 @@
       ],
       "editor": [
         "./src/component/editor/index.ts"
-      ],
-      "pluginDocs": [
-        "./src/component/plugin-docs/index.tsx"
       ]
     }
   },
@@ -130,4 +126,3 @@
     "react-dom": ">=18.2.0"
   }
 }
-

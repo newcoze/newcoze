@@ -28,7 +28,7 @@ export const HelpLinkButton = ({
   nodeData,
   nodeType,
 }: {
-  helpLink: string | ((props: { apiName: string }) => string);
+  helpLink: string | ((props: { apiName: string }) => string | undefined);
   nodeData: NodeData[keyof NodeData];
   nodeType: FlowNodeType;
 }) => {
@@ -43,7 +43,9 @@ export const HelpLinkButton = ({
         : helpLink({
             apiName: get(nodeData, 'apiName') || '',
           });
-    window.open(path, '_blank');
+    if (path) {
+      window.open(path, '_blank', 'noopener,noreferrer');
+    }
   };
   return (
     <>

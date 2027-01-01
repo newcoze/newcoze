@@ -35,11 +35,9 @@ export const TopBody: FC<{
       <PATInstructionWrap
         onClick={() => {
           window.open(
-            IS_OVERSEA
-              ? // cp-disable-next-line
-                'https://www.newcoze.com/open/docs/developer_guides/newcoze_api_overview'
-              : // cp-disable-next-line
-                'https://www.newcoze.com/open/docs/developer_guides/newcoze_api_overview',
+            '/open/docs/developer_guides/newcoze_api_overview',
+            '_blank',
+            'noopener,noreferrer',
           );
         }}
       />

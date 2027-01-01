@@ -177,22 +177,7 @@ export const FileUpload = ({ onUpload, disabled }: FileUploadProps) => {
       )}
       dragMainText={I18n.t('click_upload_or_drag_files')}
       draggable={true}
-      dragSubText={
-        <>
-          <span>{I18n.t('supports_uploading_json_or_yaml_files')}</span>
-          <a
-            href={
-              IS_OVERSEA
-                ? '/open/docs/guides/plugin_import'
-                : '/open/docs/guides/import'
-            }
-            target="_blank"
-            onClick={e => e.stopPropagation()}
-          >
-            {I18n.t('view_detailed_information')}
-          </a>
-        </>
-      }
+      dragSubText={I18n.t('supports_uploading_json_or_yaml_files')}
       renderFileItem={renderFileItem}
       limit={1}
       customRequest={customRequest}

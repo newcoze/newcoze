@@ -20,6 +20,5 @@ export {
 } from '@newcoze-agent-ide/bot-plugin-export/botEdit';
 export { ImportPluginModal } from '@newcoze-agent-ide/bot-plugin-export/fileImport';
 export { CodeSnippetModal } from './code-snippet';
-export { PluginDocs } from '@newcoze-agent-ide/bot-plugin-export/pluginDocs';
 export { Editor } from '@newcoze-agent-ide/bot-plugin-export/editor';
 export { usePluginApisModal } from './plugin-apis/use-plugin-apis-modal';

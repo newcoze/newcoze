@@ -45,7 +45,7 @@ export const START_NODE_REGISTRY: WorkflowNodeRegistry<NodeTestMeta> = {
     outputsPath: DEFAULT_OUTPUTS_PATH,
     // No input port
     defaultPorts: [{ type: 'output' }],
-    helpLink: '/open/docs/guides/start_end_node',
+    helpLink: '/open/docs/guides/start_node',
     test,
   },
   variablesMeta: WorkflowNodeVariablesMeta.DEFAULT,

@@ -451,11 +451,10 @@ export const NEWCOZE_LARK_APP = extractEnvValue<string>({
 });
 
 const legalEnvs = {
-  TERMS_OF_SERVICE:
-    'https://www.newcoze.com/docs/guides/terms_of_service?_lang=en',
-  PRIVATE_POLICY: 'https://www.newcoze.com/docs/guides/policy?_lang=en',
-  CN_TERMS_OF_SERVICE: 'https://www.newcoze.com/docs/guides/terms-of-service',
-  CN_PRIVATE_POLICY: 'https://www.newcoze.com/docs/guides/privacy',
+  TERMS_OF_SERVICE: '',
+  PRIVATE_POLICY: '',
+  CN_TERMS_OF_SERVICE: '',
+  CN_PRIVATE_POLICY: '',
   VOLC_TERMS_OF_SERVICE: 'https://www.volcengine.com/docs/6256/64903',
   VOLC_PRIVATE_POLICY: 'https://www.volcengine.com/docs/6256/64902',
 };

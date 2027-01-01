@@ -38,9 +38,7 @@ import style from './style.module.less';
 
 import { I18n } from '@newcoze-arch/i18n';
 
-const HELP_DOCUMENT_LINK = IS_OVERSEA
-  ? '/docs/guides/code_node?_lang=en'
-  : '/docs/guides/code_node';
+const HELP_DOCUMENT_LINK = '/open/docs/guides/code_node';
 
 interface Props extends EditorProps {
   children: ReactNode;

@@ -39,27 +39,3 @@ export const COLUMNS = [
   },
   { label: I18n.t('workflow_detail_end_output_value') },
 ];
-
-export const NOT_FREE_PLUGINS_APINAME_DOC_MAP = {
-  add_text_to_image: '/open/docs/guides/add_text_to_image_plugin',
-  sd_better_prompt: '/open/docs/guides/better_prompt_plugin',
-  cut_image: '/open/docs/guides/cut_image_plugin',
-  add_image_to_image: '/open/docs/guides/add_image_to_image_plugin',
-  resize: '/open/docs/guides/resize_image_plugin',
-  image_rotate: '/open/docs/guides/rotate_image_plugin',
-  FacePretty: '/open/docs/guides/facepretty_plugin',
-  change: '/open/docs/guides/change_image_plugin',
-  text2image: '/open/docs/guides/byteartist_plugin',
-  background_change: '/open/docs/guides/change_background_plugin',
-  spring_pets_image: '/open/docs/guides/pet_image_plugin',
-  gen_image: '/open/docs/guides/doubao_image_plugin',
-  style_transfer: '/open/docs/guides/style_transfer_plugin',
-  light: '/open/docs/guides/light_plugin',
-  image_quality_improve: '/open/docs/guides/improve_image_quality_plugin',
-  image_change: '/open/docs/guides/instruction_editing_plugin',
-  swap_face: '/open/docs/guides/swap_face_plugin',
-  cutout: '/open/docs/guides/cutout_plugin',
-  intelligentImageExpansion:
-    '/open/docs/guides/intelligent_image_expansion_plugin',
-  gen_song: '/open/docs/guides/doubao_song_plugin',
-};

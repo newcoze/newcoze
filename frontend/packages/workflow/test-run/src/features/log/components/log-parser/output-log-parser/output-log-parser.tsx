@@ -55,7 +55,7 @@ const LLMTabTooltip = () => (
         <Typography.Text
           fontSize="14px"
           link={{
-            href: '/open/docs/guides/llm_node#f1e97a47',
+            href: '/open/docs/guides/llm_node',
             target: '_blank',
           }}
         >

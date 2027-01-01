@@ -40,7 +40,6 @@ import { type OauthTccOpt } from '@newcoze/plugin-shared';
 
 import { getRegisterInfo } from '../utils';
 import { ERROR_CODE, INITIAL_PLUGIN_REPORT_PARAMS } from '../const';
-import { PluginDocs } from '../../plugin-docs';
 import { type AuthOption, findAuthTypeItem, getAuthOptions } from './utils';
 import { type ConfirmFormProps } from './interface';
 import {
@@ -319,7 +318,6 @@ export const PluginInfoConfirm: React.FC<PluginInfoConfirmProps> = props => {
                     />
                     <span>
                       {I18n.t('plugin_create_draft_desc')}
-                      <PluginDocs />
                     </span>
                   </Space>
                 )}

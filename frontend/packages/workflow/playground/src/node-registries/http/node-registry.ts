@@ -37,7 +37,6 @@ export const HTTP_NODE_REGISTRY: WorkflowNodeRegistry<NodeTestMeta> = {
     nodeMetaPath: DEFAULT_NODE_META_PATH,
     outputsPath: DEFAULT_OUTPUTS_PATH,
     test,
-    helpLink: '/open/docs/guides/http_node',
   },
   formMeta: HTTP_FORM_META,
 };
