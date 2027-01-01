@@ -18,7 +18,7 @@ import React, { useState } from 'react';
 
 import { useEntity } from '@flowgram-adapter/free-layout-editor';
 import { BaseTestButton } from '@newcoze-workflow/test-run';
-import { I18n } from '@newcoze-arch/i18n';
+import { I18n, type I18nKeysNoOptionsType } from '@newcoze-arch/i18n';
 import { useSpaceStore } from '@newcoze-arch/bot-studio-store';
 import { Tooltip, type ButtonProps } from '@coze-arch/coze-design';
 
@@ -89,7 +89,13 @@ export const StartTestRunButton: React.FC<StartTestRunButtonProps> = props => {
 
   if (isViewer) {
     return (
-      <Tooltip content="只读成员无试运行执行权限">
+      <Tooltip
+        content={I18n.t(
+          'workflow_testrun_viewer_disabled_tip' as I18nKeysNoOptionsType,
+          {},
+          '只读成员无试运行执行权限',
+        )}
+      >
         <span className="inline-flex">{button}</span>
       </Tooltip>
     );

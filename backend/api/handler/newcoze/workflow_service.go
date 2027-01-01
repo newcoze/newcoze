@@ -22,6 +22,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -920,10 +921,31 @@ func writeOpenAPIErrorJSON(ctx context.Context, c *app.RequestContext, err error
 		"logid":  logID,
 	}
 	var wfe vo.WorkflowError
-	if errors.As(err, &wfe) && wfe.DebugURL() != "" {
-		payload["debug_url"] = wfe.DebugURL()
+	if res.HTTPStatus == consts.StatusOK && errors.As(err, &wfe) {
+		if debugURL := wfe.DebugURL(); debugURL != "" && hasValidDebugURL(debugURL) {
+			payload["debug_url"] = debugURL
+		}
 	}
 	c.JSON(res.HTTPStatus, payload)
+}
+
+func hasValidDebugURL(raw string) bool {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return false
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	q := u.Query()
+	for _, key := range []string{"execute_id", "space_id", "workflow_id"} {
+		val := strings.TrimSpace(q.Get(key))
+		if val == "" || val == "0" {
+			return false
+		}
+	}
+	return true
 }
 
 func writeOpenAPIParamError(ctx context.Context, c *app.RequestContext, msg string) {

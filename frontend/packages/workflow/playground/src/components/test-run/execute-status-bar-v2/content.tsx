@@ -20,7 +20,7 @@ import classNames from 'classnames';
 import { NodeStatusBar } from '@newcoze-workflow/test-run/log';
 import { NodeExeStatus } from '@newcoze-workflow/base/api';
 import { CONVERSATION_NODES, StandardNodeType } from '@newcoze-workflow/base';
-import { I18n } from '@newcoze-arch/i18n';
+import { I18n, type I18nKeysNoOptionsType } from '@newcoze-arch/i18n';
 import { Spin, Typography } from '@newcoze-arch/bot-semi';
 import {
   IconWorkflowRunning,
@@ -217,7 +217,13 @@ export const ExecuteStatusBarContent: React.FC<ExecuteStatusBarProps> = ({
           {renderDesc()}
           {nodeExeCost ? (
             isInterruptNode ? (
-              <Tooltip content="该耗时包含等待用户输入的中断时长">
+              <Tooltip
+                content={I18n.t(
+                  'workflow_testrun_interrupt_duration_tip' as I18nKeysNoOptionsType,
+                  {},
+                  '该耗时包含等待用户输入的中断时长',
+                )}
+              >
                 <span className="inline-flex">
                   <Tag size="mini" color={tagColor} className="shrink-0">
                     {nodeExeCost}

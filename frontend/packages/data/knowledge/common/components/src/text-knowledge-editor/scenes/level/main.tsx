@@ -117,6 +117,7 @@ export const LevelTextKnowledgeEditor: React.FC<
       },
       [actionDisabled, onDeleteChunk, onChange, setActiveChunkWithLevel],
     ),
+    [actionDisabled, onDeleteChunk, onChange, setActiveChunkWithLevel],
   );
 
   // Monitor floating edit bar events
@@ -137,6 +138,7 @@ export const LevelTextKnowledgeEditor: React.FC<
       },
       [actionDisabled, onDeleteChunk, onChange, setActiveChunkWithLevel],
     ),
+    [actionDisabled, onDeleteChunk, onChange, setActiveChunkWithLevel],
   );
 
   useEffect(() => {

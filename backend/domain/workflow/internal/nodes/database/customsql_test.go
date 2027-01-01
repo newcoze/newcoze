@@ -155,3 +155,76 @@ func TestQueryInsertUpdateDeleteUseFieldNames(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "archived", stub.lastDelete.Conditions.Conditions[0].Value)
 }
+
+func TestValidateCustomSQLSafety(t *testing.T) {
+	tests := []struct {
+		name           string
+		sql            string
+		allowDDL       bool
+		allowFullTable bool
+		wantErr        bool
+	}{
+		{
+			name:    "cte_with_where_unconditional_delete_rejected",
+			sql:     "WITH cte AS (SELECT 1 WHERE 1=1) DELETE FROM users",
+			wantErr: true,
+		},
+		{
+			name:    "cte_with_where_unconditional_update_rejected",
+			sql:     "WITH cte AS (SELECT id FROM users WHERE active = 0) UPDATE users SET name = 'x'",
+			wantErr: true,
+		},
+		{
+			name:    "update_with_subquery_where_only_rejected",
+			sql:     "UPDATE users SET name = (SELECT name FROM other WHERE id = 1)",
+			wantErr: true,
+		},
+		{
+			name:    "mysql_hash_comment_hiding_where_rejected",
+			sql:     "DELETE FROM users # WHERE id = 1",
+			wantErr: true,
+		},
+		{
+			name:    "pg_dollar_quote_hiding_where_rejected",
+			sql:     "UPDATE users SET note = $$ WHERE id = 1 $$",
+			wantErr: true,
+		},
+		{
+			name:    "pg_tagged_dollar_quote_hiding_where_rejected",
+			sql:     "UPDATE users SET note = $tag$ WHERE id = 1 $tag$",
+			wantErr: true,
+		},
+		{
+			name:    "normal_update_with_where_accepted",
+			sql:     "UPDATE users SET active = 0 WHERE id = 42",
+			wantErr: false,
+		},
+		{
+			name:    "normal_delete_with_where_accepted",
+			sql:     "DELETE FROM users WHERE id = 42",
+			wantErr: false,
+		},
+		{
+			name:    "cte_delete_with_top_level_where_accepted",
+			sql:     "WITH cte AS (SELECT id FROM users WHERE active = 0) DELETE FROM users WHERE id IN (SELECT id FROM cte)",
+			wantErr: false,
+		},
+		{
+			name:           "allow_full_table_permits_cte_delete",
+			sql:            "WITH cte AS (SELECT 1 WHERE 1=1) DELETE FROM users",
+			allowFullTable: true,
+			wantErr:        false,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			err := validateCustomSQLSafety(tc.sql, tc.allowDDL, tc.allowFullTable)
+			if tc.wantErr {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+			}
+		})
+	}
+}

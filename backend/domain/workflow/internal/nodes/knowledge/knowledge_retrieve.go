@@ -19,6 +19,7 @@ package knowledge
 import (
 	"context"
 	"maps"
+	"sync/atomic"
 
 	"github.com/spf13/cast"
 
@@ -321,6 +322,13 @@ func nonNilResolved(resp *knowledge.RetrieveResponse) []knowledge.ResolvedTarget
 
 func knowledgeTraceKey(nodeKey string) string { return "knowledge_trace:" + nodeKey }
 
+func isConversationHistoryCleared(exeCtx *execute.Context) bool {
+	return exeCtx != nil && exeCtx.ExeCfg.SectionID != nil &&
+		len(exeCtx.ExeCfg.ConversationHistory) > 0 &&
+		exeCtx.ExeCfg.ConversationHistory[0] != nil &&
+		exeCtx.ExeCfg.ConversationHistory[0].SectionID != atomic.LoadInt64(exeCtx.ExeCfg.SectionID)
+}
+
 func (kr *Retrieve) GetChatHistoryOrNil(ctx context.Context, ChatHistorySetting *vo.ChatHistorySetting) []*einoSchema.Message {
 	if ChatHistorySetting == nil || !ChatHistorySetting.EnableChatHistory {
 		return nil
@@ -335,20 +343,21 @@ func (kr *Retrieve) GetChatHistoryOrNil(ctx context.Context, ChatHistorySetting 
 		return nil
 	}
 
-	if exeCtx.ExeCfg.SectionID != nil && len(exeCtx.ExeCfg.ConversationHistory) > 0 &&
-		exeCtx.ExeCfg.ConversationHistory[0] != nil &&
-		exeCtx.ExeCfg.ConversationHistory[0].SectionID != *exeCtx.ExeCfg.SectionID {
+	if isConversationHistoryCleared(exeCtx) {
 		return nil
 	}
 
 	scMessages := exeCtx.ExeCfg.ConversationHistorySchemaMessages
 	if len(scMessages) == 0 && len(exeCtx.ExeCfg.ConversationHistory) > 0 {
-		sectionID := exeCtx.ExeCfg.SectionID
+		var sectionIDVal int64
+		if exeCtx.ExeCfg.SectionID != nil {
+			sectionIDVal = atomic.LoadInt64(exeCtx.ExeCfg.SectionID)
+		}
 		for _, m := range exeCtx.ExeCfg.ConversationHistory {
 			if m == nil {
 				continue
 			}
-			if sectionID != nil && *sectionID != 0 && m.SectionID != 0 && m.SectionID != *sectionID {
+			if sectionIDVal != 0 && m.SectionID != 0 && m.SectionID != sectionIDVal {
 				continue
 			}
 			content, err := nodes.ConvertMessageToString(ctx, m)
@@ -431,8 +440,11 @@ func (kr *Retrieve) toCallbackInputBase(ctx context.Context, in map[string]any) 
 		return &nodes.StructuredCallbackInput{Input: ret}, nil
 	}
 
-	if sectionID != nil && *sectionID != 0 && messages[0] != nil && messages[0].SectionID != 0 && messages[0].SectionID != *sectionID {
-		return &nodes.StructuredCallbackInput{Input: ret}, nil
+	if sectionID != nil {
+		sectionIDVal := atomic.LoadInt64(sectionID)
+		if sectionIDVal != 0 && messages[0] != nil && messages[0].SectionID != 0 && messages[0].SectionID != sectionIDVal {
+			return &nodes.StructuredCallbackInput{Input: ret}, nil
+		}
 	}
 
 	maxRounds := int(kr.ChatHistorySetting.ChatHistoryRound)

@@ -23,6 +23,7 @@ import (
 	"maps"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/cloudwego/eino/components/prompt"
 	"github.com/cloudwego/eino/compose"
@@ -390,8 +391,11 @@ func (id *IntentDetector) ToCallbackInput(ctx context.Context, in map[string]any
 	if len(messages) == 0 {
 		return &nodes.StructuredCallbackInput{Input: ret}, nil
 	}
-	if sectionID != nil && *sectionID != 0 && messages[0] != nil && messages[0].SectionID != 0 && messages[0].SectionID != *sectionID {
-		return &nodes.StructuredCallbackInput{Input: ret}, nil
+	if sectionID != nil {
+		sectionIDVal := atomic.LoadInt64(sectionID)
+		if sectionIDVal != 0 && messages[0] != nil && messages[0].SectionID != 0 && messages[0].SectionID != sectionIDVal {
+			return &nodes.StructuredCallbackInput{Input: ret}, nil
+		}
 	}
 
 	maxRounds := int(id.ChatHistorySetting.ChatHistoryRound)

@@ -30,6 +30,7 @@ import {
   UnitType,
 } from '@newcoze-data/knowledge-resource-processor-core';
 import { SegmentMenu } from '@newcoze-data/knowledge-common-components';
+import { I18n, type I18nKeysNoOptionsType } from '@newcoze-arch/i18n';
 import { Banner, Spin } from '@coze-arch/coze-design';
 import { TabPane, Tabs } from '@newcoze-arch/bot-semi';
 import {
@@ -258,7 +259,11 @@ const DocumentWorkspaceContent = ({
                   className="mb-[12px]"
                   type="warning"
                   fullMode={false}
-                  description="索引更新中：文档正在更新向量索引，请稍候"
+                  description={I18n.t(
+                    'knowledge_vectorizing_banner_desc' as I18nKeysNoOptionsType,
+                    {},
+                    '索引更新中：文档正在更新向量索引，请稍候',
+                  )}
                 />
               ) : null}
               {curDoc?.chunk_strategy?.chunk_type === ChunkType.LevelChunk ? (

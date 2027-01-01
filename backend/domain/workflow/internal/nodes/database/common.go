@@ -245,10 +245,36 @@ func isAllowFlagEnabled(in map[string]any, key string) bool {
 }
 
 var (
-	sqlDDLKeywordRegexp   = regexp.MustCompile(`(?i)\b(DROP|TRUNCATE|ALTER)\b`)
-	sqlUpdateDeleteRegexp = regexp.MustCompile(`(?i)\b(UPDATE|DELETE)\b`)
-	sqlWhereKeywordRegexp = regexp.MustCompile(`(?i)\bWHERE\b`)
+	sqlDDLKeywordRegexp = regexp.MustCompile(`(?i)\b(DROP|TRUNCATE|ALTER)\b`)
 )
+
+func isASCIIAlpha(c byte) bool {
+	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+}
+
+func isASCIIWordChar(c byte) bool {
+	return isASCIIAlpha(c) || (c >= '0' && c <= '9') || c == '_'
+}
+
+func matchDollarQuoteTag(sql string, pos int) (string, bool) {
+	if pos >= len(sql) || sql[pos] != '$' {
+		return "", false
+	}
+	j := pos + 1
+	if j < len(sql) && sql[j] == '$' {
+		return "$$", true
+	}
+	if j < len(sql) && (isASCIIAlpha(sql[j]) || sql[j] == '_') {
+		j++
+		for j < len(sql) && isASCIIWordChar(sql[j]) {
+			j++
+		}
+		if j < len(sql) && sql[j] == '$' {
+			return sql[pos : j+1], true
+		}
+	}
+	return "", false
+}
 
 func stripSQLLiteralsAndComments(sql string) string {
 	var sb strings.Builder
@@ -275,8 +301,27 @@ func stripSQLLiteralsAndComments(sql string) string {
 				i++
 			}
 			sb.WriteString(" '' ")
+		case c == '$':
+			if tag, ok := matchDollarQuoteTag(sql, i); ok {
+				i += len(tag)
+				if end := strings.Index(sql[i:], tag); end >= 0 {
+					i += end + len(tag)
+				} else {
+					i = len(sql)
+				}
+				sb.WriteString(" '' ")
+				continue
+			}
+			sb.WriteByte(c)
+			i++
 		case c == '-' && i+1 < len(sql) && sql[i+1] == '-':
 			i += 2
+			for i < len(sql) && sql[i] != '\n' {
+				i++
+			}
+			sb.WriteByte(' ')
+		case c == '#':
+			i++
 			for i < len(sql) && sql[i] != '\n' {
 				i++
 			}
@@ -300,6 +345,45 @@ func stripSQLLiteralsAndComments(sql string) string {
 	return sb.String()
 }
 
+func hasUnconditionalTopLevelUpdateOrDelete(stmt string) bool {
+	depth := 0
+	foundMutation := false
+	for i := 0; i < len(stmt); {
+		c := stmt[i]
+		if c == '(' {
+			depth++
+			i++
+			continue
+		}
+		if c == ')' {
+			if depth > 0 {
+				depth--
+			}
+			i++
+			continue
+		}
+		if isASCIIWordChar(c) {
+			start := i
+			for i < len(stmt) && isASCIIWordChar(stmt[i]) {
+				i++
+			}
+			if depth == 0 {
+				word := strings.ToUpper(stmt[start:i])
+				if !foundMutation {
+					if word == "UPDATE" || word == "DELETE" {
+						foundMutation = true
+					}
+				} else if word == "WHERE" {
+					return false
+				}
+			}
+			continue
+		}
+		i++
+	}
+	return foundMutation
+}
+
 func validateCustomSQLSafety(sqlTemplate string, allowDDL, allowFullTable bool) error {
 	cleaned := stripSQLLiteralsAndComments(sqlTemplate)
 	if !allowDDL {
@@ -312,7 +396,7 @@ func validateCustomSQLSafety(sqlTemplate string, allowDDL, allowFullTable bool) 
 			if strings.TrimSpace(stmt) == "" {
 				continue
 			}
-			if sqlUpdateDeleteRegexp.MatchString(stmt) && !sqlWhereKeywordRegexp.MatchString(stmt) {
+			if hasUnconditionalTopLevelUpdateOrDelete(stmt) {
 				return errors.New("自定义SQL节点默认禁止不带 WHERE 条件的 UPDATE/DELETE 操作；如确需全表执行请显式开启 allow_full_table: true")
 			}
 		}

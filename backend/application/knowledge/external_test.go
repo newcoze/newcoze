@@ -16,7 +16,12 @@
 
 package knowledge
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+
+	"github.com/newcoze/newcoze/backend/infra/extknowledge"
+)
 
 func TestMaskHeaderValue(t *testing.T) {
 	tests := []struct {
@@ -39,4 +44,83 @@ func TestMaskHeaderValue(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestMergeExternalConfigUpdateReplaceHeaders(t *testing.T) {
+	existingJSON := `{"protocol":"dify","endpoint":"https://example.com/retrieval","headers":{"X-Keep":"secret-keep-1234","X-Remove":"secret-remove-5678"}}`
+
+	t.Run("replace_headers deletes omitted key and preserves masked value", func(t *testing.T) {
+		req := &UpdateExternalKnowledgeReq{
+			ReplaceHeaders: true,
+			ExternalConfig: &extknowledge.ExternalConfig{
+				Headers: map[string]string{
+					"X-Keep": "****1234",
+					"X-New":  "fresh-value",
+				},
+			},
+		}
+		got := mergeExternalConfigUpdate(req, existingJSON)
+		if got == nil {
+			t.Fatal("expected non-nil merged config")
+		}
+		want := map[string]string{
+			"X-Keep": "secret-keep-1234",
+			"X-New":  "fresh-value",
+		}
+		if !reflect.DeepEqual(got.Headers, want) {
+			t.Fatalf("merged headers = %#v, want %#v", got.Headers, want)
+		}
+	})
+
+	t.Run("replace_headers with empty map deletes all keys", func(t *testing.T) {
+		req := &UpdateExternalKnowledgeReq{
+			ReplaceHeaders: true,
+			ExternalConfig: &extknowledge.ExternalConfig{
+				Headers: map[string]string{},
+			},
+		}
+		got := mergeExternalConfigUpdate(req, existingJSON)
+		if got == nil {
+			t.Fatal("expected non-nil merged config")
+		}
+		if got.Headers != nil {
+			t.Fatalf("merged headers = %#v, want nil", got.Headers)
+		}
+	})
+
+	t.Run("replace_headers with nil ExternalConfig deletes all keys", func(t *testing.T) {
+		req := &UpdateExternalKnowledgeReq{
+			ReplaceHeaders: true,
+		}
+		got := mergeExternalConfigUpdate(req, existingJSON)
+		if got == nil {
+			t.Fatal("expected non-nil merged config")
+		}
+		if got.Headers != nil {
+			t.Fatalf("merged headers = %#v, want nil", got.Headers)
+		}
+	})
+
+	t.Run("default merge preserves existing keys not in request", func(t *testing.T) {
+		req := &UpdateExternalKnowledgeReq{
+			ExternalConfig: &extknowledge.ExternalConfig{
+				Headers: map[string]string{
+					"X-Keep": "****1234",
+					"X-New":  "fresh-value",
+				},
+			},
+		}
+		got := mergeExternalConfigUpdate(req, existingJSON)
+		if got == nil {
+			t.Fatal("expected non-nil merged config")
+		}
+		want := map[string]string{
+			"X-Keep":   "secret-keep-1234",
+			"X-Remove": "secret-remove-5678",
+			"X-New":    "fresh-value",
+		}
+		if !reflect.DeepEqual(got.Headers, want) {
+			t.Fatalf("merged headers = %#v, want %#v", got.Headers, want)
+		}
+	})
 }

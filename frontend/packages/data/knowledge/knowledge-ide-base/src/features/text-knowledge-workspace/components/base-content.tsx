@@ -19,7 +19,7 @@ import { IllustrationNoResult } from '@douyinfe/semi-illustrations';
 import { useKnowledgeStore } from '@newcoze-data/knowledge-stores';
 import { type DocumentChunk } from '@newcoze-data/knowledge-common-components/text-knowledge-editor/scenes/base';
 import { BaseTextKnowledgeEditor } from '@newcoze-data/knowledge-common-components/text-knowledge-editor';
-import { I18n } from '@newcoze-arch/i18n';
+import { I18n, type I18nKeysNoOptionsType } from '@newcoze-arch/i18n';
 import { EmptyState } from '@coze-arch/coze-design';
 import { IconSegmentEmpty } from '@newcoze-arch/bot-icons';
 
@@ -81,7 +81,13 @@ export const BaseContent: React.FC<BaseContentProps> = ({
         readonly={!canEdit}
         actionDisabled={isVectorizing}
         actionDisabledTip={
-          isVectorizing ? '文档正在更新向量索引，请稍候' : undefined
+          isVectorizing
+            ? I18n.t(
+                'knowledge_vectorizing_action_disabled_tip' as I18nKeysNoOptionsType,
+                {},
+                '文档正在更新向量索引，请稍候',
+              )
+            : undefined
         }
         onChange={onContentChange}
         onAddChunk={onAddChunk}

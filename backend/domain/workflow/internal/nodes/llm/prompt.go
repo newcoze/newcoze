@@ -19,6 +19,7 @@ package llm
 import (
 	"context"
 	"fmt"
+	"sync/atomic"
 
 	"github.com/cloudwego/eino/components/prompt"
 	"github.com/cloudwego/eino/schema"
@@ -165,27 +166,35 @@ func cloneSchemaMessage(msg *schema.Message) *schema.Message {
 	return &cp
 }
 
+func isConversationHistoryCleared(exeCtx *execute.Context) bool {
+	return exeCtx != nil && exeCtx.ExeCfg.SectionID != nil &&
+		len(exeCtx.ExeCfg.ConversationHistory) > 0 &&
+		exeCtx.ExeCfg.ConversationHistory[0] != nil &&
+		exeCtx.ExeCfg.ConversationHistory[0].SectionID != atomic.LoadInt64(exeCtx.ExeCfg.SectionID)
+}
+
 func chatHistoryFromExeCfg(ctx context.Context, maxRounds int64) []*schema.Message {
 	exeCtx := execute.GetExeCtx(ctx)
 	if exeCtx == nil {
 		return nil
 	}
 
-	if exeCtx.ExeCfg.SectionID != nil && len(exeCtx.ExeCfg.ConversationHistory) > 0 &&
-		exeCtx.ExeCfg.ConversationHistory[0] != nil &&
-		exeCtx.ExeCfg.ConversationHistory[0].SectionID != *exeCtx.ExeCfg.SectionID {
+	if isConversationHistoryCleared(exeCtx) {
 		return nil
 	}
 
 	scMessages := exeCtx.ExeCfg.ConversationHistorySchemaMessages
 	if len(scMessages) == 0 && len(exeCtx.ExeCfg.ConversationHistory) > 0 {
-		sectionID := exeCtx.ExeCfg.SectionID
+		var sectionIDVal int64
+		if exeCtx.ExeCfg.SectionID != nil {
+			sectionIDVal = atomic.LoadInt64(exeCtx.ExeCfg.SectionID)
+		}
 		built := make([]*schema.Message, 0, len(exeCtx.ExeCfg.ConversationHistory))
 		for _, m := range exeCtx.ExeCfg.ConversationHistory {
 			if m == nil {
 				continue
 			}
-			if sectionID != nil && *sectionID != 0 && m.SectionID != 0 && m.SectionID != *sectionID {
+			if sectionIDVal != 0 && m.SectionID != 0 && m.SectionID != sectionIDVal {
 				continue
 			}
 			content, err := nodes.ConvertMessageToString(ctx, m)
@@ -501,6 +510,10 @@ func (p *promptsWithChatHistory) Format(ctx context.Context, vs map[string]any, 
 	}
 
 	if exeCtx.ExeCfg.WorkflowMode != workflow.WorkflowMode_ChatFlow {
+		return baseMessages, nil
+	}
+
+	if isConversationHistoryCleared(exeCtx) {
 		return baseMessages, nil
 	}
 

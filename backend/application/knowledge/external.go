@@ -82,6 +82,8 @@ type UpdateExternalKnowledgeReq struct {
 	APIKey         *string                      `json:"api_key"`
 	// ClearHeaders 显式清空所有 headers；默认采用合并语义（nil headers 保留，掩码/空值保留该项原值，非掩码新值覆盖）。
 	ClearHeaders bool `json:"clear_headers"`
+	// ReplaceHeaders 为 true 时按请求中的 headers 键集合全量替换（缺失的旧键会被删除，掩码/空值保留原值）。
+	ReplaceHeaders bool `json:"replace_headers,omitempty"`
 }
 
 type TestExternalKnowledgeAppReq struct {
@@ -230,7 +232,7 @@ func copyStringMap(in map[string]string) map[string]string {
 // - headers 非 nil map：逐项合并，掩码（**** 开头）或空串保留该项原值（原 map 无此 key 才存空），非掩码新值覆盖。
 // - protocol/endpoint/external_knowledge_id/timeout_ms/score_threshold 未传（空值/nil）时保留原值。
 func mergeExternalConfigUpdate(req *UpdateExternalKnowledgeReq, existingJSON string) *extknowledge.ExternalConfig {
-	if req.ExternalConfig == nil && !req.ClearHeaders {
+	if req.ExternalConfig == nil && !req.ClearHeaders && !req.ReplaceHeaders {
 		return nil
 	}
 	var existing extknowledge.ExternalConfig
@@ -260,6 +262,25 @@ func mergeExternalConfigUpdate(req *UpdateExternalKnowledgeReq, existingJSON str
 	switch {
 	case req.ClearHeaders:
 		merged.Headers = nil
+	case req.ReplaceHeaders:
+		if req.ExternalConfig == nil || len(req.ExternalConfig.Headers) == 0 {
+			merged.Headers = nil
+		} else {
+			replaced := make(map[string]string, len(req.ExternalConfig.Headers))
+			for k, v := range req.ExternalConfig.Headers {
+				if v == "" || strings.HasPrefix(strings.TrimSpace(v), "****") {
+					if old, ok := existing.Headers[k]; ok {
+						replaced[k] = old
+						continue
+					}
+				}
+				replaced[k] = v
+			}
+			if len(replaced) == 0 {
+				replaced = nil
+			}
+			merged.Headers = replaced
+		}
 	case req.ExternalConfig == nil || req.ExternalConfig.Headers == nil:
 		merged.Headers = copyStringMap(existing.Headers)
 	default:

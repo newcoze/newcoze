@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { I18n, type I18nKeysNoOptionsType } from '@newcoze-arch/i18n';
 import { Toast } from '@coze-arch/coze-design';
 
 import { type Chunk } from '@/text-knowledge-editor/types/chunk';
@@ -59,7 +60,13 @@ export const useCreateLocalChunk = ({
     } catch (error) {
       const err = error as { msg?: string; message?: string } | null;
       Toast.error(
-        err?.msg || err?.message || '切片创建失败，请稍后重试',
+        err?.msg ||
+          err?.message ||
+          I18n.t(
+            'knowledge_chunk_create_failed' as I18nKeysNoOptionsType,
+            {},
+            '切片创建失败，请稍后重试',
+          ),
       );
     }
   };

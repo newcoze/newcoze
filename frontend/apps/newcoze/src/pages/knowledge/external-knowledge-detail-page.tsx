@@ -595,18 +595,21 @@ export const ExternalKnowledgeDetailPage = () => {
     }
     setSaving(true);
     try {
+      const headersPayload = buildHeadersPayload();
       const payload: Record<string, unknown> = {
         dataset_id,
         name: name.trim(),
         description: description.trim(),
         status: enabled ? STATUS_ENABLED : STATUS_DISABLED,
+        replace_headers: true,
+        clear_headers: Object.keys(headersPayload).length === 0,
         external_config: {
           protocol: 'dify_external_v1',
           endpoint: endpoint.trim(),
           external_knowledge_id: externalKnowledgeId.trim(),
           timeout_ms: timeoutMs || DEFAULT_TIMEOUT_MS,
           score_threshold: scoreThreshold,
-          headers: buildHeadersPayload(),
+          headers: headersPayload,
         },
       };
       if (apiKey.trim()) {

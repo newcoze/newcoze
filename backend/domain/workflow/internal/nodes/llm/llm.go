@@ -27,6 +27,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/cloudwego/eino/callbacks"
 	"github.com/cloudwego/eino/components/model"
@@ -1324,8 +1325,11 @@ func (l *LLM) ToCallbackInput(ctx context.Context, input map[string]any) (
 		return &nodes.StructuredCallbackInput{Input: ret, Extra: knowledgeCallbackExtra(ctx)}, nil
 	}
 
-	if sectionID != nil && *sectionID != 0 && messages[0] != nil && messages[0].SectionID != 0 && messages[0].SectionID != *sectionID {
-		return &nodes.StructuredCallbackInput{Input: ret, Extra: knowledgeCallbackExtra(ctx)}, nil
+	if sectionID != nil {
+		sectionIDVal := atomic.LoadInt64(sectionID)
+		if sectionIDVal != 0 && messages[0] != nil && messages[0].SectionID != 0 && messages[0].SectionID != sectionIDVal {
+			return &nodes.StructuredCallbackInput{Input: ret, Extra: knowledgeCallbackExtra(ctx)}, nil
+		}
 	}
 
 	maxRounds := int(l.chatHistorySetting.ChatHistoryRound)

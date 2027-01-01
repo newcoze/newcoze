@@ -28,7 +28,7 @@ import {
   PremiumPaywallBanner,
   PremiumPaywallBannerScene,
 } from '@newcoze/premium-components-adapter';
-import { I18n } from '@newcoze-arch/i18n';
+import { I18n, type I18nKeysNoOptionsType } from '@newcoze-arch/i18n';
 import { useSpaceStore } from '@newcoze-arch/bot-studio-store';
 import { IconCozArrowDown, IconCozPlayFill } from '@coze-arch/coze-design/icons';
 import { Button, Toast, Typography } from '@coze-arch/coze-design';
@@ -185,7 +185,11 @@ export const ChatFlowTestForm: React.FC<TestWorkflowFormPanelProps> = ({
             </Typography.Text>
             {!configExpanded ? (
               <span className={css['config-collapsed-tip']}>
-                试运行配置（已收起，点击修改）
+                {I18n.t(
+                  'wf_chatflow_test_config_collapsed_tip' as I18nKeysNoOptionsType,
+                  {},
+                  '试运行配置（已收起，点击修改）',
+                )}
               </span>
             ) : null}
           </div>

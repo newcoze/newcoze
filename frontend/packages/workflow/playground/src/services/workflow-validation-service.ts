@@ -40,7 +40,7 @@ import {
   type WorkflowValidateErrorMap,
 } from '@newcoze-workflow/base/services';
 import { workflowApi, StandardNodeType } from '@newcoze-workflow/base';
-import { I18n } from '@newcoze-arch/i18n';
+import { I18n, type I18nKeysNoOptionsType } from '@newcoze-arch/i18n';
 import { Toast } from '@coze-arch/coze-design';
 import {
   ValidateErrorType,
@@ -85,7 +85,11 @@ const formatSchemaError2ValidateError = (
       errorInfo:
         item.message ||
         (item as unknown as { msg?: string })?.msg ||
-        '工作流校验未通过，请检查节点配置',
+        I18n.t(
+          'workflow_validation_failed_check_node' as I18nKeysNoOptionsType,
+          {},
+          '工作流校验未通过，请检查节点配置',
+        ),
       errorLevel: 'error',
     };
     const errors = map[nodeId] || [];
@@ -510,7 +514,11 @@ export class WorkflowValidationService implements ValidationService {
       if (typeof respCode === 'number' && respCode !== 0) {
         const errMsg =
           (resp as unknown as { msg?: string })?.msg ||
-          `工作流校验接口返回错误 (code: ${respCode})`;
+          I18n.t(
+            'workflow_validation_api_error' as I18nKeysNoOptionsType,
+            { code: respCode },
+            `工作流校验接口返回错误 (code: ${respCode})`,
+          );
         this.toastValidateApiError(errMsg);
         return { hasError: true, errors: {} };
       }
@@ -534,7 +542,13 @@ export class WorkflowValidationService implements ValidationService {
     } catch (error) {
       const err = error as { msg?: string; message?: string } | null;
       const errMsg =
-        err?.msg || err?.message || '工作流校验请求失败，请稍后重试';
+        err?.msg ||
+        err?.message ||
+        I18n.t(
+          'workflow_validation_request_failed' as I18nKeysNoOptionsType,
+          {},
+          '工作流校验请求失败，请稍后重试',
+        );
       this.toastValidateApiError(errMsg);
       return { hasError: true, errors: {} };
     }

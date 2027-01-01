@@ -93,6 +93,7 @@ export const BaseTextKnowledgeEditor = ({
       },
       [actionDisabled, onDeleteChunk, onChange],
     ),
+    [actionDisabled, onDeleteChunk, onChange],
   );
 
   // Monitor floating edit bar events
@@ -121,6 +122,7 @@ export const BaseTextKnowledgeEditor = ({
       },
       [actionDisabled, onDeleteChunk, onChange],
     ),
+    [actionDisabled, onDeleteChunk, onChange],
   );
 
   useEffect(() => {

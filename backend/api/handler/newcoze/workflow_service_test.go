@@ -28,6 +28,7 @@ import (
 
 	"github.com/bytedance/mockey"
 	"github.com/cloudwego/eino/schema"
+	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/app/server"
 	"github.com/cloudwego/hertz/pkg/common/config"
 	"github.com/cloudwego/hertz/pkg/common/ut"
@@ -36,7 +37,9 @@ import (
 
 	appknowledge "github.com/newcoze/newcoze/backend/application/knowledge"
 	appworkflow "github.com/newcoze/newcoze/backend/application/workflow"
+	"github.com/newcoze/newcoze/backend/domain/workflow/entity/vo"
 	"github.com/newcoze/newcoze/backend/pkg/lang/ptr"
+	"github.com/newcoze/newcoze/backend/types/errno"
 )
 
 func newOpenAPIV1TestServer(opts ...config.Option) *server.Hertz {
@@ -350,5 +353,82 @@ func TestOpenAPIV1DatasetHandlers(t *testing.T) {
 		w := ut.PerformRequest(h.Engine, http.MethodGet, "/v1/datasets/1001/versions", nil)
 		require.Equal(t, http.StatusOK, w.Code)
 		assert.Contains(t, w.Body.String(), "v1.0.0")
+	})
+}
+
+func TestHasValidDebugURL(t *testing.T) {
+	tests := []struct {
+		name string
+		url  string
+		want bool
+	}{
+		{name: "valid", url: "http://127.0.0.1:8888/work_flow?execute_id=101&space_id=202&workflow_id=303&execute_mode=2", want: true},
+		{name: "zero_execute_id", url: "http://127.0.0.1:8888/work_flow?execute_id=0&space_id=202&workflow_id=303", want: false},
+		{name: "zero_space_id", url: "http://127.0.0.1:8888/work_flow?execute_id=101&space_id=0&workflow_id=303", want: false},
+		{name: "zero_workflow_id", url: "http://127.0.0.1:8888/work_flow?execute_id=101&space_id=202&workflow_id=0", want: false},
+		{name: "missing_execute_id", url: "http://127.0.0.1:8888/work_flow?space_id=202&workflow_id=303", want: false},
+		{name: "empty", url: "", want: false},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, hasValidDebugURL(tc.url))
+		})
+	}
+}
+
+type stubDebugWorkflowError struct {
+	vo.WorkflowError
+	debugURL string
+}
+
+func (s *stubDebugWorkflowError) DebugURL() string { return s.debugURL }
+
+func TestWriteOpenAPIErrorJSONDebugURL(t *testing.T) {
+	validDebugURL := "http://127.0.0.1:8888/work_flow?execute_id=101&space_id=202&workflow_id=303&execute_mode=2"
+	zeroExecDebugURL := "http://127.0.0.1:8888/work_flow?execute_id=0&space_id=202&workflow_id=303&execute_mode=2"
+
+	t.Run("omits debug_url on 4xx even when WorkflowError carries debug_url", func(t *testing.T) {
+		c := app.NewContext(0)
+		err := &stubDebugWorkflowError{
+			WorkflowError: vo.NewError(errno.ErrInvalidParameter),
+			debugURL:      validDebugURL,
+		}
+		writeOpenAPIErrorJSON(context.Background(), c, err)
+		assert.Equal(t, http.StatusBadRequest, c.Response.StatusCode())
+
+		var body map[string]any
+		require.NoError(t, json.Unmarshal(c.Response.Body(), &body))
+		_, hasDebugURL := body["debug_url"]
+		assert.False(t, hasDebugURL, "4xx response should not include debug_url")
+	})
+
+	t.Run("omits debug_url on 200 error when execute_id is 0", func(t *testing.T) {
+		c := app.NewContext(0)
+		err := &stubDebugWorkflowError{
+			WorkflowError: vo.NewError(errno.ErrWorkflowExecuteFail),
+			debugURL:      zeroExecDebugURL,
+		}
+		writeOpenAPIErrorJSON(context.Background(), c, err)
+		assert.Equal(t, http.StatusOK, c.Response.StatusCode())
+
+		var body map[string]any
+		require.NoError(t, json.Unmarshal(c.Response.Body(), &body))
+		_, hasDebugURL := body["debug_url"]
+		assert.False(t, hasDebugURL, "debug_url with execute_id=0 should be omitted")
+	})
+
+	t.Run("includes debug_url on 200 error when debug_url is valid", func(t *testing.T) {
+		c := app.NewContext(0)
+		err := &stubDebugWorkflowError{
+			WorkflowError: vo.NewError(errno.ErrWorkflowExecuteFail),
+			debugURL:      validDebugURL,
+		}
+		writeOpenAPIErrorJSON(context.Background(), c, err)
+		assert.Equal(t, http.StatusOK, c.Response.StatusCode())
+
+		var body map[string]any
+		require.NoError(t, json.Unmarshal(c.Response.Body(), &body))
+		assert.Equal(t, validDebugURL, body["debug_url"])
 	})
 }
