@@ -56,7 +56,23 @@ func (c *CustomSQLConfig) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptO
 	c.AllowDDL = parseStaticAllowFlag(n.Data.Inputs.InputParameters, allowDDLKey)
 	c.AllowFullTable = parseStaticAllowFlag(n.Data.Inputs.InputParameters, allowFullTableKey)
 
-	if err = convert.SetInputsForNodeSchema(n, ns); err != nil {
+	// Exclude static safety flags (allow_ddl / allow_full_table) from the runtime input schema
+	// so they are not wired as dynamic runtime inputs or forwarded as SQL query parameters.
+	filteredNode := *n
+	filteredData := *n.Data
+	filteredInputs := *n.Data.Inputs
+	filteredParams := make([]*vo.Param, 0, len(n.Data.Inputs.InputParameters))
+	for _, p := range n.Data.Inputs.InputParameters {
+		if p != nil && (p.Name == allowDDLKey || p.Name == allowFullTableKey) {
+			continue
+		}
+		filteredParams = append(filteredParams, p)
+	}
+	filteredInputs.InputParameters = filteredParams
+	filteredData.Inputs = &filteredInputs
+	filteredNode.Data = &filteredData
+
+	if err = convert.SetInputsForNodeSchema(&filteredNode, ns); err != nil {
 		return nil, err
 	}
 	if err = convert.SetOutputTypesForNodeSchema(n, ns); err != nil {

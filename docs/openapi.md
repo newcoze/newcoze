@@ -625,8 +625,8 @@ Content-Type: application/json
   - 开始节点输出中的 `CONVERSATION_NAME` 是系统内置会话名称展示变量，可继续保留用于展示，但**不能替代会话/消息节点的 `conversationId` 入参**。
 - **数据库 CRUD 节点与自定义 SQL 的安全默认值**：
   - CRUD 节点输出配置中的 `outputList`（自定义输出字段列表）为**可选**：未配置时节点正常执行并返回 `outputList: []`（同时正常返回 `rowNum`），不再因未填 `outputList` 报错。
-  - 「删除数据」「更新数据」节点默认要求配置**非空过滤条件**（禁止全表无条件删除/更新）；如确需全表执行，必须在节点 `data.inputs.inputParameters` 中声明参数 `allow_full_table` 并赋布尔值 `true`（运行时 `input` map 键名 **`allow_full_table`**，支持 `true` 或 `"true"/"yes"/"on"`），否则节点报错拒绝执行。注意该开关不是 `data.inputs` 顶层的静态 JSON 布尔字段。
-  - 「自定义 SQL」节点默认**禁止高危 DDL**（`DROP` / `TRUNCATE` / `ALTER` 等，`CREATE` 建表语句默认放行），确需执行须在 `data.inputs.inputParameters` 声明运行时参数 **`allow_ddl: true`**；默认**禁止不带 `WHERE` 条件的 `UPDATE` / `DELETE`**，确需全表执行须声明运行时参数 **`allow_full_table: true`**（声明方式同上，取值支持布尔 `true` 或 `"true"` 等字符串）。安全校验基于 SQL 模板原文。
+  - 「删除数据」「更新数据」节点默认要求配置**非空过滤条件**（禁止全表无条件删除/更新）；如确需全表执行，必须在节点 `data.inputs.inputParameters` 中以**静态字面量**（`literal`）声明参数 `allow_full_table` 并赋布尔值 `true`（支持 `true` 或 `"true"/"yes"/"on"`），否则节点报错拒绝执行。该开关仅在节点编排解析阶段读取静态字面量配置，**不接受动态引用（`ref`）或运行时 `input` 覆盖**，也不是 `data.inputs` 顶层的静态 JSON 布尔字段。
+  - 「自定义 SQL」节点默认**禁止高危 DDL**（`DROP` / `TRUNCATE` / `ALTER` 等，`CREATE` 建表语句默认放行），确需执行须在 `data.inputs.inputParameters` 中以**静态字面量**声明 **`allow_ddl: true`**；默认**禁止不带 `WHERE` 条件的 `UPDATE` / `DELETE`**，确需全表执行须以**静态字面量**声明 **`allow_full_table: true`**（声明方式同上，取值支持布尔 `true` 或 `"true"` 等字符串，动态 `ref` 或运行时 `input` 不会生效，且两项配置字段不会进入节点运行期输入 schema）。安全校验基于 SQL 模板原文。
 - **创建 API Key 支持过期天数 `expired_days`**：管理端创建空间 API Key 接口 **`POST /api/admin/api_keys`**（需管理会话鉴权）的请求体支持可选字段 `expired_days`（整数，单位天）：正整数表示自创建起的有效天数（上限 `365000`），`0` 或缺省表示未指定过期天数（也可通过 `expired_at_ms` 指定毫秒时间戳；`expired_days > 0` 且未传 `expired_at_ms` 时优先按 `当前时间 + expired_days 天` 计算到期时间）；传负数返回 HTTP 400（`expired_days 必须为正整数，0 表示未指定`），超过 `365000` 返回 HTTP 400。已到期的 Key 在调用 OpenAPI 时一律返回 **HTTP 401**（服务端鉴权同时校验启停状态与过期时间），管理后台展示 Key 状态时应综合判断「已过期 / 已禁用 / 启用中」。
 
 ---
