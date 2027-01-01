@@ -29,6 +29,7 @@ import {
   PremiumPaywallBannerScene,
 } from '@newcoze/premium-components-adapter';
 import { I18n } from '@newcoze-arch/i18n';
+import { useSpaceStore } from '@newcoze-arch/bot-studio-store';
 import { IconCozArrowDown, IconCozPlayFill } from '@coze-arch/coze-design/icons';
 import { Button, Toast, Typography } from '@coze-arch/coze-design';
 
@@ -75,8 +76,27 @@ export const ChatFlowTestForm: React.FC<TestWorkflowFormPanelProps> = ({
   const { validate } = useValidateWorkflow();
   const floatLayoutService = useFloatLayoutService();
   const bizCtx = useTestsetBizCtx();
+  const roleType = useSpaceStore(s => {
+    const matched = s.spaceList?.find(
+      item => String(item.id) === String(globalState.spaceId),
+    );
+    const matchedRole = (
+      matched as unknown as { role_type?: number } | undefined
+    )?.role_type;
+    if (matchedRole !== undefined) {
+      return matchedRole;
+    }
+    if (s.space && String(s.space.id) === String(globalState.spaceId)) {
+      return (s.space as unknown as { role_type?: number }).role_type;
+    }
+    return undefined;
+  });
+  const isViewer = Number(roleType) === 2;
 
   const testRunChatFlowV3 = async () => {
+    if (isViewer) {
+      return;
+    }
     const hasError = await validate();
     if (hasError) {
       floatLayoutService.open('problemPanel', 'bottom');
@@ -190,6 +210,7 @@ export const ChatFlowTestForm: React.FC<TestWorkflowFormPanelProps> = ({
           <Button
             color="green"
             className="w-full"
+            disabled={isViewer}
             icon={<IconCozPlayFill />}
             onClick={e => {
               e.stopPropagation();

@@ -54,11 +54,11 @@ const createChatFlowTestFormStore = () =>
       collapseConfig: () =>
         set(() => ({ configExpanded: false, visible: false })),
       startDebug: () =>
-        set(state =>
-          state.hasStarted
-            ? {}
-            : { hasStarted: true, configExpanded: false, visible: false },
-        ),
+        set(() => ({
+          hasStarted: true,
+          configExpanded: false,
+          visible: false,
+        })),
     }),
     shallow,
   );

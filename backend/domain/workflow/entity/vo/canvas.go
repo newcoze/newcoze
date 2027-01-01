@@ -628,13 +628,16 @@ func inferLiteralVariableType(content any, current VariableType) VariableType {
 	case VariableTypeString, VariableTypeInteger, VariableTypeFloat, VariableTypeBoolean, VariableTypeObject, VariableTypeList:
 		return current
 	}
-	switch content.(type) {
+	switch v := content.(type) {
 	case bool:
 		return VariableTypeBoolean
 	case int, int64:
 		return VariableTypeInteger
 	case float64:
-		return VariableTypeInteger
+		if v == float64(int64(v)) {
+			return VariableTypeInteger
+		}
+		return VariableTypeFloat
 	case map[string]any:
 		return VariableTypeObject
 	case []any:

@@ -730,6 +730,9 @@ func convertStreamEventV1(ctx context.Context, workflowID, initSpaceID int64) fu
 			if msg.DataMessage.ExecuteID > 0 && executeID == 0 {
 				executeID = msg.DataMessage.ExecuteID
 			}
+			if executeID > 0 && msg.DataMessage.ExecuteID > 0 && executeID != msg.DataMessage.ExecuteID {
+				return nil, schema.ErrNoValue
+			}
 			if msg.Type != entity.Answer {
 				return nil, schema.ErrNoValue
 			}

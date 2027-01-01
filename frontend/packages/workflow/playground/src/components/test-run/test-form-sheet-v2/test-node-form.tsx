@@ -30,6 +30,7 @@ import { NodeExeStatus } from '@newcoze-workflow/base/api';
 import { CONVERSATION_ID } from '@newcoze-workflow/base';
 import { IntelligenceType } from '@newcoze-arch/idl/intelligence_api';
 import { I18n } from '@newcoze-arch/i18n';
+import { useSpaceStore } from '@newcoze-arch/bot-studio-store';
 import {
   PremiumPaywallBanner,
   PremiumPaywallBannerScene,
@@ -41,6 +42,7 @@ import { IconButton, Toast, Typography } from '@coze-arch/coze-design';
 
 import {
   useExecStateEntity,
+  useGlobalState,
   useOpenTraceListPanel,
   useTestFormState,
 } from '@/hooks';
@@ -129,7 +131,24 @@ const TestNodeFormCore: React.FC<TestNodeFormBaseProps> = ({
   const formApiRef = useRef<any>(null);
   const validationService = useValidationService();
   const execEntity = useExecStateEntity();
+  const globalState = useGlobalState();
   const runService = useService<WorkflowRunService>(WorkflowRunService);
+  const roleType = useSpaceStore(s => {
+    const matched = s.spaceList?.find(
+      item => String(item.id) === String(globalState.spaceId),
+    );
+    const matchedRole = (
+      matched as unknown as { role_type?: number } | undefined
+    )?.role_type;
+    if (matchedRole !== undefined) {
+      return matchedRole;
+    }
+    if (s.space && String(s.space.id) === String(globalState.spaceId)) {
+      return (s.space as unknown as { role_type?: number }).role_type;
+    }
+    return undefined;
+  });
+  const isViewer = Number(roleType) === 2;
 
   const panelRef = useRef<any>(null);
   const result = execEntity.getNodeExecResult(node.id);
@@ -197,6 +216,9 @@ const TestNodeFormCore: React.FC<TestNodeFormBaseProps> = ({
   };
 
   const handleSubmit = async () => {
+    if (isViewer) {
+      return;
+    }
     // The result of closing a practice run first
     runService.clearTestRun();
     await testRunNodeV3();
@@ -245,7 +267,13 @@ const TestNodeFormCore: React.FC<TestNodeFormBaseProps> = ({
       headerExtra={
         <PremiumPaywallBanner scene={PremiumPaywallBannerScene.Token} />
       }
-      footer={<TestRunNodeButton node={node} onClick={() => handleSubmit()} />}
+      footer={
+        <TestRunNodeButton
+          node={node}
+          disabled={isViewer}
+          onClick={() => handleSubmit()}
+        />
+      }
       onClose={onClose}
     >
       <div className={styles['test-node-form-content']}>

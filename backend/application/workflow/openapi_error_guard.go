@@ -296,8 +296,8 @@ func cleanParamMsg(detail string) string {
 	if detail == "" {
 		return "invalid request parameter"
 	}
-	if len(detail) > 300 {
-		detail = string([]rune(detail)[:300])
+	if runes := []rune(detail); len(runes) > 300 {
+		detail = string(runes[:300])
 	}
 	return detail
 }

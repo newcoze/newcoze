@@ -340,7 +340,7 @@ func (s *serviceImpl) UpdateServer(ctx context.Context, req *UpdateServerRequest
 	}
 
 	iconURI := strings.TrimSpace(req.IconURI)
-	if iconURI == "" {
+	if !req.IconURIProvided && iconURI == "" {
 		iconURI = existing.IconURI
 	}
 	description := existing.Description

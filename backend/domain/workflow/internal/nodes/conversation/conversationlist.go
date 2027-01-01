@@ -84,6 +84,8 @@ func optionalNonNegativeInt(in map[string]any, key string, def int) int {
 	return def
 }
 
+const maxConversationListOffset = 10000
+
 func (c *ConversationList) Invoke(ctx context.Context, in map[string]any) (map[string]any, error) {
 	execCtx := execute.GetExeCtx(ctx)
 
@@ -95,6 +97,9 @@ func (c *ConversationList) Invoke(ctx context.Context, in map[string]any) (map[s
 		limit = 1000
 	}
 	offset := optionalNonNegativeInt(in, "offset", 0)
+	if offset > maxConversationListOffset {
+		offset = maxConversationListOffset
+	}
 
 	queryLimit := limit
 	if offset > 0 {

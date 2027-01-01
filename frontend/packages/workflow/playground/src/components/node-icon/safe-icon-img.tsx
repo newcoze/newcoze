@@ -19,9 +19,72 @@ import { type CSSProperties, type FC, useEffect, useState } from 'react';
 import { resolveResourceIconUrl } from '@newcoze-arch/bot-icons';
 
 const DEFAULT_NODE_ICON_FALLBACK_URL = resolveResourceIconUrl('mcp', '');
-const failedIconUrlCache = new Set<string>();
-const verifiedIconUrlCache = new Set<string>();
-const probingIconUrls = new Set<string>();
+const MAX_FAILED_CACHE_SIZE = 500;
+const FAILED_URL_TTL_MS = 5 * 60 * 1000;
+
+const failedIconUrlCache = new Map<string, number>();
+
+const isAllowedIconUrl = (url?: string): url is string => {
+  if (!url) {
+    return false;
+  }
+  const trimmed = url.trim();
+  if (!trimmed) {
+    return false;
+  }
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    return true;
+  }
+  if (trimmed.toLowerCase().startsWith('data:image/')) {
+    return true;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
+const isFailedCached = (url: string): boolean => {
+  const failedAt = failedIconUrlCache.get(url);
+  if (failedAt === undefined) {
+    return false;
+  }
+  if (Date.now() - failedAt >= FAILED_URL_TTL_MS) {
+    failedIconUrlCache.delete(url);
+    return false;
+  }
+  return true;
+};
+
+const markFailedUrl = (url: string): void => {
+  const now = Date.now();
+  if (failedIconUrlCache.has(url)) {
+    failedIconUrlCache.delete(url);
+  } else if (failedIconUrlCache.size >= MAX_FAILED_CACHE_SIZE) {
+    for (const [key, ts] of failedIconUrlCache) {
+      if (now - ts >= FAILED_URL_TTL_MS) {
+        failedIconUrlCache.delete(key);
+      }
+    }
+    if (failedIconUrlCache.size >= MAX_FAILED_CACHE_SIZE) {
+      const oldestKey = failedIconUrlCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        failedIconUrlCache.delete(oldestKey);
+      }
+    }
+  }
+  failedIconUrlCache.set(url, now);
+};
+
+const resolveInitialSrc = (src?: string): string => {
+  if (!isAllowedIconUrl(src)) {
+    return DEFAULT_NODE_ICON_FALLBACK_URL;
+  }
+  const trimmed = src.trim();
+  return isFailedCached(trimmed) ? DEFAULT_NODE_ICON_FALLBACK_URL : trimmed;
+};
 
 export interface SafeIconImgProps {
   src?: string;
@@ -40,52 +103,12 @@ export const SafeIconImg: FC<SafeIconImgProps> = ({
   className,
   style,
 }) => {
-  const getTargetSrc = () =>
-    !src || failedIconUrlCache.has(src)
-      ? DEFAULT_NODE_ICON_FALLBACK_URL
-      : src;
-
-  const [displaySrc, setDisplaySrc] = useState<string>(getTargetSrc);
+  const [displaySrc, setDisplaySrc] = useState<string>(() =>
+    resolveInitialSrc(src),
+  );
 
   useEffect(() => {
-    let active = true;
-    if (!src || failedIconUrlCache.has(src)) {
-      setDisplaySrc(DEFAULT_NODE_ICON_FALLBACK_URL);
-      return () => {
-        active = false;
-      };
-    }
-    if (verifiedIconUrlCache.has(src)) {
-      setDisplaySrc(src);
-      return () => {
-        active = false;
-      };
-    }
-
-    setDisplaySrc(src);
-    if (!probingIconUrls.has(src)) {
-      probingIconUrls.add(src);
-      const probe = new window.Image();
-      probe.onload = () => {
-        probingIconUrls.delete(src);
-        verifiedIconUrlCache.add(src);
-        if (active) {
-          setDisplaySrc(src);
-        }
-      };
-      probe.onerror = () => {
-        probingIconUrls.delete(src);
-        failedIconUrlCache.add(src);
-        if (active) {
-          setDisplaySrc(DEFAULT_NODE_ICON_FALLBACK_URL);
-        }
-      };
-      probe.src = src;
-    }
-
-    return () => {
-      active = false;
-    };
+    setDisplaySrc(resolveInitialSrc(src));
   }, [src]);
 
   return (
@@ -109,8 +132,9 @@ export const SafeIconImg: FC<SafeIconImgProps> = ({
         }
         img.dataset.fallback = 'true';
         img.src = DEFAULT_NODE_ICON_FALLBACK_URL;
-        if (src) {
-          failedIconUrlCache.add(src);
+        const trimmed = src?.trim();
+        if (trimmed) {
+          markFailedUrl(trimmed);
         }
         if (displaySrc !== DEFAULT_NODE_ICON_FALLBACK_URL) {
           setDisplaySrc(DEFAULT_NODE_ICON_FALLBACK_URL);

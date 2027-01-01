@@ -78,8 +78,9 @@ const TestRunFlowButton: React.FC<{
 };
 export const TestRunNodeButton: React.FC<{
   node: FlowNodeEntity;
+  disabled?: boolean;
   onClick?: (e: React.MouseEvent) => void;
-}> = ({ node, onClick }) => {
+}> = ({ node, disabled: customDisabled, onClick }) => {
   const { loading, disabled, isMineRunning } = useTestRunStatus(node.id);
   const { cancelTestRun, canceling } = useCancelTestRun();
   const {
@@ -99,7 +100,7 @@ export const TestRunNodeButton: React.FC<{
   ) : (
     <Button
       icon={<IconCozPlayFill />}
-      disabled={disabled}
+      disabled={disabled || customDisabled}
       loading={loading}
       onClick={onClick}
       color="green"

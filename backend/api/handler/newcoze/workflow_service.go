@@ -913,12 +913,17 @@ func writeOpenAPIErrorJSON(ctx context.Context, c *app.RequestContext, err error
 		logID = "nc-openapi-" + strconv.FormatInt(time.Now().UnixNano(), 10)
 	}
 	c.Header("X-Log-ID", logID)
-	c.JSON(res.HTTPStatus, map[string]any{
+	payload := map[string]any{
 		"code":   res.Code,
 		"msg":    msg,
 		"detail": map[string]any{"logid": logID},
 		"logid":  logID,
-	})
+	}
+	var wfe vo.WorkflowError
+	if errors.As(err, &wfe) && wfe.DebugURL() != "" {
+		payload["debug_url"] = wfe.DebugURL()
+	}
+	c.JSON(res.HTTPStatus, payload)
 }
 
 func writeOpenAPIParamError(ctx context.Context, c *app.RequestContext, msg string) {

@@ -518,29 +518,29 @@ func (c *Config) Build(ctx context.Context, ns *schema2.NodeSchema, _ ...schema2
 	if c.LLMParams == nil {
 		return nil, errors.New("llm params is nil")
 	}
+	effectiveBackup := c.BackupLLMParams
 	chatModel, info, err = modelbuilder.BuildModelByID(ctx, c.LLMParams.ModelType, c.LLMParams.ToModelBuilderLLMParams())
 	if err != nil {
 		primaryErr := err
 		recoveredByBackup := false
-		backupModelParams := c.BackupLLMParams
-		if backupModelParams != nil && backupModelParams.ModelType > 0 {
-			bm, bi, berr := modelbuilder.BuildModelByID(ctx, backupModelParams.ModelType, backupModelParams.ToModelBuilderLLMParams())
+		if effectiveBackup != nil && effectiveBackup.ModelType > 0 {
+			bm, bi, berr := modelbuilder.BuildModelByID(ctx, effectiveBackup.ModelType, effectiveBackup.ToModelBuilderLLMParams())
 			if berr == nil {
-				logs.CtxWarnf(ctx, "primary model %d unavailable at build time (%v), fallback to backup model %d", c.LLMParams.ModelType, primaryErr, backupModelParams.ModelType)
+				logs.CtxWarnf(ctx, "primary model %d unavailable at build time (%v), fallback to backup model %d", c.LLMParams.ModelType, primaryErr, effectiveBackup.ModelType)
 				chatModel, info = bm, bi
 				recoveredByBackup = true
 			} else {
-				logs.CtxWarnf(ctx, "backup model %d also failed to build at build time: %v", backupModelParams.ModelType, berr)
+				logs.CtxWarnf(ctx, "backup model %d also failed to build at build time: %v", effectiveBackup.ModelType, berr)
 			}
 		}
 
 		if recoveredByBackup {
-			c.BackupLLMParams = nil
+			effectiveBackup = nil
 		} else if hasDefaultDataOnError(ns) {
 			logs.CtxWarnf(ctx, "primary model unavailable at build time, defer to settingOnError at runtime: %v", primaryErr)
 			chatModel = &unavailableModel{err: errors.New("primary model unavailable, fallback to settingOnError")}
 			info = nil
-			c.BackupLLMParams = nil
+			effectiveBackup = nil
 		} else {
 			return nil, primaryErr
 		}
@@ -548,9 +548,8 @@ func (c *Config) Build(ctx context.Context, ns *schema2.NodeSchema, _ ...schema2
 
 	exceptionConf := ns.ExceptionConfigs
 	if exceptionConf != nil && exceptionConf.MaxRetry > 0 {
-		backupModelParams := c.BackupLLMParams
-		if backupModelParams != nil {
-			fallbackM, fallbackI, err = modelbuilder.BuildModelByID(ctx, backupModelParams.ModelType, backupModelParams.ToModelBuilderLLMParams())
+		if effectiveBackup != nil {
+			fallbackM, fallbackI, err = modelbuilder.BuildModelByID(ctx, effectiveBackup.ModelType, effectiveBackup.ToModelBuilderLLMParams())
 			if err != nil {
 				return nil, err
 			}

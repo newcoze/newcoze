@@ -194,10 +194,11 @@ func (k *KnowledgeApplicationService) UpdateExternalKnowledge(ctx context.Contex
 }
 
 func maskHeaderValue(v string) string {
-	if len(v) < 4 {
+	runes := []rune(v)
+	if len(runes) <= 8 {
 		return "****"
 	}
-	return "****" + v[len(v)-4:]
+	return "****" + string(runes[len(runes)-4:])
 }
 
 func maskExternalHeaders(in map[string]string) map[string]string {

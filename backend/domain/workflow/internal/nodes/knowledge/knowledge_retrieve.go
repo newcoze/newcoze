@@ -335,6 +335,12 @@ func (kr *Retrieve) GetChatHistoryOrNil(ctx context.Context, ChatHistorySetting 
 		return nil
 	}
 
+	if exeCtx.ExeCfg.SectionID != nil && len(exeCtx.ExeCfg.ConversationHistory) > 0 &&
+		exeCtx.ExeCfg.ConversationHistory[0] != nil &&
+		exeCtx.ExeCfg.ConversationHistory[0].SectionID != *exeCtx.ExeCfg.SectionID {
+		return nil
+	}
+
 	scMessages := exeCtx.ExeCfg.ConversationHistorySchemaMessages
 	if len(scMessages) == 0 && len(exeCtx.ExeCfg.ConversationHistory) > 0 {
 		sectionID := exeCtx.ExeCfg.SectionID
@@ -352,7 +358,13 @@ func (kr *Retrieve) GetChatHistoryOrNil(ctx context.Context, ChatHistorySetting 
 			scMessages = append(scMessages, &einoSchema.Message{Role: m.Role, Content: content})
 		}
 	}
-	if maxRounds := ChatHistorySetting.ChatHistoryRound; maxRounds > 0 && len(scMessages) > 0 {
+	maxRounds := ChatHistorySetting.ChatHistoryRound
+	if exeCtx.ExeCfg.MaxHistoryRounds != nil && *exeCtx.ExeCfg.MaxHistoryRounds > 0 {
+		if maxRounds <= 0 || int64(*exeCtx.ExeCfg.MaxHistoryRounds) < maxRounds {
+			maxRounds = int64(*exeCtx.ExeCfg.MaxHistoryRounds)
+		}
+	}
+	if maxRounds > 0 && len(scMessages) > 0 {
 		count := 0
 		startIdx := 0
 		for i := len(scMessages) - 1; i >= 0; i-- {
@@ -369,7 +381,21 @@ func (kr *Retrieve) GetChatHistoryOrNil(ctx context.Context, ChatHistorySetting 
 		}
 	}
 	if len(scMessages) > 0 {
-		return scMessages
+		out := make([]*einoSchema.Message, 0, len(scMessages))
+		for _, m := range scMessages {
+			if m == nil {
+				continue
+			}
+			cp := *m
+			if m.MultiContent != nil {
+				cp.MultiContent = make([]einoSchema.ChatMessagePart, len(m.MultiContent))
+				copy(cp.MultiContent, m.MultiContent)
+			}
+			out = append(out, &cp)
+		}
+		if len(out) > 0 {
+			return out
+		}
 	}
 
 	historyMessages, ok := ctxcache.Get[[]*einoSchema.Message](ctx, chatHistoryKey)

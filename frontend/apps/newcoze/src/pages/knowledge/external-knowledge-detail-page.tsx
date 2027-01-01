@@ -569,13 +569,6 @@ export const ExternalKnowledgeDetailPage = () => {
         result[k] = r.value;
       }
     });
-    if (
-      !Object.keys(result).length &&
-      detail?.external_config?.headers &&
-      Object.keys(detail.external_config.headers).length > 0
-    ) {
-      return { ...detail.external_config.headers };
-    }
     return result;
   };
 

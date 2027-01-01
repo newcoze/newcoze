@@ -171,6 +171,12 @@ func chatHistoryFromExeCfg(ctx context.Context, maxRounds int64) []*schema.Messa
 		return nil
 	}
 
+	if exeCtx.ExeCfg.SectionID != nil && len(exeCtx.ExeCfg.ConversationHistory) > 0 &&
+		exeCtx.ExeCfg.ConversationHistory[0] != nil &&
+		exeCtx.ExeCfg.ConversationHistory[0].SectionID != *exeCtx.ExeCfg.SectionID {
+		return nil
+	}
+
 	scMessages := exeCtx.ExeCfg.ConversationHistorySchemaMessages
 	if len(scMessages) == 0 && len(exeCtx.ExeCfg.ConversationHistory) > 0 {
 		sectionID := exeCtx.ExeCfg.SectionID
@@ -194,6 +200,12 @@ func chatHistoryFromExeCfg(ctx context.Context, maxRounds int64) []*schema.Messa
 
 	if len(scMessages) == 0 {
 		return nil
+	}
+
+	if exeCtx.ExeCfg.MaxHistoryRounds != nil && *exeCtx.ExeCfg.MaxHistoryRounds > 0 {
+		if maxRounds <= 0 || int64(*exeCtx.ExeCfg.MaxHistoryRounds) < maxRounds {
+			maxRounds = int64(*exeCtx.ExeCfg.MaxHistoryRounds)
+		}
 	}
 
 	if maxRounds > 0 {

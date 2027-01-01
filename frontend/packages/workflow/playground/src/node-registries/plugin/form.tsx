@@ -20,12 +20,14 @@ import { useShallow } from 'zustand/react/shallow';
 import { nanoid } from 'nanoid';
 import { variableUtils } from '@newcoze-workflow/variable';
 import {
+  BatchMode,
   ViewVariableType,
   type ViewVariableTreeNode,
 } from '@newcoze-workflow/base';
 import { I18n } from '@newcoze-arch/i18n';
 import { type FormRenderProps } from '@flowgram-adapter/free-layout-editor';
 
+import { useReadonly } from '@/nodes-v2/hooks/use-readonly';
 import { Batch } from '@/nodes-v2/components/batch/batch';
 import { NodeConfigForm } from '@/node-registries/common/components';
 import { useWatch } from '@/form';
@@ -169,6 +171,7 @@ export const FormRender = ({ form }: FormRenderProps<ApiNodeFormData>) => {
   const apiDetail = getApiNodeDetail(indentifier);
   const inputsDef = apiDetail?.inputs ?? [];
 
+  const readonly = useReadonly();
   const batchMode = useWatch<string>(BATCH_MODE_PATH);
   const outputs = useWatch<ViewVariableTreeNode[] | undefined>('outputs');
 
@@ -178,7 +181,7 @@ export const FormRender = ({ form }: FormRenderProps<ApiNodeFormData>) => {
   );
 
   useEffect(() => {
-    if (loading || !apiDetail || !schemaOutputMetas.length) {
+    if (readonly || loading || !apiDetail || !schemaOutputMetas.length) {
       return;
     }
     const latestFormOutputs = (
@@ -189,8 +192,9 @@ export const FormRender = ({ form }: FormRenderProps<ApiNodeFormData>) => {
       : Array.isArray(outputs)
         ? outputs
         : [];
+    const isBatchMode = batchMode === BatchMode.Batch;
     const isBatchWrapped =
-      batchMode === 'batch' &&
+      isBatchMode &&
       currentOutputs.length > 0 &&
       currentOutputs[0]?.type === ViewVariableType.ArrayObject &&
       Array.isArray(currentOutputs[0]?.children);
@@ -218,22 +222,42 @@ export const FormRender = ({ form }: FormRenderProps<ApiNodeFormData>) => {
       return;
     }
 
-    const nextOutputs = isBatchWrapped
-      ? [
-          {
-            ...currentOutputs[0],
-            children: [...targetList, ...missingMetas],
-          },
-          ...currentOutputs.slice(1),
-        ]
-      : [...targetList, ...missingMetas];
+    let nextOutputs: ViewVariableTreeNode[];
+    if (isBatchWrapped) {
+      nextOutputs = [
+        {
+          ...currentOutputs[0],
+          children: [...targetList, ...missingMetas],
+        },
+        ...currentOutputs.slice(1),
+      ];
+    } else if (isBatchMode && currentOutputs.length === 0) {
+      nextOutputs = [
+        {
+          key: nanoid(),
+          type: ViewVariableType.ArrayObject,
+          name: variableUtils.DEFAULT_OUTPUT_NAME[BatchMode.Batch],
+          children: missingMetas,
+        },
+      ];
+    } else {
+      nextOutputs = [...targetList, ...missingMetas];
+    }
 
     try {
       form.setValueIn('outputs', nextOutputs);
     } catch {
       // Form may be disposing during node switch
     }
-  }, [apiDetail, batchMode, form, loading, outputs, schemaOutputMetas]);
+  }, [
+    apiDetail,
+    batchMode,
+    form,
+    loading,
+    outputs,
+    readonly,
+    schemaOutputMetas,
+  ]);
 
   if (loading) {
     return null;

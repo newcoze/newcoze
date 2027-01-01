@@ -43,11 +43,16 @@ export const StartTestRunButton: React.FC<StartTestRunButtonProps> = props => {
     const matched = s.spaceList?.find(
       item => String(item.id) === String(spaceId),
     );
-    return (
-      (matched as unknown as { role_type?: number } | undefined)?.role_type ??
-      (s.space as unknown as { role_type?: number } | null | undefined)
-        ?.role_type
-    );
+    const matchedRole = (
+      matched as unknown as { role_type?: number } | undefined
+    )?.role_type;
+    if (matchedRole !== undefined) {
+      return matchedRole;
+    }
+    if (s.space && String(s.space.id) === String(spaceId)) {
+      return (s.space as unknown as { role_type?: number }).role_type;
+    }
+    return undefined;
   });
   const isViewer = Number(roleType) === 2;
 

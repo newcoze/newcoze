@@ -683,7 +683,7 @@ func (w *ApplicationService) GetProcess(ctx context.Context, req *workflow.GetWo
 	if domainWorkflow.GetRepository() != nil {
 		_, found, rErr := domainWorkflow.GetRepository().GetWorkflowExecution(ctx, rootExecID)
 		if rErr != nil {
-			return nil, err
+			return nil, rErr
 		}
 		if !found {
 			return nil, errors.New(fmt.Sprintf("execute_id %d 对应的执行记录不存在", rootExecID))

@@ -559,6 +559,9 @@ func (k *knowledgeSVC) loadDiffSide(releaseID, knowledgeID int64) ([]diffSideRow
 		DataCopied bool  `gorm:"column:data_copied"`
 	}
 	r := k.db.Raw("SELECT status, COALESCE(data_copied, false) AS data_copied FROM knowledge_release WHERE id = ?", releaseID).Scan(&meta)
+	if r.Error != nil {
+		return nil, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", r.Error.Error()))
+	}
 	if r.RowsAffected == 0 {
 		return nil, errorx.New(errno.ErrKnowledgeNotReleasedCode, errorx.KV("msg", "release not found for diff"))
 	}
@@ -682,6 +685,9 @@ func (k *knowledgeSVC) ListReleaseSlices(ctx context.Context, req *ListReleaseSl
 		DataCopied bool  `gorm:"column:data_copied"`
 	}
 	r := k.db.WithContext(ctx).Raw("SELECT status, COALESCE(data_copied, false) AS data_copied FROM knowledge_release WHERE id = ?", req.ReleaseID).Scan(&meta)
+	if r.Error != nil {
+		return nil, 0, errorx.New(errno.ErrKnowledgeDBCode, errorx.KV("msg", r.Error.Error()))
+	}
 	if r.RowsAffected == 0 {
 		return nil, 0, errorx.New(errno.ErrKnowledgeNotReleasedCode, errorx.KV("msg", "release not found"))
 	}

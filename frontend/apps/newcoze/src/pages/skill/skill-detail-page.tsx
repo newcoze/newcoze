@@ -657,7 +657,7 @@ export const SkillDetailPage = () => {
               </Tag>
               {skill.latest_version ? (
                 <Tag size="small" color="cyan">
-                  v{skill.latest_version.replace(/^v/i, '')}
+                  v{(skill.latest_version || '').replace(/^v/i, '')}
                 </Tag>
               ) : null}
             </div>
@@ -1139,7 +1139,7 @@ export const SkillDetailPage = () => {
             fullMode={false}
             description={tr(
               `检测到以下 ${unpublishStep2Refs?.length ?? 0} 个工作流或对话流正在引用该 Skill！继续下架将暂停这些流程引用版本的线上调用；后续可在详情页通过「重新上线」恢复原版本。`,
-              `${unpublishStep2Refs?.length ?? 0} flows reference this Skill! Unlisting will break those referencing versions and make them unavailable. This action is irreversible.`,
+              `${unpublishStep2Refs?.length ?? 0} flows reference this Skill! Unlisting will pause live calls for those referencing versions. You can restore the original version later via "Relaunch" on the detail page.`,
             )}
           />
           <div className="flex flex-col gap-[6px] max-h-[240px] overflow-y-auto">
@@ -1224,8 +1224,8 @@ export const SkillDetailPage = () => {
                   </Button>
                   {canEdit &&
                   (skill.status !== 2 ||
-                    v.version.replace(/^v/, '') !==
-                      skill.latest_version.replace(/^v/, '')) ? (
+                    (v.version || '').replace(/^v/i, '') !==
+                      (skill.latest_version || '').replace(/^v/i, '')) ? (
                     <Button
                       color="green"
                       size="small"

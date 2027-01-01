@@ -115,7 +115,7 @@ export const LevelTextKnowledgeEditor: React.FC<
           setActiveChunkWithLevel(targetChunk as LevelDocumentTreeNode);
         }
       },
-      [actionDisabled],
+      [actionDisabled, onDeleteChunk, onChange, setActiveChunkWithLevel],
     ),
   );
 
@@ -135,7 +135,7 @@ export const LevelTextKnowledgeEditor: React.FC<
           setActiveChunkWithLevel(targetChunk as LevelDocumentTreeNode);
         }
       },
-      [actionDisabled],
+      [actionDisabled, onDeleteChunk, onChange, setActiveChunkWithLevel],
     ),
   );
 
@@ -157,6 +157,7 @@ export const LevelTextKnowledgeEditor: React.FC<
           levelDocumentTree={item}
           activeChunkInfo={activeChunkInfo}
           isActiveChunk={isActiveChunk}
+          clearActiveChunk={clearActiveChunk}
           setActiveChunkWithLevel={setActiveChunkWithLevel}
           selectionIDs={selectionIDs}
           readonly={readonly}
@@ -179,6 +180,7 @@ interface SingleContentProps {
   selectionIDs?: string[];
   activeChunkInfo: ActiveChunkInfo;
   isActiveChunk: (renderLevel: string | undefined) => boolean;
+  clearActiveChunk: () => void;
   setActiveChunkWithLevel: (chunk: LevelDocumentTreeNode) => void;
   setChunks: (chunks: LevelDocumentChunk[]) => void;
   saveChunk: (chunk: LevelDocumentChunk) => void;
@@ -190,6 +192,7 @@ const RenderContent = ({
   chunks,
   activeChunkInfo,
   isActiveChunk,
+  clearActiveChunk,
   setActiveChunkWithLevel,
   readonly,
   actionDisabled,
@@ -212,6 +215,7 @@ const RenderContent = ({
             selectionIDs={selectionIDs}
             activeChunkInfo={activeChunkInfo}
             isActiveChunk={isActiveChunk}
+            clearActiveChunk={clearActiveChunk}
             setActiveChunkWithLevel={setActiveChunkWithLevel}
             readonly={readonly}
             actionDisabled={actionDisabled}
@@ -265,6 +269,7 @@ const RenderContent = ({
                   editorContextMenuItemsRegistry={editorContextActionRegistry}
                   onBlur={newContent => {
                     if (actionDisabled) {
+                      clearActiveChunk();
                       return;
                     }
                     saveChunk?.(

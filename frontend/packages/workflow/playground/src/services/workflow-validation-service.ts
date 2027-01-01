@@ -95,17 +95,22 @@ const formatSchemaError2ValidateError = (
 
   return map;
 };
+type NormalizedValidateTreeInfo = Omit<
+  ValidateTreeInfo,
+  'workflow_id' | 'errors'
+> & {
+  workflow_id: string;
+  errors: ValidateErrorData[];
+};
+
 const normalizeValidateTreeErrors = (
   data: unknown,
   fallbackWorkflowId: string,
-): Array<{ workflow_id: string; errors: ValidateErrorData[] }> => {
+): NormalizedValidateTreeInfo[] => {
   if (!Array.isArray(data) || !data.length) {
     return [];
   }
-  const normalized: Array<{
-    workflow_id: string;
-    errors: ValidateErrorData[];
-  }> = [];
+  const normalized: NormalizedValidateTreeInfo[] = [];
   data.forEach(raw => {
     if (!raw || typeof raw !== 'object') {
       if (typeof raw === 'string' && raw) {
@@ -119,9 +124,11 @@ const normalizeValidateTreeErrors = (
     const item = raw as ValidateTreeInfo & Partial<ValidateErrorData>;
     if (Array.isArray(item.errors)) {
       if (item.errors.length) {
+        const { workflow_id, errors, ...rest } = item;
         normalized.push({
-          workflow_id: item.workflow_id || fallbackWorkflowId,
-          errors: item.errors,
+          ...rest,
+          workflow_id: workflow_id || fallbackWorkflowId,
+          errors,
         });
       }
       return;
@@ -139,10 +146,10 @@ const normalizeValidateTreeErrors = (
 };
 
 const formatSchemaError2WorkflowError = (
-  normalized: Array<{ workflow_id: string; errors: ValidateErrorData[] }>,
+  normalized: NormalizedValidateTreeInfo[],
 ) => {
   const map: WorkflowValidateErrorMap = {};
-  normalized.forEach(({ errors, workflow_id }) => {
+  normalized.forEach(({ errors, workflow_id, ...rest }) => {
     if (!errors?.length) {
       return;
     }
@@ -150,10 +157,19 @@ const formatSchemaError2WorkflowError = (
     const existing = map[workflow_id];
     if (!existing) {
       map[workflow_id] = {
+        ...rest,
         workflowId: workflow_id,
         errors: nextNodeErrors,
       } as WorkflowValidateErrorMap[string];
     } else {
+      Object.entries(rest).forEach(([key, value]) => {
+        if (
+          value !== undefined &&
+          (existing as unknown as Record<string, unknown>)[key] === undefined
+        ) {
+          (existing as unknown as Record<string, unknown>)[key] = value;
+        }
+      });
       Object.entries(nextNodeErrors).forEach(([nodeId, list]) => {
         existing.errors[nodeId] = [...(existing.errors[nodeId] || []), ...list];
       });

@@ -37,6 +37,14 @@ import {
 } from './api';
 import { AdminPageShell } from './admin-form-ui';
 
+const getExpiredAtMs = (r: AdminApiKey): number => {
+  const raw = Number(r.expired_at_ms || r.expired_at || 0);
+  if (!Number.isFinite(raw) || raw <= 0) {
+    return 0;
+  }
+  return raw < 1e12 ? raw * 1000 : raw;
+};
+
 const getEffectiveSpaceIds = (k: AdminApiKey): string[] => {
   if (k.all_spaces) {
     return [];
@@ -103,7 +111,7 @@ const buildApiKeyColumns = ({
           </Tag>
         );
       }
-      const expiredAtMs = Number(r.expired_at_ms || r.expired_at || 0);
+      const expiredAtMs = getExpiredAtMs(r);
       const hasExplicitStatus =
         typeof r.expired === 'boolean' || Boolean(r.display_status);
       const isExpired =
@@ -145,10 +153,12 @@ const buildApiKeyColumns = ({
   {
     title: tr('过期时间', 'Expires At'),
     width: 170,
-    render: (_: unknown, r: AdminApiKey) =>
-      r.expired_at_ms > 0
-        ? formatTimestamp(r.expired_at_ms, true)
-        : tr('永久有效', 'Never'),
+    render: (_: unknown, r: AdminApiKey) => {
+      const expiredAtMs = getExpiredAtMs(r);
+      return expiredAtMs > 0
+        ? formatTimestamp(expiredAtMs, true)
+        : tr('永久有效', 'Never');
+    },
   },
   {
     title: tr('最近调用', 'Last Used'),
