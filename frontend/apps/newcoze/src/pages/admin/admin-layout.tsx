@@ -80,6 +80,13 @@ export const getAdminNavItems = (): AdminNavItem[] => [
     icon: <IconCozLock className="w-[16px] h-[16px]" />,
   },
   {
+    key: 'mcp-server',
+    label: tr('MCP 服务', 'MCP Server'),
+    path: '/admin/mcp-server',
+    groupKey: 'org',
+    icon: <IconCozCode className="w-[16px] h-[16px]" />,
+  },
+  {
     key: 'models',
     label: tr('模型', 'Models'),
     path: '/admin/models',

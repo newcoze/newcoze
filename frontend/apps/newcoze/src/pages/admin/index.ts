@@ -18,6 +18,7 @@ export { AdminLayout, AdminSubMenu } from './admin-layout';
 export { AdminUsersPage } from './users-page';
 export { AdminSpacesPage } from './spaces-page';
 export { AdminApiKeysPage } from './api-keys-page';
+export { AdminMcpServerPage } from './mcp-server-page';
 export { AdminModelsPage } from './models-page';
 export { AdminKnowledgePage } from './knowledge-page';
 export { AdminStoragePage } from './storage-page';

@@ -73,6 +73,12 @@ const mergedConfig = defineConfig({
         secure: false,
         changeOrigin: true,
       },
+      {
+        context: ['/mcp'],
+        target: API_PROXY_TARGET,
+        secure: false,
+        changeOrigin: true,
+      },
     ],
   },
   html: {

@@ -70,6 +70,10 @@ func Register(r *server.Hertz) {
 			admin.POST("/api_keys/:id/status", newcoze.AdminSetAPIKeyStatus)
 			admin.DELETE("/api_keys/:id", newcoze.AdminDeleteAPIKey)
 
+			// Native MCP Server status & in-process self-check
+			admin.GET("/mcp_server/status", newcoze.AdminGetMCPServerStatus)
+			admin.POST("/mcp_server/test", newcoze.AdminTestMCPServer)
+
 			// System & Storage Config
 			cfg := admin.Group("/config")
 			{
@@ -323,6 +327,11 @@ func Register(r *server.Hertz) {
 			wf.POST("/upload/auth_token", newcoze.GetWorkflowUploadAuthToken)
 		}
 	}
+
+	// ---------------- Native MCP Server (Streamable HTTP, Authorization: Bearer sk-...) ----------------
+	root.POST("/mcp", middleware.RejectWebImpersonationTokenMW(), middleware.OpenapiAuthMW(), newcoze.HandleMCPServer)
+	root.GET("/mcp", middleware.RejectWebImpersonationTokenMW(), middleware.OpenapiAuthMW(), newcoze.HandleMCPServerGet)
+	root.DELETE("/mcp", middleware.RejectWebImpersonationTokenMW(), middleware.OpenapiAuthMW(), newcoze.HandleMCPServerDelete)
 
 	// ---------------- Space-Bound OpenAPI v1 (Authorization: Bearer sk-...) ----------------
 	v1 := root.Group("/v1", middleware.OpenapiAuthMW())

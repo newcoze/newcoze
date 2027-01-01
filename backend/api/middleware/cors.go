@@ -42,6 +42,9 @@ var defaultCORSHeaders = []string{
 	"Accept-Language",
 	"X-Requested-With",
 	"Cache-Control",
+	"MCP-Protocol-Version",
+	"Mcp-Session-Id",
+	"Last-Event-ID",
 	"*",
 }
 
@@ -61,6 +64,7 @@ func buildCORSHandler(raw string) app.HandlerFunc {
 		cfg.AllowCredentials = true
 	}
 	cfg.AllowHeaders = defaultCORSHeaders
+	cfg.ExposeHeaders = []string{"X-Log-ID"}
 	return cors.New(cfg)
 }
 

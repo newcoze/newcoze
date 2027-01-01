@@ -19,6 +19,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { tr } from '@newcoze-arch/i18n';
 import {
   Button,
+  Collapsible,
   Input,
   Modal,
   Radio,
@@ -36,6 +37,13 @@ import {
   formatTimestamp,
 } from './api';
 import { AdminPageShell } from './admin-form-ui';
+import {
+  buildMcpClientConfigJson,
+  buildMcpEndpointUrl,
+  copyTextToClipboard,
+  type McpServerStatus,
+  resolveMcpBaseUrl,
+} from './mcp-config-snippets';
 
 const getExpiredAtMs = (r: AdminApiKey): number => {
   const raw = Number(r.expired_at_ms || r.expired_at || 0);
@@ -395,77 +403,123 @@ const PlainKeyModal = ({
 }: {
   plainKeyOnce: string | null;
   onClose: () => void;
-}) => (
-  <Modal
-    title={tr(
-      '请妥善保存完整 API Key（仅展示一次）',
-      'Save Your Full API Key Now (Shown Only Once)',
-    )}
-    visible={Boolean(plainKeyOnce)}
-    onCancel={onClose}
-    onOk={onClose}
-    cancelButtonProps={{ style: { display: 'none' } }}
-    okText={tr('我已保存', 'I Have Saved It')}
-    cancelText={tr('取消', 'Cancel')}
-    okButtonColor="brand"
-  >
-    <div className="flex flex-col gap-[12px]">
-      <p className="text-[13px] text-amber-600 m-0">
-        {tr(
-          '出于安全考虑，平台不存储明文密钥，关闭此弹窗后无法再次查看。请将此 sk- 密钥配置在业务服务端环境变量或密钥管理服务中，切勿直接写入前端页面或客户端代码；如发生泄露可随时禁用或吊销。',
-          'For security, the platform does not store plain-text keys and cannot display this key again once closed. Store this sk- key in your backend environment variables or secret manager—never embed it in browser or mobile client code. You can disable or revoke it anytime.',
-        )}
-      </p>
-      <Input value={plainKeyOnce || ''} readOnly />
-      <Button
-        color="primary"
-        onClick={async () => {
-          if (!plainKeyOnce) {
-            return;
-          }
-          let copied = false;
-          if (navigator.clipboard && window.isSecureContext) {
-            try {
-              await navigator.clipboard.writeText(plainKeyOnce);
-              copied = true;
-            } catch {
-              copied = false;
-            }
-          }
-          if (!copied) {
-            try {
-              const textarea = document.createElement('textarea');
-              textarea.value = plainKeyOnce;
-              textarea.setAttribute('readonly', '');
-              textarea.style.position = 'fixed';
-              textarea.style.top = '-9999px';
-              textarea.style.left = '-9999px';
-              document.body.appendChild(textarea);
-              textarea.focus();
-              textarea.select();
-              copied = document.execCommand('copy');
-              document.body.removeChild(textarea);
-            } catch {
-              copied = false;
-            }
-          }
-          if (copied) {
-            Toast.success(tr('已复制到剪贴板', 'Copied to clipboard'));
-          } else {
-            Toast.error(
-              tr(
-                '复制失败，请手动选中输入框内容复制',
-                'Copy failed. Please select and copy the key manually.',
-              ),
-            );
-          }
-        }}
-      >
-        {tr('复制密钥', 'Copy API Key')}
-      </Button>
-    </div>
-  </Modal>
-);
+}) => {
+  const [mcpExpanded, setMcpExpanded] = useState(false);
+  const [mcpBaseUrl, setMcpBaseUrl] = useState(() => window.location.origin);
+
+  useEffect(() => {
+    if (!plainKeyOnce) {
+      setMcpExpanded(false);
+      setMcpBaseUrl(window.location.origin);
+    }
+  }, [plainKeyOnce]);
+
+  useEffect(() => {
+    if (!mcpExpanded || !plainKeyOnce) {
+      return;
+    }
+    let cancelled = false;
+    adminFetch<McpServerStatus>('/api/admin/mcp_server/status')
+      .then(data => {
+        if (!cancelled) {
+          setMcpBaseUrl(resolveMcpBaseUrl(data, window.location.origin));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setMcpBaseUrl(window.location.origin);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [mcpExpanded, plainKeyOnce]);
+
+  const mcpEndpoint = buildMcpEndpointUrl(mcpBaseUrl, '/mcp');
+  const mcpConfigJson = plainKeyOnce
+    ? buildMcpClientConfigJson(mcpEndpoint, plainKeyOnce)
+    : '';
+
+  return (
+    <Modal
+      title={tr(
+        '请妥善保存完整 API Key（仅展示一次）',
+        'Save Your Full API Key Now (Shown Only Once)',
+      )}
+      visible={Boolean(plainKeyOnce)}
+      onCancel={onClose}
+      onOk={onClose}
+      cancelButtonProps={{ style: { display: 'none' } }}
+      okText={tr('我已保存', 'I Have Saved It')}
+      cancelText={tr('取消', 'Cancel')}
+      okButtonColor="brand"
+    >
+      <div className="flex flex-col gap-[12px]">
+        <p className="text-[13px] text-amber-600 m-0">
+          {tr(
+            '出于安全考虑，平台不存储明文密钥，关闭此弹窗后无法再次查看。请将此 sk- 密钥配置在业务服务端环境变量或密钥管理服务中，切勿直接写入前端页面或客户端代码；如发生泄露可随时禁用或吊销。',
+            'For security, the platform does not store plain-text keys and cannot display this key again once closed. Store this sk- key in your backend environment variables or secret manager—never embed it in browser or mobile client code. You can disable or revoke it anytime.',
+          )}
+        </p>
+        <Input value={plainKeyOnce || ''} readOnly />
+        <div className="flex items-center gap-[8px] flex-wrap">
+          <Button
+            color="primary"
+            onClick={async () => {
+              if (!plainKeyOnce) {
+                return;
+              }
+              const copied = await copyTextToClipboard(plainKeyOnce);
+              if (copied) {
+                Toast.success(tr('已复制到剪贴板', 'Copied to clipboard'));
+              } else {
+                Toast.error(
+                  tr(
+                    '复制失败，请手动选中输入框内容复制',
+                    'Copy failed. Please select and copy the key manually.',
+                  ),
+                );
+              }
+            }}
+          >
+            {tr('复制密钥', 'Copy API Key')}
+          </Button>
+          <Button color="secondary" onClick={() => setMcpExpanded(v => !v)}>
+            {tr('MCP 客户端配置（JSON）', 'MCP Client Config (JSON)')}
+          </Button>
+        </div>
+        <Collapsible isOpen={mcpExpanded}>
+          <div className="flex flex-col gap-[8px] pt-[4px]">
+            <div className="text-[12px] coz-fg-secondary break-all">
+              {tr('MCP 端点', 'MCP Endpoint')}: {mcpEndpoint}
+            </div>
+            <pre className="m-0 max-h-[260px] overflow-auto rounded-[8px] bg-[#F7F8FA] dark:bg-white/5 p-[10px] text-[12px] leading-[18px] font-mono coz-fg-primary">
+              {mcpConfigJson}
+            </pre>
+            <div>
+              <Button
+                size="small"
+                color="secondary"
+                onClick={async () => {
+                  const copied = await copyTextToClipboard(mcpConfigJson);
+                  if (copied) {
+                    Toast.success(tr('MCP 配置已复制', 'MCP config copied'));
+                  } else {
+                    Toast.error(
+                      tr('复制失败，请手动选中复制', 'Copy failed. Copy manually.'),
+                    );
+                  }
+                }}
+              >
+                {tr('一键复制 MCP 配置', 'Copy MCP Config')}
+              </Button>
+            </div>
+          </div>
+        </Collapsible>
+      </div>
+    </Modal>
+  );
+};
 
 const useAdminApiKeys = () => {
   const [keys, setKeys] = useState<AdminApiKey[]>([]);

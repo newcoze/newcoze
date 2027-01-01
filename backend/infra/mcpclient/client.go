@@ -68,6 +68,43 @@ func WithPassthroughHeaders(ctx context.Context, headers map[string]string) cont
 	return context.WithValue(ctx, passthroughHeadersCtxKey{}, copied)
 }
 
+var passthroughHeaderBlocklist = map[string]struct{}{
+	"authorization":       {},
+	"cookie":              {},
+	"host":                {},
+	"content-length":      {},
+	"content-type":        {},
+	"connection":          {},
+	"keep-alive":          {},
+	"transfer-encoding":   {},
+	"te":                  {},
+	"trailer":             {},
+	"upgrade":             {},
+	"proxy-authorization": {},
+	"proxy-connection":    {},
+	"accept-encoding":     {},
+}
+
+// FilterAndWithPassthroughHeaders filters sensitive hop-by-hop / transport / MCP protocol headers
+// (case-insensitive, plus all "mcp-*" headers) from rawHeaders and attaches the remainder to ctx.
+func FilterAndWithPassthroughHeaders(ctx context.Context, rawHeaders map[string]string) context.Context {
+	if len(rawHeaders) == 0 {
+		return ctx
+	}
+	filtered := make(map[string]string, len(rawHeaders))
+	for k, v := range rawHeaders {
+		lk := strings.ToLower(strings.TrimSpace(k))
+		if lk == "" {
+			continue
+		}
+		if _, blocked := passthroughHeaderBlocklist[lk]; blocked || strings.HasPrefix(lk, "mcp-") {
+			continue
+		}
+		filtered[k] = v
+	}
+	return WithPassthroughHeaders(ctx, filtered)
+}
+
 // PassthroughHeadersFromContext extracts any runtime passthrough headers attached to ctx.
 func PassthroughHeadersFromContext(ctx context.Context) map[string]string {
 	if ctx == nil {

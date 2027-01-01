@@ -741,3 +741,44 @@ client.workflows().runs().stream(runReq, false).subscribe(event -> { /* 包含 E
 **C**（头文件 `newcoze_api/include/newcoze.h`，宏 `NEWCOZE_SDK_VERSION` 为 `"1.0.0"`）：
 - 所有请求结构体均必须显式设置 **`api_token`**（`"sk-..."`）与 **`api_base`**（如 `"https://your-newcoze-host"`，SDK 不内置默认 endpoint；为 `NULL` 或空串返回 `NEWCOZE_ERROR_INVALID_PARAM`）。
 - 非 2xx / `code != 0` 返回 `NEWCOZE_ERROR_API`，并在 `newcoze_response_t` / `newcoze_json_response_t` 的 `code`、`msg` 及 `response.logid` 中填充服务端错误码、描述与 `logid`；使用后调用 `newcoze_free_*` 系列函数释放内存。
+
+## 附录：原生 MCP Server（`/mcp`）
+
+Newcoze 主服务内置 Stateless Streamable HTTP MCP Server，随主服务常驻启动（无独立开关），端点为 **`POST /mcp`**（经 Nginx 或 Rsbuild dev proxy 直接转发至后端）。
+
+### 协议与鉴权
+- 支持协议版本：`2025-06-18`（默认）与 `2025-03-26`；请求头 `MCP-Protocol-Version` 若显式携带且不受支持，返回 HTTP `400`；不支持 JSON-RPC Batch（返回 `-32600`）；所有无 `id` 的 Notification 一律返回 HTTP `202` 空响应体。
+- 鉴权复用 OpenAPI API Key：请求头 `Authorization: Bearer sk-...` 及 `Content-Type: application/json`。**不支持** Web 调试临时票据 `nczweb_`（带此前缀一律返回 HTTP `401`）。
+- `tools/list` 按当前 API Key 的 Scope 动态过滤；`tools/call` 越权调用返回 `isError: true`。
+- Stateless 模式不签发 `Mcp-Session-Id`：`GET /mcp` 返回 `405`（`Allow: POST, DELETE`），`DELETE /mcp` 返回 `204`（兼容客户端断开清理）。跨域访问需在 `/admin/security` 配置 `CORSAllowOrigins`。
+
+### 内置 8 个工具
+| 工具 | 所需 Scope | 说明 |
+| --- | --- | --- |
+| `list_workflows` | `workflows:read` | 列出工作流/对话流（`workflow_mode`/`page_num`/`page_size`） |
+| `get_workflow_info` | `workflows:read` | 获取元数据与输入/输出 Schema（`workflow_id`、`include_input_output`） |
+| `run_workflow` | `workflows:run` | 同步运行已发布工作流（`workflow_id`、`parameters`、`workflow_version`） |
+| `chat_with_workflow` | `workflows:run` | 与对话流对话（`workflow_id`、`content`、可选 `conversation_id`/`parameters`/`workflow_version`）；流内 `error`/`conversation.chat.failed`/读取异常返回 `isError: true` |
+| `clear_chat_context` | `workflows:run` | 清空对话上下文（`conversation_id`、可选 `workflow_id`） |
+| `list_datasets` | `datasets:read` | 列出知识库（`name`、`page_num`/`page_size`） |
+| `list_dataset_versions` | `datasets:read` | 列出已发布有效版本（`dataset_id`、可选分页） |
+| `retrieve_dataset` | `datasets:retrieve` | 检索知识库（`knowledge_id` 支持 `<id>` 或 `<id>@<version>`，`version` 支持 `latest`/`external`/`vX.Y.Z` 且禁止 `draft`，`top_k` 1..50，`score_threshold` 0..1） |
+
+- ID 参数支持纯数字字符串或 `id:<id>` 前缀；参数类型错误与值域错误返回 `isError: true` 且文本为紧凑 JSON `{"error_code":"INVALID_PARAMS","error_msg":"..."}`；上游业务/权限/不存在错误同样返回 `isError: true` 并附带 `code`/`msg`/`logid`，响应头回写 `X-Log-ID`。
+
+### 客户端配置与超时
+- Cursor / Claude Desktop JSON：
+  ```json
+  {
+    "mcpServers": {
+      "newcoze": {
+        "type": "http",
+        "url": "https://your-domain/mcp",
+        "headers": { "Authorization": "Bearer <YOUR_NEWCOZE_API_KEY>" }
+      }
+    }
+  }
+  ```
+- Claude Code CLI：`claude mcp add --transport http newcoze https://your-domain/mcp --header "Authorization: Bearer sk-..."`
+- **客户端超时提示**：Nginx `proxy_read_timeout` 为 `600s`，但部分 MCP 客户端单次 `tools/call` 默认超时较短（如 60s）。调用耗时较长的 `run_workflow` / `chat_with_workflow` 时请按客户端说明调大超时（如 Claude Code 环境变量 `MCP_TIMEOUT`）。
+- 管理后台 `/admin/mcp-server` 提供服务状态、进程内协议自检、多客户端配置一键复制与全部工具 Schema 查看；`/admin/api-keys` 新建密钥弹窗内也可一键复制已填入明文的 MCP JSON 配置。

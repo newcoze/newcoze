@@ -96,7 +96,8 @@ func staticFileRegister(r *server.Hertz) {
 	r.NoRoute(func(c context.Context, ctx *app.RequestContext) {
 		reqPath := string(ctx.GetRequest().URI().Path())
 		if strings.HasPrefix(reqPath, "/api/") ||
-			strings.HasPrefix(reqPath, "/v1/") {
+			strings.HasPrefix(reqPath, "/v1/") ||
+			reqPath == "/mcp" || strings.HasPrefix(reqPath, "/mcp/") {
 			ctx.JSON(404, data{
 				Code: 404,
 				Msg:  "not found",

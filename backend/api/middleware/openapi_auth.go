@@ -40,6 +40,19 @@ func parseBearerAuthToken(authHeader string) string {
 	return strings.TrimSpace(trimmed[len("Bearer "):])
 }
 
+// RejectWebImpersonationTokenMW rejects internal Web temporary tokens (nczweb_) on endpoints
+// intended exclusively for long-lived API keys (e.g. /mcp). Attach before OpenapiAuthMW.
+func RejectWebImpersonationTokenMW() app.HandlerFunc {
+	return func(ctx context.Context, c *app.RequestContext) {
+		token := parseBearerAuthToken(c.Request.Header.Get(HeaderAuthorizationKey))
+		if strings.HasPrefix(token, "nczweb_") {
+			httputil.Unauthorized(c, "web impersonation tokens (nczweb_) are not allowed on /mcp; use an sk- API key")
+			return
+		}
+		c.Next(ctx)
+	}
+}
+
 // OpenapiAuthMW enforces a valid active, unexpired space-bound API key (Authorization: Bearer sk-...).
 // Attach directly to the /v1 route group (fail-closed, zero path allowlists).
 func OpenapiAuthMW() app.HandlerFunc {

@@ -145,6 +145,9 @@ export const AdminSpacesPage = lazy(() =>
 export const AdminApiKeysPage = lazy(() =>
   import('../pages/admin').then(m => ({ default: m.AdminApiKeysPage })),
 );
+export const AdminMcpServerPage = lazy(() =>
+  import('../pages/admin').then(m => ({ default: m.AdminMcpServerPage })),
+);
 export const AdminModelsPage = lazy(() =>
   import('../pages/admin').then(m => ({ default: m.AdminModelsPage })),
 );
