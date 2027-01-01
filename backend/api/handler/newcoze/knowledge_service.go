@@ -23,6 +23,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/protocol/consts"
@@ -30,6 +31,7 @@ import (
 	dataset "github.com/newcoze/newcoze/backend/api/model/data/knowledge"
 	application "github.com/newcoze/newcoze/backend/application/knowledge"
 	"github.com/newcoze/newcoze/backend/application/upload"
+	appworkflow "github.com/newcoze/newcoze/backend/application/workflow"
 	"github.com/newcoze/newcoze/backend/pkg/errorx"
 	"github.com/newcoze/newcoze/backend/types/errno"
 )
@@ -437,7 +439,7 @@ func ListDatasetOpenAPI(ctx context.Context, c *app.RequestContext) {
 	if raw := c.Query("page_num"); raw != "" {
 		n, err := strconv.ParseInt(raw, 10, 32)
 		if err != nil {
-			invalidParamRequestResponse(c, "invalid page_num")
+			writeOpenAPIParamError(ctx, c, "invalid page_num")
 			return
 		}
 		req.PageNum = int32(n)
@@ -445,14 +447,14 @@ func ListDatasetOpenAPI(ctx context.Context, c *app.RequestContext) {
 	if raw := c.Query("page_size"); raw != "" {
 		n, err := strconv.ParseInt(raw, 10, 32)
 		if err != nil {
-			invalidParamRequestResponse(c, "invalid page_size")
+			writeOpenAPIParamError(ctx, c, "invalid page_size")
 			return
 		}
 		req.PageSize = int32(n)
 	}
 	resp, err := application.KnowledgeSVC.ListDatasetOpenAPIV1(ctx, req)
 	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
+		writeDatasetOpenAPIError(ctx, c, err)
 		return
 	}
 	c.JSON(consts.StatusOK, resp)
@@ -522,6 +524,64 @@ func writeExternalRetrievalError(c *app.RequestContext, err error) {
 	c.JSON(httpStatus, body)
 }
 
+func writeDatasetOpenAPIError(ctx context.Context, c *app.RequestContext, err error) {
+	httpStatus := consts.StatusInternalServerError
+	bizCode := int64(errno.ErrKnowledgeSystemCode)
+	msg := ""
+
+	var statusErr errorx.StatusError
+	if errors.As(err, &statusErr) {
+		bizCode = int64(statusErr.Code())
+		msg = statusErr.Msg()
+		switch statusErr.Code() {
+		case errno.ErrKnowledgeInvalidParamCode, errno.ErrKnowledgeInvalidSelectorCode:
+			httpStatus = consts.StatusBadRequest
+		case errno.ErrKnowledgePermissionCode, errno.ErrKnowledgeDisabledCode, errno.ErrKnowledgeReleaseRevokedCode:
+			httpStatus = consts.StatusForbidden
+		case errno.ErrKnowledgeNotExistCode, errno.ErrKnowledgeNotReleasedCode:
+			httpStatus = consts.StatusNotFound
+		default:
+			res := appworkflow.ClassifyOpenAPIError(err)
+			httpStatus = res.HTTPStatus
+			if bizCode == 0 {
+				bizCode = res.Code
+			}
+			if msg == "" {
+				msg = res.Msg
+			}
+		}
+	} else {
+		res := appworkflow.ClassifyOpenAPIError(err)
+		httpStatus = res.HTTPStatus
+		bizCode = res.Code
+		msg = res.Msg
+	}
+
+	if sanitized := appworkflow.SanitizeExternalErrorMessage(msg); sanitized != "" {
+		msg = sanitized
+	}
+
+	logID := strings.TrimSpace(string(c.Response.Header.Peek("X-Log-ID")))
+	if logID == "" {
+		if detail := openAPILogDetailWithCtx(ctx, c); detail != nil {
+			logID = strings.TrimSpace(detail.LogID)
+		}
+	}
+	if logID == "" {
+		logID = strings.TrimSpace(string(c.Request.Header.Peek("X-Log-ID")))
+	}
+	if logID == "" {
+		logID = "nc-openapi-" + strconv.FormatInt(time.Now().UnixNano(), 10)
+	}
+	c.Header("X-Log-ID", logID)
+	c.JSON(httpStatus, map[string]any{
+		"code":   bizCode,
+		"msg":    msg,
+		"detail": map[string]any{"logid": logID},
+		"logid":  logID,
+	})
+}
+
 // ListDatasetVersionsOpenAPI .
 // @router /v1/datasets/:dataset_id/versions [GET]
 func ListDatasetVersionsOpenAPI(ctx context.Context, c *app.RequestContext) {
@@ -531,7 +591,7 @@ func ListDatasetVersionsOpenAPI(ctx context.Context, c *app.RequestContext) {
 	if raw := c.Query("page_num"); raw != "" {
 		n, err := strconv.ParseInt(raw, 10, 32)
 		if err != nil {
-			invalidParamRequestResponse(c, "invalid page_num")
+			writeOpenAPIParamError(ctx, c, "invalid page_num")
 			return
 		}
 		req.PageNum = int32(n)
@@ -539,14 +599,14 @@ func ListDatasetVersionsOpenAPI(ctx context.Context, c *app.RequestContext) {
 	if raw := c.Query("page_size"); raw != "" {
 		n, err := strconv.ParseInt(raw, 10, 32)
 		if err != nil {
-			invalidParamRequestResponse(c, "invalid page_size")
+			writeOpenAPIParamError(ctx, c, "invalid page_size")
 			return
 		}
 		req.PageSize = int32(n)
 	}
 	resp, err := application.KnowledgeSVC.ListDatasetVersionsOpenAPIV1(ctx, req)
 	if err != nil {
-		internalServerErrorResponse(ctx, c, err)
+		writeDatasetOpenAPIError(ctx, c, err)
 		return
 	}
 	c.JSON(consts.StatusOK, resp)
