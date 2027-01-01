@@ -30,9 +30,10 @@ import (
 )
 
 type UpdateConfig struct {
-	ConnectionID int64
-	TableID      int64
-	ClauseGroup  *ClauseGroup
+	ConnectionID   int64
+	TableID        int64
+	ClauseGroup    *ClauseGroup
+	AllowFullTable bool
 }
 
 func (u *UpdateConfig) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptOption) (*schema.NodeSchema, error) {
@@ -58,6 +59,7 @@ func (u *UpdateConfig) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptOpti
 	if err != nil {
 		return nil, err
 	}
+	u.AllowFullTable = parseStaticAllowFlag(n.Data.Inputs.InputParameters, allowFullTableKey)
 
 	if err = setDatabaseInputsForNodeSchema(n, ns); err != nil {
 		return nil, err
@@ -76,18 +78,20 @@ func (u *UpdateConfig) Build(_ context.Context, ns *schema.NodeSchema, _ ...sche
 		return nil, errors.New("clauseGroup is required")
 	}
 	return &Update{
-		connectionID: u.ConnectionID,
-		tableID:      u.TableID,
-		clauseGroup:  u.ClauseGroup,
-		outputTypes:  ns.OutputTypes,
+		connectionID:   u.ConnectionID,
+		tableID:        u.TableID,
+		clauseGroup:    u.ClauseGroup,
+		allowFullTable: u.AllowFullTable,
+		outputTypes:    ns.OutputTypes,
 	}, nil
 }
 
 type Update struct {
-	connectionID int64
-	tableID      int64
-	clauseGroup  *ClauseGroup
-	outputTypes  map[string]*vo.TypeInfo
+	connectionID   int64
+	tableID        int64
+	clauseGroup    *ClauseGroup
+	allowFullTable bool
+	outputTypes    map[string]*vo.TypeInfo
 }
 
 func (u *Update) Invoke(ctx context.Context, in map[string]any) (map[string]any, error) {
@@ -95,7 +99,7 @@ func (u *Update) Invoke(ctx context.Context, in map[string]any) (map[string]any,
 	if err != nil {
 		return nil, err
 	}
-	if (cg == nil || len(cg.Conditions) == 0) && !isAllowFlagEnabled(in, allowFullTableKey) {
+	if (cg == nil || len(cg.Conditions) == 0) && !u.allowFullTable {
 		return nil, errors.New("删除/更新数据节点必须配置非空过滤条件（禁止全表无条件操作）；如确需全表执行请显式开启 allow_full_table")
 	}
 	res, err := crossdatasource.DefaultSVC().Update(ctx, &crossdatasource.UpdateRequest{

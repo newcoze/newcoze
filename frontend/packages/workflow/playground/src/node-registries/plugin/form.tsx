@@ -193,10 +193,12 @@ export const FormRender = ({ form }: FormRenderProps<ApiNodeFormData>) => {
         ? outputs
         : [];
     const isBatchMode = batchMode === BatchMode.Batch;
+    const batchWrapperName = variableUtils.DEFAULT_OUTPUT_NAME[BatchMode.Batch];
     const isBatchWrapped =
       isBatchMode &&
       currentOutputs.length > 0 &&
       currentOutputs[0]?.type === ViewVariableType.ArrayObject &&
+      currentOutputs[0]?.name === batchWrapperName &&
       Array.isArray(currentOutputs[0]?.children);
     const targetList = isBatchWrapped
       ? currentOutputs[0].children || []

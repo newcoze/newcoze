@@ -30,9 +30,10 @@ import (
 )
 
 type DeleteConfig struct {
-	ConnectionID int64
-	TableID      int64
-	ClauseGroup  *ClauseGroup
+	ConnectionID   int64
+	TableID        int64
+	ClauseGroup    *ClauseGroup
+	AllowFullTable bool
 }
 
 func (d *DeleteConfig) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptOption) (*schema.NodeSchema, error) {
@@ -58,6 +59,7 @@ func (d *DeleteConfig) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptOpti
 	if err != nil {
 		return nil, err
 	}
+	d.AllowFullTable = parseStaticAllowFlag(n.Data.Inputs.InputParameters, allowFullTableKey)
 
 	if err = setDatabaseInputsForNodeSchema(n, ns); err != nil {
 		return nil, err
@@ -76,18 +78,20 @@ func (d *DeleteConfig) Build(_ context.Context, ns *schema.NodeSchema, _ ...sche
 		return nil, errors.New("clauseGroup is required")
 	}
 	return &Delete{
-		connectionID: d.ConnectionID,
-		tableID:      d.TableID,
-		clauseGroup:  d.ClauseGroup,
-		outputTypes:  ns.OutputTypes,
+		connectionID:   d.ConnectionID,
+		tableID:        d.TableID,
+		clauseGroup:    d.ClauseGroup,
+		allowFullTable: d.AllowFullTable,
+		outputTypes:    ns.OutputTypes,
 	}, nil
 }
 
 type Delete struct {
-	connectionID int64
-	tableID      int64
-	clauseGroup  *ClauseGroup
-	outputTypes  map[string]*vo.TypeInfo
+	connectionID   int64
+	tableID        int64
+	clauseGroup    *ClauseGroup
+	allowFullTable bool
+	outputTypes    map[string]*vo.TypeInfo
 }
 
 func (d *Delete) Invoke(ctx context.Context, in map[string]any) (map[string]any, error) {
@@ -95,7 +99,7 @@ func (d *Delete) Invoke(ctx context.Context, in map[string]any) (map[string]any,
 	if err != nil {
 		return nil, err
 	}
-	if (cg == nil || len(cg.Conditions) == 0) && !isAllowFlagEnabled(in, allowFullTableKey) {
+	if (cg == nil || len(cg.Conditions) == 0) && !d.allowFullTable {
 		return nil, errors.New("删除/更新数据节点必须配置非空过滤条件（禁止全表无条件操作）；如确需全表执行请显式开启 allow_full_table")
 	}
 	res, err := crossdatasource.DefaultSVC().Delete(ctx, &crossdatasource.DeleteRequest{

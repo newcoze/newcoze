@@ -73,22 +73,22 @@ func setDatabaseInputsForNodeSchema(n *vo.Node, ns *schema.NodeSchema) (err erro
 			return err
 		}
 	}
-	for _, param := range n.Data.Inputs.InputParameters {
-		if param == nil || param.Name != allowFullTableKey || param.Input == nil {
+	return nil
+}
+
+// parseStaticAllowFlag parses a static literal boolean flag from node inputParameters.
+// Dynamic ref inputs are intentionally ignored so untrusted runtime values cannot bypass safety checks.
+func parseStaticAllowFlag(params []*vo.Param, key string) bool {
+	for _, param := range params {
+		if param == nil || param.Name != key || param.Input == nil || param.Input.Value == nil {
 			continue
 		}
-		tInfo, err := convert.CanvasBlockInputToTypeInfo(param.Input)
-		if err != nil {
-			return err
+		if param.Input.Value.Type != vo.BlockInputValueTypeLiteral {
+			return false
 		}
-		ns.SetInputType(param.Name, tInfo)
-		sources, err := convert.CanvasBlockInputToFieldInfo(param.Input, einoCompose.FieldPath{param.Name}, n.Parent())
-		if err != nil {
-			return err
-		}
-		ns.AddInputSource(sources...)
+		return isAllowFlagValueEnabled(param.Input.Value.Content)
 	}
-	return nil
+	return false
 }
 
 func applyDBConditionToSchema(ns *schema.NodeSchema, condition *vo.DBCondition, parentNode *vo.Node) error {

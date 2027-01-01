@@ -29,8 +29,10 @@ import (
 )
 
 type CustomSQLConfig struct {
-	ConnectionID int64
-	SQLTemplate  string
+	ConnectionID   int64
+	SQLTemplate    string
+	AllowDDL       bool
+	AllowFullTable bool
 }
 
 func (c *CustomSQLConfig) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptOption) (*schema.NodeSchema, error) {
@@ -51,6 +53,8 @@ func (c *CustomSQLConfig) Adapt(_ context.Context, n *vo.Node, _ ...nodes.AdaptO
 		return nil, errors.New("sql is required")
 	}
 	c.SQLTemplate = n.Data.Inputs.SQL
+	c.AllowDDL = parseStaticAllowFlag(n.Data.Inputs.InputParameters, allowDDLKey)
+	c.AllowFullTable = parseStaticAllowFlag(n.Data.Inputs.InputParameters, allowFullTableKey)
 
 	if err = convert.SetInputsForNodeSchema(n, ns); err != nil {
 		return nil, err
@@ -69,20 +73,24 @@ func (c *CustomSQLConfig) Build(_ context.Context, ns *schema.NodeSchema, _ ...s
 		return nil, errors.New("sql template is required")
 	}
 	return &CustomSQL{
-		connectionID: c.ConnectionID,
-		sqlTemplate:  c.SQLTemplate,
-		outputTypes:  ns.OutputTypes,
+		connectionID:   c.ConnectionID,
+		sqlTemplate:    c.SQLTemplate,
+		allowDDL:       c.AllowDDL,
+		allowFullTable: c.AllowFullTable,
+		outputTypes:    ns.OutputTypes,
 	}, nil
 }
 
 type CustomSQL struct {
-	connectionID int64
-	sqlTemplate  string
-	outputTypes  map[string]*vo.TypeInfo
+	connectionID   int64
+	sqlTemplate    string
+	allowDDL       bool
+	allowFullTable bool
+	outputTypes    map[string]*vo.TypeInfo
 }
 
 func (c *CustomSQL) Invoke(ctx context.Context, input map[string]any) (map[string]any, error) {
-	if err := validateCustomSQLSafety(c.sqlTemplate, isAllowFlagEnabled(input, allowDDLKey), isAllowFlagEnabled(input, allowFullTableKey)); err != nil {
+	if err := validateCustomSQLSafety(c.sqlTemplate, c.allowDDL, c.allowFullTable); err != nil {
 		return nil, err
 	}
 	res, err := crossdatasource.DefaultSVC().CustomSQL(ctx, &crossdatasource.CustomSQLRequest{

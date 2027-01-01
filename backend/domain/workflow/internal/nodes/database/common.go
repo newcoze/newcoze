@@ -222,12 +222,8 @@ const (
 	allowDDLKey       = "allow_ddl"
 )
 
-func isAllowFlagEnabled(in map[string]any, key string) bool {
-	if in == nil {
-		return false
-	}
-	v, ok := in[key]
-	if !ok || v == nil {
+func isAllowFlagValueEnabled(v any) bool {
+	if v == nil {
 		return false
 	}
 	b, err := toBool(v)
